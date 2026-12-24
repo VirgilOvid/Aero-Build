@@ -5,7 +5,7 @@ import { api } from "./services.mjs";
 
 /** Title, detail and button. */
 const HELP = {
-  ask: ["Find your sensors", "Aero needs Bluetooth access.", "Allow"],
+  ask: ["Find sensors", "Needs Bluetooth access", "Allow"],
   refused: ["Bluetooth access needed", "", "Ask again"],
   blocked: ["Bluetooth access needed", "Permissions → Nearby devices → Allow", "Open settings"],
   off: ["Bluetooth is off", "", "Turn on"],
@@ -14,7 +14,7 @@ const HELP = {
 };
 /** Android 11 and older ask for location access instead. */
 const LEGACY = {
-  ask: ["Find your sensors", "Android needs location access to scan.", "Allow"],
+  ask: ["Find sensors", "Android needs location access to scan", "Allow"],
   refused: ["Location access needed", "Android needs it to scan.", "Ask again"],
   blocked: ["Location access needed", "Permissions → Location → Allow", "Open settings"],
 };

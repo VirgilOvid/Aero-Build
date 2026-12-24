@@ -315,3 +315,47 @@ test("damaged data doesn't stop the app", () => {
     start();
   }
 });
+
+test("a sensor that sleeps stays remembered when another one is refused", async () => {
+  await pair();
+  close();
+  start();
+  phone.asleep.add("strap");
+  await pass(3);
+  await assert.rejects(service.call("connect", { kind: "belt", address: "gone" }), /Scan Bluetooth again/);
+  assert.equal(t.wanted.belt, "strap");
+  assert.equal(JSON.parse(kept["aero:sensors"]).belt.address, "strap");
+  phone.asleep.clear();
+  await pass(40);
+  assert.ok(connected().includes("belt"));
+});
+
+test("a watch under a new address is still the rider's watch", async () => {
+  const [old, next, stranger] = ["5a:00:00:00:00:01", "6b:00:00:00:00:02", "7c:00:00:00:00:03"];
+  const name = (address) => ({ [old]: "Watch", [next]: "Watch", [stranger]: "Other" })[address] ?? address;
+  phone.advert = (address) => ({ address, name: name(address), uuids: phone.devices[address].uuids });
+  const watch = phone.devices.strap;
+  phone.devices = { [old]: watch };
+  await pair({ belt: old });
+  assert.deepEqual(connected(), ["belt"]);
+  close();
+  start();
+  phone.devices = { [stranger]: watch };
+  await pass(10);
+  assert.deepEqual(connected(), []);
+  phone.devices = { [stranger]: watch, [next]: watch };
+  await pass(10);
+  assert.deepEqual(connected(), ["belt"]);
+  assert.equal(t.wanted.belt, next);
+  assert.equal(JSON.parse(kept["aero:sensors"]).belt.address, next);
+});
+
+test("a sensor that Aero gave up on is looked for again when the rider is back", async () => {
+  await pair();
+  t.nextRetry.power = Infinity;
+  t.errors.power = "No signal";
+  await service.call("seek", {});
+  assert.equal(t.nextRetry.power, undefined);
+  assert.equal(t.errors.power, undefined);
+  assert.equal(t.wanted.power, "meter");
+});

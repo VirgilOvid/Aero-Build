@@ -452,7 +452,7 @@ describe("service", () => {
     const service = createService(t, {
       record: createRecords(memoryStore()),
       intervals: network,
-      catalog: network,
+      catalog: (body) => network("import-files", body),
       coach: (body) => network("coach", body),
     });
     const state = await service.call("status");
@@ -462,8 +462,8 @@ describe("service", () => {
       service.call("control", { owner: "x", watts: 200 }),
       /^Error: Control • Ride paused\. Press Play to resume\.$/,
     );
-    const elsewhere = ["athlete", "wellness", "activities", "upload"];
-    for (const op of [...elsewhere, "library", "import", "import-files", "coach"])
+    const elsewhere = ["athlete", "wellness", "activities", "streams", "upload"];
+    for (const op of [...elsewhere, "import-files", "coach"])
       assert.deepEqual(await service.call(op, { key: "k" }), {
         network: [op, { key: "k" }],
       });

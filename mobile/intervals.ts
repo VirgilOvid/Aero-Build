@@ -4,6 +4,8 @@
 import { Refusal } from "./trainer.ts";
 
 const ICU = "https://intervals.icu/api/v1/athlete/0";
+/** The seconds of a ride: what to ask for. */
+const STREAMS = ["time", "watts", "heartrate", "cadence", "velocity_smooth"];
 
 export interface HttpRequest {
   url: string;
@@ -96,7 +98,7 @@ export function createIntervals(http: Http) {
         throw late;
       }
       throw new Refusal(
-        "Could not reach Intervals.icu. Check your internet connection.",
+        "Could not reach Intervals.icu. Check the internet connection.",
       );
     }
   }
@@ -121,7 +123,7 @@ export function createIntervals(http: Http) {
 
   return async function call(op: string, body: Record<string, any>) {
     const key = String(body.key ?? "").trim();
-    if (!key) throw new Refusal("Enter your Intervals.icu API key");
+    if (!key) throw new Refusal("Enter the Intervals.icu API key");
     if (op === "athlete") return athleteProfile(await read(key, ICU));
     if (op === "activities") {
       const range = new URLSearchParams({
@@ -142,17 +144,44 @@ export function createIntervals(http: Http) {
           seconds: row.moving_time ?? null,
           rpe: row.icu_rpe ?? null,
           intensity: row.icu_intensity ?? null,
+          type: row.type ?? null,
+          source: row.source ?? null,
         }));
+    }
+    if (op === "streams") {
+      const ride = String(body.id);
+      if (!/^[\w-]{1,40}$/.test(ride)) throw new Refusal("Unknown ride");
+      const rows = await read(key, `${ICU.replace("/athlete/0", "")}/activity/${ride}/streams.json?types=${STREAMS}`);
+      return Object.fromEntries(
+        (Array.isArray(rows) ? rows : [])
+          .filter((row) => STREAMS.includes(row?.type) && Array.isArray(row.data))
+          .map((row) => [row.type, row.data]),
+      );
     }
     if (op === "wellness") {
       const data = await read(key, `${ICU}/wellness/${isoDay(body.day)}`);
       if (!data || !Object.keys(data).length)
         throw new Refusal("No wellness data for today");
-      return Object.fromEntries(
+      const today = Object.fromEntries(
         ["ctl", "atl", "restingHR", "weight", "hrv", "sleepSecs", "rampRate"].map(
           (k) => [k, data[k] ?? null],
         ),
       );
+      if (!body.from) return today;
+      // What is normal for this rider. Today counts without it too.
+      const range = new URLSearchParams({ oldest: isoDay(body.from), newest: isoDay(body.day) });
+      const past = await read(key, `${ICU}/wellness?${range}`).catch(() => []);
+      return {
+        ...today,
+        past: (Array.isArray(past) ? past : [])
+          .filter((row) => row?.id && row.id !== body.day)
+          .map((row) => ({
+            day: String(row.id),
+            hrv: row.hrv ?? null,
+            restingHR: row.restingHR ?? null,
+            sleepSecs: row.sleepSecs ?? null,
+          })),
+      };
     }
     const about = new URLSearchParams({
       name: body.name,

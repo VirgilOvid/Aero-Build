@@ -41,7 +41,7 @@ public class SyncTest {
                 " c.fingerprint = '0'.repeat(64); localStorage.setItem('aero:sync', JSON.stringify(c)); })()");
             app.await(
                 "aero.sync.run()" + MESSAGE,
-                "\"This isn’t the computer you paired. Disconnect, then pair again.\"",
+                "\"This isn’t the paired computer. Disconnect, then pair again.\"",
                 30
             );
             app.run("(() => { const c = JSON.parse(localStorage.getItem('aero:sync')); c.fingerprint = c.good;" +

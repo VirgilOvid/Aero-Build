@@ -3,7 +3,6 @@ import { mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { noDownloads } from "./first-start.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "aero-display-"));
 const exe = process.env.AERO_EXECUTABLE;
@@ -23,7 +22,6 @@ const app = await electron.launch({
   timeout: 20000,
 });
 try {
-  await noDownloads(app);
   const w = await app.firstWindow({ timeout: 20000 });
   await w.waitForLoadState("domcontentloaded");
   await w.waitForTimeout(1250);

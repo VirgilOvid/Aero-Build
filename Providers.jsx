@@ -72,7 +72,7 @@ export function useProviders(notify) {
   async function ask(note, signal, using = settings) {
     if (provider === "Local") return {};
     if (!["Ollama", "Compatible"].includes(provider) && !settings.key?.trim())
-      throw Error("Enter your " + provider + " API key");
+      throw Error("Enter the " + provider + " API key");
     return await api("coach", { provider, ...using, note }, signal);
   }
   /** Without a model it finds one first. Gemini picks its own for every key. */
@@ -100,7 +100,7 @@ export function useProviders(notify) {
       if (provider !== "Gemini" && !settings.model?.trim()) using = await findModel(req.signal);
       if (req !== probe.current) return;
       const info = await ask(
-        "I have 45 minutes for an endurance ride",
+        "45 min endurance",
         req.signal,
         using,
       );
@@ -130,9 +130,9 @@ export function useProviders(notify) {
     try {
       if (await window.aero.save(next)) setSaved(next);
       else if (next.intervals || Object.values(next.providers).some((s) => s.key))
-        notify("Keys last until you close Aero");
+        notify("Keys last until Aero closes");
     } catch {
-      notify("Could not save your keys");
+      notify("Could not save the keys");
     }
   }
   return {

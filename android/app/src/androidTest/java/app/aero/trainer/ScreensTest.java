@@ -24,7 +24,7 @@ public class ScreensTest {
     private static final String PLAY = "document.querySelector('.ride-play')?.textContent.trim()";
 
     /** Controls and tiles of the ride screen that are cut off or outside the display. */
-    private static final String CUT_OFF = """
+    static final String CUT_OFF = """
         [...document.querySelectorAll('.ride-tile, .ride-power, .ride-chart, .ride-status, .ride button')]
           .filter((e) => {
             const r = e.getBoundingClientRect();
@@ -37,25 +37,35 @@ public class ScreensTest {
         try (AppScreen app = new AppScreen()) {
             // A phone set to a large font size.
             app.with((activity) -> activity.getBridge().getWebView().getSettings().setTextZoom(130));
-            for (boolean landscape : new boolean[] { false, true }) {
-                app.turn(landscape);
-                for (String tab : new String[] { "Today", "Library", "Calendar", "Plan", "Devices" }) {
-                    String button = "[...document.querySelectorAll('.nav-bar button')]" +
-                        ".find((b) => b.textContent.includes('" + tab + "'))";
-                    app.waitFor("Boolean(" + button + ")", "true");
-                    app.run(button + ".click()");
-                    app.waitFor(TITLE, '"' + tab + '"');
-                    // The Plan tab asks step by step first.
-                    app.run("document.querySelector('.welcome .icon-button')?.click()");
-                    app.waitFor("Boolean(document.querySelector('.welcome'))", "false");
-                    String where = tab + (landscape ? " landscape" : " portrait");
-                    app.picture(where);
-                    assertEquals(where + " scrolls sideways", "0",
-                        app.run("Math.max(0, document.documentElement.scrollWidth - innerWidth)"));
-                    assertClearOfSystemBars(app, where, "h1");
-                    assertClearOfSystemBars(app, where, ".nav-bar button:first-child .nav-pill");
-                    assertClearOfSystemBars(app, where, ".nav-bar button:last-child .nav-pill");
-                }
+            tabsFit(app, "Devices", "");
+            app.space(true);
+            try {
+                tabsFit(app, "Ship", " in space");
+            } finally {
+                app.space(false);
+            }
+        }
+    }
+
+    private static void tabsFit(AppScreen app, String last, String space) throws Exception {
+        for (boolean landscape : new boolean[] { false, true }) {
+            app.turn(landscape);
+            for (String tab : new String[] { "Today", "Library", "Calendar", "Plan", last }) {
+                String button = "[...document.querySelectorAll('.nav-bar button')]" +
+                    ".find((b) => b.textContent.includes('" + tab + "'))";
+                app.waitFor("Boolean(" + button + ")", "true");
+                app.run(button + ".click()");
+                app.waitFor(TITLE, '"' + tab + '"');
+                // The Plan tab asks step by step first.
+                app.run("document.querySelector('.welcome .icon-button')?.click()");
+                app.waitFor("Boolean(document.querySelector('.welcome'))", "false");
+                String where = tab + (landscape ? " landscape" : " portrait") + space;
+                app.picture(where);
+                assertEquals(where + " scrolls sideways", "0",
+                    app.run("Math.max(0, document.documentElement.scrollWidth - innerWidth)"));
+                assertClearOfSystemBars(app, where, "h1");
+                assertClearOfSystemBars(app, where, ".nav-bar button:first-child .nav-pill");
+                assertClearOfSystemBars(app, where, ".nav-bar button:last-child .nav-pill");
             }
         }
     }

@@ -12,14 +12,14 @@ import {
   evaluateReadiness,
   defaultDayMinutes,
   defaultProgressionLevels,
-  difficulty,
   generateTrainingPlan,
-  intervalEffort,
   mergeSchedule,
   movePlanned,
   riderLevels,
   evaluatePostRideAdaptation,
 } from "../planner.mjs";
+import { difficulty, intervalEffort } from "../levels.mjs";
+import { coachQuery, recommend } from "../search.mjs";
 
 const library = BUILTIN.map(workout);
 
@@ -66,7 +66,7 @@ test("Plan Builder honors the start, the days, their limits and 0 consecutive ke
   // Easy weeks and the taper keep the length too
   assert.ok(allDays.filter((d) => d.dow === 6).every((d) => d.workout.durationMin === 120));
   // Day 1 Ramp Test placed on first open riding day (Tue 2026-12-22)
-  assert.equal(plan.planMap["2026-12-22"], "aero-ramp-test");
+  assert.equal(plan.planMap["2026-12-22"], "aero-ramp-test@60");
   // Zero consecutive key-stress rides across entire 12-week plan
   for (let i = 1; i < allDays.length; i++) {
     if (
@@ -147,13 +147,15 @@ test("Offline normalized ATL/CTL ratio triggers YELLOW/RED on a hard-week spike"
   assert.ok(ready.state === "YELLOW" || ready.state === "RED");
 });
 
-test("Adaptive-Lite triggers -4% FTP rescue after 3 of 5 uncorroborated hard rides, freezes on illness", () => {
+test("A ride that was too hard says nothing about a rider who was ill or tired", () => {
   const w = library.find((x) => x.id === "w-ss-3x12");
   const profile = {
     ftp: 250,
     weightKg: 75,
     experience: "intermediate",
     ftpToMapRatio: 0.75,
+    progressionLevels: { ...defaultProgressionLevels(250, 75), sweet: w.level },
+    levelsFtp: 250,
   };
 
   // External cause (illness) freezes level and does NOT count toward FTP overestimate
@@ -161,7 +163,6 @@ test("Adaptive-Lite triggers -4% FTP rescue after 3 of 5 uncorroborated hard rid
     { seconds: 1200, rpe: 9, failureCauseCode: "illness", ergBailoutCount: 1 },
     w,
     profile,
-    [],
   );
   assert.equal(ill.levelDelta, 0);
   assert.equal(ill.uncorroboratedHard, false);
@@ -172,23 +173,10 @@ test("Adaptive-Lite triggers -4% FTP rescue after 3 of 5 uncorroborated hard rid
       { seconds: w.durationSec, rpe: 5, feeling: "tired", ...ride },
       w,
       profile,
-      [],
     );
     assert.equal(easier.levelDelta, 0);
     assert.equal(easier.uncorroboratedHard, false);
   }
-
-  // 3 of last 5 uncorroborated RPE 8+ rides trigger -4% FTP rescue (240W)
-  const prior = [{ uncorroboratedHard: true }, { uncorroboratedHard: true }];
-  const rescue = evaluatePostRideAdaptation(
-    { seconds: w.durationSec, rpe: 9, failureCauseCode: null },
-    w,
-    profile,
-    prior,
-  );
-  assert.equal(rescue.ftpRescueSuggested, true);
-  assert.equal(rescue.suggestedFtp, 240);
-  assert.equal(rescue.suggestedMapRatio, 0.72);
 });
 
 test("Aerobic decoupling computes positive Pa:Hr drift when HR rises at constant power", () => {
@@ -220,7 +208,7 @@ test("Limits of each day, hard-day spacing and Masters cap across disciplines", 
     if (days.length > 1) assert.equal(dayMinutes[long], Math.max(...Object.values(dayMinutes)));
     assert.ok(hardDays.length >= 1 && !hardDays.includes(long));
     const longEnough = days.some((d) => dayMinutes[d] >= 38);
-    const ramps = Object.values(plan.planMap).filter((id) => id === "aero-ramp-test").length;
+    const ramps = Object.values(plan.planMap).filter((id) => id.startsWith("aero-ramp-test")).length;
     assert.equal(ramps, config.includeRampTest && longEnough ? 1 : 0);
     let hard = false;
     for (const week of plan.weeks) {
@@ -228,8 +216,7 @@ test("Limits of each day, hard-day spacing and Masters cap across disciplines", 
       assert.ok(week.days.filter((d) => d.workout?.isKeyStress).length <= maxHard);
       for (const day of week.days) {
         assert.equal(!!day.workout, day.dow in dayMinutes);
-        if (day.workout && !day.workout.isRampTest)
-          assert.equal(day.workout.durationMin, dayMinutes[day.dow]);
+        if (day.workout) assert.equal(day.workout.durationMin, dayMinutes[day.dow]);
         assert.ok(!(hard && day.workout?.isKeyStress));
         hard = !!day.workout?.isKeyStress;
       }
@@ -249,16 +236,12 @@ test("A plan by weekly time has that time in every week, and long rides on the c
     const { long, hard, testFits } = plan.shape;
     if (n > 1) assert.deepEqual([...long].sort(), longRideDays, about);
     assert.ok(hard.length >= 1, about);
-    assert.equal(Object.values(plan.planMap).includes("aero-ramp-test"), config.includeRampTest && testFits, about);
+    assert.equal(Object.values(plan.planMap).some((id) => id.startsWith("aero-ramp-test")), config.includeRampTest && testFits, about);
     let before;
     for (const week of plan.weeks) {
       const rides = week.days.filter((d) => d.workout);
       const minutes = Object.fromEntries(rides.map((d) => [d.dow, d.workout.durationMin]));
       assert.deepEqual(rides.map((d) => d.dow).sort(), rideDays, about);
-      if (rides.some((d) => d.workout.isRampTest)) {
-        assert.ok(Math.abs(week.totalMin - Math.min(weeklyHours * 60, 38 + 300 * (n - 1))) <= 5, about);
-        continue;
-      }
       assert.equal(week.totalMin, weeklyHours * 60, about);
       const others = rideDays.filter((d) => !longRideDays.includes(d)).map((d) => minutes[d]);
       if (n > 1) for (const d of longRideDays) assert.ok(minutes[d] >= Math.max(0, ...others), about);
@@ -492,17 +475,11 @@ test("Levels go down with a higher FTP and follow the experience", () => {
   assert.equal(riderLevels(rider, { experience: "experienced" }).threshold, 6);
   assert.equal(riderLevels(rider, { experience: "experienced" }).vo2, 3.5);
   assert.deepEqual(riderLevels({ ftp: 200, weightKg: 75 }), defaultProgressionLevels(200, 75));
-  const after = evaluatePostRideAdaptation({ seconds: 3600, rpe: 6 }, { zone: 4, durationSec: 3600 }, { ...rider, ftp: 210 });
-  assert.equal(after.updatedLevels.threshold, 5.4);
-});
-
-test("Sweet spot above 90% of FTP keeps a sweet spot level", () => {
-  const level = (pct) => workout({ id: "l" + pct, name: "3×15", blocks: [["Warm-up", 600, 60, 85], ...Array.from({ length: 3 }, () => [["On", 900, pct, 90], ["Off", 300, 50, 85]]).flat(), ["Cool-down", 600, 45, 80]] }).level;
-  let last = level(80);
-  for (const pct of [84, 88, 90, 91, 92, 94, 95, 98, 102]) {
-    assert.ok(level(pct) >= last, `${pct}%: ${level(pct)} after ${last}`);
-    last = level(pct);
-  }
+  // A ride with the new FTP starts from the lower level.
+  const hard = library.filter((w) => w.zone === 4 && !w.isSweetSpot).sort((a, b) => b.level - a.level)[0];
+  const after = evaluatePostRideAdaptation({ seconds: hard.durationSec, rpe: 6 }, hard, { ...rider, ftp: 210 });
+  assert.ok(hard.level > 5);
+  assert.equal(after.updatedLevels.threshold, Math.min(6, hard.level));
 });
 
 test("A shorter workout fills its day with easy riding before the cool-down", () => {
@@ -672,7 +649,30 @@ test("A planned ride moves with what the plan knows about it", () => {
   // A ride outside the plan only changes its day.
   const own = movePlanned({ "2027-03-05": "x" }, null, "2027-03-05", "2027-03-06", "x");
   assert.deepEqual(own, { plans: { "2027-03-05": null, "2027-03-06": "x" }, planMeta: null });
+  // The rider's own ride in place of the plan's stays the rider's.
+  const mine = movePlanned({ ...plans, "2027-03-02": "x" }, planMeta, "2027-03-02", "2027-03-10", "x");
+  assert.equal(mine.plans["2027-03-10"], "x");
+  assert.equal(mine.planMeta.dayMeta["2027-03-10"], undefined);
   // The same day changes nothing, and the plan that came in stays as it was.
   assert.deepEqual(movePlanned(plans, planMeta, "2027-03-02", "2027-03-02", "a"), { plans, planMeta });
   assert.deepEqual({ plans, planMeta }, before);
+});
+
+test("A ride marked too hard asks for an easy one for two days", () => {
+  const rest = computeLocalLoadState([], [], "2026-07-20", null);
+  const ride = (hours) => [{ start: Date.now() - hours * 3600e3, rpe: 6, failureCauseCode: "too_hard" }];
+  assert.equal(evaluateReadiness(rest, ride(40)).state, "YELLOW");
+  assert.equal(evaluateReadiness(rest, ride(50)).state, "GREEN");
+  assert.equal(recommend(library, coachQuery(""), rest, ride(40)).recovery, true);
+  assert.equal(recommend(library, coachQuery(""), rest, ride(50)).recovery, false);
+});
+
+test("A second ride of the day counts, however hard it was", () => {
+  const day = (n) => addDaysStr("2026-07-20", -n);
+  const logs = Array.from({ length: 20 }, (_, i) => ({ dateLabel: day(i), tss: 45 }));
+  const load = (other) => computeLocalLoadState(logs, logs.map((l) => ({ day: l.dateLabel, tss: 48, ...other })), "2026-07-20", null).ctl;
+  const alone = computeLocalLoadState(logs, [], "2026-07-20", null).ctl;
+  assert.ok(load({ start: "2026-07-20T17:00:00", seconds: 3600 }) > alone * 1.8);
+  // Without a time, it's the same ride.
+  assert.equal(load({}), alone);
 });

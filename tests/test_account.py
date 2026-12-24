@@ -109,7 +109,7 @@ class AccountTest(unittest.IsolatedAsyncioTestCase):
         await self.sign_in()
         await self.account.command({"action": "apply", "state": {"version": 3, "known": {}}})
         await self.runner.cleanup()
-        with self.assertRaisesRegex(ValueError, "Can’t reach your account"):
+        with self.assertRaisesRegex(ValueError, "Can’t reach the account"):
             await self.account.command({"action": "overview"})
         await self.account.command({"action": "sign-out"})
         self.assertIsNone(self.account.saved)

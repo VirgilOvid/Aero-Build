@@ -15,13 +15,16 @@ import {
 } from "./updates";
 import { position, restoreFullscreen } from "./display";
 import { Diagnostics, diagnosticsFilename } from "./diagnostics";
+import { checkPicture } from "./picture";
 import {
   app,
   powerMonitor,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
+  nativeImage,
   safeStorage,
   screen,
   session,
@@ -266,6 +269,8 @@ function snapshot() {
     },
     mediaFocus,
     mediaStatus,
+    // Full screen has no window buttons, so Aero shows its own.
+    full: main.isFullScreen(),
     vault: canSave(),
     open: hasPlayer(),
     playerKind: native ? "htpc" : player ? "web" : "",
@@ -507,20 +512,20 @@ function handlers() {
     const how = kind();
     if (!offered || offered !== tag || !how || quitting || download || staged)
       return { error: "Check for updates again before downloading." };
-    if (riding) return { error: "Finish your ride before updating." };
+    if (riding) return { error: "Finish the ride before updating." };
     download = new AbortController();
     try {
       staged = await stageRelease(how, how === "folder" ? installDir : updates, offered, download.signal);
       return { ready: true };
     } catch (err) {
-      return { error: updateFailure(err) + " Your installation is unchanged." };
+      return { error: updateFailure(err) + " Nothing changed." };
     } finally {
       download = undefined;
     }
   });
   ipc("installUpdate", async (tag) => {
     if (riding || quitting)
-      return { error: "Finish your ride before updating." };
+      return { error: "Finish the ride before updating." };
     const how = kind();
     if (!staged || tag !== offered || !how)
       return { error: "Installation changed. Restart Aero and check again." };
@@ -532,7 +537,7 @@ function handlers() {
         if (!installedDeb) await installDeb(staged);
         installedDeb = true;
         // A ride can start while Linux waits for the password.
-        if (riding) return { error: "Aero is updated. Restart it after your ride." };
+        if (riding) return { error: "Aero is updated. Restart it after the ride." };
         relaunch(process.execPath);
       } else if (how === "mac") {
         replaceApp(process.execPath, staged, reopenApp);
@@ -578,6 +583,23 @@ function handlers() {
     );
     return true;
   });
+  // The space game's flight report (space/Report.jsx).
+  ipc("savePicture", async (name, png) => {
+    const picture = checkPicture(png);
+    const decision = await dialog.showSaveDialog(main, {
+      title: "Save picture",
+      defaultPath: path.join(app.getPath("pictures"), path.basename(String(name))),
+      filters: [{ name: "PNG", extensions: ["png"] }],
+    });
+    if (decision.canceled || !decision.filePath) return false;
+    await fs.promises.writeFile(decision.filePath, picture);
+    return true;
+  });
+  ipc("copyPicture", (png) => {
+    const picture = nativeImage.createFromBuffer(checkPicture(png));
+    if (picture.isEmpty()) throw Error("Not a picture");
+    clipboard.writeImage(picture);
+  });
   ipc("openRidesFolder", async () => {
     const home = app.getPath("home");
     const docs = path.join(home, "Documents");
@@ -615,6 +637,8 @@ function handlers() {
     if (starting && config.plexEnabled !== false && config.autoOpen && !hasPlayer()) openPlayer();
   });
   ipc("displays", snapshot);
+  // Not at once: the answer to the page comes first.
+  ipc("close", () => void setTimeout(() => main.close()));
   ipc("configure", (next) => {
     if (!["auto", "web", "htpc"].includes(next.player))
       throw Error("Unknown player");
@@ -843,6 +867,8 @@ app
         });
       }
     });
+    main.on("enter-full-screen", changed);
+    main.on("leave-full-screen", changed);
     main.on("closed", () => {
       if (!quitting) app.quit();
     });

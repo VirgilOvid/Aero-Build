@@ -12,6 +12,9 @@ const EAGER = 120;
 const FADE = 20;
 const RECHECK = 10;
 
+/** Watches change this kind of address again and again (resolvable private). */
+const rotates = (address: string) => /^[4-7][0-9a-f](:[0-9a-f]{2}){5}$/i.test(address);
+
 type Known = { address: string; name: string; roles: string[]; zwiftKind?: string };
 
 export class Finder {
@@ -100,6 +103,12 @@ export class Finder {
   private heard(advert: Advert) {
     const { address } = advert;
     const { listing, wanted } = this.trainer;
+    if (this.sameWatch(advert)) {
+      listing[address] = listing[wanted.belt];
+      delete listing[wanted.belt];
+      wanted.belt = address;
+      this.save();
+    }
     if (Object.values(wanted).includes(address)) {
       if (this.missing().some((kind) => wanted[kind] === address)) this.wake(address);
       return;
@@ -118,6 +127,21 @@ export class Finder {
     if (!row.roles.length && !all.name) return;
     this.adverts.set(address, all);
     listing[address] = { ...row, source: "Live", rssi: advert.rssi ?? null };
+  }
+
+  /** Whether this is the rider's watch under a new address. */
+  private sameWatch({ address, name, uuids }: Advert) {
+    const { listing, wanted } = this.trainer;
+    const known = wanted.belt ?? "";
+    return (
+      address !== known &&
+      rotates(address) &&
+      rotates(known) &&
+      !!name &&
+      name === listing[known]?.name &&
+      uuids.some((id) => ROLES[id.toLowerCase()] === "belt") &&
+      this.missing().includes("belt")
+    );
   }
 
   private wake(address: string) {

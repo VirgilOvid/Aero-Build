@@ -166,6 +166,26 @@ test("a ride that a device lost comes back, and one that the rider deleted doesn
   }
 });
 
+test("a ride that is deleted on one device goes from the other", async () => {
+  for (const [kind, second] of [["phone", "computer"], ["computer", "phone"]] as const) {
+    const email = `gone-${kind}@example.com`;
+    const one = device(kind);
+    for (const id of ["stays", "goes"]) await one.run("ride", { ride: ride(id) });
+    await create(one, email);
+    const other = device(second);
+    await other.run("signIn", signIn(email));
+    assert.equal((await other.run("logs")).length, 2);
+    await one.run("delete", { id: "goes" });
+    await one.sync();
+    await other.sync();
+    for (const each of [one, other]) {
+      assert.deepEqual((await each.run("logs")).map((log: any) => log.id), ["stays"]);
+      assert.equal(await each.run("recording", { id: "goes" }), null);
+      assert.equal((await each.run("info")).problem, "");
+    }
+  }
+});
+
 test("the computer is still signed in after a restart, and keeps the key to itself", async () => {
   const first = device("computer");
   await create(first, "restart@example.com");

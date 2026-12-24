@@ -43,7 +43,7 @@ export function PhonePanel() {
       <Group title="Phone sync">
         <Switch
           label="Sync with Aero on Android"
-          note="Rides and imported workouts, over your home network"
+          note="Rides and workouts, over the home network"
           checked={state?.on}
           disabled={!state || busy}
           onChange={(on) => send({ action: on ? "on" : "off" })}
@@ -69,10 +69,10 @@ export function PhonePanel() {
       {state?.on &&
         (waiting ? (
           <div role="group" aria-label="Pair a phone" className="pair">
-            <p>On your phone, open Settings, then Computer. Enter:</p>
+            <p>On the phone, open Settings, then Computer:</p>
             <dl>
               <dt>Address</dt>
-              <dd>{state.addresses.join(" or ") || "Connect this computer to your network"}</dd>
+              <dd>{state.addresses.join(" or ") || "No network"}</dd>
               <dt>Code</dt>
               <dd>{state.code}</dd>
             </dl>
@@ -90,10 +90,11 @@ export function PhonePanel() {
   );
 }
 
-const summary = ({ received, sent, workouts, skipped }) =>
+const summary = ({ received, sent, workouts, skipped, deleted }) =>
   [
     received && `${count(received, "ride")} received`,
     sent && `${count(sent, "ride")} sent`,
+    deleted && `${count(deleted, "ride")} deleted`,
     workouts && `${count(workouts, "workout")} updated`,
     skipped && `${count(skipped, "ride")} couldn’t be copied`,
   ]
@@ -156,7 +157,7 @@ export function ComputerSheet({ onSynced, onClose }) {
       }
     >
       {!computer && (
-        <p className="menu-status">On your computer, open Aero’s settings and turn on Phone sync.</p>
+        <p className="menu-status">On the computer: Settings, then Phone sync.</p>
       )}
       <div className="menu-rows">
         <TextField label="Address" placeholder="192.168.1.20" value={address} onChange={setAddress} />

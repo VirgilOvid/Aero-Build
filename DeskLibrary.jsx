@@ -1,11 +1,11 @@
-// The desktop's Library: one row of filters, cards, and the details of one workout.
+// The desktop's Library: one row of filters, cards, and one workout over them.
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Heart, Play, Search, X } from "lucide-react";
-import { useBack } from "./back.mjs";
-import { Bars, Connected, Facts, Head, Item, longDay, onDay, Popover, Tabs, title } from "./Desk.jsx";
+import { Check, Heart, Play, Search } from "lucide-react";
+import { Connected, Dialog, Facts, Head, Item, longDay, onDay, Popover, span, Tabs, title } from "./Desk.jsx";
 import { atPosition, offPosition, rangeText, sliderPosition, sliders } from "./filters.mjs";
 import { ZONES } from "./IntervalProfileChart";
-import { stimulusLabel } from "./search.mjs";
+import { PowerChart } from "./PowerChart.jsx";
+import { workoutKcal } from "./training.mjs";
 
 const any = (text) => (text === "Off" ? "Any" : text);
 const SORTS = [
@@ -19,9 +19,8 @@ const SOURCES = [
   ["Aero", "Aero"],
   ["Domestique", "Domestique"],
   ["Trainer tests", "Trainer tests"],
-  ["Local", "Your files"],
+  ["Local", "Imported"],
 ];
-const types = { 1: "Recovery", 2: "Endurance", 3: "Tempo and sweet spot", 4: "Threshold", 5: "VO2 max", 6: "Anaerobic", 7: "Sprint" };
 
 /** A slider for a length, a level or a load, and its exact limits. */
 function RangeField({ id, label, ranges, setRanges }) {
@@ -63,6 +62,7 @@ function RangeField({ id, label, ranges, setRanges }) {
         max={def.last}
         step={def.step}
         value={sliderPosition(id, range)}
+        style={{ "--at": (100 * (sliderPosition(id, range) - offPosition(id))) / (def.last - offPosition(id)) + "%" }}
         onChange={(e) => set(atPosition(id, Number(e.target.value)))}
       />
       <div className="line">
@@ -107,32 +107,21 @@ function Pick({ label, value, options, onChange }) {
   );
 }
 
-function Details({ workout: w, query, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onRemove, onClose }) {
+function Details({ workout: w, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onRemove, onClose }) {
   return (
-    <aside className="details" aria-label={title(w)}>
-      <div className="line">
-        <h2 className="grow">{title(w)}</h2>
-        <button type="button" className="text-btn" aria-label="Close" onClick={onClose}>
-          <X size={18} />
-        </button>
-      </div>
-      <Bars intervals={w.intervals} />
+    <Dialog label={title(w)} wide onClose={onClose}>
+      <PowerChart intervals={w.intervals} ftp={ftp} height={220} />
       <Facts workout={w} ftp={ftp} />
-      <small>
-        {stimulusLabel(w, query)} · IF{"\u00a0" + w.ifVal.toFixed(2)} · Peak{"\u00a0" + Math.round((w.peak * ftp) / 100) + "\u00a0W"} ·{" "}
-        {w.source === "Local" ? "Your file" : w.source}
-      </small>
-      {w.description && w.source !== "Domestique" && <p className="about" title={w.description}>{w.description}</p>}
-      {day ? (
-        <button type="button" className="btn go" onClick={() => onAdd(w)}>
-          Add to {onDay(day, { weekday: "long" })}
-        </button>
-      ) : (
-        <button type="button" className="btn go" onClick={() => onRide(w)}>
-          <Play size={16} fill="currentColor" /> Ride
-        </button>
-      )}
       <div className="line">
+        <button type="button" className="btn go grow" onClick={() => (day ? onAdd : onRide)(w)}>
+          {day ? (
+            `Add to ${onDay(day, { weekday: "long" })}`
+          ) : (
+            <>
+              <Play size={16} fill="currentColor" /> Ride
+            </>
+          )}
+        </button>
         {!day && (
           <button type="button" className="btn" onClick={() => onSchedule(w)}>
             Schedule
@@ -150,18 +139,16 @@ function Details({ workout: w, query, ftp, day, favorite, onFavorite, onRide, on
           Remove from Library
         </button>
       )}
-    </aside>
+    </Dialog>
   );
 }
 
 export default function DeskLibrary({
   list,
-  total,
   ftp,
   search,
   setSearch,
   reading,
-  query,
   filters: f,
   filterCount,
   alternatives,
@@ -174,8 +161,6 @@ export default function DeskLibrary({
   importing,
   onFiles,
   onRemove,
-  adding,
-  onUpdate,
   addTo,
   onAdd,
   onCancelAdd,
@@ -190,12 +175,6 @@ export default function DeskLibrary({
   const picker = useRef(null);
   useEffect(() => setShown(24), [list]);
   const workout = selected && list.find((w) => w.id === selected);
-  const close = () => {
-    const card = document.querySelector('.card[aria-pressed="true"]');
-    setSelected(null);
-    card?.focus({ preventScroll: true });
-  };
-  useBack(!!workout, close);
   const filtered = filterCount > 0 || !!search.trim();
   const favorite = (id) => setFavorites((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
   return (
@@ -243,7 +222,7 @@ export default function DeskLibrary({
           <Popover
             name="Type"
             className={filterClass(f.zones.length)}
-            label={!f.zones.length ? "Type" : f.zones.length > 1 ? f.zones.length + " types" : types[f.zones[0]]}
+            label={!f.zones.length ? "Type" : f.zones.length > 1 ? f.zones.length + " types" : ZONES[f.zones[0]].name}
           >
             {Object.values(ZONES).map((z) => (
               <button
@@ -254,7 +233,7 @@ export default function DeskLibrary({
                 onClick={() => f.setZones((old) => (old.includes(z.id) ? old.filter((id) => id !== z.id) : [...old, z.id]))}
               >
                 <i style={{ background: z.color }} />
-                <span className="grow">{types[z.id]}</span>
+                <span className="grow">{z.name}</span>
                 {f.zones.includes(z.id) && <Check size={17} />}
               </button>
             ))}
@@ -284,15 +263,6 @@ export default function DeskLibrary({
                     picker.current.click();
                   }}
                 />
-                <Item
-                  label={adding ? "Updating…" : "Update free workouts"}
-                  note="From Domestique"
-                  disabled={adding}
-                  onClick={() => {
-                    shut();
-                    onUpdate();
-                  }}
-                />
               </>
             )}
           </Popover>
@@ -311,7 +281,7 @@ export default function DeskLibrary({
       )}
       <div className="line" role="status">
         <small className="grow">
-          {adding && !total ? "Adding workouts…" : `${list.length.toLocaleString()} ${list.length === 1 ? "workout" : "workouts"}`}
+          {list.length.toLocaleString()} {list.length === 1 ? "workout" : "workouts"}
           {!alternatives && reading && " · " + reading}
           {message && " · " + message}
           {problem && " · " + problem}
@@ -322,28 +292,27 @@ export default function DeskLibrary({
           </button>
         )}
       </div>
-      <div className={workout ? "split" : ""}>
+      <div>
         <div>
-          <div className="cards">
+          <div className="cards" data-pad-grid>
             {list.slice(0, shown).map((w) => (
               <button
                 key={w.id}
                 type="button"
                 className="card"
                 data-workout-seconds={w.durationSec}
-                aria-pressed={w === workout}
-                onClick={() => setSelected(w === workout ? null : w.id)}
+                onClick={() => setSelected(w.id)}
               >
                 <b title={w.name}>{title(w)}</b>
-                <Bars intervals={w.intervals} />
+                <PowerChart intervals={w.intervals} ftp={ftp} height={76} still />
                 <small>
-                  {w.durationMin} min · {w.tss} TSS · Level {w.level}
+                  {span(w.durationMin)} · {workoutKcal(w, ftp)} kcal · Level {w.level}
                 </small>
               </button>
             ))}
           </div>
           {!list.length && (
-            <p className="sub">{alternatives ? "Nothing in that direction." : "Nothing fits. Try a wider range."}</p>
+            <p className="sub">{alternatives ? "Nothing similar" : "Nothing fits"}</p>
           )}
           {list.length > shown && (
             <button type="button" className="btn more" onClick={() => setShown(shown + 24)}>
@@ -354,7 +323,6 @@ export default function DeskLibrary({
         {workout && (
           <Details
             workout={workout}
-            query={query}
             ftp={ftp}
             day={addTo}
             favorite={favorites.includes(workout.id)}
@@ -362,11 +330,14 @@ export default function DeskLibrary({
             onRide={onRide}
             onAdd={onAdd}
             onSchedule={onSchedule}
-            onSimilar={onAlternatives}
+            onSimilar={(w) => {
+              setSelected(null);
+              onAlternatives(w);
+            }}
             onRemove={(w) =>
-              confirm("Remove this workout and its scheduled dates? Saved rides will be kept.") && onRemove(w.id)
+              confirm("Remove this workout and its dates? Rides stay.") && onRemove(w.id)
             }
-            onClose={close}
+            onClose={() => setSelected(null)}
           />
         )}
       </div>

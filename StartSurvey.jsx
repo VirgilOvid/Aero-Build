@@ -8,6 +8,7 @@ import { Row } from "./Menu.jsx";
 import { haptic, android } from "./platform.mjs";
 import { coaches } from "./Providers";
 import { coachQuery, isTest, libraryId } from "./search.mjs";
+import { workoutKcal } from "./training.mjs";
 
 const answers = [
   ["great", "Great", Smile],
@@ -17,7 +18,7 @@ const answers = [
 ];
 /** Percent of the planned power. */
 const lighter = { tired: 90, exhausted: 80 };
-const label = "How do you feel?";
+const label = "Feeling today?";
 
 const Frame = ({ onClose, children }) =>
   android ? (
@@ -30,12 +31,12 @@ const Frame = ({ onClose, children }) =>
     </Dialog>
   );
 
-const name = (w) => (android ? w.name : title(w));
-const facts = (w) => `${w.durationMin} min • ${w.tss} TSS`;
+const facts = (w, ftp) => `${w.durationMin} min • ${workoutKcal(w, ftp)} kcal`;
 
 /** `coach` is the connected AI provider, or nothing. `suggest` finds a workout
- * for a query, and `onStart` gets the feeling and what changes in the session. */
-export default function StartSurvey({ session, coach, suggest, onStart, onClose }) {
+ * for a query, `relief` an easy ride for a day when the hard one can move, and `onStart`
+ * gets the feeling and what changes in the session. */
+export default function StartSurvey({ session, ftp, coach, suggest, relief, onStart, onClose }) {
   const { workout } = session;
   const [feeling, setFeeling] = useState("");
   const [note, setNote] = useState("");
@@ -48,6 +49,10 @@ export default function StartSurvey({ session, coach, suggest, onStart, onClose 
     end.current?.scrollIntoView({ block: "nearest" });
   }, [status, idea]);
   const test = workout.isRampTest || isTest(workout);
+  const rest = useMemo(() => {
+    const found = feeling && relief(feeling);
+    return found?.moves ? found : null;
+  }, [feeling]);
   const easier = useMemo(() => {
     const found = feeling && suggest(coachQuery(`tired, up to ${workout.durationMin} min`));
     return found && found.id !== libraryId(workout.id) && found.tss < workout.tss ? found : null;
@@ -85,7 +90,7 @@ export default function StartSurvey({ session, coach, suggest, onStart, onClose 
   return (
     <Frame onClose={onClose}>
       <p className="menu-note">
-        {name(workout)} • {workout.durationMin} min
+        {title(workout)} • {workout.durationMin} min
       </p>
       <div className="feelings" role="group" aria-label={label}>
         {answers.map(([id, name, Icon]) => (
@@ -97,13 +102,24 @@ export default function StartSurvey({ session, coach, suggest, onStart, onClose 
       </div>
       {feeling && (
         <div className="menu-rows">
-          {!test && <Row label={`Ride at ${scaled}%`} note="Same workout, less power" onClick={() => onStart(feeling, { scale: scaled })} />}
-          {easier && (
-            <Row label={name(easier)} note={"Easier • " + facts(easier)} onClick={() => onStart(feeling, { workout: easier, scale: 100 })} />
+          {!test && <Row label={`Ride at ${scaled}%`} onClick={() => onStart(feeling, { scale: scaled })} />}
+          {rest && (
+            <Row
+              workout={rest.easy}
+              label={rest.label}
+              note={`${title(rest.easy)} • ${rest.easy.durationMin} min`}
+              onClick={() => {
+                rest.run();
+                onStart(feeling, { workout: rest.easy, scale: 100 });
+              }}
+            />
+          )}
+          {!rest && easier && (
+            <Row workout={easier} label={title(easier)} note={"Easier • " + facts(easier, ftp)} onClick={() => onStart(feeling, { workout: easier, scale: 100 })} />
           )}
           <Row
-            label={test ? "Do the test anyway" : "Ride as planned"}
-            note={test ? "Results are best when you’re fresh" : ""}
+            label={test ? "Test anyway" : "Ride as planned"}
+            note={test ? "Best done fresh" : ""}
             onClick={() => onStart(feeling)}
           />
         </div>
@@ -121,10 +137,10 @@ export default function StartSurvey({ session, coach, suggest, onStart, onClose 
           >
             <input
               value={note}
-              aria-label="Tell your coach"
+              aria-label="Note to the coach"
               maxLength={800}
               enterKeyHint="send"
-              placeholder="Or tell your coach…"
+              placeholder="Or a note to the coach…"
               onChange={(e) => setNote(e.target.value)}
             />
             <button className="round-button" aria-label="Ask" disabled={!note.trim()}>
@@ -138,8 +154,9 @@ export default function StartSurvey({ session, coach, suggest, onStart, onClose 
           )}
           {idea && (
             <Row
-              label={name(idea.workout)}
-              note={"Suggested • " + facts(idea.workout)}
+              workout={idea.workout}
+              label={title(idea.workout)}
+              note={"Suggested • " + facts(idea.workout, ftp)}
               onClick={() => onStart(feeling || (idea.tired ? "tired" : ""), { workout: idea.workout, scale: 100 })}
             />
           )}

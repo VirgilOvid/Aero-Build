@@ -1,6 +1,6 @@
 // Shared ANT+ radio, ported from ant.py. Only an explicitly assigned FE-C link
 // can send control pages.
-import { AntData, LABEL, TYPES, fec, manufacturer } from "./ant-data.ts";
+import { AntData, LABEL, TYPES, calibrationPage, fec, manufacturer } from "./ant-data.ts";
 import { Silent, Stick, TransferError, acknowledged, sleep, type Channel } from "./ant-stick.ts";
 import { sensorProfile, type Readings } from "./protocol.ts";
 import { Mutex } from "./async.ts";
@@ -207,6 +207,8 @@ export class UsbAntRadio implements AntRadio {
           grade: Boolean(d[7] & 4),
         };
       if (type === 17 && d[0] === 71) link.commandStatus = [d[1], d[2], d[3], link.last];
+      if ((d[0] === 1 || d[0] === 2) && (type === 11 || type === 17))
+        link.pages?.(d.slice(0, 8));
       const values = data.parse(d, wheel(), link.last);
       if (Object.keys(values).length) receive(link, values);
     };
@@ -241,6 +243,7 @@ export class UsbAntLink implements AntLink {
   /** The last command page the trainer reports, its sequence, status and time. */
   commandStatus: [number, number, number, number] | null = null;
   transfer = new Mutex();
+  pages: AntLink["pages"] = null;
 
   constructor(radio: UsbAntRadio, kind: string, address: string) {
     this.radio = radio;
@@ -273,15 +276,25 @@ export class UsbAntLink implements AntLink {
   }
 
   send(mode: string, value: number) {
+    return this.deliver("trainer", () => fec(mode, value));
+  }
+
+  calibrate(request: number) {
+    const role = this.kind === "trainer" ? "trainer" : "power";
+    return this.deliver(role, () => calibrationPage(role, request));
+  }
+
+  private deliver(role: "trainer" | "power", page: () => number[]) {
     return this.transfer.run(async () => {
       // Retry a failed radio frame once. Missing acknowledgements time out
       // instead of leaving a command to be retried when the bike wakes.
       for (let retry = false; ; retry = true) {
         const { stick, present, links } = this.radio;
-        if (this.kind !== "trainer" || !stick || !present || links[this.kind] !== this)
-          throw new Refusal("No FE-C trainer connected");
+        const mine = sensorProfile(this.kind) === role && links[this.kind] === this;
+        if (!mine || !stick || !present)
+          throw new Refusal(`No ${role === "trainer" ? "FE-C trainer" : "power meter"} connected`);
         try {
-          return await stick.acknowledge(this.channel!.id, fec(mode, value));
+          return await stick.acknowledge(this.channel!.id, page());
         } catch (e) {
           if (!(e instanceof TransferError) || retry || !this.isConnected) throw e;
           await sleep(80);

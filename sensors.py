@@ -6,6 +6,7 @@ from statistics import mean, median
 from typing import ClassVar
 
 from bleak import BLEDevice
+from bleak.exc import BleakError
 from bleak.uuids import normalize_uuid_16 as uuid
 
 from inputs import ZAP, ZWIFT_RIDE_SVC
@@ -60,6 +61,15 @@ async def known():
             addr = info.id[-17:].upper()
             if addr.count(":") == 5:
                 yield BLEDevice(addr, info.name, {}), [], "Paired"
+
+
+def rotates(address):
+    """Watches change this kind of address again and again (resolvable private)."""
+    return address.count(":") == 5 and int(address[:2], 16) >> 6 == 1
+
+
+class Asleep(BleakError):
+    """Nothing was heard of the sensor, so its setup never began."""
 
 
 class Revolutions:

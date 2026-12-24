@@ -241,6 +241,52 @@ class RadioTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(t.wanted)
             self.assertFalse(t.clients)
 
+    async def test_a_lost_strap_returns_during_a_ride_and_the_trainer_does_not(self):
+        t = Trainer()
+        t.features = {"erg": True}
+        t.command = AsyncMock()
+        for kind in ("trainer", "belt"):
+            t.wanted[kind] = kind + "-1"
+            t.clients[kind] = SimpleNamespace(is_connected=True, address=kind + "-1")
+        t.store("trainer", {"watts": 200})
+        await t.control("ride", 200, start=True)
+        t.clients["belt"].is_connected = False
+        searching, heard = asyncio.Event(), asyncio.Event()
+
+        async def find(address, timeout):
+            self.assertEqual(address, "belt-1")
+            searching.set()
+            await heard.wait()
+            return object()
+
+        strap = MagicMock(address="belt-1", is_connected=True)
+        strap.connect, strap.start_notify = AsyncMock(), AsyncMock()
+        with (
+            patch("trainer.BleakScanner.find_device_by_address", find),
+            patch("trainer.BleakClient", return_value=strap),
+        ):
+            job = asyncio.create_task(t.maintain_links())
+            await searching.wait()
+            # The ride and its targets go on while Aero looks for the strap.
+            await asyncio.wait_for(t.control("ride", 210), 1)
+            self.assertEqual((t.owner, t.target), ("ride", 210))
+            heard.set()
+            await job
+            self.assertIs(t.clients["belt"], strap)
+            self.assertEqual(t.owner, "ride")
+
+            # Nothing but a pause may touch the trainer. The rider's own choices wait too.
+            trainer = t.clients["trainer"]
+            trainer.is_connected = False
+            t.next_retry.clear()
+            await t.maintain_links()
+            self.assertIs(t.clients["trainer"], trainer)
+            for kind in ("trainer", "belt"):
+                with self.assertRaisesRegex(ValueError, "Wait for pause"):
+                    await t.connect(kind, "other")
+            with self.assertRaisesRegex(ValueError, "Wait for pause"):
+                await t.connect("trainer", "trainer-1", True)
+
     async def test_ble_timeout_keeps_assignment_and_retries_when_advertising(self):
         t = Trainer()
         t.devices["meter"] = object()

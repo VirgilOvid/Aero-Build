@@ -62,6 +62,8 @@ void navigator.storage?.persist?.();
 await migrateRecords(store, localStorage).catch((e) =>
   console.error("Could not move saved rides", e),
 );
+// The workouts come with the app now. Older versions kept a download here.
+void store.write([{ table: "library", key: "Domestique" }]).catch(() => {});
 const network = registerPlugin<LocalNetwork>("LocalNetwork", {
   web: { allow: async () => ({ granted: true }) },
 });
@@ -72,7 +74,7 @@ const vault = registerPlugin<Vault>("KeyVault");
 const service = createService(trainer, {
   record: createRecords(store),
   intervals: createIntervals((request) => CapacitorHttp.request(request)),
-  catalog: createCatalog(store, { riding: () => trainer.owner !== null }),
+  catalog: createCatalog(store),
   coach: createCoach((request) => CapacitorHttp.request(request), network),
   account: createAccountService({
     http: (request) => CapacitorHttp.request(request),

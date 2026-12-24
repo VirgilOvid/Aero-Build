@@ -105,7 +105,7 @@ describe("Items from the account", () => {
     const { next, dayMeta } = mergeSchedule({}, preview, true, null);
     const { config, phases, createdAt } = preview;
     const local = {
-      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, imperial: false, experience: "beginner" },
+      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner" },
       favorites: ["w-ss-60"], plans: next, planMeta: { config, phases, dayMeta, createdAt }, workouts: { [ID]: row }, rides: { r1: log },
     };
     const items = Object.entries(toItems(JSON.parse(JSON.stringify(local))));
@@ -180,6 +180,26 @@ describe("The phone's service", () => {
         await assert.rejects(call({ action, server, email: "a", password: "b" }), /Unknown server/);
     assert.equal(sent.length, 0);
   });
+  test("a ride deleted on another device goes, and can come back", async () => {
+    const recording = gzipSync(JSON.stringify({ samples, workout: null }));
+    const { call, store, signIn } = phone((request) =>
+      request.url.endsWith("/v1/recordings/r1")
+        ? ok(recording.toString("base64"))
+        : ok({ key: "KEY", account: "A" }),
+    );
+    await signIn();
+    await store.write([
+      { table: "rides", key: "r1", value: { samples, workout: null, log } },
+      { table: "logs", key: "r1", value: { updated: 7, log } },
+    ]);
+    await call({ action: "apply", rides: { r1: null } });
+    assert.deepEqual((await call({ action: "local" })).rides, {});
+    assert.equal(await store.get("rides", "r1"), undefined);
+    // A sync with the computer must not copy it back.
+    assert.deepEqual(await store.get("library", "deletedRides"), ["r1"]);
+    assert.deepEqual(await call({ action: "add", id: "r1", log }), { added: true });
+    assert.deepEqual(await store.get("library", "deletedRides"), []);
+  });
   test("what is known stays only for the same account", async () => {
     let account = "A";
     const { call, signIn } = phone(() => ok({ key: "KEY", account }));
@@ -198,9 +218,9 @@ describe("The phone's service", () => {
     const { call, keys, signIn } = phone((request) => reply(request));
     await signIn();
     reply = () => Promise.reject(Error("GET https://aero.example Bearer KEY"));
-    await assert.rejects(call({ action: "overview" }), { message: "Can’t reach your account. Check your internet connection." });
+    await assert.rejects(call({ action: "overview" }), { message: "Can’t reach the account. Check the internet connection." });
     reply = () => ({ status: 502, data: "<html>Bad gateway" });
-    await assert.rejects(call({ action: "overview" }), { message: "Your account isn’t available. Try again later." });
+    await assert.rejects(call({ action: "overview" }), { message: "The account isn’t available. Try again later." });
     assert.equal(keys.size, 1);
     reply = () => ({ status: 401, data: { error: "Sign in again" } });
     await assert.rejects(call({ action: "sync", since: 0, changes: [] }), { message: "Sign in again" });
@@ -343,13 +363,13 @@ describe("When the account syncs", () => {
     let fail = true;
     const { account } = device({
       sync: async () => {
-        if (fail) throw Error("Account • Can’t reach your account.");
+        if (fail) throw Error("Account • Can’t reach the account.");
         return { version: 0, changes: [], more: false, refused: [] };
       },
     });
     await account.signIn(form);
     await account.sync();
-    assert.equal(account.info().problem, "Can’t reach your account.");
+    assert.equal(account.info().problem, "Can’t reach the account.");
     assert.equal(account.info().loaded, false);
     fail = false;
     await account.sync();

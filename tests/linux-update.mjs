@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { execFileSync } from "node:child_process";
-import { noDownloads, skipSetup } from "./first-start.mjs";
+import { skipSetup } from "./first-start.mjs";
 const expected = process.env.AERO_EXPECT_UPDATE;
 assert.ok(
   process.env.AERO_TEST_COMPOSITOR && expected && process.env.AERO_PACKAGE,
@@ -34,7 +34,6 @@ const app = await electron.launch({
 });
 console.log(profile);
 try {
-  await noDownloads(app);
   const w = await app.firstWindow();
   await skipSetup(w);
   const click = (name) =>
@@ -51,11 +50,11 @@ try {
     await window.aero.ride(true, false);
   });
   await click("Download update");
-  await w.getByText("Finish your ride before updating.").waitFor();
+  await w.getByText("Finish the ride before updating.").waitFor();
   await w.evaluate(() => window.aero.ride(false, false));
   await click("Download update");
   await w
-    .getByText(/Ready: |Your installation is unchanged/)
+    .getByText(/Ready: |Nothing changed/)
     .waitFor({ timeout: 90000 });
   assert.ok(
     await w
@@ -68,7 +67,7 @@ try {
   );
   await w.evaluate(() => window.aero.ride(true, false));
   await click("Restart to update");
-  await w.getByText("Finish your ride before updating.").waitFor();
+  await w.getByText("Finish the ride before updating.").waitFor();
   assert.equal(fs.readlinkSync(current), old);
   await w.evaluate(() => window.aero.ride(false, false));
   // Omit the Playwright debug args when relaunching outside the harness.

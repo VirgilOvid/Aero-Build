@@ -22,7 +22,7 @@ export function createService(
   }: {
     record: (body: Record<string, any>) => Promise<unknown>;
     intervals: (op: string, body: Record<string, any>) => Promise<unknown>;
-    catalog: (op: string, body: Record<string, any>) => Promise<unknown>;
+    catalog: (body: Record<string, any>) => Promise<unknown>;
     coach: (body: Record<string, any>) => Promise<unknown>;
     account: (body: Record<string, any>) => Promise<unknown>;
     pairing: (fix?: Blocker) => Promise<{ blocker: Blocker }>;
@@ -49,6 +49,9 @@ export function createService(
         if (body.on && trainer.owner) throw new Refusal("Pause before scanning");
         await finder?.scan(body.on);
         break;
+      case "seek":
+        trainer.seek();
+        return status();
       case "connect":
         await trainer.connect(body.kind, body.address);
         if (body.kind === "playRight") await linkLeftHalf(body.address);
@@ -59,6 +62,11 @@ export function createService(
       }
       case "bluetooth":
         return pairing(body.fix);
+      case "calibrate":
+        // Without a sensor, it stops what runs.
+        if (body.kind) await trainer.calibration.start(body.kind);
+        else await trainer.calibration.stop();
+        break;
       case "route":
         if (!trainer.owner) await trainer.foreground();
         trainer.configure(body);
@@ -72,14 +80,13 @@ export function createService(
       }
       case "record":
         return record(body);
-      case "library":
-      case "import":
       case "import-files":
-        return catalog(op, body);
+        return catalog(body);
       case "athlete":
       case "wellness":
       case "upload":
       case "activities":
+      case "streams":
         return intervals(op, body);
       case "fit":
         return fitExport(

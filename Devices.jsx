@@ -23,11 +23,11 @@ export const roleNames = {
   auto: "Automatic",
 };
 export const notes = {
-  erg: "Holds the power of the workout for you",
-  match: "ERG, corrected by your power meter",
-  free: "You choose the gear. Aero leaves the trainer alone.",
+  erg: "Holds the workout’s power",
+  match: "ERG, corrected by the power meter",
+  free: "Gears only, no trainer control",
   grade: "Feels like a steady climb",
-  resistance: "The same resistance all the time",
+  resistance: "Constant resistance",
 };
 export const telemetry = {
   watts: "Power",
@@ -166,6 +166,19 @@ export function useHardware(notify, active) {
       clearTimeout(timeout);
     };
   }, []);
+  // Back at the app, or on the way into a ride: look for lost sensors again.
+  useEffect(() => {
+    const seek = () => {
+      if (document.visibilityState === "visible") api("seek").then(update).catch(() => {});
+    };
+    if (active) seek();
+    window.addEventListener("focus", seek);
+    document.addEventListener("visibilitychange", seek);
+    return () => {
+      window.removeEventListener("focus", seek);
+      document.removeEventListener("visibilitychange", seek);
+    };
+  }, [active, update]);
   const lock = useRef(false);
   async function work(label, fn) {
     if (lock.current) return;
@@ -202,7 +215,7 @@ export function useHardware(notify, active) {
         scanExpiry.current = setTimeout(() => setFound({}), 60000);
         if (!Object.keys(rows).length)
           setError(
-            "Nothing found. Wake your devices, close other cycling apps and scan again.",
+            "Nothing found. Close other cycling apps.",
           );
       },
     );

@@ -1,3 +1,5 @@
+import { kindOf } from "./levels.mjs";
+
 // An offline query is a union of alternatives. All the constraints inside an
 // alternative apply together. Numeric comparisons use the actual work blocks.
 const names = [
@@ -151,7 +153,7 @@ const focusMap = [
   ],
   [2, /\b(?:endurance|base|aerobic)\b/g],
   [3, /\btempo\b/g],
-  [4, /\b(?:threshold|ftp)\b/g],
+  [4, /\b(?:threshold|ftp(?! test))\b/g],
   [5, /\b(?:vo2|attack)\b/g],
   [6, /\banaerobic\b/g],
   [7, /\b(?:sprints?|sprinting|neuromuscular)\b/g],
@@ -552,16 +554,9 @@ function category(w) {
       ][w.zone];
 }
 
-export function stimulusLabel(w, query) {
-  const z = query?.branches.find((b) => b.zoneTimes)?.zoneTimes[0];
-  const id = z?.id ?? (category(w) === "sweet" ? "sweet" : w.zone);
-  const sec = workSeconds(w, id, z?.literal);
-  const amount = sec < 60 ? sec + " s" : fmt(sec / 60) + " min";
-  return amount + " in " + (z?.literal ? "Z" + id : labels[id]);
-}
-
 function evaluate(w, b, levels) {
-  const minutes = w.durationSec == null ? w.durationMin : w.durationSec / 60;
+  // As on the card, which rounds up.
+  const minutes = w.durationMin ?? Math.ceil(w.durationSec / 60);
   for (const key in b.limits)
     if (!fits(key === "minutes" ? minutes : w[key], b.limits[key])) return;
   if (b.avoid.some((id) => excludes(w, id))) return;
@@ -601,7 +596,7 @@ function evaluate(w, b, levels) {
     score += Math.min(1, fraction / typical) + fraction * 0.1;
   } else if (id === "hard") score += Math.min(1.15, w.ifVal);
 
-  const level = levels?.[category(w)];
+  const level = levels?.[kindOf(w)];
   if (level != null) score -= Math.min(0.45, Math.abs(level - w.level) * 0.08);
   const target = b.limits.minutes?.target;
   if (target != null) score -= Math.abs(minutes - target) * 0.045;
@@ -610,6 +605,13 @@ function evaluate(w, b, levels) {
 
 /** The id in the library of a workout that `fitWorkout` in training.mjs made longer. */
 export const libraryId = (id) => String(id).replace(/@\d+$/, "");
+const copies = new WeakMap();
+/** The same for workouts with the same name and blocks. The library has some up to four times. */
+export function copyOf(w) {
+  if (!copies.has(w))
+    copies.set(w, [w.name, w.source, ...w.intervals.map((b) => `${b.durationSec}@${b.pctFtp}/${b.cadenceTarget ?? ""}`)].join("|"));
+  return copies.get(w);
+}
 
 export const isTest = (w) => w.isTrainerTest || /\b(?:ftp|ramp) test\b/i.test(w.name);
 
@@ -633,8 +635,11 @@ export function alternativesFor(library, anchor, kind = "Similar") {
   const fraction = (w) =>
     workSeconds(w, focus === "sweet" ? "sweet" : anchor.zone) / w.durationSec;
   const rows = [];
+  const own = libraryId(anchor.id);
+  const seen = new Set([copyOf(anchor)]);
   for (const w of library) {
-    if (w.id === libraryId(anchor.id) || category(w) !== focus || isTest(w)) continue;
+    if (w.id === own || category(w) !== focus || isTest(w) || seen.has(copyOf(w))) continue;
+    seen.add(copyOf(w));
     const seconds = w.durationSec - anchor.durationSec;
     const level = w.level - anchor.level;
     if (
@@ -674,7 +679,7 @@ export function searchLibrary(library, q, { duration, zones, levels, level } = {
       if (
         duration &&
         duration !== b.limits.minutes &&
-        !fits(w.durationSec / 60, duration)
+        !fits(w.durationMin ?? Math.ceil(w.durationSec / 60), duration)
       )
         continue;
       if (q.lookup && details(w).title === q.lookup) {
@@ -822,15 +827,30 @@ export function recommend(
       Date.now() - l.start < 36 * 3600e3 &&
       (l.rpe >= 8 || l.ifVal >= 0.9),
   );
+  // What the rider said after a ride of the last two days.
+  const said = logs.find(
+    (l) =>
+      Date.now() >= l.start &&
+      Date.now() - l.start < 48 * 3600e3 &&
+      ["too_hard", "illness", "sleep"].includes(l.failureCauseCode),
+  )?.failureCauseCode;
   const reason = prefs.tired
-    ? "You reported fatigue or poor sleep."
-    : load.sleepHrs != null && load.sleepHrs < 6
-      ? "Recorded sleep was under six hours."
-      : load.tsb != null && load.tsb <= -15
-        ? "Recent load is above baseline."
-        : recent
-          ? "You logged a hard session in the last 36 hours."
-          : "";
+    ? "Fatigue or poor sleep reported."
+    : said
+      ? said === "too_hard"
+        ? "The last workout was too hard."
+        : "Illness or poor sleep noted after a ride."
+      : load.shortSleep
+        ? "Last night’s sleep was short."
+        : load.lowHrv
+          ? "Heart rate variability is low."
+          : load.highRhr
+            ? "Resting heart rate is high."
+            : load.tsb != null && load.tsb <= -15
+              ? "Recent load is above baseline."
+              : recent
+                ? "Hard ride in the last 36 hours."
+                : "";
   const query = prefs.branches
     ? structuredClone(prefs)
     : parseQuery("z" + prefs.zone + " up to " + prefs.minutes + "min");
@@ -870,12 +890,5 @@ export function recommend(
     intensityScale: 100,
     query,
     summary: readable,
-    rationale:
-      (recovery ? reason + " Consider rest or an easy spin. " : "") +
-      readable +
-      " • " +
-      (list.length
-        ? list.length + " " + (list.length === 1 ? "match" : "matches")
-        : "No matching workouts. Adjust time or focus, or browse the library."),
   };
 }

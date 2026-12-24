@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("aero", {
   diagnostics: (action: string) => call("diagnostics", action),
   uiError: (line: number, column: number) => call("ui-error", line, column),
   displays: () => call("displays"),
+  close: () => call("close"),
   configure: (value: unknown) => call("configure", value),
   open: () => call("open"),
   closeMedia: () => call("closeMedia"),
@@ -24,6 +25,8 @@ contextBridge.exposeInMainWorld("aero", {
   secrets: () => call("secrets"),
   save: (data: unknown) => call("save", data),
   openRidesFolder: () => call("openRidesFolder"),
+  savePicture: (name: string, png: Uint8Array) => call("savePicture", name, png),
+  copyPicture: (png: Uint8Array) => call("copyPicture", png),
   listen: (fn: (msg: unknown) => void) => {
     const listener = (_: unknown, msg: unknown) => fn(msg);
     ipcRenderer.on("aero:event", listener);

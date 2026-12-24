@@ -18,7 +18,7 @@ from catalog import LIBRARY
 from storage import BASE, account_data, change_account_data, record
 from sync import MAX_PACKED, Refused, good_ride, pack, text, unpack, write_private
 
-OFFLINE = "Can’t reach your account. Check your internet connection."
+OFFLINE = "Can’t reach the account. Check the internet connection."
 
 
 class Account:
@@ -61,7 +61,7 @@ class Account:
         try:
             return ValueError(str(json.loads(data)["error"])[:200])
         except (ValueError, TypeError, KeyError):
-            return ValueError("Your account isn’t available. Try again later.")
+            return ValueError("The account isn’t available. Try again later.")
 
     async def request(self, method, path, body=None, data=None, missing=False):
         """With the key of this computer. The account may not know it any more."""

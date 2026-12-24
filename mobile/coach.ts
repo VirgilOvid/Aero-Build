@@ -331,7 +331,7 @@ export function createCoach(http: Http, network: LocalNetwork) {
     const key: string = (body.key ?? "").trim();
     let model: string = (body.model ?? "").trim();
     if (provider !== "Ollama" && provider !== "Compatible" && !key)
-      throw new Refusal(`Enter your ${provider} API key`);
+      throw new Refusal(`Enter the ${provider} API key`);
     const listing = body.list === true;
     if (provider !== "Gemini" && !model && !listing)
       throw new Refusal("Enter a model ID");
@@ -397,13 +397,13 @@ export function createCoach(http: Http, network: LocalNetwork) {
         );
       if (blocked)
         throw new Refusal(
-          "Could not reach your home network. Allow Nearby devices for Aero in Android settings.",
+          "Could not reach the home network. Allow Nearby devices for Aero in Android settings.",
         );
       // Native errors can quote the request, key included, so never pass them on.
       throw new Refusal(
         (e as { code?: string }).code === "SocketTimeoutException"
           ? `${provider} did not respond in time`
-          : `Could not reach ${provider}. Check your connection and endpoint.`,
+          : `Could not reach ${provider}. Check the connection and endpoint.`,
       );
     }
   };

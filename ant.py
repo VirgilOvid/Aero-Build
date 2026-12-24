@@ -108,6 +108,11 @@ class AntData:
         return values
 
 
+def calibration_page(kind, request):
+    """Page 1. An FE-C trainer reads a temperature and a zero where a meter has no field."""
+    return bytes([1, request, 0 if kind == "trainer" else 255, *[255] * 5])
+
+
 def fec(mode, value):
     if mode == "erg" and 1 <= value <= 2000:
         return bytes([49, 255, 255, 255, 255, 255]) + struct.pack(
@@ -335,6 +340,8 @@ class Radio:
                     }
                 if d[0] == 71:
                     link.command_status = (d[1], d[2], d[3], link.last)
+            if link.pages and d[0] in (1, 2) and typ in (11, 17):
+                link.pages(bytes(d[:8]))
             values = data.parse(d, self.wheel, link.last)
             if values and not loop.is_closed():
                 loop.call_soon_threadsafe(receive, link, values)
@@ -369,6 +376,8 @@ class AntLink:
         self.capabilities = None
         self.probed = False
         self.command_status = None
+        # Gets the calibration pages while calibration.py waits for them.
+        self.pages = None
         self.transfer_lock = asyncio.Lock()
 
     @property
@@ -389,19 +398,29 @@ class AntLink:
                 await asyncio.to_thread(self.radio.release, self.channel)
 
     async def send(self, mode, value):
+        return await self._deliver("trainer", mode, lambda: fec(mode, value))
+
+    async def calibrate(self, request):
+        role = "trainer" if self.kind == "trainer" else "power"
+        return await self._deliver(
+            role, "calibrate", lambda: calibration_page(role, request)
+        )
+
+    async def _deliver(self, role, mode, page):
         async with self.transfer_lock:
             # Retry a failed radio frame once. Missing acknowledgements time out
             # instead of leaving a command to be retried when the bike wakes.
             for attempt in range(2):
                 if (
-                    self.kind != "trainer"
+                    sensor_profile(self.kind) != role
                     or not self.radio.node
                     or not self.radio.present
                     or self.radio.links.get(self.kind) is not self
                 ):
-                    raise ValueError("No FE-C trainer connected")
+                    device = "FE-C trainer" if role == "trainer" else "power meter"
+                    raise ValueError(f"No {device} connected")
                 try:
-                    return await self._transfer(list(fec(mode, value)))
+                    return await self._transfer(list(page()))
                 except TransferError:
                     if attempt or not self.is_connected:
                         raise

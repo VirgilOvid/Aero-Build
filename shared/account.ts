@@ -18,6 +18,8 @@ export type Local = {
   workouts: Record<string, Data>;
   /** The logs of finished rides, by id. */
   rides: Record<string, Data>;
+  /** The log book of the space game (space/rules.mjs), by id. */
+  space?: Record<string, Data>;
 };
 
 /** By "kind/id". */
@@ -39,8 +41,11 @@ const PROFILE = [
   ["name"],
   ["riderType"],
   ["ftp", "saved"],
+  ["ftpKept"],
   ["ftpToMapRatio"],
-  ["progressionLevels", "levelsFtp"],
+  ["progressionLevels", "levelsFtp", "levelRules", "levelsDay"],
+  ["notPlanned"],
+  ["look"],
   ["weightKg"],
   ["maxHr"],
   ["restingHr"],
@@ -66,7 +71,7 @@ const text = (value: unknown) =>
   );
 export const same = (a: unknown, b: unknown) => a === b || text(a) === text(b);
 
-export function toItems({ profile, favorites, plans, planMeta, workouts, rides }: Local): Items {
+export function toItems({ profile, favorites, plans, planMeta, workouts, rides, space }: Local): Items {
   const items: Items = {};
   for (const fields of PROFILE) {
     const value = pick(profile, fields);
@@ -84,6 +89,7 @@ export function toItems({ profile, favorites, plans, planMeta, workouts, rides }
   }
   for (const [id, workout] of Object.entries(workouts)) items["workout/" + id] = workout;
   for (const [id, log] of Object.entries(rides)) items["ride/" + id] = omit(log, HERE);
+  for (const [id, entry] of Object.entries(space ?? {})) items["space/" + id] = entry;
   return items;
 }
 
@@ -122,13 +128,15 @@ export function fromItems(items: Items, local: Local): Local {
     plans,
     planMeta: plan && { ...plan, dayMeta },
     workouts: Object.fromEntries(of("workout")),
-    // A ride comes with its recording, through addRide().
+    // A ride comes with its recording, through addRide(). One that was deleted goes.
     rides: Object.fromEntries(
-      Object.entries(local.rides).map(([id, log]) => {
-        const synced = items["ride/" + id] as Data | undefined;
-        return [id, synced ? { ...synced, ...pick(log, HERE) } : log];
+      Object.entries(local.rides).flatMap(([id, log]) => {
+        const synced = items["ride/" + id] as Data | null | undefined;
+        if (synced === null) return [];
+        return [[id, synced ? { ...synced, ...pick(log, HERE) } : log]];
       }),
     ),
+    ...(local.space && { space: Object.fromEntries(of("space")) }),
   };
 }
 
@@ -263,8 +271,12 @@ export async function syncAccount(device: Device) {
       if (edited[key] === start.state.edited[key] && same(now[key], sent[key])) delete edited[key];
     // The account's values, except for what the rider changed meanwhile.
     const items = { ...now };
-    for (const [key, { value }] of Object.entries(known)) {
-      const usable = key in edited ? undefined : device.check(key, value);
+    for (const [key, entry] of Object.entries(known)) {
+      // A deleted ride goes when the news arrives. One that a backup brought back
+      // after that stays.
+      if (key.startsWith("ride/") && entry.value === null && entry === start.state.known[key])
+        continue;
+      const usable = key in edited ? undefined : device.check(key, entry.value);
       if (usable !== undefined) items[key] = usable;
     }
     const next = fromItems(items, local);
@@ -327,8 +339,9 @@ export function saveSettings(storage: Kept, changes: Data, now = Date.now()): Da
         favorites: values.favorites ?? [],
         plans: values.plans ?? {},
         planMeta: values.planMeta ?? null,
+        space: values.space ?? {},
       });
-    const names = ["profile", "favorites", "plans", "planMeta"];
+    const names = ["profile", "favorites", "plans", "planMeta", "space"];
     const before = Object.fromEntries(names.map((key) => [key, load(storage, key)]));
     const state = { ...newState(), edited: account.edited };
     const { edited } = note(state, items(before), items({ ...before, ...changes }), now);

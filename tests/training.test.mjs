@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  findWorkout,
   workout,
   stats,
   preferences,
   recommend,
   tcx,
+  partsOf,
   stepAt,
+  wattsOf,
   targetPower,
   rideSummary,
   dayKey,
@@ -51,6 +54,28 @@ test("The target changes at each interval boundary, including one-second steps",
   );
   assert.equal(targetPower(series[3].currentBlock, 200, 105), 168);
 });
+test("On the ride screen, a slope is one interval", () => {
+  const block = (name, durationSec, pctFtp) => ({ name, durationSec, pctFtp, cadenceTarget: null });
+  const slope = (name, from, to, seconds) => {
+    const n = Math.min(60, Math.ceil(seconds / 15));
+    return Array.from({ length: n }, (_, i) => block(name, seconds / n, +(from + ((to - from) * (i + 0.5)) / n).toFixed(2)));
+  };
+  const micro = Array.from({ length: 8 }, (_, i) => block("Steady", 15, i % 2 ? 50 : 130));
+  const intervals = [...slope("Warmup", 50, 75, 600), block("Steady", 300, 100), ...micro, ...slope("Cooldown", 70, 40, 1800)];
+  const parts = partsOf(intervals);
+  assert.deepEqual(parts.map((p) => p.durationSec), [600, 300, ...Array(8).fill(15), 1800]);
+  assert.equal(parts.at(-1).end, 2820);
+  assert.equal(wattsOf(parts[0], 200, 100), "101–149 W");
+  assert.equal(wattsOf(parts[1], 200, 90), "180 W");
+  // One more minute in the middle of a slope doesn't cut it.
+  const longer = intervals.map((b, i) => (i === 20 ? { ...b, durationSec: b.durationSec + 60 } : b));
+  assert.equal(partsOf(longer)[0].durationSec, 660);
+  assert.equal(partsOf(longer).length, parts.length);
+  // Each step of a ramp test counts, and every other ride of the app stays as it was.
+  const ramp = createRampTestWorkout(200).intervals;
+  assert.equal(partsOf(ramp).length, ramp.length);
+  for (const w of library) assert.equal(partsOf(w.intervals).at(-1).end, w.durationMin * 60, w.name);
+});
 test("Training load for an hour at threshold and half-power", () => {
   assert.deepEqual(stats([[3600, 220]], 220), {
     durationMin: 60,
@@ -83,7 +108,9 @@ test("Sleep hours do not add to available time", () => {
 test("Recovery always overrides intensity, no longer workout substituted", () => {
   for (const [tired, load, logs] of [
     [true, {}, []],
-    [false, { sleepHrs: 5 }, []],
+    [false, { shortSleep: true }, []],
+    [false, { lowHrv: true }, []],
+    [false, { highRhr: true }, []],
     [false, { tsb: -20 }, []],
     [false, {}, [{ start: Date.now(), rpe: 9 }]],
   ]) {
@@ -134,4 +161,29 @@ test("calories are about one for each kJ at the pedals", () => {
   // Riders stop the ramp test long before its last step.
   const ramp = createRampTestWorkout(200);
   assert.ok(workoutKcal(ramp, 200) < workoutKcal({ ...ramp, isRampTest: false }, 200) / 2);
+});
+
+test("a workout is found by its id, also in another length, and the first of two wins", () => {
+  const rides = BUILTIN.slice(0, 3).map(workout);
+  const again = { ...rides[0], name: "Second" };
+  const library = [...rides, again];
+  assert.equal(findWorkout(library, rides[0].id), rides[0]);
+  assert.equal(findWorkout(library, "nothing"), undefined);
+  assert.equal(findWorkout(library, undefined), undefined);
+  const long = findWorkout(library, `${rides[1].id}@${rides[1].durationMin + 15}`);
+  assert.equal(long.durationMin, rides[1].durationMin + 15);
+  // A new library has its own workouts.
+  assert.equal(findWorkout([again], rides[0].id), again);
+  assert.equal(findWorkout([], rides[0].id), undefined);
+});
+
+test("a slope in short steps is one interval, and its watts are both ends", () => {
+  const step = (pctFtp, durationSec = 10, name = "Warmup") => ({ name, durationSec, pctFtp });
+  const slope = Array.from({ length: 30 }, (_, i) => step(40 + i));
+  const parts = partsOf([...slope, step(95, 600, "Work"), step(50, 300, "Rest")]);
+  assert.deepEqual(parts.map((p) => [p.name, p.start, p.end]), [["Warmup", 0, 300], ["Work", 300, 900], ["Rest", 900, 1200]]);
+  assert.equal(wattsOf(parts[0], 200, 100), "80–138 W");
+  assert.equal(wattsOf(parts[1], 200, 100), "190 W");
+  // Two or three real intervals that get harder stay what they are.
+  assert.equal(partsOf([step(80, 180, "Work"), step(85, 180, "Work"), step(90, 180, "Work")]).length, 3);
 });

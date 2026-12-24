@@ -28,15 +28,22 @@ public class PlanTest {
             String tab = "[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent.includes('Plan'))";
             app.waitFor("Boolean(" + tab + ")", "true");
             app.tap(tab);
-            app.waitFor(TITLE + ".endsWith('your goal?')", "true");
+            app.waitFor(TITLE, "\"Goal\"");
             app.picture("Plan goal");
+            // The X leaves from any step, to where the rider was before.
             app.tap(NEXT);
-            app.waitFor(TITLE, "\"When can you ride?\"");
+            app.waitFor(TITLE, "\"Days\"");
+            app.tap("document.querySelector('.welcome [aria-label=Close]')");
+            app.waitFor("Boolean(document.querySelector('.welcome'))", "false");
+            app.tap(tab);
+            app.waitFor(TITLE, "\"Goal\"");
+            app.tap(NEXT);
+            app.waitFor(TITLE, "\"Days\"");
             // Back goes one step, and does not leave the tab.
             app.back();
-            app.waitFor(TITLE + ".endsWith('your goal?')", "true");
+            app.waitFor(TITLE, "\"Goal\"");
             app.tap(NEXT);
-            app.waitFor(TITLE, "\"When can you ride?\"");
+            app.waitFor(TITLE, "\"Days\"");
             app.tap(day("Sun"));
             app.tap(day("Fri"));
             app.waitFor("document.querySelectorAll('.welcome input[type=range]').length", "4");
@@ -50,9 +57,9 @@ public class PlanTest {
             app.tap(per + "Day')");
             app.waitFor("document.querySelectorAll('.welcome input[type=range]').length", "4");
             app.tap(NEXT);
-            app.waitFor(TITLE, "\"How fit are you?\"");
+            app.waitFor(TITLE, "\"Fitness\"");
             app.tap(NEXT);
-            app.waitFor(TITLE, "\"Your plan\"");
+            app.waitFor(TITLE, "\"Plan\"");
             app.picture("Plan review");
             app.tap(NEXT);
             app.waitFor("document.querySelector('h1')?.textContent", "\"Calendar\"");

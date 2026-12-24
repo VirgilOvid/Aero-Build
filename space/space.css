@@ -1,0 +1,1344 @@
+/* The space game. Black, blue and red, square corners, and pixels stay pixels. */
+@font-face {
+  font-family: "Jersey 10";
+  src: url("./fonts/jersey-10.woff2") format("woff2");
+  font-display: block;
+}
+@font-face {
+  font-family: "DM Mono";
+  src: url("./fonts/dm-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "DM Mono";
+  src: url("./fonts/dm-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("./fonts/public-sans.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+.space {
+  --red: #f64137;
+  --blue: #1c67e3;
+  --tint: #288bff;
+  --pink: #fa8c87;
+  --card: #17171b;
+  --key: #2e2e32;
+  --line: #444447;
+  --soft: #d1d1d1;
+  --dim: #b9b9bb;
+  background: #000;
+  color: #fff;
+  font: 400 15px/20px "Public Sans", sans-serif;
+}
+.space :is(h1, h2, button) {
+  font-family: Inter, sans-serif;
+}
+.space h2 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+.space p {
+  color: var(--soft);
+  font-size: 14px;
+}
+.space button {
+  border-radius: 0;
+  font-weight: 600;
+}
+.sp-num {
+  font-family: "Jersey 10", monospace;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.sp-art {
+  display: block;
+  flex: none;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.sp-frames {
+  animation:
+    sp-frames 0.45s 1 both,
+    sp-gone 0.01s 0.45s forwards;
+}
+.sp-loop {
+  animation: sp-frames 0.9s infinite;
+}
+@keyframes sp-gone {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes sp-frames {
+  from {
+    background-position: var(--from) var(--top);
+  }
+  to {
+    background-position: var(--to) var(--top);
+  }
+}
+
+.space:not(.sp-banked, .sp-guide) {
+  min-height: calc(100dvh - var(--bar) - var(--bottom) - 1px);
+  margin-bottom: -12px;
+  display: flex;
+  flex-direction: column;
+}
+.sp-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(56px + var(--top));
+  padding: var(--top) 16px 0;
+  background: #000;
+}
+.sp-head h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.sp-head .sp-num {
+  font-size: 38px;
+}
+.sp-tabs {
+  position: sticky;
+  top: calc(56px + var(--top));
+  z-index: 3;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  background: #000;
+}
+.sp-tabs button {
+  height: 44px;
+  background: var(--key);
+  font-size: 14px;
+}
+.sp-tabs [aria-current] {
+  background: var(--blue);
+}
+@media (max-width: 380px) {
+  .sp-tabs button {
+    font-size: 13px;
+  }
+}
+
+.sp-has {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--card);
+}
+.sp-amount {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 30px;
+  line-height: 26px;
+}
+.sp-short {
+  color: var(--pink);
+}
+
+/* The ship */
+.sp-yard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.sp-stage {
+  position: relative;
+  flex: 1 1 300px;
+  min-height: 250px;
+  overflow: clip;
+  /* Not in the styles: the desktop app only loads pictures from files. */
+  background: url("./art/sky.png?no-inline") 0 0 / 412px 504px;
+  image-rendering: pixelated;
+}
+:is(.sp-stage, .sp-hero) > .sp-hull {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+}
+.sp-dark .sp-ship {
+  filter: brightness(0.3) saturate(0);
+}
+.sp-ship {
+  position: relative;
+  display: block;
+}
+.sp-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.sp-flame,
+.sp-ghost {
+  animation: sp-blink 0.24s steps(1) infinite;
+}
+.sp-ghost {
+  animation-duration: 1s;
+}
+@keyframes sp-blink {
+  0% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.sp-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  animation: sp-frames 0.45s 3 both;
+}
+.sp-ahead {
+  position: absolute;
+  right: -76px;
+  bottom: -48px;
+  opacity: 0.55;
+}
+.sp-eta {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  display: grid;
+}
+.sp-eta b {
+  color: #fff;
+  font-size: 44px;
+  line-height: 38px;
+}
+.sp-eta span {
+  font-size: 13px;
+  line-height: 17px;
+}
+.sp-switch {
+  position: absolute;
+  inset: auto 4px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sp-switch h2 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+}
+.sp-switch button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #2e2e32e0;
+}
+.sp-build {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.sp-parts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+}
+.sp-parts button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 58px;
+  background: var(--card);
+  font-size: 12px;
+  line-height: 16px;
+}
+.sp-level {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+.sp-level i {
+  width: 6px;
+  height: 3px;
+  background: #0000008c;
+}
+.sp-level .sp-full {
+  background: #fff;
+}
+/* Something there can be built. */
+.sp-ready {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  background: var(--red);
+}
+.sp-look {
+  align-self: center;
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 13px;
+}
+.sp-parts .sp-built {
+  background: var(--line);
+}
+.sp-parts [aria-pressed="true"] {
+  background: var(--blue);
+}
+.sp-part {
+  height: 174px;
+  padding: 12px 16px;
+}
+.sp-part h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sp-lock {
+  margin-top: 12px;
+}
+.sp-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sp-line > span:not(.sp-num) {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-line > .sp-num {
+  font-size: 30px;
+  line-height: 24px;
+}
+.sp-cost {
+  display: flex;
+  gap: 20px;
+  margin-top: 6px;
+}
+.sp-cost .sp-amount {
+  font-size: 26px;
+}
+.sp-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sp-acts button {
+  height: 52px;
+  font-size: 16px;
+}
+.sp-line-button {
+  width: 128px;
+  border: 2px solid var(--tint);
+}
+.sp-line-button[aria-pressed="true"] {
+  background: var(--blue);
+}
+.sp-side {
+  padding: 0 20px;
+  background: var(--key);
+}
+.space .sp-main {
+  flex: 1;
+  background: var(--red);
+  font-size: 20px;
+  font-weight: 700;
+}
+.space .sp-main:disabled {
+  background: var(--key);
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 1;
+}
+
+/* The paint shop */
+/* So that small phones show the paints below the ship. */
+.sp-painting .sp-stage {
+  flex-basis: 226px;
+  min-height: 226px;
+}
+.sp-to-paint {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  background: #2e2e32e0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sp-kinds {
+  display: flex;
+  gap: 2px;
+}
+.sp-kinds button {
+  flex: 1;
+  height: 44px;
+  background: var(--key);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sp-kinds [aria-pressed="true"] {
+  background: var(--blue);
+}
+.sp-kinds button:last-child {
+  display: grid;
+  flex: 0 0 52px;
+  place-items: center;
+}
+.sp-paints {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-content: start;
+  gap: 2px;
+  min-height: 104px;
+  padding-top: 2px;
+}
+.sp-paints button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 50px;
+  background: var(--card);
+}
+.sp-paints .sp-sample {
+  max-width: calc(100% - 4px);
+  height: auto !important;
+}
+.sp-paints .sp-away .sp-sample {
+  opacity: 0.6;
+}
+.sp-paints [aria-pressed="true"] {
+  outline: 3px solid var(--tint);
+  outline-offset: -3px;
+}
+.sp-paints svg {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 1px;
+  background: #000;
+}
+.sp-sample {
+  display: block;
+  image-rendering: pixelated;
+}
+.sp-paint .sp-part {
+  height: 148px;
+}
+.sp-paint .sp-blocks {
+  margin-top: 12px;
+}
+
+/* The trip */
+.sp-next {
+  position: sticky;
+  top: calc(100px + var(--top));
+  z-index: 3;
+  justify-content: flex-start;
+}
+.sp-next > :first-child {
+  margin-right: auto;
+  font-weight: 600;
+}
+.sp-sky {
+  display: contents;
+}
+.sp-map {
+  position: relative;
+  margin: 0 auto;
+  flex: none;
+}
+.space:has(.sp-map) {
+  overflow-x: clip;
+  background: #000 url("./art/sky.png?no-inline") 50% 0 / 412px 504px;
+  image-rendering: pixelated;
+}
+@media (max-width: 411px) {
+  .sp-map {
+    align-self: center;
+    zoom: calc(100vw / 412px);
+  }
+}
+.sp-map polyline {
+  fill: none;
+  stroke-width: 3;
+}
+.sp-ahead-line {
+  stroke: #58585b;
+  stroke-dasharray: 3 7;
+}
+.sp-flown {
+  stroke: var(--red);
+}
+.sp-stop {
+  position: absolute;
+  translate: -50% -50%;
+}
+.sp-later {
+  opacity: 0.6;
+}
+.sp-stop-name {
+  position: absolute;
+  white-space: nowrap;
+}
+.sp-stop-name > * {
+  display: block;
+}
+.sp-stop-name b {
+  color: #fff;
+  font: 700 17px/20px Inter, sans-serif;
+  letter-spacing: -0.01em;
+}
+.sp-stop-name span {
+  font-size: 13px;
+  line-height: 17px;
+}
+
+/* The voyages */
+.sp-tabs button {
+  position: relative;
+}
+button.sp-eta {
+  height: auto;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+button.sp-eta span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 400;
+}
+.sp-voyage {
+  display: grid;
+  gap: 16px;
+}
+.sp-voyage .sp-card {
+  margin-top: -12px;
+}
+.sp-way {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0 -8px;
+}
+/* The ship flies along this line, from the end of one drawing to the start of the other. */
+.sp-line-ahead {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  background:
+    linear-gradient(var(--red) 0 0) 0 / calc(var(--part) * 100%) no-repeat,
+    repeating-linear-gradient(90deg, #58585b 0 3px, transparent 3px 10px);
+}
+.sp-line-ahead .sp-art {
+  position: absolute;
+  top: 50%;
+  left: clamp(20px, var(--part) * 100%, 100% - 20px);
+  translate: -50% -50%;
+  rotate: 67.4deg;
+}
+.sp-voyage .sp-card .sp-line .sp-num {
+  font-size: 28px;
+  line-height: 24px;
+}
+.sp-voyage .sp-card .sp-has {
+  height: auto;
+  padding: 0;
+}
+.sp-voyage .sp-has > :first-child:not(.sp-amount) {
+  margin-right: auto;
+  font-weight: 600;
+}
+.sp-choose {
+  display: grid;
+  gap: 8px;
+}
+.sp-choose > h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sp-choose [role="radiogroup"] {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+}
+.sp-choose [role="radio"] {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 4px 16px;
+  height: auto;
+  padding: 12px;
+  border: 2px solid transparent;
+  background: var(--card);
+  text-align: left;
+  font-weight: 400;
+}
+.sp-choose [aria-checked="true"] {
+  border-color: var(--blue);
+}
+.sp-choose [role="radio"] > :not(.sp-has) > * {
+  display: block;
+}
+.sp-choose b {
+  font-size: 18px;
+  line-height: 24px;
+}
+.sp-choose strong {
+  font: 400 24px/24px "Jersey 10", monospace;
+}
+.sp-choose em {
+  margin-left: 8px;
+  padding: 2px 6px;
+  background: var(--blue);
+  font: 600 12px/16px Inter, sans-serif;
+  vertical-align: 3px;
+}
+.sp-choose b + strong + span {
+  margin-top: 4px;
+  color: var(--soft);
+  font: 400 14px/19px "Public Sans", sans-serif;
+}
+.sp-choose .sp-has {
+  grid-column: 2;
+  height: auto;
+  padding: 0;
+  justify-content: flex-start;
+}
+/* An outpost: the star, the ground before it, and the buildings on it. */
+.sp-base {
+  margin: 0 -16px;
+  scroll-margin-top: calc(100px + var(--top));
+  background: var(--card);
+}
+.sp-outpost {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #000;
+}
+.sp-outpost > .sp-art {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.sp-outpost > .sp-art:first-child {
+  left: auto;
+}
+.sp-outpost > .sp-left:first-child {
+  right: auto;
+  left: 0;
+}
+.sp-outpost > .sp-building {
+  right: auto;
+  left: 50%;
+}
+.sp-plan {
+  opacity: 0.5;
+}
+.sp-building > .sp-art {
+  margin: auto;
+}
+.sp-base > .sp-line {
+  padding: 12px 16px;
+}
+.sp-base > .sp-line h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sp-base .sp-parts {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.sp-base .sp-parts button {
+  position: relative;
+  height: 44px;
+  background: var(--key);
+  font-size: 14px;
+}
+.sp-base .sp-parts .sp-built {
+  background: var(--line);
+}
+.sp-base .sp-parts [aria-pressed="true"] {
+  background: var(--blue);
+}
+.sp-base .sp-part:not(.sp-finished) {
+  height: 194px;
+}
+.sp-base .sp-finished {
+  height: auto;
+}
+.space .sp-supply {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.sp-reached button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: auto;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  font: inherit;
+}
+.sp-reached li:first-child button {
+  border-top: 0;
+}
+.sp-reached b {
+  font: 600 18px/24px Inter, sans-serif;
+}
+.sp-reached [aria-pressed="true"] b {
+  color: var(--tint);
+}
+.sp-reached .sp-fact {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+.sp-reached small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.space .sp-first {
+  padding: 8px 16px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Stores and patches */
+.sp-page {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 16px 24px;
+}
+.sp-store {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.sp-store-has {
+  display: grid;
+  justify-items: end;
+  color: var(--dim);
+  font-size: 13px;
+}
+.sp-store-has .sp-num {
+  color: #fff;
+  font-size: 48px;
+  line-height: 40px;
+}
+.sp-store .sp-blocks {
+  grid-column: 1 / -1;
+}
+.sp-blocks {
+  display: flex;
+  gap: 2px;
+}
+.sp-blocks i {
+  flex: 1;
+  height: 12px;
+  background: var(--key);
+}
+.sp-blocks .sp-full {
+  background: var(--blue);
+}
+.sp-alloy .sp-full {
+  background: var(--pink);
+}
+.sp-crystal .sp-full {
+  background: var(--red);
+}
+.space .sp-note {
+  padding-bottom: 12px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.sp-card {
+  display: grid;
+  gap: 10px;
+  margin: 0 -16px 2px;
+  padding: 14px 16px;
+  background: var(--card);
+}
+.sp-card h2 {
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sp-gains {
+  display: flex;
+  justify-content: space-between;
+}
+.sp-profile {
+  display: flex;
+  align-items: flex-end;
+  height: 72px;
+  border-bottom: 1px solid #58585b;
+}
+.sp-profile i {
+  flex: 0 1 0;
+  background: var(--blue);
+}
+.sp-profile .sp-hard {
+  background: var(--pink);
+}
+.sp-patches li {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  height: 84px;
+  border-top: 1px solid var(--line);
+}
+.sp-patches li > span:last-child {
+  color: var(--soft);
+  font-size: 13px;
+}
+.sp-open .sp-art {
+  filter: grayscale(1) brightness(0.45);
+}
+.sp-open h2 {
+  color: var(--dim);
+}
+
+/* The expeditions */
+.sp-expedition {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.sp-expedition .sp-blocks {
+  flex: 1;
+}
+.sp-expedition .sp-got {
+  color: #fff;
+}
+.sp-heading {
+  margin: 28px 0 12px;
+}
+.sp-flown {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 16px 4px;
+}
+.sp-flown li {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.sp-flown h3 {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.sp-flown span:last-child {
+  color: var(--soft);
+  font-size: 12px;
+}
+.sp-open h3 {
+  color: var(--dim);
+}
+
+/* The flight report */
+.space .sp-to-report {
+  display: grid;
+  grid-template-columns: 56px 1fr auto 18px;
+  align-items: center;
+  width: calc(100% + 32px);
+  text-align: left;
+}
+.sp-to-report .sp-num {
+  font-size: 30px;
+}
+.sp-report canvas {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  /* Whole with its buttons, unless that makes it too small to read. */
+  max-height: max(460px, calc(100dvh - var(--bottom) - var(--top) - 232px));
+  margin: 8px auto;
+}
+.sp-report .sp-acts {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* The crew */
+.sp-member {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  height: auto;
+  padding: 14px 0;
+  background: none;
+  text-align: left;
+}
+.sp-crew > li {
+  border-top: 1px solid var(--line);
+}
+.sp-crew > li:first-child {
+  border: 0;
+}
+li.sp-member {
+  align-items: center;
+}
+li.sp-member h2 {
+  color: var(--dim);
+}
+.sp-member > :last-child {
+  display: grid;
+  gap: 4px;
+}
+.sp-member b {
+  font-size: 20px;
+  line-height: 24px;
+}
+.sp-member strong {
+  font-size: 15px;
+}
+.sp-member small,
+.sp-diary .sp-line > span {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+.sp-story {
+  margin: 2px 0 6px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+}
+/* The diary has the latest story too. */
+[aria-expanded="true"] .sp-story {
+  display: none;
+}
+.sp-diary {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 2px 0 0 86px;
+  list-style: none;
+}
+.sp-diary h3 {
+  font-size: 15px;
+}
+.sp-diary p {
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 19px;
+}
+
+/* The atlas */
+.sp-scan p {
+  color: var(--dim);
+  font-size: 13px;
+}
+.sp-set {
+  padding: 16px 0 20px;
+}
+.sp-set + .sp-set,
+.sp-later-sets li {
+  border-top: 1px solid var(--line);
+}
+:is(.sp-set, .sp-later-sets) .sp-line > span {
+  flex: none;
+}
+:is(.sp-set, .sp-later-sets) h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sp-shown {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 16px;
+  min-height: 124px;
+  padding: 10px 0;
+}
+.sp-shown h3 {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.sp-shown p {
+  font-size: 15px;
+  line-height: 20px;
+}
+.sp-shown small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.sp-finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 50px);
+  justify-content: space-between;
+  gap: 5px 4px;
+}
+.sp-finds > * {
+  border: 1px solid transparent;
+  box-sizing: content-box;
+}
+.sp-finds button {
+  display: block;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  background: none;
+}
+.sp-finds [aria-pressed="true"] {
+  border-color: var(--tint);
+}
+.sp-unknown {
+  filter: brightness(0) invert(0.17);
+}
+.sp-later-sets li {
+  padding: 14px 0;
+}
+.sp-later-sets h2 {
+  color: var(--dim);
+}
+
+.sp-how {
+  width: 100%;
+  height: 44px;
+  margin-top: 16px;
+}
+
+/* The guide, and the question on first start */
+.sp-hero {
+  position: relative;
+  height: clamp(150px, 45vh - 130px, 260px);
+  overflow: hidden;
+  background: #000 url("./art/sky.png?no-inline") 0 0 / 412px 504px;
+  image-rendering: pixelated;
+}
+:is(.sp-guide, .sp-beside) {
+  display: grid;
+  gap: 20px;
+  background: none;
+}
+.space.sp-guide p {
+  font-size: 17px;
+  line-height: 24px;
+}
+.sp-guide .sp-eta b + span {
+  font-size: 13px;
+  line-height: 17px;
+}
+.sp-guide .sp-card {
+  margin: 0;
+}
+.sp-guide .sp-has {
+  margin-top: -18px;
+}
+.sp-pays li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.sp-pays h3 {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+}
+.space .sp-pays p {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+/* Where there's little height, the ship is beside the text. */
+@media (max-height: 700px) and (min-width: 600px) {
+  .sp-beside {
+    grid-template: auto 1fr / 180px minmax(0, 1fr);
+  }
+  .sp-beside > .sp-hero {
+    grid-row: 1 / 3;
+    height: 210px;
+  }
+  .sp-guide .sp-beside > .sp-has {
+    gap: 4px;
+    margin-top: 0;
+    padding: 0 10px;
+  }
+  .sp-beside > .sp-has .sp-amount {
+    font-size: 26px;
+  }
+  .sp-beside > .welcome-points {
+    align-content: start;
+  }
+  .sp-pays li {
+    padding-block: 5px;
+  }
+}
+
+/* After a ride */
+.sp-banked {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  padding: var(--top) var(--right) calc(var(--bottom) + 16px) var(--left);
+  background: #000 url("./art/sky.png?no-inline") 0 0 / 412px 504px;
+  image-rendering: pixelated;
+}
+html[data-android]:has(.sp-banked) {
+  overflow: hidden;
+}
+.sp-banked-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 16px 0;
+}
+.sp-banked-top {
+  display: grid;
+  align-content: start;
+}
+.sp-banked h1 {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 42px;
+  letter-spacing: -0.045em;
+}
+.sp-banked-top p {
+  margin-top: 6px;
+  font-size: 16px;
+}
+.space .sp-said {
+  color: var(--dim);
+  font-size: 14px;
+}
+.sp-banked-top .sp-art {
+  justify-self: center;
+  margin: 12px 0;
+}
+.sp-pay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 76px;
+  border-top: 1px solid var(--line);
+}
+.sp-pay > div,
+.sp-extra h2 {
+  flex: 1;
+}
+.sp-pay > .sp-num {
+  font-size: 56px;
+  line-height: 48px;
+}
+.sp-picked {
+  position: relative;
+}
+.sp-picked .sp-frames {
+  position: absolute;
+  inset: 0;
+}
+.sp-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 72px;
+  padding: 8px 16px;
+  margin: 0 -16px 2px;
+  background: var(--card);
+}
+.sp-found {
+  flex-wrap: nowrap;
+}
+.sp-found p {
+  font-size: 14px;
+  line-height: 19px;
+}
+.sp-found h2 {
+  flex: none;
+}
+.sp-scanned {
+  min-height: 52px;
+  flex-wrap: nowrap;
+}
+.sp-scanned h2 {
+  flex: none;
+}
+.sp-scanned .sp-blocks {
+  flex: 1;
+}
+.sp-banked > .sp-acts {
+  width: 100%;
+  max-width: 640px;
+  margin: 12px auto 0;
+  padding: 0 16px;
+}
+.sp-banked > .sp-acts button {
+  height: 60px;
+}
+
+@media (orientation: landscape) {
+  .space:not(.sp-banked, .sp-guide) {
+    min-height: calc(100dvh - var(--bottom) - 1px);
+  }
+  .sp-yard {
+    display: grid;
+    grid-template: "stage has" auto "stage build" 1fr / minmax(0, 1fr) minmax(330px, 1fr);
+  }
+  .sp-yard .sp-has {
+    grid-area: has;
+  }
+  .sp-yard .sp-stage {
+    grid-area: stage;
+    min-height: 240px;
+  }
+  .sp-banked-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 1fr);
+    gap: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.space, .sp-hero) * {
+    animation: none !important;
+  }
+  .sp-flight * {
+    transition: none !important;
+    animation: none !important;
+  }
+  .sp-frames:not(.sp-loop) {
+    display: none;
+  }
+}
+
+/* During a ride. The flight has the width of the chart below it, without its scale. */
+.sp-flight {
+  --fly: 26px;
+  position: relative;
+  flex: none;
+  height: calc(var(--fly) + 8px);
+  margin: 2px 70px 4px 0;
+  background: linear-gradient(90deg, var(--line) 50%, transparent 0) 0 50% / 8px 2px repeat-x;
+}
+.sp-flight > i {
+  position: absolute;
+  top: calc(50% - 1px);
+  left: 0;
+  height: 2px;
+  background: var(--tint);
+}
+.sp-flight > span {
+  position: absolute;
+  top: 50%;
+}
+.sp-flight .sp-art {
+  position: absolute;
+  translate: -50% -50%;
+  scale: calc(var(--fly) / var(--wide) / 1px);
+  image-rendering: auto;
+  transition:
+    scale 3s,
+    filter 3s;
+}
+.sp-flight .sp-dim .sp-art {
+  filter: brightness(0.5);
+}
+.sp-flight .sp-near .sp-art {
+  scale: calc(var(--fly) * 1.7 / var(--wide) / 1px);
+}
+/* Whole on the screen, also in the first minutes. */
+.sp-flight > .sp-flyer {
+  left: max(var(--part), var(--fly) * 0.6);
+}
+.sp-flyer canvas {
+  position: absolute;
+  width: calc(var(--fly) * 1.35);
+  translate: -50% -50%;
+  rotate: 62deg;
+}
+.sp-moving canvas {
+  animation: sp-bob 1.6s steps(1) infinite;
+}
+@keyframes sp-bob {
+  50% {
+    margin-top: 1px;
+  }
+}
+@media (max-height: 700px) {
+  .sp-flight {
+    --fly: 20px;
+  }
+}
+/* The workout needs the room. */
+@media (max-height: 380px) {
+  .sp-flight {
+    display: none;
+  }
+}
+.sp-earning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 30px;
+  line-height: 26px;
+}

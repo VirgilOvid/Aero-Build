@@ -1,15 +1,9 @@
-"""Workout source adapters. Never extract or execute repository contents."""
+"""Reads workout files: ZWO, ERG and MRC."""
 
-import io
 import itertools
 import threading
-import zipfile
 from pathlib import PurePosixPath
 from xml.etree import ElementTree as ET
-
-SOURCES = {
-    "Domestique": "https://codeload.github.com/platypus45/domestique/zip/refs/heads/clean-main"
-}
 
 
 def parse_zwo(data, key, source="Domestique"):
@@ -78,31 +72,6 @@ def parse_zwo(data, key, source="Domestique"):
         "description": (root.findtext("description") or "")[:1000],
         "blocks": blocks,
     }
-
-
-def read_archive(data, source="Domestique"):
-    rows = []
-    skipped = 0
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        for f in archive.infolist():
-            path = PurePosixPath(f.filename)
-            if path.suffix.lower() != ".zwo" or path.parts[1:3] != ("src", "workouts"):
-                continue
-            if f.file_size > 500000 or len(rows) + skipped >= 10000:
-                raise ValueError("Archive exceeds limits")
-            try:
-                rows.append(
-                    parse_zwo(archive.read(f), "/".join(path.parts[3:]), source)
-                )
-            except (ET.ParseError, TypeError, ValueError, KeyError, OverflowError):
-                skipped += 1
-        if not rows:
-            raise ValueError("No compatible cycling workouts")
-        return {
-            "rows": rows,
-            "skipped": skipped,
-            "revision": archive.comment.decode()[:12],
-        }
 
 
 def parse_course(text, name, ftp):

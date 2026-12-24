@@ -129,20 +129,20 @@ export function useSignIn() {
         onChange={(code) => set({ code })}
       />
     ),
-    again: <Row key="again" label="Send a new code" note="Not there? Check your spam folder first." disabled={busy} onClick={sendCode} />,
+    again: <Row key="again" label="Send a new code" note="Check spam first" disabled={busy} onClick={sendCode} />,
   };
   const page =
     way === "in"
       ? {
-          title: "Your Aero account",
+          title: "Aero account",
           show: ["way", "email", "password", "forgot"],
           main: { label: busy ? "Signing in…" : "Sign in", run: signIn, disabled: !address || !password },
         }
       : !sent
         ? {
-            title: way === "new" ? "Your Aero account" : "Forgot password?",
+            title: way === "new" ? "Aero account" : "Forgot password?",
             show: way === "new" ? ["way", "email", "password"] : ["email"],
-            hint: way === "new" ? "Aero emails you a code to confirm the address." : "Aero emails you a code.",
+            hint: "A code comes by email.",
             main: {
               label: busy ? "Sending…" : way === "new" ? "Continue" : "Send code",
               run: sendCode,
@@ -151,7 +151,7 @@ export function useSignIn() {
             back: way === "forgot" ? () => open("in") : null,
           }
         : {
-            title: "Check your email",
+            title: "Check email",
             show: way === "new" ? ["code", "again"] : ["code", "password", "again"],
             main: {
               label: way === "new" ? (busy ? "Creating…" : "Create account") : busy ? "Saving…" : "Save and sign in",
@@ -219,10 +219,10 @@ function useAccountPage() {
       ...sign,
       status:
         sign.status ||
-        (sign.back ? "" : info.again ? "Sign in again to go on syncing." : "Your rides, plan and profile on every device."),
+        (sign.back ? "" : info.again ? "Sign in again to sync." : "Rides, plan and profile on every device."),
     };
   if (page === "password") {
-    const save = () => run(() => account.changePassword(current, password), "Password changed. Other devices need it now.");
+    const save = () => run(() => account.changePassword(current, password), "Password changed. Other devices are signed out.");
     return {
       title: "Change password",
       back: () => open(""),
@@ -246,7 +246,7 @@ function useAccountPage() {
           />
         </>
       ),
-      status: message || "This signs out your other devices.",
+      status: message || "Signs out other devices.",
       main: { label: busy ? "Saving…" : "Save", run: save, disabled: busy || !current || password.length < LONG_ENOUGH },
     };
   }
@@ -265,7 +265,7 @@ function useAccountPage() {
           onEnter={close}
         />
       ),
-      status: message || "Deletes everything on the server. What is on your devices stays there.",
+      status: message || "Deletes the server copy. Devices keep theirs.",
       main: { label: busy ? "Deleting…" : "Delete account", run: close, disabled: busy || !password },
     };
   }
@@ -300,7 +300,7 @@ function useAccountPage() {
         <Row label="Change password" disabled={busy} onClick={() => open("password")} />
         <Row
           label="Sign out"
-          note={`Your rides stay on this ${here}`}
+          note={`Rides stay on this ${here}`}
           disabled={busy}
           onClick={() => run(() => account.signOut())}
         />

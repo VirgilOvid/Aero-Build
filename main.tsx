@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./styles.css";
 import "./desk.css";
+import "./select.css";
+import "./space/look.css";
+import "./space/desk.css";
 window.addEventListener("error", (event) =>
   (window as any).aero?.uiError(event.lineno, event.colno),
 );

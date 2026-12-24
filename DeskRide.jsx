@@ -1,22 +1,22 @@
-// The desktop's ride screen: four numbers, the workout, and one row of buttons.
+// The desktop's ride screen: the target in the middle, what the rider does around
+// it, and the workout below. The two bars rest while riding (rideBars.mjs).
 // WorkoutHUD.jsx keeps all ride state.
 import React from "react";
-import { FastForward, Pause, Play, Settings2 } from "lucide-react";
+import { Bluetooth, Check, FastForward, Pause, Play, Settings2 } from "lucide-react";
 import { title } from "./Desk.jsx";
 import { modes } from "./Devices";
 import { formatTime, IntervalProfileChart } from "./IntervalProfileChart";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
-import { speed } from "./services.mjs";
 import { controlLabel } from "./shared/controls";
+import { Earning } from "./space/Earning.jsx";
+import { Flight } from "./space/Flight.jsx";
+import { wattsOf } from "./training.mjs";
 
-const Box = ({ label, from, value, unit, children, ...rest }) => (
-  <div className="ride-box" {...rest}>
-    <span className="line">
-      <span className="grow">{label}</span>
-      {from && <small title={from}>{from}</small>}
-    </span>
-    <b className={String(value).length > 5 ? "hours" : ""}>
+const Box = ({ label, value, unit, name, color, children, ...rest }) => (
+  <div className={"ride-box " + (name || "")} {...rest}>
+    <span className="under">{label}</span>
+    <b className={String(value).length > (name === "time" ? 5 : 3) ? "long" : ""} style={{ color }}>
       {value}
       {unit && <span> {unit}</span>}
     </b>
@@ -29,8 +29,8 @@ export default function DeskRide({
   intervals,
   currentIdx,
   currentBlock,
-  nextBlock,
-  blockRemaining,
+  part,
+  partLeft,
   elapsedSec,
   totalSec,
   remaining,
@@ -46,27 +46,28 @@ export default function DeskRide({
   hw,
   profile,
   message,
+  inRamp,
+  unpaired,
   act,
   wide,
+  bars,
 }) {
   const { state: s, desktop } = hw;
   const { route } = s;
   const measured = requiredMetric(route) === "watts";
   const meter = meterNames[route.watts];
-  const trainer =
-    s.target == null
-      ? ""
-      : route.mode === "match"
-        ? `Trainer ${s.target} W, ${s.matchPhase || "settling"}`
-        : route.mode === "erg" && meter
-          ? `Trainer ${s.target} W`
-          : "";
+  const match = route.mode === "match";
+  const trainer = s.target == null ? "" : `Trainer ${s.target} W` + (match ? `, ${s.matchPhase || "settling"}` : "");
+  // Every row stays, also while it is empty. Otherwise the numbers would move the chart.
+  const second = measured && (match || (route.mode === "erg" && !!meter));
   const hrZone = s.hr != null && profile.maxHr ? Math.round((s.hr / profile.maxHr) * 100) + "% of max" : "";
+  const hrFrom = s.sources.hr && (s.sources.hr === "belt" ? "Strap" : "Trainer");
+  const rpmFrom = s.sources.rpm && (s.devices[s.sources.rpm] || s.sources.rpm);
   const waiting = route.rpm !== "auto" && !s.sources.rpm;
-  const soon = ride.isPlaying && blockRemaining <= 10 && nextBlock;
+  const soon = ride.isPlaying && partLeft <= 10 && part.next;
   return (
     <div className="desk ride-desk" data-wide={wide || undefined}>
-      <div className="ride-frame">
+      <div className="ride-frame" data-bars={bars}>
         <header className="line">
           <h1 title={workout.name}>{title(workout)}</h1>
           <span className="pill" data-ready={ride.isPlaying}>
@@ -75,6 +76,7 @@ export default function DeskRide({
           <span className="grow ride-prompt" role="status">
             {!ride.isPlaying && message}
           </span>
+          <Earning samples={ride.samples} ftp={ftp} workout={workout} />
           {desktop.open && (
             <button
               type="button"
@@ -108,79 +110,79 @@ export default function DeskRide({
             <span>Hold to end</span>
           </button>
         </header>
-        <div className="ride-boxes">
-          <Box label={`Interval ${currentIdx + 1} of ${intervals.length}`} from={zone.short} value={formatTime(blockRemaining)}>
-            <button type="button" className="text-btn" title="Show the other time" onClick={onToggleTotal}>
-              {formatTime(remaining ? totalSec - elapsedSec : elapsedSec)} {remaining ? "left in the ride" : "ridden"}
-            </button>
-          </Box>
-          <Box
-            label={"Power" + (profile.smoothing > 1 ? `, ${profile.smoothing} s` : "")}
-            from={measured ? meter || "Trainer" : "No power"}
-            value={watts ?? "–"}
-            unit="W"
-            style={{ "--zone": zone.color }}
-          >
-            <span className="lock" aria-hidden="true">
-              {ride.isPlaying && <i style={{ left: lock.pos + "%", background: lock.color }} />}
-            </span>
-            <span className="line">
-              <span className="grow">
-                Target {targetWatts} W
-                {watts == null ? (
-                  <em>{measured ? "Waiting for power" : "Free ride"}</em>
-                ) : (
-                  ride.isPlaying && <em style={{ color: lock.color }}>
-                    {lock.text}
-                    {meter && ride.tenSecondPower != null && ` · 10 s ${ride.tenSecondPower} W`}
-                  </em>
-                )}
+        <div className="ride-mid">
+          <div className="ride-boxes">
+            <Box label="Heart rate" title={hrFrom} value={s.hr ?? "–"} unit="bpm">
+              <span className="under">{hrZone}</span>
+            </Box>
+            <Box
+              name="power"
+              label={"Power" + (profile.smoothing > 1 ? `, ${profile.smoothing} s` : "")}
+              value={watts ?? "–"}
+              unit="W"
+              color={ride.isPlaying && watts != null ? lock.color : undefined}
+            >
+              <span className="under">
+                {watts == null ? (measured ? "No power yet" : "Free ride") : measured ? meter || "Trainer" : "No power"}
               </span>
-              {trainer && <small>{trainer}</small>}
+            </Box>
+            <Box
+              name="target"
+              label={
+                <>
+                  Target <i style={{ "--zone": zone.color }}>{zone.short}</i>
+                </>
+              }
+              value={targetWatts}
+              unit="W"
+            >
+              <span className="lock" aria-hidden="true">
+                {ride.isPlaying && <i style={{ left: lock.pos + "%", background: lock.color }} />}
+              </span>
+              <span className="under" style={{ color: lock.color }}>
+                {watts != null && ride.isPlaying && lock.text}
+              </span>
+            </Box>
+            <Box name="time" label={`Step ${part.at} of ${part.of}`} value={formatTime(partLeft)}>
+              <span className="under">{part.name}</span>
+            </Box>
+            <Box label="Cadence" title={rpmFrom} value={s.rpm ?? "–"} unit="rpm">
+              <span className="under">
+                {waiting ? "Waiting for the sensor" : currentBlock.cadenceTarget && "Target " + currentBlock.cadenceTarget}
+              </span>
+            </Box>
+          </div>
+          <div className="ride-sums">
+            <button type="button" className="text-btn" title="Show the other time" onClick={onToggleTotal}>
+              <strong>{formatTime(remaining ? totalSec - elapsedSec : elapsedSec)}</strong> {remaining ? "left" : "ridden"}
+            </button>
+            <span>
+              <strong>{ride.kcal ?? "–"}</strong> kcal
             </span>
-          </Box>
-          <Box
-            label="Heart rate"
-            from={s.sources.hr && (s.sources.hr === "belt" ? "Strap" : "Trainer")}
-            value={s.hr ?? "–"}
-            unit="bpm"
-          >
-            <span className="under">{hrZone}</span>
-          </Box>
-          <Box
-            label="Cadence"
-            from={s.sources.rpm ? s.devices[s.sources.rpm] || s.sources.rpm : waiting ? "Waiting for the sensor" : ""}
-            value={s.rpm ?? "–"}
-            unit="rpm"
-          >
-            <span className="line">
-              <span className="grow">{currentBlock.cadenceTarget && "Target " + currentBlock.cadenceTarget}</span>
-              {s.kph != null && (
-                <small title={s.devices[s.sources.kph]}>
-                  {speed(s.kph, profile.imperial)} {profile.imperial ? "mph" : "km/h"}
-                </small>
-              )}
-            </span>
-          </Box>
+            {second && (
+              <span title={trainer}>
+                {[trainer, meter && ride.tenSecondPower != null && `10 s: ${ride.tenSecondPower} W`].filter(Boolean).join(" · ") || "\u00a0"}
+              </span>
+            )}
+          </div>
         </div>
         <div className="ride-plot">
           <p className={soon ? "soon" : ""}>
-            {nextBlock ? (
+            {part.next ? (
               <>
-                Next: <b>{Math.round((ftp * nextBlock.pctFtp * intensityPct) / 10000)} W</b> for{" "}
-                {formatTime(nextBlock.durationSec)} · {nextBlock.name}
+                Next: <b>{wattsOf(part.next, ftp, intensityPct)}</b> for {formatTime(part.next.durationSec)} · {part.next.name}
               </>
             ) : (
               "Last interval"
             )}
           </p>
+          <Flight seconds={totalSec} elapsed={elapsedSec} moving={ride.isPlaying} />
           <div>
             <IntervalProfileChart
               intervals={intervals}
               ftp={ftp}
               intensityScale={intensityPct}
               mode="live"
-              showNext={false}
               elapsedSec={elapsedSec}
               currentIdx={currentIdx}
               tracePoints={ride.tracePoints}
@@ -197,12 +199,12 @@ export default function DeskRide({
           <button type="button" className="btn" aria-label="5% harder" onClick={() => act("up")}>
             +5%
           </button>
-          <button type="button" className="btn go" disabled={ride.releasing} onClick={() => ride.toggle()}>
-            {ride.isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
-            {ride.isPlaying ? "Pause" : ride.hasPoints ? "Resume" : "Start"}
+          <button type="button" className="btn go" disabled={ride.releasing} onClick={() => (unpaired ? ride.settings() : ride.toggle())}>
+            {unpaired ? <Bluetooth size={20} /> : ride.isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+            {unpaired ? "Connect" : ride.isPlaying ? "Pause" : ride.hasPoints ? "Resume" : "Start"}
           </button>
-          <button type="button" className="btn" onClick={() => act("right")}>
-            <FastForward size={18} /> Skip
+          <button type="button" className={inRamp ? "btn main" : "btn"} onClick={() => act("right")}>
+            {inRamp ? <Check size={18} /> : <FastForward size={18} />} {inRamp ? "Done" : "Skip"}
           </button>
           <button type="button" className="btn" onClick={() => act("left")}>
             +1 min

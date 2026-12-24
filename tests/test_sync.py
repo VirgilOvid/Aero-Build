@@ -163,7 +163,7 @@ class SyncTests(ServerCase):
             reply = await self.ask("pair", {"name": "x", "nonce": "b" * 64, "proof": wrong})
             self.assertEqual(reply, (403, {"error": "That code isn’t right"}))
         reply = await self.ask("pair", {"name": "x", "nonce": "b" * 64, "proof": good})
-        self.assertEqual(reply, (403, {"error": "Get a new code on your computer"}))
+        self.assertEqual(reply, (403, {"error": "Get a new code on the computer"}))
         self.assertEqual(self.sync.phones, [])
 
     async def test_keys_are_not_kept_readable_and_can_be_revoked(self):
@@ -183,7 +183,7 @@ class SyncTests(ServerCase):
         storage.record({"action": "put", "id": "pending", "data": ride("pending")})
         key = await self.pair()
         self.assertEqual(
-            await self.ask("list", key=key), (200, {"rides": ["here"], "workouts": []})
+            await self.ask("list", key=key), (200, {"rides": ["here"], "deleted": [], "workouts": []})
         )
         self.assertEqual((await self.ask("ride", {"id": "here"}, key)), (200, {"data": ride("here")}))
         new = {"id": "there", "data": ride("there")}
@@ -197,6 +197,22 @@ class SyncTests(ServerCase):
         self.assertEqual(self.sync.changes, 1)
         self.assertEqual({log["name"] for log in storage.record({"action": "logs"})}, {"Test"})
         self.assertIsNotNone(storage.record({"action": "get", "id": "pending"}))
+
+    async def test_deleted_rides(self):
+        for ride_id in ("a", "b"):
+            storage.record({"action": "finish", "id": ride_id, "data": ride(ride_id)})
+        key = await self.pair()
+        status, reply = await self.ask("list", {"deleted": ["a", "never-here"]}, key)
+        self.assertEqual((status, reply["rides"]), (200, ["b"]))
+        self.assertEqual(sorted(reply["deleted"]), ["a", "never-here"])
+        self.assertEqual(self.sync.changes, 1)
+        # A phone with an older Aero offers it again.
+        again = await self.ask("add-ride", {"id": "a", "data": ride("a")}, key)
+        self.assertEqual(again, (200, {"added": False}))
+        self.assertIsNone(storage.record({"action": "get", "id": "a"}))
+        for bad in ("a", ["pending"], ["custom"], ["../b"], [5]):
+            self.assertEqual((await self.ask("list", {"deleted": bad}, key))[0], 400, bad)
+        self.assertEqual(storage.record({"action": "ids"}), ["b"])
 
     async def test_damaged_rides_are_refused(self):
         key = await self.pair()
@@ -360,6 +376,27 @@ class PhoneTests(ServerCase):
         await self.tell("run")
         self.assertEqual(await self.workouts(), [[1, 2, 5, 6], [1, 2, 5, 6]])
 
+    async def test_a_deleted_ride_goes_from_both_and_stays_gone(self):
+        for ride_id in ("one", "two", "three"):
+            storage.record({"action": "finish", "id": ride_id, "data": ride(ride_id)})
+        await self.meet()
+        await self.tell("run")
+        await self.tell("delete", id="one")
+        storage.record({"action": "delete", "id": "two"})
+        self.assertEqual(
+            await self.tell("run"),
+            {"value": {"received": 0, "sent": 0, "workouts": 0, "skipped": 0, "deleted": 1}},
+        )
+        self.assertEqual((await self.tell("keys", table="logs"))["value"], ["three"])
+        self.assertEqual(storage.record({"action": "ids"}), ["three"])
+        nothing = {"value": {"received": 0, "sent": 0, "workouts": 0, "skipped": 0}}
+        self.assertEqual(await self.tell("run"), nothing)
+        # One that a backup brought back to the phone stays there, and only there.
+        await self.on_phone("two")
+        self.assertEqual(await self.tell("run"), nothing)
+        self.assertEqual((await self.tell("keys", table="logs"))["value"], ["three", "two"])
+        self.assertEqual(storage.record({"action": "ids"}), ["three"])
+
     async def test_a_ride_that_cannot_be_copied_is_left_out(self):
         storage.record({"action": "finish", "id": "bad", "data": ride("bad", start=5)})
         storage.record({"action": "finish", "id": "good", "data": ride("good")})
@@ -398,7 +435,7 @@ class PhoneTests(ServerCase):
         await self.sync.stop()
         self.sync.pem.unlink()
         await self.sync.start()
-        self.assertIn("isn’t the computer", (await self.tell("run"))["error"])
+        self.assertIn("isn’t the paired computer", (await self.tell("run"))["error"])
 
     async def test_leaving_forgets_the_phone_on_both_sides(self):
         await self.meet()

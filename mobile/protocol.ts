@@ -16,16 +16,8 @@ export const FEATURE = uuid16(0x2acc);
 export const POWER = uuid16(0x2a63);
 export const HEART = uuid16(0x2a37);
 export const CSC = uuid16(0x2a5b);
-
-/** Service that owns each characteristic Aero uses. */
-export const SERVICE_OF: Record<string, string> = {
-  [BIKE]: FTMS,
-  [CONTROL]: FTMS,
-  [FEATURE]: FTMS,
-  [POWER]: CYCLING_POWER,
-  [HEART]: HEART_RATE,
-  [CSC]: CSC_SERVICE,
-};
+export const TRAINER_STATUS = uuid16(0x2ada);
+export const METER_POINT = uuid16(0x2a66);
 
 /** Advertised service -> sensor role, as ROLES in sensors.py. */
 export const ROLES: Record<string, string> = {

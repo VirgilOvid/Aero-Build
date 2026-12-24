@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, readFileSync, statSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newerBuild } from "../shell/desktop/updates.js";
@@ -116,4 +116,20 @@ test("Classic trainers without a meter record cadence or speed without inventing
   assert.doesNotMatch(xml, /Watts/);
   assert.match(xml, /<Cadence>89<\/Cadence>/);
   assert.match(xml, /<Speed>5<\/Speed>/);
+});
+
+test("A damaged rider file is set aside, and the app starts", () => {
+  for (const broken of ["", '{"profile":{"ftp":2', "[]", "null"]) {
+    const root = mkdtempSync(join(tmpdir(), "aero-rider-"));
+    try {
+      writeFileSync(join(root, "rider-v1.json"), broken);
+      const store = riderStore(root);
+      assert.deepEqual(store.read(), {});
+      assert.equal(readFileSync(join(root, "rider-v1.damaged.json"), "utf8"), broken);
+      store.save("profile", { ftp: 240 });
+      assert.deepEqual(riderStore(root).read(), { profile: { ftp: 240 } });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });

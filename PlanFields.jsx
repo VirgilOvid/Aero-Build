@@ -1,8 +1,5 @@
-// The settings of a training plan and how it is built, for the setup and for
-// the Plan screens of both builds. Keep the wording short.
+// The settings of a training plan, for its setup in both builds. Keep the wording short.
 import React from "react";
-import { title } from "./Desk.jsx";
-import { ZONES } from "./IntervalProfileChart";
 import {
   Choice,
   DateRow,
@@ -14,21 +11,19 @@ import {
   Segments,
   Slide,
   Switch,
-  WeightField,
 } from "./Menu.jsx";
 import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
-import { android } from "./platform.mjs";
 
 export const PHASES = [
   ["Base", "base", "#3B82F6", "Endurance"],
   ["Build", "build", "#F59E0B", "Harder intervals"],
-  ["Specialty", "specialty", "#EF4444", "Like your event"],
-  ["Taper", "taper", "#10B981", "Fresh legs for the event"],
+  ["Specialty", "specialty", "#EF4444", "Like the event"],
+  ["Taper", "taper", "#10B981", "Fresh legs"],
 ];
 const goals = {};
 for (const { id, group, name } of DISCIPLINES)
-  (goals[group.replace(" (Bike Split)", "")] ??= []).push([id, name.replace(" (XCO)", "")]);
-export const bases = [
+  (goals[group.replace(" (Bike Split)", "")] ??= []).push([id, name.replace(/ \(.*\)/, "")]);
+const bases = [
   ["general", "Mixed"],
   ["traditional", "Steady"],
   ["polarized", "Polarized"],
@@ -49,7 +44,8 @@ export const span = (minutes) =>
 export const dayNames = (days) => fromMonday(days).map((day) => DAY_NAMES[day]).join(", ");
 export const weekLabel = (week) => (week.weekRole === "Deload" ? "Easy week" : week.phase);
 
-export function GoalFields({ plan }) {
+/** `all` has the settings that a new plan doesn't ask for. */
+export function GoalFields({ plan, all }) {
   return (
     <>
       <Choice label="Goal" value={plan.disciplineId} options={goals} onChange={plan.setDisciplineId} />
@@ -67,7 +63,7 @@ export function GoalFields({ plan }) {
           label="Length"
           text={plan.totalWeeks + " weeks"}
           value={plan.totalWeeks}
-          min={4}
+          min={plan.minWeeks}
           max={28}
           step={1}
           onChange={plan.setTotalWeeks}
@@ -82,6 +78,15 @@ export function GoalFields({ plan }) {
         />
       )}
       <DateRow label="Start" value={plan.startDate} onChange={plan.setStartDate} />
+      {all && (
+        <Choice
+          label="Base training"
+          note={baseNotes[plan.baseStyle]}
+          value={plan.baseStyle}
+          options={bases}
+          onChange={plan.setBaseStyle}
+        />
+      )}
     </>
   );
 }
@@ -148,11 +153,19 @@ export function FitnessFields({ plan, profile, importedFtp }) {
       )}
       <Switch
         label="Start with a ramp test"
-        note={plan.rampFits ? "Finds your FTP" : "Needs a day with 45 min"}
+        note={plan.rampFits ? "Finds FTP" : "Needs a day with 45 min"}
         checked={plan.rampFits && plan.powerSource === "ramp"}
         disabled={!plan.rampFits}
         onChange={(on) => plan.setPowerSource(on ? "ramp" : "manual")}
       />
+      {plan.rampFits && (
+        <Switch
+          label="Ramp test in easy weeks"
+          note="Keeps FTP right"
+          checked={plan.retest}
+          onChange={plan.setRetest}
+        />
+      )}
       <ExperienceField value={plan.experience} onChange={plan.setExperience} />
       {plan.experience !== "beginner" && (
         <Switch
@@ -166,8 +179,8 @@ export function FitnessFields({ plan, profile, importedFtp }) {
   );
 }
 
-/** How the weeks are divided. `notes` says what each part is for. */
-export function Phases({ phases, notes }) {
+/** How the weeks are divided, and what each part is for. */
+export function Phases({ phases }) {
   const used = PHASES.filter(([, key]) => phases[key]);
   return (
     <div className="menu-row menu-tall">
@@ -176,12 +189,12 @@ export function Phases({ phases, notes }) {
           <span key={key} style={{ flexGrow: phases[key], background: color }} />
         ))}
       </div>
-      <div className={"phase-names" + (notes ? " phase-notes" : "")}>
+      <div className="phase-names">
         {used.map(([name, key, color, note]) => (
           <span key={key}>
             <i style={{ background: color }} />
             {name} {phases[key]} wk
-            {notes && <small>{note}</small>}
+            <small>{note}</small>
           </span>
         ))}
       </div>
@@ -189,110 +202,14 @@ export function Phases({ phases, notes }) {
   );
 }
 
-/** "Every 4 weeks", or "Every 3–4 weeks" when the blocks have different lengths. */
-export const everyWeeks = (weeks) => {
-  const gaps = weeks.map((week, i) => week - (weeks[i - 1] ?? 0));
-  const [least, most] = [Math.min(...gaps), Math.max(...gaps)];
-  return weeks.length ? `Every ${least === most ? most : least + "–" + most} weeks` : "None";
-};
-export function HowBuilt({ preview }) {
-  const { long, hard, easyWeeks, byWeek } = preview.shape;
-  return (
-    <>
-      <Phases phases={preview.phases} />
-      {long.length > 0 && <Row label={long.length > 1 ? "Long rides" : "Long ride"} value={dayNames(long)} />}
-      {hard.length > 0 && <Row label={hard.length > 1 ? "Harder rides" : "Harder ride"} value={dayNames(hard)} />}
-      <Row label="Easy week" value={everyWeeks(easyWeeks)} />
-      <Row label={byWeek ? "Same time every week" : "Same ride length"} note="Intervals get longer and harder" />
-    </>
-  );
-}
-
-export function WeekDays({ week }) {
-  return (
-    <ul className="week-days">
-      {week.days
-        .filter((d) => d.workout)
-        .map((d) => (
-          <li key={d.date}>
-            <span className="menu-note">
-              {d.dayName} {shortDate(d.date)}
-            </span>
-            <span>
-              <i style={{ background: ZONES[d.workout.zone]?.color }} />
-              {android ? d.workout.name : title(d.workout)}
-            </span>
-            <span className="menu-note">{span(d.workout.durationMin)}</span>
-          </li>
-        ))}
-    </ul>
-  );
-}
-
 /** Only for a rider who has planned something else on these days. */
 export function ReplaceField({ plan }) {
   return plan.conflicts ? (
     <Switch
-      label="Replace your own workouts"
+      label="Replace other workouts"
       note={plan.conflicts + (plan.conflicts === 1 ? " day" : " days") + " already planned"}
       checked={plan.replaceFuture}
       onChange={plan.setReplaceFuture}
     />
   ) : null;
-}
-
-/** Every setting, for the Plan screens. */
-export function PlanOptions({ plan, profile, importedFtp, intervalsApiKey, pullingIcu, syncMessage }) {
-  return (
-    <div className="menus">
-      <Group>
-        <Row label="Step by step" note="Make a plan in 4 steps" onClick={() => plan.setGuided(true)} />
-      </Group>
-      <Group title="Goal">
-        <GoalFields plan={plan} />
-        <Choice
-          label="Base training"
-          note={baseNotes[plan.baseStyle]}
-          value={plan.baseStyle}
-          options={bases}
-          onChange={plan.setBaseStyle}
-        />
-      </Group>
-      <Group title="Days">
-        <DayFields plan={plan} />
-      </Group>
-      <Group title="Fitness">
-        <FitnessFields plan={plan} profile={profile} importedFtp={importedFtp} />
-        <WeightField imperial={profile.imperial} min={35} max={200} value={plan.weightKg} onChange={plan.setWeightKg} />
-        <Field
-          label="Threshold heart rate"
-          unit="bpm"
-          min={100}
-          max={220}
-          value={plan.lthr}
-          onChange={plan.setLthr}
-        />
-        {intervalsApiKey && (
-          <Row
-            label="Import from Intervals.icu"
-            note={pullingIcu ? "Importing…" : syncMessage}
-            disabled={pullingIcu}
-            onClick={plan.handleIntervalsPull}
-          />
-        )}
-      </Group>
-    </div>
-  );
-}
-
-/** Adds the plan, with what stands in the way. */
-export function AddPlan({ plan, busy }) {
-  return (
-    <div className="menu-foot">
-      {plan.error && <p role="alert">{plan.error}</p>}
-      <button type="button" disabled={!plan.validFtp || !!plan.error || busy} onClick={plan.handleApply}>
-        {plan.hasPlan ? "Replace your plan" : "Add to calendar"}
-      </button>
-    </div>
-  );
 }

@@ -68,7 +68,7 @@ await build({
       gatekeeperAssess: false,
       notarize: false,
       extendInfo: {
-        NSBluetoothAlwaysUsageDescription: "Aero connects to your trainer and sensors.",
+        NSBluetoothAlwaysUsageDescription: "Aero connects to trainers and sensors.",
       },
     },
     dmg: { title: "Aero", writeUpdateInfo: false },

@@ -3,6 +3,7 @@
 import type { Row } from "./catalog.ts";
 import type { Change, Store } from "./store.ts";
 import { Refusal } from "./errors.ts";
+import { deletedRides, keepRides } from "./records.ts";
 import { noteItems, saveSettings } from "../shared/account.ts";
 import { object, readRide, readSettings, readWorkout, SETTINGS, text, type Ride } from "../shared/checks.ts";
 
@@ -187,14 +188,19 @@ export async function restoreBackup(
     if (next) next.profile = { ...saved(storage, "profile"), ...next.profile };
     signal?.throwIfAborted();
     const local = await workoutsOf(store);
+    const restored = logs.map((change) => change.key);
+    const deleted = new Set(await deletedRides(store));
     await store.write([
       ...logs,
+      ...(await keepRides(store, restored)),
       { table: "library", key: "Local", value: { ...workouts, ...local } },
       journal(next && { settings: next }),
     ]);
     // The rider may have removed one of these from the account.
-    const back = Object.keys(workouts).filter((id) => !(id in local));
-    noteItems(storage, back.map((id) => "workout/" + id));
+    noteItems(storage, [
+      ...restored.filter((id) => deleted.has(id)).map((id) => "ride/" + id),
+      ...Object.keys(workouts).filter((id) => !(id in local)).map((id) => "workout/" + id),
+    ]);
   } catch (e) {
     // If this fails too, the next start tries again.
     await settleRestore(store, storage).catch(() => {});

@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { useBack } from "./back.mjs";
 import { haptic } from "./platform.mjs";
+import { spaceTabs } from "./space/look.jsx";
+import { useSpaceOn } from "./space/on.jsx";
 
 const destinations = [
   { id: "today", label: "Today", icon: Sparkles },
@@ -21,7 +23,9 @@ const destinations = [
   { id: "planner", label: "Plan", icon: Flame },
   { id: "devices", label: "Devices", icon: Bluetooth },
 ];
-const inner = { profile: "Athlete profile", settings: "Settings" };
+const inner = { profile: "Athlete profile", settings: "Settings", progress: "Progress" };
+/** The space game has a tab. Devices then opens from the pill at the top. */
+const spaceInner = { ...inner, devices: "Devices" };
 
 /** The on-screen keyboard takes a large part of the height, and no width. */
 function useKeyboard() {
@@ -45,9 +49,10 @@ function useKeyboard() {
 /** A bottom bar in portrait. In landscape the same buttons form a side rail. */
 export function NavBar({ active, onSelect, connected }) {
   const keyboard = useKeyboard();
+  const space = useSpaceOn();
   return (
     <nav className={"nav-bar" + (keyboard ? " nav-bar-covered" : "")} aria-label="Main">
-      {destinations.map(({ id, label, icon: Icon }) => (
+      {(space ? spaceTabs : destinations).map(({ id, label, icon: Icon }) => (
         <button
           key={id}
           data-pad-page={id}
@@ -72,8 +77,10 @@ export function NavBar({ active, onSelect, connected }) {
   );
 }
 
-export function AppBar({ active, profile, status, ready, onSelect, onUp }) {
-  const title = inner[active];
+/** `inside` is the name of a page within a tab, such as the editor of the plan. */
+export function AppBar({ active, inside, profile, status, ready, onSelect, onUp }) {
+  const page = (useSpaceOn() ? spaceInner : inner)[active];
+  const title = inside || page;
   return (
     <header className="app-bar">
       {title && (

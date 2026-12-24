@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 export function atomicWrite(file: string, data: Buffer | string) {
   const temp = file + "." + randomUUID();
   try {
-    fs.writeFileSync(temp, data, { flag: "wx", mode: 0o600 });
+    // On the disk before the name changes, or a power cut can leave an empty file.
+    fs.writeFileSync(temp, data, { flag: "wx", mode: 0o600, flush: true });
     fs.renameSync(temp, file);
   } finally {
     fs.rmSync(temp, { force: true });
@@ -20,6 +21,7 @@ const allowed = new Set([
   "planMeta",
   "ftpRescueBanner",
   "route",
+  "space",
   "last",
   // Which account, and what it doesn't have yet. Its key is in account.py's own file.
   "account",
@@ -29,11 +31,17 @@ export function riderStore(directory: string) {
   let current: Record<string, unknown> | undefined;
   function read() {
     if (!current) {
-      const data = fs.existsSync(file)
-        ? JSON.parse(fs.readFileSync(file, "utf8"))
-        : {};
-      if (!data || typeof data !== "object" || Array.isArray(data))
-        throw Error("Invalid rider file");
+      let data = {};
+      if (fs.existsSync(file))
+        try {
+          data = JSON.parse(fs.readFileSync(file, "utf8"));
+          if (!data || typeof data !== "object" || Array.isArray(data)) throw SyntaxError();
+        } catch (e) {
+          if (!(e instanceof SyntaxError)) throw e;
+          // Damaged. The screens have a copy (saved.mjs) and write it again.
+          fs.renameSync(file, path.join(directory, "rider-v1.damaged.json"));
+          data = {};
+        }
       current = Object.fromEntries(
         Object.entries(data).filter(([k]) => allowed.has(k)),
       );

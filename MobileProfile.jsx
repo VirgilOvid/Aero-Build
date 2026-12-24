@@ -1,67 +1,16 @@
 // The Athlete profile screen of the Android app.
 import React, { useState } from "react";
-import { AlertCircle, Check, CloudUpload } from "lucide-react";
+import { AlertCircle, CloudUpload, TrendingUp } from "lucide-react";
 import { Sheet } from "./AndroidShell";
-import { Field, Group, Row, UnitsField, WeightField } from "./Menu.jsx";
-import { IntervalProfileChart, ZONES, formatTime } from "./IntervalProfileChart";
+import { title } from "./Desk.jsx";
+import { ExperienceField, Field, Group, Row, UnitsField, WeightField } from "./Menu.jsx";
+import { ZONES, zoneWatts } from "./IntervalProfileChart";
+import { workoutOf } from "./MobileRideSheet.jsx";
 import { createRampTestWorkout } from "./planner.mjs";
-import { feltText } from "./StartSurvey.jsx";
-import { dayKey, findWorkout, rideKcal } from "./training.mjs";
+import { dayKey } from "./training.mjs";
 
 const date = (key, options = { weekday: "short", month: "short", day: "numeric" }) =>
   new Date(key + "T12:00:00").toLocaleDateString(undefined, options);
-const exports = [
-  ["fit", "FIT", "For Garmin, Strava and others"],
-  ["tcx", "TCX", "Older format"],
-  ["sensors", "Sensor data", "CSV, every second"],
-  ["erg", "Interval report", "CSV, target and actual power"],
-];
-
-function RideSheet({ log, workout, ftp, busy, uploads, onExport, onClose }) {
-  const [sharing, setSharing] = useState(false);
-  return (
-    <Sheet label={workout.name} onClose={onClose}>
-      <p className="menu-note">
-        {date(log.dateLabel)} • Effort {log.rpe}/10
-        {feltText(log) && " • " + feltText(log)}
-      </p>
-      {workout.intervals.length > 0 && (
-        <IntervalProfileChart intervals={workout.intervals} ftp={log.ftp ?? ftp} height={90} mode="compact" />
-      )}
-      <dl className="ride-facts">
-        {[
-          ["Time", formatTime(log.seconds)],
-          ["Power", (log.avgWatts ?? "—") + " W"],
-          ["TSS", log.tss ?? "—"],
-          ["IF", log.ifVal?.toFixed(2) ?? "—"],
-          ["Calories", rideKcal(log.avgWatts, log.seconds) ?? "—"],
-        ].map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="menu-rows">
-        {!uploads ? null : log.uploaded ? (
-          <Row icon={Check} label="On Intervals.icu" />
-        ) : (
-          <Row
-            icon={CloudUpload}
-            label={busy ? "Uploading…" : "Upload to Intervals.icu"}
-            disabled={busy}
-            onClick={() => onExport(log, true)}
-          />
-        )}
-        <Row label="Share or save" value={sharing ? "" : "FIT, TCX, CSV"} onClick={() => setSharing(!sharing)} />
-        {sharing &&
-          exports.map(([format, name, note]) => (
-            <Row key={format} label={name} note={note} disabled={busy} onClick={() => onExport(log, false, format)} />
-          ))}
-      </div>
-    </Sheet>
-  );
-}
 
 export default function MobileProfile({
   profile,
@@ -81,15 +30,13 @@ export default function MobileProfile({
   library,
   sending,
   exportRide,
+  onProgress,
+  onOpen,
 }) {
   const [all, setAll] = useState(false);
   const [zones, setZones] = useState(false);
-  const [openRide, setOpenRide] = useState("");
   const change = (values) => setProfile((prev) => ({ ...prev, ...values }));
   const queued = logs.filter((l) => l.queued);
-  const workoutOf = (log) =>
-    findWorkout(library, log.workoutId) || { name: log.name, zone: 1, intervals: [] };
-  const ride = logs.find((l) => l.id === openRide);
   const days = Array.from({ length: 7 }, (_, i) => {
     const key = dayKey(i - 6);
     return [key, recentLogs.filter((l) => l.dateLabel === key).reduce((n, l) => n + l.tss, 0)];
@@ -110,10 +57,13 @@ export default function MobileProfile({
         </header>
         {!profile.saved && (
           <p className="menu-alert">
-            <AlertCircle size={20} /> {profile.ftp} W is an estimate. Set your FTP or do the ramp test.
+            <AlertCircle size={20} /> {profile.ftp} W is an estimate
           </p>
         )}
-        <Group title="You">
+        <Group>
+          <Row icon={TrendingUp} label="Progress" note="FTP, levels, best powers" onClick={onProgress} />
+        </Group>
+        <Group title="Rider">
           <Field label="Name" type="text" value={profile.name} disabled={syncing} onChange={(name) => change({ name })} />
           <Field
             label="FTP"
@@ -130,6 +80,7 @@ export default function MobileProfile({
             disabled={syncing}
             onChange={(weightKg) => change({ weightKg })}
           />
+          <ExperienceField value={profile.experience} onChange={(experience) => change({ experience })} />
           <Field
             label="Max heart rate"
             unit="bpm"
@@ -151,7 +102,7 @@ export default function MobileProfile({
           <UnitsField imperial={profile.imperial} onChange={(imperial) => change({ imperial })} />
         </Group>
         <Group>
-          <Row label="Ramp test" note="Find your FTP" onClick={() => onRampTest(createRampTestWorkout(profile.ftp))} />
+          <Row label="Ramp test" note="Finds FTP" onClick={() => onRampTest(createRampTestWorkout(profile.ftp))} />
           {intervalsOn && (
             <Row
               label={connected ? "Import from Intervals.icu" : "Connect Intervals.icu"}
@@ -209,12 +160,12 @@ export default function MobileProfile({
             />
           )}
           {(all ? logs : recentLogs).map((log) => {
-            const workout = workoutOf(log);
+            const workout = workoutOf(log, library);
             return (
-              <button key={log.id} type="button" className="menu-row" onClick={() => setOpenRide(log.id)}>
+              <button key={log.id} type="button" className="menu-row" onClick={() => onOpen(log.id)}>
                 <i className="zone-dot" style={{ background: ZONES[workout.zone].color }} />
                 <span className="menu-text">
-                  <span className="menu-label">{workout.name}</span>
+                  <span className="menu-label">{title(workout)}</span>
                   <span className="menu-note">
                     {date(log.dateLabel)} • {Math.round(log.seconds / 60)} min
                   </span>
@@ -227,17 +178,6 @@ export default function MobileProfile({
         </Group>
       </div>
 
-      {ride && (
-        <RideSheet
-          uploads={intervalsOn}
-          log={ride}
-          workout={workoutOf(ride)}
-          ftp={profile.ftp}
-          busy={!!sending}
-          onExport={exportRide}
-          onClose={() => setOpenRide("")}
-        />
-      )}
       {zones && (
         <Sheet label="Power zones" onClose={() => setZones(false)}>
           <div className="menu-rows">
@@ -248,8 +188,7 @@ export default function MobileProfile({
                   <span className="menu-label">{z.name}</span>
                 </span>
                 <span className="menu-value">
-                  {Math.round((profile.ftp * z.pctMin) / 100)}
-                  {z.id === 7 ? "+" : "–" + Math.round((profile.ftp * z.pctMax) / 100)} W
+                  {zoneWatts(z, profile.ftp)} W
                 </span>
               </div>
             ))}

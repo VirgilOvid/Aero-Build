@@ -11,6 +11,7 @@ from bleak.exc import BleakBluetoothNotAvailableError, BleakError
 from bleak.uuids import normalize_uuid_16
 
 from ant import AntLink, Radio
+from calibration import Calibration
 from diagnostics import elapsed, health, report
 from inputs import ZWIFT_COMPANY_ID, ZWIFT_DEVICE_IDS, Controllers, connect_play
 from sensors import (
@@ -18,10 +19,12 @@ from sensors import (
     METER_ROLES,
     POWER,
     ROLES,
+    Asleep,
     PowerBuffer,
     PowerMatch,
     Revolutions,
     known,
+    rotates,
     sensor_profile,
 )
 
@@ -125,6 +128,7 @@ class Trainer:
         self.match = PowerMatch()
         self.pads = Controllers()
         self.radio = Radio()
+        self.calibration = Calibration(self)
         self.alert = ""
         self.release_unconfirmed = False
         self.errors = {}
@@ -221,9 +225,55 @@ class Trainer:
         self.found.update(rows)
         self.woke(rows)
 
+    def seek(self):
+        """The rider is back. Look again for sensors that Aero had given up on."""
+        for kind in self.wanted:
+            if self.next_retry.get(kind) == float("inf"):
+                self.next_retry.pop(kind)
+                self.waiting_since.pop(kind, None)
+                self.errors.pop(kind, None)
+
+    def same(self, kind, address, name, roles):
+        """Whether this is the rider's watch under a new address."""
+        known = self.wanted.get(kind, "")
+        return (
+            kind == "belt"
+            and address != known
+            and rotates(address)
+            and rotates(known)
+            and name == self.listing.get(known, {}).get("name")
+            and "belt" in roles
+        )
+
+    def moved(self, kind, address):
+        """Keep the watch under its new address."""
+        old = self.wanted[kind]
+        self.listing[address] = {**self.listing[address], **self.listing.pop(old)}
+        self.wanted[kind] = address
+        self.save_sensors()
+
+    async def hear(self, kind, address):
+        """Listen for one sensor, for a moment."""
+        if not (kind == "belt" and rotates(address)):
+            return await BleakScanner.find_device_by_address(address, timeout=3)
+        return await BleakScanner.find_device_by_filter(
+            lambda d, ad: d.address == address
+            or self.same(
+                kind,
+                d.address,
+                ad.local_name or d.name,
+                [ROLES.get(u.lower()) for u in ad.service_uuids],
+            ),
+            timeout=3,
+        )
+
     def woke(self, rows):
         """Sensors that Aero waits for connect as soon as a scan hears them."""
-        for kind, address in self.wanted.items():
+        for kind, address in list(self.wanted.items()):
+            for other, row in rows.items():
+                if address not in rows and self.same(kind, other, row["name"], row["roles"]):
+                    self.moved(kind, other)
+                    address = other
             client = self.clients.get(kind)
             if (
                 address in rows
@@ -456,6 +506,7 @@ class Trainer:
             owner=bool(self.owner),
             ant=self.radio.present,
             antError=self.radio.error,
+            calibration=self.calibration.state,
             controllers=self.pads.names,
             inputError=self.pads.error,
             alert=(
@@ -538,7 +589,7 @@ class Trainer:
             and len(data) >= 3
             and data[:2] == bytes([128, self.op])
         ):
-            self.pending.set_result(data[2])
+            self.pending.set_result(bytes(data[2:]))
 
     def lost(self, kind, client):
         if self.clients.get(kind) is not client:
@@ -644,12 +695,20 @@ class Trainer:
             ):
                 self.samples.pop(key, None)
 
+    def busy(self, kind, auto=True):
+        """A ride goes on without a lost strap or cadence sensor, so these may come back
+        during one. Only a pause lets go of the trainer and the power source."""
+        optional = auto and kind not in ("trainer", self.route["watts"])
+        riding = self.owner or self.lock.locked()
+        return self.setup_lock.locked() or bool(riding and not optional)
+
     async def connect(self, kind, address, auto=False):
         if kind not in KINDS:
             raise ValueError("Select a sensor role")
         if not auto and not self.owner:
+            await self.calibration.stop()
             await self.foreground()
-        if self.owner or self.lock.locked() or self.setup_lock.locked():
+        if self.busy(kind, auto):
             raise ValueError("Wait for pause or connection to finish")
         if address and any(a == address and k != kind for k, a in self.wanted.items()):
             raise ValueError(
@@ -664,6 +723,7 @@ class Trainer:
             raise ValueError("Choose a compatible ANT+ device")
         async with self.setup_lock:
             start = time.monotonic()
+            previous = self.wanted.get(kind)
             if not auto:
                 self.waiting_since.pop(kind, None)
                 self.next_retry.pop(kind, None)
@@ -721,14 +781,17 @@ class Trainer:
                     )
                 else:
                     async with self.ble_lock:
-                        if address not in self.devices:
+                        # After a restart, Aero knows a sensor before it hears it.
+                        if address not in self.devices and (auto or address != previous):
                             raise ValueError("Scan Bluetooth again")
                         # Refresh old scan handles. Stop discovery before GATT
                         # setup so radios without concurrent scanning can link.
                         if (
                             not auto
-                            and time.monotonic() - self.last_seen.get(address, start)
-                            > 12
+                            and (
+                                address not in self.devices
+                                or time.monotonic() - self.last_seen.get(address, start) > 12
+                            )
                             and self.listing.get(address, {}).get("source")
                             != "OS connected"
                         ):
@@ -736,7 +799,7 @@ class Trainer:
                                 address, timeout=4
                             )
                             if not seen:
-                                raise BleakError("No recent advertisement")
+                                raise Asleep("No recent advertisement")
                             self.devices[address] = seen
                             self.last_seen[address] = time.monotonic()
                         client = BleakClient(
@@ -815,17 +878,23 @@ class Trainer:
                     raise ValueError(
                         "Replacement unavailable. Previous assignment retained. Wake the sensor and rescan."
                     ) from e
-                retryable = auto or (
-                    not address.startswith("ant:")
-                    and isinstance(e, (TimeoutError, BleakError, OSError))
-                    and address in self.devices
+                # A sensor that has worked before is never forgotten here.
+                retryable = (
+                    auto
+                    or address == previous
+                    or (
+                        not address.startswith("ant:")
+                        and isinstance(e, (TimeoutError, BleakError, OSError))
+                        and address in self.devices
+                    )
                 )
                 if retryable:
                     self.wanted[kind] = address
                     self.waiting_since.setdefault(kind, start)
                     # Allow one automatic retry of a failed initial setup.
                     # Previously working sensors retain reconnect-on-loss.
-                    if transport == "ble" and not auto:
+                    asleep = isinstance(e, Asleep)
+                    if transport == "ble" and not auto and not asleep:
                         self.failed_setup.add(kind)
                     exhausted = auto and kind in self.failed_setup
                     self.next_retry[kind] = (
@@ -838,6 +907,8 @@ class Trainer:
                         if transport == "ant"
                         else "Bluetooth setup failed twice • choose Retry or disconnect"
                         if exhausted
+                        else "No signal • wake the sensor"
+                        if asleep
                         else "Waiting for Bluetooth • wake the sensor, free its Bluetooth connection or use ANT+"
                     )
                     report(
@@ -866,6 +937,9 @@ class Trainer:
             finally:
                 self.connecting.discard(kind)
                 if not auto:
+                    # The sensor before stays until another one has taken its place.
+                    if address and previous:
+                        self.wanted.setdefault(kind, previous)
                     self.save_sensors()
 
     async def command(self, op, payload=b""):
@@ -875,10 +949,11 @@ class Trainer:
             await self.clients["trainer"].write_gatt_char(
                 CONTROL, bytes([op]) + payload, response=True
             )
-            result = await self.pending
+            result, *values = await self.pending
         report("ble-response", opcode=op, code=result)
         if result != 1:
             raise ValueError(f"Trainer rejected command {op} (result {result})")
+        return bytes(values)
 
     async def stop(self, *, pause=False):
         if self.owner:
@@ -957,6 +1032,11 @@ class Trainer:
             required.add("trainer")
         if required.intersection(self.connecting) and watts is not None:
             raise ValueError("Wait for sensor setup to finish")
+        if start is True and self.calibration.active:
+            # Pedaling for a spin down must not start the ride.
+            if motion is not None:
+                raise ValueError("Finish the calibration first")
+            await self.calibration.stop()
         if start is True and self.live_scan:
             self.live_scan.cancel()
         async with self.lock:
@@ -1095,11 +1175,11 @@ class Trainer:
 
     async def maintain_links(self):
         now = time.monotonic()
-        if self.owner or self.lock.locked() or self.setup_lock.locked():
-            return
         for kind, address in list(self.wanted.items()):
-            if self.owner or self.lock.locked() or self.setup_lock.locked():
+            if self.setup_lock.locked() or self.calibration.active:
                 return
+            if self.busy(kind):
+                continue
             client = self.clients.get(kind)
             if client and client.is_connected:
                 if (
@@ -1125,9 +1205,10 @@ class Trainer:
             if self.next_retry.get(kind) == float("inf"):
                 continue
             since = self.waiting_since.setdefault(kind, now)
-            if now - since >= SETUP_WINDOW:
-                # Stop looking, and free its ANT+ channel. It stays on the list,
-                # and the next scan that hears it brings it back.
+            tired = now - since >= SETUP_WINDOW
+            if tired and address.startswith("ant:"):
+                # Free its ANT+ channel. It stays on the list, and Aero looks
+                # again when the rider returns or a scan hears it.
                 self.clients.pop(kind, None)
                 self.next_retry[kind] = float("inf")
                 if client:
@@ -1145,7 +1226,8 @@ class Trainer:
                     continue
             else:
                 # Do not occupy the control lock for the duration of sensor sleep.
-                self.next_retry[kind] = now + 12
+                # During a ride, the radio is there for the trainer first.
+                self.next_retry[kind] = now + (60 if tired else 20 if self.owner else 12)
                 # The rider's scan has just heard this one.
                 heard = (
                     self.devices.get(address)
@@ -1156,11 +1238,9 @@ class Trainer:
                     seen = heard
                     if not seen:
                         async with self.ble_lock:
-                            if self.owner or self.setup_lock.locked():
+                            if self.busy(kind):
                                 return
-                            seen = await BleakScanner.find_device_by_address(
-                                address, timeout=3
-                            )
+                            seen = await self.hear(kind, address)
                     if not seen:
                         async for d, _, source in known():
                             if d.address == address and source == "OS connected":
@@ -1170,13 +1250,14 @@ class Trainer:
                     continue
                 if not seen:
                     continue
+                if self.busy(kind) or self.wanted.get(kind) != address:
+                    return
+                if rotates(address) and seen.address != address:
+                    address = seen.address
+                    self.listing.setdefault(address, {})
+                    self.moved(kind, address)
                 self.devices[address] = seen
-            if (
-                self.owner
-                or self.lock.locked()
-                or self.setup_lock.locked()
-                or self.wanted.get(kind) != address
-            ):
+            if self.busy(kind) or self.wanted.get(kind) != address:
                 return
             self.next_retry[kind] = now + 15
             if address.startswith("ant:"):

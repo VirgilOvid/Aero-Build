@@ -122,7 +122,7 @@ export function MediaPanel({ hw }) {
           </button>
         )}
       </div>
-      {on && d.displays.length === 1 && <p className="sub">Only one screen found. Extend your desktop to put Plex on a TV.</p>}
+      {on && d.displays.length === 1 && <p className="sub">One screen found. For Plex on a TV, extend the desktop.</p>}
       {d.open && (
         <div className="line wrap" role="group" aria-label="Plex remote">
           {remote.map((key) => (
@@ -223,6 +223,7 @@ export function InputPanel({ hw }) {
     keys = context + "Keys",
     chord = cfg.padCombo.split("+");
   const byKey = part === "Keyboard";
+  const plex = c.plexEnabled !== false;
   function changeKey(action, key) {
     const next = bindKey(cfg, context, action, key);
     const cleared = Object.keys(contextInfo).flatMap((ctx) =>
@@ -236,15 +237,17 @@ export function InputPanel({ hw }) {
   return (
     <div className="stack">
       <div className="line wrap">
-        <Tabs
-          label="Used in"
-          value={context}
-          options={Object.entries(contextInfo).map(([id, [name]]) => [id, name])}
-          onChange={(id) => {
-            info("");
-            setContext(id);
-          }}
-        />
+        {plex && (
+          <Tabs
+            label="Used in"
+            value={context}
+            options={Object.entries(contextInfo).map(([id, [name]]) => [id, name])}
+            onChange={(id) => {
+              info("");
+              setContext(id);
+            }}
+          />
+        )}
         <Tabs
           label="Input"
           value={part}
@@ -287,33 +290,35 @@ export function InputPanel({ hw }) {
             )}
           </div>
         ))}
-        <div>
-          <span className="grow">
-            Switch between ride and Plex
-            {!byKey && <small>Press both together</small>}
-          </span>
-          {byKey ? (
-            <Shortcut title="Keyboard focus switch" code={cfg.combo} choose={(key) => changeKey("switch", key)} clearable={false} />
-          ) : (
-            chord.map((k, i) => (
-              <select
-                key={i}
-                className="field"
-                aria-label={i ? "+ Second button" : "First button"}
-                value={k}
-                onChange={(e) => configure({ padCombo: chord.map((old, n) => (n === i ? e.target.value : old)).join("+") })}
-              >
-                {Object.entries(buttonNames)
-                  .filter(([name]) => name !== chord[1 - i])
-                  .map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-              </select>
-            ))
-          )}
-        </div>
+        {plex && (
+          <div>
+            <span className="grow">
+              Switch between ride and Plex
+              {!byKey && <small>Press both together</small>}
+            </span>
+            {byKey ? (
+              <Shortcut title="Keyboard focus switch" code={cfg.combo} choose={(key) => changeKey("switch", key)} clearable={false} />
+            ) : (
+              chord.map((k, i) => (
+                <select
+                  key={i}
+                  className="field"
+                  aria-label={i ? "+ Second button" : "First button"}
+                  value={k}
+                  onChange={(e) => configure({ padCombo: chord.map((old, n) => (n === i ? e.target.value : old)).join("+") })}
+                >
+                  {Object.entries(buttonNames)
+                    .filter(([name]) => name !== chord[1 - i])
+                    .map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                </select>
+              ))
+            )}
+          </div>
+        )}
       </div>
       <div>
         <button
@@ -345,7 +350,7 @@ export function Diagnostics({ hw }) {
         />
         <Row
           label="Save a troubleshooting file"
-          note="You choose who gets it"
+          note="Aero sends nothing"
           onClick={async () => {
             try {
               if (await window.aero.diagnostics("export")) setFeedback("File saved");

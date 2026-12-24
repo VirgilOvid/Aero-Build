@@ -6,15 +6,18 @@ import React, {
   useRef,
   useEffect,
 } from "react";
-import { useRemembered } from "./Desk.jsx";
+import { title, useRemembered } from "./Desk.jsx";
 import DeskRide from "./DeskRide.jsx";
-import { stepAt, targetPower } from "./training.mjs";
+import { useBars } from "./rideBars.mjs";
+import { endRamp } from "./planner.mjs";
+import { partsOf, stepAt, targetPower } from "./training.mjs";
 import { readiness } from "./Devices";
 import { QuickSettings, useRide } from "./Ride";
 import { useBack } from "./back.mjs";
 import MobileRide from "./MobileRide";
 import { android, haptic } from "./platform.mjs";
 import { formatTime, ZONES } from "./IntervalProfileChart";
+import { COLORS } from "./space/colors.js";
 export default function WorkoutHUD({
   workout,
   initialScale,
@@ -42,10 +45,12 @@ export default function WorkoutHUD({
     [intervals],
   );
 
-  const { currentIdx, currentBlock, nextBlock, blockRemaining } = useMemo(
-    () => stepAt(intervals, elapsedSec),
-    [intervals, elapsedSec],
-  );
+  const { currentIdx, currentBlock } = useMemo(() => stepAt(intervals, elapsedSec), [intervals, elapsedSec]);
+  const parts = useMemo(() => partsOf(intervals), [intervals]);
+  const last = parts.length - 1;
+  const found = parts.findIndex((p) => elapsedSec < p.end);
+  const at = found < 0 ? last : found;
+  const partLeft = Math.max(0, parts[at].end - elapsedSec);
   const ftp = resume?.ftp ?? sessionFtp ?? profile.ftp;
   const targetWatts = targetPower(currentBlock, ftp, intensityPct);
   const ride = useRide({
@@ -69,6 +74,8 @@ export default function WorkoutHUD({
   const finishRef = useRef(ride.finish);
   finishRef.current = ride.finish;
   const issue = readiness(hw.state);
+  // The main button then opens the sensors.
+  const unpaired = !!issue && hw.state.route.mode !== "free" && !hw.state.devices.trainer;
   useEffect(() => {
     let lock,
       closed = false;
@@ -96,10 +103,10 @@ export default function WorkoutHUD({
     if (!android || !(isPlaying || ride.hasPoints)) return;
     window.aero.rideStatus({
       running: isPlaying,
-      title: workout.name + " • " + formatTime(totalSec - elapsedSec) + " left",
+      title: title(workout) + " • " + formatTime(totalSec - elapsedSec) + " left",
       text: isPlaying
-        ? `${currentWatts ?? "–"} W • Target ${targetWatts} W • ${formatTime(blockRemaining)} ${currentBlock?.name || ""}`
-        : fault || "Paused. The trainer is released.",
+        ? `${currentWatts ?? "–"} W • Target ${targetWatts} W • ${formatTime(partLeft)} ${parts[at].name || ""}`
+        : fault || "Paused. Trainer released.",
     });
   }, [isPlaying, elapsedSec, targetWatts, fault]);
   useEffect(() => {
@@ -111,23 +118,27 @@ export default function WorkoutHUD({
 
   // Audio countdown beeps for final 3 seconds of each interval
   useEffect(() => {
-    if (profile.audioCues === false || !isPlaying || blockRemaining < 1 || blockRemaining > 3) return;
-    const id = currentIdx + ":" + elapsedSec;
+    if (profile.audioCues === false || !isPlaying || partLeft < 1 || partLeft > 3) return;
+    const id = at + ":" + elapsedSec;
     if (lastBeepRef.current === id) return;
     lastBeepRef.current = id;
-    beep(blockRemaining,profile.cueVolume).catch(()=>showToast("Audio unavailable. Check your sound output."));
-  }, [blockRemaining, currentIdx, elapsedSec, profile.audioCues, profile.cueVolume, isPlaying, showToast]);
+    beep(partLeft,profile.cueVolume).catch(()=>showToast("Audio unavailable. Check the sound output."));
+  }, [partLeft, at, elapsedSec, profile.audioCues, profile.cueVolume, isPlaying, showToast]);
 
+  // In a ramp test, the next step is the one that a rider can't do any more.
+  const rampOver = useMemo(() => endRamp(workout, intervals, elapsedSec), [workout, intervals, elapsedSec]);
   const handleSkipInterval = useCallback(() => {
-    if (currentIdx === intervals.length - 1) {
+    if (rampOver) {
+      setIntervals(rampOver);
+      showToast("Test done • Ride easy or hold End");
+      return;
+    }
+    if (at === last) {
       showToast("Final interval • hold End to finish");
       return;
     }
-    let acc = 0;
-    for (let i = 0; i <= currentIdx; i++) acc += intervals[i].durationSec;
-    setElapsedSec(Math.min(totalSec - 1, acc));
-    showToast("Skipped to next interval", "info");
-  }, [currentIdx, intervals, totalSec, showToast]);
+    setElapsedSec(Math.min(totalSec - 1, parts[at].end));
+  }, [rampOver, parts, at, last, totalSec, showToast]);
 
   const handleExtendInterval = useCallback(() => {
     setIntervals((prev) =>
@@ -135,10 +146,12 @@ export default function WorkoutHUD({
         i === currentIdx ? { ...blk, durationSec: blk.durationSec + 60 } : blk,
       ),
     );
-    showToast("Extended current interval by +1:00", "info");
-  }, [currentIdx, showToast]);
+  }, [currentIdx]);
 
+  // The last step of a ramp test ends with "Done", so that one stays in reach.
+  const [bars, wakeBars] = useBars(isPlaying && !rampOver && !ride.quick);
   function dispatchAction(action) {
+    wakeBars();
     if (action === "settings") {
       if (ride.quick) ride.close();
       else ride.settings();
@@ -158,12 +171,7 @@ export default function WorkoutHUD({
     if (action === "right") handleSkipInterval();
     if (action === "left") handleExtendInterval();
     if (action === "back") ride.settings();
-    if (action === "previous")
-      setElapsedSec(
-        intervals
-          .slice(0, Math.max(0, currentIdx - 1))
-          .reduce((sum, b) => sum + b.durationSec, 0),
-      );
+    if (action === "previous") setElapsedSec(parts[Math.max(0, at - 1)].start);
   }
   const command = useRef(dispatchAction);
   command.current = dispatchAction;
@@ -197,12 +205,12 @@ export default function WorkoutHUD({
   const diffPct = targetWatts > 0 ? Math.abs(diffW) / targetWatts : 0;
   const lockColor =
     currentWatts == null
-      ? "#94a3b8"
+      ? COLORS.lock.none
       : diffPct <= 0.03
-        ? "#22C55E"
+        ? COLORS.lock.on
         : diffPct <= 0.08
-          ? "#F59E0B"
-          : "#EF4444";
+          ? COLORS.lock.near
+          : COLORS.lock.off;
   const lockPos =
     currentWatts == null
       ? 50
@@ -210,8 +218,7 @@ export default function WorkoutHUD({
           8,
           Math.min(92, 50 + (diffW / Math.max(30, targetWatts * 0.2)) * 40),
         );
-  const lockText =
-    (diffW >= 0 ? "+" : "−") + Math.abs(diffW) + " W, " + (diffPct <= 0.03 ? "on target" : diffW > 0 ? "over" : "under");
+  const lockText = (diffW >= 0 ? "+" : "−") + Math.abs(diffW) + " W";
   const activeZone = ZONES[currentBlock?.zone] || ZONES[4];
   // Android's back button never leaves a running ride. It pauses, which
   // releases the trainer, and offers to end the ride.
@@ -223,11 +230,9 @@ export default function WorkoutHUD({
     : fault || ride.autoHint ||
       (issue
         ? issue
-        : "Confirm FTP " +
-          ftp +
-          " W • Peak target " +
-          Math.round((workout.peak * ftp * intensityPct) / 10000) +
-          " W • Press Start");
+        : elapsedSec > 0
+          ? android ? "Paused" : "" // The desktop says so beside the name.
+          : `Confirm FTP ${ftp} W • Peak target ${Math.round((workout.peak * ftp * intensityPct) / 10000)} W • Press Start`);
   const overlays = (
     <>
       {ride.quick && (
@@ -251,7 +256,8 @@ export default function WorkoutHUD({
   return (
     <>
       <Screen
-        {...{ workout, intervals, currentIdx, currentBlock, nextBlock, blockRemaining }}
+        {...{ workout, intervals, currentIdx, currentBlock, partLeft }}
+        part={{ ...parts[at], at: at + 1, of: parts.length, next: parts[at + 1] }}
         {...{ elapsedSec, totalSec, targetWatts, intensityPct, ftp, ride, hw, profile }}
         remaining={showRemainingTotal}
         onToggleTotal={() => setShowRemainingTotal((v) => !v)}
@@ -260,8 +266,11 @@ export default function WorkoutHUD({
         lock={{ pos: lockPos, color: lockColor, diff: diffW, text: lockText }}
         hold={{ progress: holdProgress, start: startHoldEnd, cancel: cancelHoldEnd }}
         message={prompt}
+        inRamp={!!rampOver}
+        unpaired={unpaired && !isPlaying}
         act={dispatchAction}
         wide={wide}
+        bars={bars}
       />
       {overlays}
     </>

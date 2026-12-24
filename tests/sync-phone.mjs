@@ -1,6 +1,7 @@
 // The phone's side of a sync, for tests/test_sync.py. Reads one JSON command
 // per line and answers with one line, so Python can check both sides.
 import { createInterface } from "node:readline";
+import { createRecords } from "../mobile/records.ts";
 import { createSync } from "../mobile/sync.ts";
 import { memoryStore } from "./memory-store.mjs";
 import { lan } from "./node-lan.mjs";
@@ -34,6 +35,7 @@ const commands = {
   run: () => sync.run(),
   leave: () => sync.leave().then(() => null),
   write: ({ changes }) => store.write(changes).then(() => null),
+  delete: ({ id }) => createRecords(store)({ action: "delete", id }),
   get: ({ table, key }) => store.get(table, key).then((v) => v ?? null),
   keys: ({ table }) => store.keys(table),
 };

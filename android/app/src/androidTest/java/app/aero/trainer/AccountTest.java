@@ -70,7 +70,7 @@ public class AccountTest {
 
             // Android doesn't know the certificate. Nothing must get out.
             app.run(button("Continue") + ".click()");
-            app.waitFor(SHEET + ".includes('Can’t reach your account')", "true", 30);
+            app.waitFor(SHEET + ".includes('Can’t reach the account')", "true", 30);
             assertFalse(key.exists());
 
             SSLContext trusting = SSLContext.getInstance("TLS");
@@ -78,7 +78,7 @@ public class AccountTest {
             HttpsURLConnection.setDefaultSSLSocketFactory(trusting.getSocketFactory());
             HttpsURLConnection.setDefaultHostnameVerifier((host, session) -> true);
             app.run(button("Continue") + ".click()");
-            app.waitFor("document.querySelector('.sheet h2')?.textContent", "\"Check your email\"", 30);
+            app.waitFor("document.querySelector('.sheet h2')?.textContent", "\"Check email\"", 30);
             app.picture("Account code");
             app.run(type("Code", code()));
             app.waitFor(button("Create account") + ".disabled", "false");

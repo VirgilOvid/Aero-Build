@@ -9,7 +9,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { noDownloads, skipSetup } from "./first-start.mjs";
+import { skipSetup } from "./first-start.mjs";
 
 assert.ok(process.env.CI || process.env.AERO_DISPOSABLE, "This installs and removes Aero");
 const windows = process.platform === "win32";
@@ -130,7 +130,6 @@ if (process.env.AERO_NO_SANDBOX) args.push("--no-sandbox");
 const app = await electron.launch({ executablePath: exe, args, env, chromiumSandbox: !process.env.AERO_NO_SANDBOX, timeout: 60000 });
 const pause = 60000;
 try {
-  await noDownloads(app);
   const w = await app.firstWindow();
   w.setDefaultTimeout(pause);
   await skipSetup(w);
@@ -142,13 +141,13 @@ try {
   served = Buffer.from(bytes);
   served[served.length >> 1] ^= 1;
   await button("Update to " + tag).click();
-  await w.getByText(/Update verification failed.*Your installation is unchanged/).first().waitFor();
+  await w.getByText(/Update verification failed.*Nothing changed/).first().waitFor();
   served = bytes;
 
   // Not during a ride.
   await w.evaluate(() => window.aero.ride(true, false));
   await button("Update to " + tag).click();
-  await w.getByText("Finish your ride before updating.").first().waitFor();
+  await w.getByText("Finish the ride before updating.").first().waitFor();
   await w.evaluate(() => window.aero.ride(false, false));
 
   await button("Update to " + tag).click();

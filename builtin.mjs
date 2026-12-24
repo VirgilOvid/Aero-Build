@@ -12,7 +12,6 @@ export const BUILTIN = [
     tss: 78,
     ifVal: 0.88,
     zone: 5,
-    level: 5.6,
     tags: ["VO2max", "Build", "Attack"],
     description:
       "Five 4-minute VO2max climbs at 114% FTP with full 3-minute recoveries to expand aerobic ceiling.",
@@ -74,7 +73,6 @@ export const BUILTIN = [
     tss: 62,
     ifVal: 0.91,
     zone: 5,
-    level: 5.1,
     tags: ["VO2max", "Short", "Race"],
     description:
       "Two blocks of 8x 30s at 120% FTP / 30s float at 58% FTP. High time near VO2max without heavy leg burn.",
@@ -161,7 +159,6 @@ export const BUILTIN = [
     tss: 76,
     ifVal: 0.87,
     zone: 4,
-    level: 5.4,
     tags: ["Threshold", "Lactate Clearance"],
     description:
       "Three 10-minute alternating sets (2m at 95% / 1m at 105% FTP) to train lactate shuttling at speed.",
@@ -258,7 +255,6 @@ export const BUILTIN = [
     tss: 81,
     ifVal: 0.9,
     zone: 4,
-    level: 6.2,
     tags: ["Threshold", "TT", "Sustained"],
     description:
       "The gold-standard sustained threshold test: two 20-minute blocks locked at 98% FTP.",
@@ -320,7 +316,6 @@ export const BUILTIN = [
     tss: 72,
     ifVal: 0.85,
     zone: 3,
-    level: 4.8,
     tags: ["Sweet Spot", "Base", "Efficient"],
     description:
       "High aerobic stimulus per minute with three 12-minute efforts at 88–90% FTP.",
@@ -368,7 +363,6 @@ export const BUILTIN = [
     tss: 55,
     ifVal: 0.86,
     zone: 3,
-    level: 4.2,
     tags: ["Sweet Spot", "Short", "Busy Day"],
     description:
       "Time-crunched 45-minute aerobic engine session with two focused 12-minute sweet spot intervals.",
@@ -423,7 +417,6 @@ export const BUILTIN = [
     tss: 49,
     ifVal: 0.7,
     zone: 2,
-    level: 3.5,
     tags: ["Endurance", "Base", "Fat Oxidation"],
     description:
       "Steady mitochondrial endurance cruise alternating gentle 68% and 73% FTP blocks.",
@@ -472,7 +465,6 @@ export const BUILTIN = [
     tss: 34,
     ifVal: 0.67,
     zone: 2,
-    level: 2.6,
     tags: ["Endurance", "Recovery", "Low Stress"],
     description:
       "Low-strain 45-minute Zone 2 spin designed to keep momentum on heavy legs or short sleep.",
@@ -514,7 +506,6 @@ export const BUILTIN = [
     tss: 74,
     ifVal: 0.7,
     zone: 2,
-    level: 5.0,
     tags: ["Endurance", "Long", "Base"],
     description:
       "Classic 90-minute winter endurance block with subtle cadence surges to keep muscles fresh.",
@@ -570,7 +561,6 @@ export const BUILTIN = [
     tss: 15,
     ifVal: 0.52,
     zone: 1,
-    level: 1.5,
     tags: ["Recovery", "Short", "Flush"],
     description:
       "Ultra-light 30-minute blood-flow spin strictly capped at 54% FTP for recovery days.",
@@ -605,7 +595,6 @@ export const BUILTIN = [
     tss: 24,
     ifVal: 0.56,
     zone: 1,
-    level: 2.0,
     tags: ["Recovery", "Pre-Race", "Flush"],
     description:
       "Easy Zone 1 riding with three brief 15-second high-cadence spin-ups to clear sluggishness.",
@@ -668,7 +657,6 @@ export const BUILTIN = [
     tss: 79,
     ifVal: 0.79,
     zone: 3,
-    level: 5.2,
     tags: ["Tempo", "Climbing", "Base"],
     description:
       "Two 22-minute steady tempo climbs at 82% FTP simulating sustained alpine ascents.",
@@ -723,7 +711,6 @@ export const BUILTIN = [
     tss: 39,
     ifVal: 0.88,
     zone: 4,
-    level: 3.8,
     tags: ["Threshold", "Short", "Lunch Ride"],
     description:
       "Ultra-efficient 30-minute threshold maintenance session when time is tight.",
@@ -771,7 +758,6 @@ export const BUILTIN = [
     tss: 84,
     ifVal: 0.92,
     zone: 5,
-    level: 6.5,
     tags: ["VO2max", "Science", "Race"],
     description:
       "Research-proven 3 sets of 10x (30s @ 118% / 15s @ 55%) maximizing time spent above 90% VO2max.",
@@ -842,7 +828,6 @@ export const BUILTIN = [
     tss: 68,
     ifVal: 0.9,
     zone: 6,
-    level: 5.9,
     tags: ["Anaerobic", "Criterium", "Attack"],
     description:
       "Eight 1-minute attacks at 132% FTP with 3-minute recoveries to build breakaway punch.",
@@ -897,7 +882,6 @@ export const BUILTIN = [
     tss: 54,
     ifVal: 0.85,
     zone: 7,
-    level: 4.5,
     tags: ["Sprint", "Neuromuscular", "Short"],
     description:
       "Six all-out 15-second sprints at 175% FTP separated by full 4-minute recoveries for peak torque.",
@@ -945,7 +929,6 @@ export const BUILTIN = [
     tss: 112,
     ifVal: 0.86,
     zone: 3,
-    level: 6.8,
     tags: ["Sweet Spot", "Long", "Fondo"],
     description:
       "Four 15-minute sweet spot intervals at 88% FTP building deep fatigue resistance.",
@@ -993,7 +976,6 @@ export const BUILTIN = [
     tss: 77,
     ifVal: 0.88,
     zone: 4,
-    level: 5.5,
     tags: ["Threshold", "Mental Focus"],
     description:
       "Ascending and descending threshold ladder (4m-6m-8m-6m-4m at 97–102% FTP) to keep focus locked in.",
@@ -1090,7 +1072,6 @@ export const BUILTIN = [
     tss: 82,
     ifVal: 0.91,
     zone: 6,
-    level: 6.1,
     tags: ["Anaerobic", "Criterium", "Threshold"],
     description:
       "Alternating 20-second 140% corner sprints straight into 2-minute 92% threshold settles.",
@@ -1147,7 +1128,6 @@ export const BUILTIN = [
     tss: 37,
     ifVal: 0.7,
     zone: 2,
-    level: 3.1,
     tags: ["Endurance", "Technique", "Short"],
     description:
       "Aerobic base spin alternating low-torque high-RPM drills with smooth climbing cadence.",
@@ -1209,7 +1189,6 @@ export const BUILTIN = [
   {
     id: "w-z2-intro-30",
     name: "Easy Endurance 30",
-    level: 1.8,
     tags: ["Endurance", "Beginner", "Short"],
     description:
       "Approachable 30-minute Zone 2 aerobic foundation for beginners or busy weekday slots.",
@@ -1222,7 +1201,6 @@ export const BUILTIN = [
   {
     id: "w-z2-long-120",
     name: "Century Endurance 120",
-    level: 6.4,
     tags: ["Endurance", "Long", "Base"],
     description:
       "Two-hour steady aerobic durability ride building fat oxidation and late-ride efficiency.",
@@ -1238,7 +1216,6 @@ export const BUILTIN = [
   {
     id: "w-z3-tempo-45",
     name: "Tempo Intro 2x12",
-    level: 2.8,
     tags: ["Tempo", "Base", "Short"],
     description:
       "Two controlled 12-minute aerobic tempo blocks at 80% FTP to introduce sustained pressure.",
@@ -1255,7 +1232,6 @@ export const BUILTIN = [
   {
     id: "w-z3-tempo-60",
     name: "Tempo Cruise 3x12",
-    level: 4.0,
     tags: ["Tempo", "Base", "Endurance"],
     description:
       "Three 12-minute tempo blocks at 83% FTP for muscular endurance and tri/gravel pacing.",
@@ -1271,7 +1247,6 @@ export const BUILTIN = [
   {
     id: "w-ss-intro-45",
     name: "Sweet Spot Intro 3x6",
-    level: 2.2,
     tags: ["Sweet Spot", "Beginner", "Base"],
     description:
       "Entry-level Sweet Spot progression: three manageable 6-minute efforts at 88% FTP.",
@@ -1287,7 +1262,6 @@ export const BUILTIN = [
   {
     id: "w-ss-step-60",
     name: "Sweet Spot 4x8 Progression",
-    level: 3.4,
     tags: ["Sweet Spot", "Base"],
     description:
       "Four 8-minute Sweet Spot intervals at 89% FTP bridging entry and mid-level aerobic capacity.",
@@ -1303,7 +1277,6 @@ export const BUILTIN = [
   {
     id: "w-ss-75",
     name: "Sweet Spot 3x16 Sustained",
-    level: 5.8,
     tags: ["Sweet Spot", "Base", "Climbing"],
     description:
       "Three extended 16-minute blocks at 90% FTP building sustained climbing and TT durability.",
@@ -1319,7 +1292,6 @@ export const BUILTIN = [
   {
     id: "w-thr-intro-45",
     name: "Threshold Starter 4x4",
-    level: 2.4,
     tags: ["Threshold", "Beginner", "Short"],
     description:
       "Accessible threshold introduction with four 4-minute blocks at 96% FTP and generous recovery.",
@@ -1335,7 +1307,6 @@ export const BUILTIN = [
   {
     id: "w-thr-mid-45",
     name: "Threshold 3x7 Steady",
-    level: 3.6,
     tags: ["Threshold", "Short", "Build"],
     description:
       "Three 7-minute steady threshold efforts at 98% FTP built for 45-minute weekday windows.",
@@ -1351,7 +1322,6 @@ export const BUILTIN = [
   {
     id: "w-thr-3x10",
     name: "Threshold 3x10 Builder",
-    level: 4.5,
     tags: ["Threshold", "Build", "Sustained"],
     description:
       "Three 10-minute blocks at 98% FTP expanding time-to-exhaustion cleanly toward 2x20.",
@@ -1367,7 +1337,6 @@ export const BUILTIN = [
   {
     id: "w-thr-75-tt",
     name: "Time Trial 3x15 Aero",
-    level: 7.1,
     tags: ["Threshold", "TT", "Specialty"],
     description:
       "Three sustained 15-minute race-pace threshold blocks at 99% FTP for TT and climbing peaks.",
@@ -1383,7 +1352,6 @@ export const BUILTIN = [
   {
     id: "w-vo2-intro-45",
     name: "VO2 Intro 5x2",
-    level: 2.3,
     tags: ["VO2max", "Beginner", "Short"],
     description:
       "Introductory VO2 max stimulus: five crisp 2-minute intervals at 112% FTP with 3-minute rests.",
@@ -1399,7 +1367,6 @@ export const BUILTIN = [
   {
     id: "w-vo2-step-45",
     name: "VO2 Ladder 4x3",
-    level: 3.6,
     tags: ["VO2max", "Short", "Build"],
     description:
       "Four 3-minute aerobic ceiling efforts at 114% FTP designed for 45-minute build sessions.",
@@ -1415,7 +1382,6 @@ export const BUILTIN = [
   {
     id: "w-vo2-4x4",
     name: "Classic VO2 4x4",
-    level: 4.9,
     tags: ["VO2max", "Build", "Polarized"],
     description:
       "Norwegian-style 4x4 minute VO2 max intervals at 113% FTP with 3-minute easy recoveries.",
@@ -1431,7 +1397,6 @@ export const BUILTIN = [
   {
     id: "w-ana-intro-45",
     name: "Anaerobic Intro 6x45s",
-    level: 3.0,
     tags: ["Anaerobic", "Short", "CX"],
     description:
       "Six sharp 45-second attacks at 128% FTP with full recovery to build repeatable surge capacity.",
@@ -1447,7 +1412,6 @@ export const BUILTIN = [
   {
     id: "w-sprint-short-30",
     name: "Express Sprint Openers",
-    level: 2.8,
     tags: ["Sprint", "Short", "Taper"],
     description:
       "Four crisp 12-second neuromuscular sprints at 165% FTP keeping legs snappy during taper weeks.",

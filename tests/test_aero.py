@@ -8,8 +8,9 @@ import zipfile
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aero import HOST, URL, api, athlete_profile, local_only
-from catalog import parse_zwo, read_archive
+from catalog import parse_zwo
 from trainer import CONTROL, Trainer, bike_data
+from workouts.update import merge, pack, read_archive, unpack
 
 
 def zwo(content):
@@ -45,9 +46,18 @@ class CatalogTests(unittest.TestCase):
             ):
                 z.writestr(f"repo/src/workouts/{i}.zwo", zwo(block))
             z.writestr("other/ignored.zwo", b"bad")
-        parsed = read_archive(data.getvalue())
-        self.assertEqual(parsed["skipped"], 3)
-        self.assertEqual(len(parsed["rows"]), 1)
+            z.comment = b"7c8d54f6e3df0000"
+        rows, skipped, revision = read_archive(data.getvalue())
+        self.assertEqual((skipped, revision), (3, "7c8d54f6e3df"))
+        self.assertEqual(rows, [["0.zwo", "Fixture", "", [["Steady", 20, 55, None]]]])
+
+    def test_a_new_library_keeps_what_plans_may_hold(self):
+        old = [["a.zwo", "Old", "", []], ["gone.zwo", "Gone", "", []]]
+        rows, kept = merge([["b.zwo", "B", "", []], ["a.zwo", "New", "", []]], old)
+        self.assertEqual([row[1] for row in rows], ["New", "B", "Gone"])
+        self.assertEqual(kept, 1)
+        self.assertEqual(unpack(pack(rows)), rows)
+        self.assertEqual(pack(rows), pack(rows))
 
 
 class FakeBike:
@@ -254,6 +264,77 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(
                 call.call_args.args[2].endswith("/athlete/0/wellness/2026-12-15")
             )
+
+    async def test_wellness_of_the_days_before(self):
+        req = MagicMock(
+            match_info={"op": "wellness"},
+            json=AsyncMock(
+                return_value={
+                    "key": "sample",
+                    "from": "2026-10-16",
+                    "day": "2026-12-15",
+                }
+            ),
+        )
+        past = [
+            {"id": "2026-12-14", "hrv": 64, "comments": "private"},
+            {"id": "2026-12-15", "hrv": 60},
+        ]
+        with patch("aero.fetch", AsyncMock(side_effect=[{"hrv": 60}, past])) as call:
+            res = await api(req)
+        self.assertEqual(
+            json.loads(res.text)["past"],
+            [
+                {
+                    "day": "2026-12-14",
+                    "hrv": 64,
+                    "restingHR": None,
+                    "sleepSecs": None,
+                }
+            ],
+        )
+        self.assertNotIn("private", res.text)
+        self.assertEqual(
+            call.call_args.kwargs["params"],
+            {"oldest": "2026-10-16", "newest": "2026-12-15"},
+        )
+        # Today counts without the days before.
+        with patch(
+            "aero.fetch", AsyncMock(side_effect=[{"hrv": 60}, ValueError("HTTP 500")])
+        ):
+            res = await api(req)
+        self.assertEqual(json.loads(res.text)["hrv"], 60)
+        self.assertEqual(json.loads(res.text)["past"], [])
+
+    async def test_streams(self):
+        body = {"key": "sample", "id": "i123"}
+        req = MagicMock(
+            match_info={"op": "streams"}, json=AsyncMock(return_value=body)
+        )
+        rows = [
+            {"type": "time", "data": [0, 1, 2], "valueType": "x"},
+            {"type": "watts", "data": [100, None, 210]},
+            {"type": "latlng", "data": [57.01], "data2": [9.97]},
+            {"type": "cadence", "data": None},
+        ]
+        with patch("aero.fetch", AsyncMock(return_value=rows)) as call:
+            res = await api(req)
+        self.assertEqual(
+            json.loads(res.text), {"time": [0, 1, 2], "watts": [100, None, 210]}
+        )
+        self.assertEqual(
+            call.call_args.args[2],
+            "https://intervals.icu/api/v1/activity/i123/streams.json",
+        )
+        self.assertEqual(
+            call.call_args.kwargs["params"],
+            {"types": "time,watts,heartrate,cadence,velocity_smooth"},
+        )
+        body["id"] = "../athlete"
+        with patch("aero.fetch", AsyncMock()) as call:
+            res = await api(req)
+        self.assertNotEqual(res.status, 200)
+        call.assert_not_called()
 
     async def test_upload(self):
         req = MagicMock(

@@ -56,7 +56,7 @@ public class RideService extends Service {
         notifications.notify(WARNING, new Notification.Builder(context, WARNINGS)
             .setSmallIcon(R.drawable.ic_ride)
             .setColor(context.getColor(R.color.aero_green))
-            .setContentTitle("Check your trainer")
+            .setContentTitle("Check the trainer")
             .setContentText("Aero couldn't confirm that resistance is off.")
             .setContentIntent(open(context))
             .setAutoCancel(true)
@@ -71,7 +71,7 @@ public class RideService extends Service {
     @Override
     public void onCreate() {
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Current ride", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Shows your ride while you use other apps");
+        channel.setDescription("Shows the ride while other apps are open");
         channel.setShowBadge(false);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
         awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aero:ride");

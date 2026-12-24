@@ -211,7 +211,7 @@ async def coach(body):
     key = body.get("key", "").strip()
     model = body.get("model", "").strip()
     if provider not in ("Ollama", "Compatible") and not key:
-        raise ValueError(f"Enter your {provider} API key")
+        raise ValueError(f"Enter the {provider} API key")
     listing = body.get("list") is True
     if provider != "Gemini" and not model and not listing:
         raise ValueError("Enter a model ID")
@@ -313,7 +313,7 @@ async def coach(body):
         raise ValueError(f"{provider} did not respond in time") from e
     except ClientError as e:
         raise ValueError(
-            f"Could not reach {provider}. Check your connection and endpoint."
+            f"Could not reach {provider}. Check the connection and endpoint."
         ) from e
     except (KeyError, IndexError, TypeError, AttributeError) as e:
         raise ValueError(

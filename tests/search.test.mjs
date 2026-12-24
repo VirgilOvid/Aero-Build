@@ -17,7 +17,7 @@ import {
   selectedChips,
   recommend,
   alternativesFor,
-  stimulusLabel,
+  copyOf,
 } from "../search.mjs";
 import { workout } from "../training.mjs";
 import { BUILTIN } from "../builtin.mjs";
@@ -285,7 +285,7 @@ test("Exact titles work even when the blocks have a different training focus", (
   });
   assert.deepEqual(searchLibrary(phrases, q), [named]);
   assert.deepEqual(searchLibrary(phrases, overrideQuery(q, "time", "30m")), []);
-  assert.deepEqual(recommend(phrases, q, { sleepHrs: 4 }).matches, []);
+  assert.deepEqual(recommend(phrases, q, { shortSleep: true }).matches, []);
   assert.deepEqual(
     searchLibrary([sample("Under 45 min", 60, 70)], parseQuery("under 45 min")),
     [],
@@ -357,7 +357,6 @@ test("Wall clock duration and work in zone are separate targets", () => {
     best,
   ];
   assert.deepEqual(searchLibrary(rides, q), [best, rides[0], rides[1]]);
-  assert.equal(stimulusLabel(best, q), "30 min in Threshold");
   assert.equal(
     recommend(rides, coachQuery("two hours with 30 minutes at threshold"))
       .primaryId,
@@ -405,4 +404,21 @@ test("Alternatives keep focus and obey the selected direction", () => {
     assert.ok(!ids.includes("original") && !ids.includes("endurance"));
     if (kind !== "Similar") assert.equal(ids.length, 1);
   }
+});
+
+test("“FTP test” looks for the test, not for threshold", () => {
+  const focus = (text) => parseQuery(text).branches[0].focus;
+  assert.deepEqual(focus("threshold"), [4]);
+  assert.deepEqual(focus("ftp intervals"), [4]);
+  assert.deepEqual(focus("ftp test"), []);
+});
+
+test("alternatives show a workout that the library has twice only once", () => {
+  const [anchor, other] = [lib[1], lib[2]]; // Both at threshold
+  const copies = [anchor, { ...anchor, id: "copy" }, { ...other, id: "one" }, { ...other, id: "two" }];
+  assert.deepEqual(alternativesFor(copies, anchor).map((w) => w.id), ["one"]);
+  assert.equal(copyOf(copies[2]), copyOf(copies[3]));
+  // The same blocks with another cadence are another workout.
+  const [first, ...rest] = anchor.intervals;
+  assert.notEqual(copyOf(anchor), copyOf({ ...anchor, intervals: [{ ...first, cadenceTarget: 95 }, ...rest] }));
 });

@@ -1,0 +1,73 @@
+/* The review of a ride (RideReview.jsx), on the phone and the desktop. */
+.review {
+  display: grid;
+  gap: 10px;
+}
+.review-text {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.review-key {
+  display: flex;
+  gap: 16px;
+  color: var(--dim, #94a3b8);
+  font-size: 13px;
+}
+.review-key span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.review-key i {
+  width: 12px;
+  height: 10px;
+  border-radius: 2px;
+  background: #64748b;
+}
+.review-key span:last-child i {
+  height: 2px;
+  background: #fff;
+}
+.review table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.review :is(th, td) {
+  padding: 8px 0 8px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+.review tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.review th {
+  color: var(--dim, #94a3b8);
+  font-size: 13px;
+  font-weight: 500;
+}
+.review tbody tr {
+  border-top: 1px solid var(--line, rgb(255 255 255 / 0.1));
+}
+.review em {
+  margin-right: 4px;
+  color: #fcd34d;
+  font-size: 13px;
+  font-style: normal;
+}
+/* On the phone, everything lines up with the title of the sheet. */
+html:not([data-space]) .sheet .review,
+html:not([data-space]) .sheet :is(.menu-note:has(+ .review), .review + .ride-facts) {
+  padding-inline: 4px;
+}
+@media (max-width: 380px) {
+  .review table {
+    font-size: 14px;
+  }
+  .review :is(th, td) {
+    padding-left: 4px;
+  }
+}

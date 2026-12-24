@@ -61,9 +61,22 @@ def connect():
     conn.execute(
         "CREATE TABLE IF NOT EXISTS records (rider TEXT, id TEXT, updated INTEGER, data TEXT, PRIMARY KEY(rider,id))"
     )
+    # Rides that the rider deleted, so that a sync with the phone doesn't bring them back.
+    conn.execute("CREATE TABLE IF NOT EXISTS deleted (rider TEXT, id TEXT, PRIMARY KEY(rider,id))")
     # What this computer knows of the rider's account (account.py).
     conn.execute("CREATE TABLE IF NOT EXISTS account (state TEXT)")
+    # The list of rides needs the short log of each, not its every second.
+    try:
+        conn.execute("CREATE INDEX IF NOT EXISTS logs ON records (rider, id, updated, json_extract(data,'$.log'))")
+    except sqlite3.Error:
+        pass  # Without it, or with a damaged ride, the list only takes longer.
     return conn
+
+
+def delete_ride(conn, ride_id):
+    conn.execute("DELETE FROM records WHERE rider='local' AND id=?", (ride_id,))
+    if ride_id not in ("pending", "custom"):
+        conn.execute("INSERT OR IGNORE INTO deleted VALUES ('local',?)", (ride_id,))
 
 
 def account_data():
@@ -84,7 +97,7 @@ def account_data():
 
 
 def change_account_data(workouts, rides, state, forget=False):
-    """Only what changed, all at once. None removes a workout."""
+    """Only what changed, all at once. None removes a workout or a ride."""
     with closing(connect()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         if workouts:
@@ -98,6 +111,9 @@ def change_account_data(workouts, rides, state, forget=False):
                 (time.time_ns(), json.dumps(rows)),
             )
         for ride_id, log in rides.items():
+            if log is None:
+                delete_ride(conn, ride_id)
+                continue
             conn.execute(
                 "UPDATE records SET data=json_set(data,'$.log',json(?)) WHERE rider='local' AND id=?",
                 (json.dumps(log), ride_id),
@@ -117,6 +133,8 @@ def record(body):
                 "INSERT OR REPLACE INTO records VALUES (?,?,?,?)",
                 (*args, time.time_ns(), json.dumps(body["data"])),
             )
+            # A ride from Intervals.icu can count again after it didn't.
+            conn.execute("DELETE FROM deleted WHERE rider=? AND id=?", args)
             if (
                 action == "finish"
                 and body.get("id") != "pending"
@@ -126,6 +144,7 @@ def record(body):
                     "DELETE FROM records WHERE rider=? AND id='pending'", (args[0],)
                 )
         elif action == "add":
+            conn.execute("DELETE FROM deleted WHERE rider=? AND id=?", args)
             return (
                 conn.execute(
                     "INSERT OR IGNORE INTO records VALUES (?,?,?,?)",
@@ -140,7 +159,10 @@ def record(body):
             )
             return [r[0] for r in rows]
         elif action == "delete":
-            conn.execute("DELETE FROM records WHERE rider=? AND id=?", args)
+            delete_ride(conn, args[1])
+        elif action == "deleted":
+            rows = conn.execute("SELECT id FROM deleted WHERE rider=?", (args[0],))
+            return [r[0] for r in rows]
         elif action == "get":
             row = conn.execute(
                 "SELECT data FROM records WHERE rider=? AND id=?", args

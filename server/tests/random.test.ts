@@ -27,6 +27,7 @@ test("whatever happens in whichever order, the devices agree and the last change
     const { list, wait } = await devices(aero, count, Array.from({ length: count }, () => (roll(9) - 4) * 3.6e6));
     for (const d of list) await d.sync();
     const last: Record<string, unknown> = {};
+    const rides = new Set<string>();
     for (let step = 0; step < 60; step++) {
       wait(60_000 + roll(1e6));
       const d = list[roll(count)]!;
@@ -36,6 +37,19 @@ test("whatever happens in whichever order, the devices agree and the last change
       }
       const id = "f" + roll(5);
       const date = "2027-01-0" + (1 + roll(6));
+      if (roll(5) === 0) {
+        const ride = `ride-${seed}-${step}`;
+        d.ride(ride);
+        rides.add(ride);
+        continue;
+      }
+      const mine = Object.keys(d.local.rides);
+      if (mine.length && roll(5) === 0) {
+        const ride = mine[roll(mine.length)]!;
+        d.edit((l) => void delete l.rides[ride]);
+        rides.delete(ride);
+        continue;
+      }
       d.edit((l) => {
         if (roll(3) === 0) last.weight = l.profile.weightKg = 60 + step / 10;
         else if (roll(2)) {
@@ -54,6 +68,7 @@ test("whatever happens in whichever order, the devices agree and the last change
       assert.deepEqual(synced(d), synced(list[0]!), "seed " + seed);
       assert.deepEqual(d.state.edited, {});
     }
+    assert.deepEqual(Object.keys(list[0]!.local.rides).sort(), [...rides].sort(), "rides, seed " + seed);
     const { profile, plans, favorites } = list[0]!.local;
     for (const [key, value] of Object.entries(last)) {
       const now = key === "weight" ? profile.weightKg

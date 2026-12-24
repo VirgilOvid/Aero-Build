@@ -63,10 +63,16 @@ jobs:
             release/v*/SHA256SUMS
           if-no-files-found: error
 
+  # Only one repository has the signing key and offers the Android app.
+  android:
+    if: github.ref_type == 'tag' && github.repository == 'DBYoder/Aero-Build'
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
   # A version tag makes a draft release. Aero offers the update after someone publishes it.
   release:
     if: github.ref_type == 'tag' && !cancelled()
-    needs: test-and-package
+    needs: [test-and-package, android]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -84,7 +90,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: built
-      # GitHub doesn't always have a Mac free. "Re-run failed jobs" adds those files later.
+          pattern: Aero-*
+      # The app's device tests can fail after it was packaged.
+      - if: needs.android.result != 'success'
+        run: rm -rf built/Aero-android
+      # GitHub doesn't always have a Mac free. "Re-run failed jobs" adds those files later,
+      # and the Android app's.
       - name: Linux and Windows passed
         run: ls built/Aero-ubuntu-22.04 built/Aero-windows-latest
       - run: |

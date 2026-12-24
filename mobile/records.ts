@@ -5,6 +5,31 @@ import { Refusal } from "./trainer.ts";
 
 type Entry = { updated: number; log: Record<string, any> };
 
+/** In the library table: the rides that the rider deleted, so that a sync with the
+ * computer doesn't bring them back. */
+const DELETED = "deletedRides";
+export const deletedRides = async (store: Store): Promise<string[]> =>
+  (await store.get("library", DELETED)) ?? [];
+
+/** The changes that delete these rides. */
+export async function removeRides(store: Store, ids: string[]): Promise<Change[]> {
+  const deleted = new Set([...(await deletedRides(store)), ...ids]);
+  return [
+    ...ids.flatMap((id): Change[] => [
+      { table: "rides", key: id },
+      { table: "logs", key: id },
+    ]),
+    { table: "library", key: DELETED, value: [...deleted] },
+  ];
+}
+
+/** The change for rides that are here again, if they had been deleted. */
+export async function keepRides(store: Store, ids: string[]): Promise<Change[]> {
+  const deleted = await deletedRides(store);
+  const left = deleted.filter((id) => !ids.includes(id));
+  return left.length < deleted.length ? [{ table: "library", key: DELETED, value: left }] : [];
+}
+
 export function createRecords(store: Store, now: () => number = Date.now) {
   let sequence = 0;
   return async function record(body: Record<string, any>) {
@@ -22,12 +47,16 @@ export function createRecords(store: Store, now: () => number = Date.now) {
         },
       ];
       if (action === "finish" && log) changes.push({ table: "rides", key: "pending" });
+      // A ride from Intervals.icu can count again after it didn't.
+      if (log) changes.push(...(await keepRides(store, [id])));
       await store.write(changes);
     } else if (action === "delete") {
-      await store.write([
-        { table: "rides", key: id },
-        { table: "logs", key: id },
-      ]);
+      // The unfinished ride is thrown away, not deleted from the history.
+      await store.write(
+        id === "pending" ? [{ table: "rides", key: id }] : await removeRides(store, [id]),
+      );
+    } else if (action === "deleted") {
+      return deletedRides(store);
     } else if (action === "get") {
       return (await store.get("rides", id)) ?? null;
     } else if (action === "logs") {

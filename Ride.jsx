@@ -13,7 +13,7 @@ import { api, recordings } from "./services.mjs";
 import { InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { SensorPanel } from "./DeskDevices.jsx";
 import { readiness } from "./Devices";
-import { rideSummary, stepAt, targetPower } from "./training.mjs";
+import { rideKcal, rideSummary, stepAt, targetPower } from "./training.mjs";
 
 // The app never advances ride time by wall-clock catch-up. Each second needs fresh
 // readings and an acknowledged heartbeat. Commands and checkpoints are ordered.
@@ -213,8 +213,9 @@ export function useRide({
             powerSnapshot(data, previous, samples.length === s.segmentStart),
           ]);
           const t = s.latest.elapsedSec + 1;
+          // The whole ride, so that the chart shows all of it.
           const trace = [
-            ...s.latest.tracePoints.slice(-1199),
+            ...s.latest.tracePoints,
             {
               t,
               watts,
@@ -293,13 +294,16 @@ export function useRide({
     tracePoints,
     releasing,
     displayed,
+    // As the summary after the ride: none without power for every second.
+    kcal: samples.every((row) => Number.isFinite(row[1]))
+      ? rideKcal(Math.round(samples.reduce((sum, row) => sum + row[1], 0) / (samples.length || 1)), samples.length)
+      : null,
     tenSecondPower: isPlaying && windowSize !== 10 ? means[10] : null,
     hasPoints: !!samples.length,
+    samples,
     toggle: () => (s.running ? release(false) : begin()),
   };
 }
-
-const pages = android ? ["Sensors", "Workout", "Controls"] : ["Sensors", "Workout", "Plex", "Controls"];
 
 export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) {
   const dialog = useRef(null);
@@ -361,7 +365,7 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
           </button>
         </div>
         <div className="segments">
-          {pages.map((name) => (
+          {["Sensors", "Workout", !android && hw.desktop.config?.plexEnabled !== false && "Plex", "Controls"].filter(Boolean).map((name) => (
             <button
               key={name}
               data-pad-page={name}

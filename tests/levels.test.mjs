@@ -1,0 +1,185 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { BUILTIN } from "../builtin.mjs";
+import { difficulty, EFFORTS, feltEasy, intervalEffort, kindOf, PROGRESS, riddenLevel, shortfall, USUAL_EFFORT } from "../levels.mjs";
+import { defaultProgressionLevels, evaluatePostRideAdaptation, LEVEL_RULES, recountLevels } from "../planner.mjs";
+import { fitWorkout, rideSummary, workout } from "../training.mjs";
+
+const intervals = (name, times, seconds, power, rest) =>
+  workout({
+    id: name,
+    name,
+    blocks: [
+      ["Warm-up", 600, 55, null],
+      ...Array.from({ length: times }, () => [["On", seconds, power, null], ["Off", rest, 50, null]]).flat(),
+      ["Cool-down", 600, 50, null],
+    ],
+  });
+const threshold = intervals("3x10", 3, 600, 97, 300);
+
+/** A ride as Ride.jsx records it. `scale` is the intensity, `held` the share of the
+ * target at the pedals, each for a block. `pauses` are seconds. */
+function ride(w, { ftp = 250, scale = () => 100, held = () => 1, stop = Infinity, pauses = [], ...answers } = {}) {
+  const samples = [];
+  let at = 1.8e12;
+  w.intervals.forEach((b, i) => {
+    for (let n = 0; n < b.durationSec && samples.length < stop; n++) {
+      at += pauses.includes(samples.length) ? 31000 : 1000;
+      const target = Math.round((ftp * b.pctFtp * scale(i)) / 10000);
+      samples.push([at, Math.round(target * held(i)), 140, 88, null, target, scale(i)]);
+    }
+  });
+  const minIntensityPct = Math.min(...samples.map((s) => s[6]));
+  const { avgWatts, ifVal } = rideSummary({ workout: w, samples, ftp });
+  const log = { start: samples[0][0], workoutId: w.id, seconds: samples.length, ftp, avgWatts, ifVal, minIntensityPct, ergBailoutCount: pauses.length, rpe: 6, ...answers };
+  return { log, workout: w, samples };
+}
+const rider = (levels) => ({ ftp: 250, weightKg: 75, progressionLevels: { ...defaultProgressionLevels(250, 75), ...levels }, levelsFtp: 250 });
+const after = (level, options, w = threshold) => {
+  const { log, samples } = ride(w, options);
+  const { updatedLevels, uncorroboratedHard, summary } = evaluatePostRideAdaptation(log, w, rider({ [kindOf(w)]: level }), samples);
+  return { level: updatedLevels[kindOf(w)], tooHard: uncorroboratedHard, summary };
+};
+
+test("The library and the plan count a workout as the same level", () => {
+  const long = (w, kind = kindOf(w)) => PROGRESS[kind] && intervalEffort(w, kind).minutes >= PROGRESS[kind].minutes[0];
+  const list = [...BUILTIN.map(workout), threshold].filter((w) => long(w));
+  assert.ok(list.length > 20);
+  for (const w of list) {
+    const level = Math.max(1, Math.min(10, difficulty(intervalEffort(w, kindOf(w)), kindOf(w))));
+    assert.equal(w.level, +level.toFixed(1), w.name);
+  }
+});
+
+test("Within its kind, a workout with more power, longer intervals or more work has a higher level", () => {
+  const rises = (list) => list.reduce((last, w) => (assert.ok(w.level > last, `${w.name}: ${w.level} after ${last}`), w.level), 0);
+  rises([88, 90, 91, 92, 94].map((p) => intervals("sweet " + p, 3, 900, p, 300)));
+  rises([95, 98, 102].map((p) => intervals("threshold " + p, 3, 600, p, 300)));
+  rises([6, 8, 10, 14].map((m) => intervals("threshold " + m, 3, m * 60, 97, 300)));
+  rises([3, 4, 5].map((n) => intervals("vo2 " + n, n, 240, 112, 240)));
+  // Short intervals count for their work.
+  const [few, many] = [10, 60].map((n) => intervals(`${n}x15 s`, n, 15, 115, 15));
+  assert.equal(few.level, 1);
+  assert.ok(many.level > 3, `${many.level}`);
+  const easy = workout({ id: "z2", name: "Endurance 45", blocks: [["Steady", 2700, 65, null]] });
+  assert.ok(fitWorkout(easy, 120).level > fitWorkout(easy, 60).level);
+});
+
+test("The same ride again doesn't raise the level any further", () => {
+  let profile = rider();
+  for (let n = 0; n < 30; n++) {
+    const { log, workout: w, samples } = ride(threshold);
+    const { updatedLevels } = evaluatePostRideAdaptation(log, w, profile, samples);
+    profile = { ...profile, progressionLevels: updatedLevels };
+  }
+  assert.equal(profile.progressionLevels.threshold, threshold.level);
+  // And an easy one says nothing about a rider who can do more.
+  assert.deepEqual(after(7, { rpe: 4 }), { level: 7, tooHard: false, summary: "Threshold level stays 7" });
+});
+
+test("A finished ride at or above the level raises it, one level at most", () => {
+  assert.equal(after(4.2).level, 4.6);
+  assert.equal(after(4.2).summary, "Threshold level 4.2 → 4.6");
+  assert.equal(after(4.6, { rpe: 4 }).level, 5.1);
+  assert.equal(after(2).level, 3);
+  assert.equal(after(4.6, { scale: () => 105 }).level, 5.6);
+  // It took everything, so the limit is between the two.
+  assert.deepEqual([after(4, { rpe: 10 }).level, after(4, { rpe: 10 }).tooHard], [4.3, true]);
+  // Very hard is what VO₂ max is meant to feel like.
+  const vo2 = intervals("5x3", 5, 180, 112, 180);
+  assert.deepEqual([after(vo2.level - 0.5, { rpe: 8 }, vo2).level, after(3, { rpe: 8 }, vo2).tooHard], [vo2.level, false]);
+});
+
+test("The level drops by how far the rider fell short", () => {
+  const drop = (options) => +(4.6 - after(4.6, { failureCauseCode: "too_hard", ...options }).level).toFixed(1);
+  const last = drop({ scale: (i) => (i === 5 ? 90 : 100) });
+  const all = drop({ scale: () => 93 });
+  assert.ok(last > 0 && all > last && all <= 1, `${last} ${all}`);
+  assert.ok(drop({ stop: 2400, rpe: 10 }) > 0);
+  // Power that wasn't held, in a ride that was finished, needs no answer.
+  assert.ok(drop({ held: (i) => (i === 5 ? 0.85 : 1), failureCauseCode: null }) > 0);
+  assert.ok(drop({ stop: 2400, pauses: [2300] }) > 0);
+  assert.equal(drop({ stop: 30, rpe: 10 }), 1);
+  // An easier warm-up or a short pause changes nothing.
+  assert.equal(drop({ scale: (i) => (i ? 100 : 80) }), 0);
+  assert.equal(drop({ pauses: [900], failureCauseCode: null }), 0);
+});
+
+test("After a ride that was cut short or turned down, only “Too hard” or a very hard effort counts against the rider", () => {
+  const said = { failureCauseCode: "too_hard" };
+  for (const options of [
+    ...[1, 5, 7].flatMap((rpe) => [{ stop: 30, rpe }, { stop: 2400, rpe }, { scale: () => 95, rpe }, { scale: () => 85, rpe }]),
+    { stop: 2400, pauses: [2300] },
+    { stop: 2400, scale: () => 85 },
+  ]) {
+    const { level, tooHard } = after(4.6, options);
+    assert.deepEqual([level, tooHard], [4.6, false], JSON.stringify(options));
+    assert.deepEqual([after(4.6, { ...options, ...said }).level < 4.6, after(4.6, { ...options, ...said }).tooHard], [true, true], JSON.stringify(options));
+    assert.deepEqual(after(4.6, { ...options, ...said, feeling: "tired" }).level, 4.6);
+  }
+  // Without a reason, the effort answers. Any other reason excuses the rider.
+  for (const options of [{ stop: 2400, rpe: 10 }, { scale: () => 85, rpe: 8 }, { scale: () => 85, rpe: 10 }]) {
+    assert.ok(after(4.6, options).tooHard && after(4.6, options).level < 4.6, JSON.stringify(options));
+    for (const failureCauseCode of ["time", "hardware", "nutrition", "sleep", "illness"])
+      assert.deepEqual([after(4.6, { ...options, failureCauseCode }).level, after(4.6, { ...options, failureCauseCode }).tooHard], [4.6, false]);
+  }
+  // It never raises the level. And what was done still counts.
+  assert.equal(after(3, { pauses: [900], ...said }).level, 3);
+  assert.ok(after(2, { stop: 2400 }).level > 2);
+});
+
+test("What a ride lacked decides which question its end asks", () => {
+  const is = (options) => shortfall(ride(threshold, options).log, threshold);
+  assert.deepEqual(
+    [{}, { stop: 2400 }, { scale: () => 90 }, { scale: () => 95 }, { scale: () => 99 }, { pauses: [900] }].map(is),
+    ["", "early", "eased", "eased", "", "paused"],
+  );
+});
+
+test("Leaving early, a tired day and a bad day don't lower the level", () => {
+  for (const options of [
+    { stop: 1500 },
+    { stop: 1500, rpe: 10, failureCauseCode: "illness" },
+    { stop: 1500, rpe: 10, feeling: "tired" },
+    { scale: () => 85, feeling: "exhausted" },
+    { rpe: 10, failureCauseCode: "sleep" },
+  ]) {
+    const { level, tooHard } = after(4.6, options);
+    assert.deepEqual([level, tooHard], [4.6, false], JSON.stringify(options));
+  }
+});
+
+test("The summary of a ride is close to its seconds", () => {
+  for (const options of [{}, { stop: 2400 }, { scale: () => 95 }]) {
+    const { log, samples } = ride(threshold, options);
+    assert.ok(Math.abs(riddenLevel(log, threshold, samples) - riddenLevel(log, threshold)) < 0.8, JSON.stringify(options));
+  }
+  const { log, samples } = ride(threshold);
+  const old = samples.map((s) => s.slice(0, 3)); // From before a ride had its targets.
+  assert.equal(riddenLevel(log, threshold, old), threshold.level);
+});
+
+test("Levels are counted again from every ride", () => {
+  const vo2 = intervals("5x3", 5, 180, 112, 180);
+  const rides = [ride(threshold), ride(threshold), ride(threshold), ride(vo2, { stop: 1200, rpe: 10 })];
+  const inflated = { ...rider({ threshold: 10, endurance: 10 }), levelRules: undefined };
+  const counted = recountLevels(inflated, rides);
+  assert.equal(counted.progressionLevels.threshold, threshold.level);
+  assert.equal(counted.progressionLevels.endurance, defaultProgressionLevels(250, 75).endurance);
+  assert.deepEqual([counted.levelsFtp, counted.levelRules], [250, LEVEL_RULES]);
+  // After a higher FTP the same rides are worth less, as for riderLevels().
+  assert.ok(recountLevels({ ...inflated, ftp: 275 }, rides).progressionLevels.threshold < threshold.level);
+  // What can't be read doesn't count.
+  const odd = [{ log: rides[0].log }, { log: rides[0].log, workout: {} }, { log: { ...rides[0].log, avgWatts: null }, workout: threshold }];
+  assert.deepEqual(recountLevels(inflated, odd).progressionLevels, defaultProgressionLevels(250, 75));
+});
+
+test("the answer that is there from the start changes no level", () => {
+  assert.equal(new Map(EFFORTS).get(USUAL_EFFORT), "Moderate");
+  for (const kind of Object.keys(PROGRESS)) {
+    assert.equal(feltEasy({ kind, rpe: USUAL_EFFORT }), false, kind);
+    assert.equal(feltEasy({ kind, rpe: EFFORTS[0][0] }), true, kind);
+  }
+  assert.deepEqual(after(4.6, { rpe: USUAL_EFFORT }), after(4.6, { rpe: undefined }));
+  assert.ok(after(4.6, { rpe: EFFORTS[0][0] }).level > after(4.6, { rpe: USUAL_EFFORT }).level);
+});

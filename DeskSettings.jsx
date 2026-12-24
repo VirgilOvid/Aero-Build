@@ -4,10 +4,11 @@ import { AccountPanel } from "./Account.jsx";
 import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
-import { ZONES } from "./IntervalProfileChart";
+import { ZONES, zoneWatts } from "./IntervalProfileChart";
 import { ExperienceField, Field, Group, Row, Status, Switch, UnitsField, WeightField } from "./Menu.jsx";
 import { PhonePanel } from "./PhoneSync.jsx";
 import { RideOptions } from "./RideOptions";
+import { SpaceSwitch } from "./space/on.jsx";
 
 function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, intervals, onImport, onRampTest }) {
   const change = (values) => setProfile((prev) => ({ ...prev, ...values }));
@@ -32,7 +33,7 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
             note={
               profile.saved
                 ? (profile.ftp / profile.weightKg).toFixed(2) + " W/kg"
-                : "An estimate. Enter yours, or take the test."
+                : "An estimate"
             }
             unit="W"
             min={50}
@@ -42,13 +43,13 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
             onChange={(ftp) => change({ ftp, saved: true })}
           />
           <button type="button" className="btn" onClick={onRampTest}>
-            Take the ramp test
+            Ramp test
           </button>
         </div>
         {importedFtp && importedFtp !== profile.ftp && (
           <Row
             label={`Use ${importedFtp} W`}
-            note="Your FTP on Intervals.icu"
+            note="From Intervals.icu"
             disabled={syncing}
             onClick={() => change({ ftp: importedFtp, saved: true })}
           />
@@ -73,14 +74,13 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
         )}
       </div>
       <Status text={syncMessage} />
-      <h2>Your power zones (W)</h2>
+      <h2>Power zones (W)</h2>
       <ol className="zones">
         {Object.values(ZONES).map((z) => (
           <li key={z.id} style={{ borderColor: z.color }} title={z.name}>
             {z.short}
             <small>
-              {Math.round((profile.ftp * z.pctMin) / 100)}
-              {z.id === 7 ? "+" : "–" + Math.round((profile.ftp * z.pctMax) / 100)}
+              {zoneWatts(z, profile.ftp)}
             </small>
           </li>
         ))}
@@ -93,6 +93,7 @@ function Rides({ profile, setProfile, route, fitDir, notify }) {
   return (
     <div className="menu-rows">
       <RideOptions profile={profile} setProfile={setProfile} route={route} />
+      <SpaceSwitch profile={profile} setProfile={setProfile} />
       <Row
         label="Rides folder"
         note={fitDir || "Documents/Aero Rides"}
@@ -119,7 +120,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
       <Group title="Intervals.icu">
         <Switch
           label="Use Intervals.icu"
-          note="Fitness, and uploads of your rides"
+          note="Fitness and ride uploads"
           checked={intervalsOn}
           onChange={onSwitch("useIntervals")}
         />
@@ -155,7 +156,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
       <Group title="AI coach">
         <Switch
           label="Use an AI coach"
-          note="Suggests a ride from what you tell it"
+          note="Suggests rides from notes"
           checked={aiOn}
           onChange={onSwitch("useAi")}
         />
@@ -187,7 +188,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
       </Group>
       {aiOn && <Status text={p.result || coachPrivacy(p)} />}
       {(aiOn || intervalsOn) && hw.desktop.vault === false && (
-        <p className="sub">Unlock your system keyring and restart Aero, so that it remembers your keys.</p>
+        <p className="sub">Keys aren’t remembered. Unlock the system keyring, then restart Aero.</p>
       )}
     </div>
   );
@@ -206,8 +207,8 @@ function About({ hw, version, update, onCheck, onUpdate, locked }) {
                 (found
                   ? (update.ready ? "Ready: " : "New version: ") +
                     found +
-                    (update.canInstall ? "" : ". This copy can’t update itself. Install it from Releases.")
-                  : update && !update.busy && "You’re up to date.")}
+                    (update.canInstall ? "" : ". Install it from Releases.")
+                  : update && !update.busy && "Up to date")}
             </span>
           </span>
           {found && update.canInstall ? (

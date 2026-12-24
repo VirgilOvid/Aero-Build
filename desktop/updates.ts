@@ -137,7 +137,7 @@ export async function checkUpdate(installed: string, name: string) {
       error:
         (err as Error).message === "No access"
           ? "GitHub refused the check. Try again later, or open Releases."
-          : "Could not check for updates. Check your connection and try again.",
+          : "Could not check for updates. Check the connection and try again.",
     };
   }
 }
@@ -241,7 +241,7 @@ export function updateFailure(err: unknown) {
     )
   )
     return "Update verification failed. Check for updates again before retrying.";
-  return "Could not download the update. Check your connection, then retry.";
+  return "Could not download the update. Check the connection, then retry.";
 }
 
 async function download(tag: string, name: string, folder: string, signal: AbortSignal) {
@@ -314,7 +314,7 @@ export async function installDeb(folder: string) {
     // 126 and 127: the password window was closed, or there was none.
     throw Error(
       code === 126 || code === 127
-        ? "Linux needs your password to update Aero."
+        ? "Linux needs a password to update Aero."
         : code === "ENOENT"
           ? "Install pkexec (polkit), or install the new .deb from Releases."
           : "Linux could not install the update. Install the new .deb from Releases.",

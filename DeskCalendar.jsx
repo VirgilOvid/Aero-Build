@@ -2,10 +2,14 @@
 import React, { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MoreHorizontal, Play } from "lucide-react";
 import { Bars, Facts, Head, Item, longDay, Numbers, onDay, Popover, shortDay, span, Tabs, title, useRemembered } from "./Desk.jsx";
+import { RideDialog } from "./DeskDialogs.jsx";
 import { ZONES } from "./IntervalProfileChart";
+import { PowerChart } from "./PowerChart.jsx";
+import { aboutOf, dayShows, isDone, nameOf } from "./outside.mjs";
 import { addDaysStr } from "./planner.mjs";
+import { causeText } from "./MobileDialogs.jsx";
 import { feltText } from "./StartSurvey.jsx";
-import { findWorkout, rideKcal } from "./training.mjs";
+import { findWorkout, rideKcal, workoutKcal } from "./training.mjs";
 
 const weekday = (key) => (new Date(key + "T12:00:00").getDay() + 6) % 7; // From Monday
 export const monday = (key) => addDaysStr(key, -weekday(key));
@@ -13,7 +17,7 @@ export const weekOf = (key) => Array.from({ length: 7 }, (_, i) => addDaysStr(mo
 const minutes = (seconds) => span(seconds / 60);
 const sum = (list, value) => list.reduce((n, item) => n + (value(item) || 0), 0);
 
-function RideMenu({ ride, busy, uploads, onExport }) {
+function RideMenu({ ride, busy, uploads, onExport, onDelete, onForget }) {
   const save = (label, format, close) => (
     <Item
       label={label}
@@ -24,8 +28,23 @@ function RideMenu({ ride, busy, uploads, onExport }) {
       }}
     />
   );
+  // The other app has the files.
+  if (ride.outside)
+    return (
+      <Popover name={"More about " + ride.name} label="" icon={<MoreHorizontal size={18} />}>
+        {(close) => (
+          <Item
+            label="Don’t count"
+            onClick={() => {
+              close();
+              onForget(ride);
+            }}
+          />
+        )}
+      </Popover>
+    );
   return (
-    <Popover name={"Export " + ride.name} label="" icon={<MoreHorizontal size={18} />} disabled={busy}>
+    <Popover name={"Export or delete " + ride.name} label="" icon={<MoreHorizontal size={18} />} disabled={busy}>
       {(close) => (
         <>
           {save("Save FIT", "fit", close)}
@@ -44,6 +63,16 @@ function RideMenu({ ride, busy, uploads, onExport }) {
               />
             </>
           )}
+          <hr />
+          <Item
+            label="Delete ride"
+            className="item danger"
+            disabled={busy}
+            onClick={() => {
+              close();
+              onDelete(ride);
+            }}
+          />
         </>
       )}
     </Popover>
@@ -56,14 +85,14 @@ const rideFacts = (r) => [
   [rideKcal(r.avgWatts, r.seconds), "kcal"],
 ];
 
-function DayPanel({ day, today, ftp, menu, onStart, onChoose, onMove, onRemove }) {
+function DayPanel({ day, off, hasPlan, starts, today, ftp, menu, outside, onOpen, onStart, onChoose, onMove, onRemove }) {
   const { key, plan, meta, rides, external } = day;
   const past = key < today;
   return (
     <aside className="details" aria-label={longDay(key)}>
       <small>
         {longDay(key)}
-        {meta && plan && ` · ${meta.phase}, week ${meta.week}`}
+        {meta && plan && key >= starts && ` · ${meta.phase}, week ${meta.week}`}
       </small>
       {rides.map((r) => (
         <div key={r.id} className="recorded">
@@ -73,21 +102,28 @@ function DayPanel({ day, today, ftp, menu, onStart, onChoose, onMove, onRemove }
             </h2>
             {menu(r)}
           </div>
+          {r.outside && <small>Intervals.icu · {r.outside}</small>}
           <Numbers rows={rideFacts(r)} />
+          <button type="button" className="btn" onClick={() => onOpen(r.id)}>
+            Details
+          </button>
         </div>
       ))}
       {external.map((r) => (
-        <div key={r.id}>
-          <h2>{r.name}</h2>
-          <small>
-            {["Intervals.icu", r.seconds && minutes(r.seconds), r.tss != null && r.tss + " TSS"].filter(Boolean).join(" · ")}
-          </small>
+        <div key={r.id} className="recorded">
+          <h2>{nameOf(r)}</h2>
+          <small>{aboutOf(r).join(" · ")}</small>
+          {r.seconds > 0 && key <= today && plan && !isDone(plan, key, rides) && (
+            <button type="button" className="btn" disabled={outside.busy} onClick={() => outside.count(r, plan)}>
+              Count as {title(plan)}
+            </button>
+          )}
         </div>
       ))}
       {plan && !(rides.length && past) && (
         <>
           <h2>{title(plan)}</h2>
-          <Bars intervals={plan.intervals} />
+          <PowerChart intervals={plan.intervals} ftp={ftp} height={150} />
           <Facts workout={plan} ftp={ftp} />
           {key === today && (
             <button type="button" className={rides.length ? "btn" : "btn go"} onClick={() => onStart(plan)}>
@@ -111,7 +147,7 @@ function DayPanel({ day, today, ftp, menu, onStart, onChoose, onMove, onRemove }
           )}
         </>
       )}
-      {!plan && !rides.length && !external.length && <p className="sub">{past ? "No ride" : "Rest day"}</p>}
+      {!plan && !rides.length && !external.length && <p className="sub">{off ? "Paused" : past || !hasPlan ? "No ride" : "Rest day"}</p>}
       {!plan && !past && (
         <button type="button" className="btn" onClick={() => onChoose(key)}>
           Add a ride
@@ -127,6 +163,8 @@ export default function DeskCalendar({
   ftp,
   plans,
   planMeta,
+  hasPlan,
+  timeOff,
   logs,
   activities,
   library,
@@ -139,6 +177,10 @@ export default function DeskCalendar({
   sending,
   uploads,
   onUploadAll,
+  openRide,
+  setOpenRide,
+  outside,
+  onDelete,
 }) {
   const [kept, keep] = useRemembered("calendarView", "month");
   const [view, show] = useState(at?.view || kept);
@@ -160,7 +202,10 @@ export default function DeskCalendar({
     show(next);
     keep(next);
   };
-  const menu = (ride) => <RideMenu ride={ride} busy={!!sending} uploads={uploads} onExport={exportRide} />;
+  const menu = (ride) => (
+    <RideMenu ride={ride} busy={!!sending} uploads={uploads} onExport={exportRide} onDelete={onDelete} onForget={outside.forget} />
+  );
+  const opened = logs.find((log) => log.id === openRide);
   const [year, month] = selected.split("-").map(Number);
   const first = selected.slice(0, 8) + "01";
   const days = (
@@ -185,15 +230,18 @@ export default function DeskCalendar({
         : onDay(first, { month: "long", year: "numeric" });
   const week = logs.filter((l) => l.dateLabel > addDaysStr(today, -7) && l.dateLabel <= today);
 
+  const isOff = (key) => !!timeOff && key >= timeOff.from && key <= timeOff.to;
   /** What a day shows in the month and in the week. */
-  function about({ key, plan, rides, external }) {
-    const name = plan ? title(plan) : rides.length ? title(rides[0]) : external[0]?.name;
-    const done = rides.length > 0 || external.length > 0;
+  function about(d) {
+    const { plan, ridden, done } = dayShows(d, today);
+    const name = plan ? title(plan) : ridden && title({ ...ridden, name: nameOf(ridden) });
     return {
       name,
+      plan,
       done,
+      off: !name && isOff(d.key),
       color: plan && ZONES[plan.zone].color,
-      label: [longDay(key), name || "no ride", done && "done"].filter(Boolean).join(", "),
+      label: [longDay(d.key), name || (isOff(d.key) ? "paused" : "no ride"), done && "done"].filter(Boolean).join(", "),
     };
   }
   return (
@@ -237,7 +285,7 @@ export default function DeskCalendar({
               </button>
             )}
           </div>
-          {!logs.length && <p className="sub">Your rides appear here.</p>}
+          {!logs.length && <p className="sub">No rides yet</p>}
           <ul className="list rides">
             {logs.slice(0, shown).map((r) => (
               <li key={r.id}>
@@ -246,13 +294,16 @@ export default function DeskCalendar({
                   <Bars intervals={findWorkout(library, r.workoutId)?.intervals || []} />
                 </span>
                 <span className="grow">
-                  {title(r)}
+                  <button type="button" className="name" onClick={() => setOpenRide(r.id)}>
+                    {title(r)}
+                  </button>
                   <small>
                     {[
                       r.avgWatts != null && r.avgWatts + " W",
-                      "Effort " + r.rpe + "/10",
+                      r.rpe && "Effort " + r.rpe + "/10",
                       feltText(r),
-                      uploads && (r.uploaded ? "On Intervals.icu" : r.queued && "Upload failed"),
+                      causeText(r),
+                      r.outside ? "Intervals.icu · " + r.outside : uploads && (r.uploaded ? "On Intervals.icu" : r.queued && "Upload failed"),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -273,7 +324,7 @@ export default function DeskCalendar({
         <div className="split">
           <div>
             {view === "month" ? (
-              <div className="month">
+              <div className="month" data-pad-grid data-pad-days style={{ "--weeks": Math.ceil((weekday(first) + days.length) / 7) }}>
                 {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
                   <small key={name}>{name}</small>
                 ))}
@@ -281,7 +332,7 @@ export default function DeskCalendar({
                   <div key={i} />
                 ))}
                 {days.map((d) => {
-                  const { name, done, color, label } = about(d);
+                  const { name, done, off, color, label } = about(d);
                   return (
                     <button
                       key={d.key}
@@ -298,6 +349,7 @@ export default function DeskCalendar({
                         {done && <Check size={15} strokeWidth={3} />}
                       </span>
                       {name && <b style={{ borderColor: color }}>{name}</b>}
+                      {off && <small>Paused</small>}
                     </button>
                   );
                 })}
@@ -306,9 +358,9 @@ export default function DeskCalendar({
                 ))}
               </div>
             ) : (
-              <ul className="list">
+              <ul className="list" data-pad-days>
                 {days.map((d) => {
-                  const { name, done, label } = about(d);
+                  const { name, plan, done, off, label } = about(d);
                   const seconds = sum(d.rides, (r) => r.seconds) || d.external[0]?.seconds;
                   return (
                     <li key={d.key}>
@@ -325,15 +377,15 @@ export default function DeskCalendar({
                         </span>
                         {name ? (
                           <>
-                            <span className="mini">{d.plan && <Bars intervals={d.plan.intervals} />}</span>
+                            <span className="mini">{plan && <Bars intervals={plan.intervals} />}</span>
                             <span className="grow">
                               {name} {done && <Check size={15} strokeWidth={3} />}
                             </span>
-                            <span className="sub">{d.plan ? span(d.plan.durationMin) : seconds ? minutes(seconds) : ""}</span>
-                            {d.plan && <span className="sub amount">{d.plan.tss} TSS</span>}
+                            <span className="sub">{plan ? span(plan.durationMin) : seconds ? minutes(seconds) : ""}</span>
+                            {plan && <span className="sub amount">{workoutKcal(plan, ftp)} kcal</span>}
                           </>
                         ) : (
-                          <span className="sub">Rest</span>
+                          <span className="sub">{off ? "Paused" : hasPlan ? "Rest" : "–"}</span>
                         )}
                       </button>
                     </li>
@@ -348,9 +400,14 @@ export default function DeskCalendar({
           <DayPanel
             key={selected}
             day={day(selected)}
+            off={isOff(selected)}
+            hasPlan={hasPlan}
+            starts={planMeta?.config?.startDate}
             today={today}
             ftp={ftp}
             menu={menu}
+            outside={outside}
+            onOpen={setOpenRide}
             onStart={onStart}
             onChoose={onChoose}
             onMove={onMove}
@@ -358,6 +415,7 @@ export default function DeskCalendar({
           />
         </div>
       )}
+      {opened && <RideDialog log={opened} ftp={ftp} onClose={() => setOpenRide("")} />}
     </>
   );
 }

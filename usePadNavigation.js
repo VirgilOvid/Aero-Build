@@ -12,6 +12,26 @@ function controls(root) {
   ].filter(visible);
 }
 
+/** The control above or below in a grid of cards or days. Past its end, the one after it. */
+function inGrid(list, el, step) {
+  const grid = el.closest("[data-pad-grid]");
+  if (!grid) return null;
+  const box = el.getBoundingClientRect();
+  const middle = (at) => at.left + at.width / 2;
+  const away = (at) => [Math.round(step * (at.top - box.top)), Math.abs(middle(at) - middle(box))];
+  const inside = list.filter((other) => grid.contains(other));
+  const [next] = inside
+    .map((other) => [other, ...away(other.getBoundingClientRect())])
+    .filter(([, down]) => down > box.height / 2)
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+  return next?.[0] ?? list[list.indexOf(step > 0 ? inside.at(-1) : inside[0]) + step];
+}
+/** Where to start: the first control that isn't the way out. */
+const first = (list) => list.find((el) => el.getAttribute("aria-label") !== "Close") || list[0];
+/** The question on top. The ones below it are inert (Desk.jsx). */
+const modals = () => [...document.querySelectorAll('[aria-modal="true"]')];
+const modal = () => modals().findLast((el) => !el.closest("[inert]"));
+
 function adjust(el, direction) {
   if (el instanceof HTMLSelectElement) {
     const options = [...el.options].filter(
@@ -76,18 +96,19 @@ export function usePadNavigation(enabled, { dialog, onBack }) {
     }
     const off = window.aero.listen(({ type, key, quick }) => {
       if (type !== "navigate" || quick !== !!dialog) return;
-      const page =
-        dialog?.current ||
-        document.querySelector('[aria-modal="true"]') ||
-        document;
+      const page = dialog?.current || modal() || document;
       // An open menu keeps the controls until it closes.
       const root = page.querySelector("[data-pad-root]") || page;
       const list = controls(root);
       const pages = list.filter((el) => el.hasAttribute("data-pad-page"));
       const active = pages.find((el) => el.hasAttribute("aria-current"));
+      const start = () => active || first(list);
       const el = document.activeElement;
       const i = list.indexOf(el);
       if (key === "b" || key === "back") {
+        // From the ride of a day back to its day.
+        const day = el.closest(".details") && page.querySelector('[data-pad-days] [aria-pressed="true"]');
+        if (day) return focus(day);
         if (back.current) {
           el.blur();
           // false: nothing was open.
@@ -95,7 +116,7 @@ export function usePadNavigation(enabled, { dialog, onBack }) {
         }
         if (key === "back" && pages.length) {
           enter(pages.find((p) => p.dataset.padPage === "settings"));
-        } else focus(active || list[0]);
+        } else focus(start());
         return;
       }
       if ((key === "lb" || key === "rb") && pages.length) {
@@ -105,7 +126,9 @@ export function usePadNavigation(enabled, { dialog, onBack }) {
       }
       if (!["up", "down", "left", "right", "a"].includes(key)) return;
       if (i === -1) {
-        focus(active || list[0]);
+        // A new step has the focus as a whole. Go on with what is in it.
+        const step = !page.matches?.("[aria-modal]") && el !== document.body && controls(el)[0];
+        focus(step || start());
         return;
       }
       if (
@@ -129,9 +152,20 @@ export function usePadNavigation(enabled, { dialog, onBack }) {
         el.matches("button, summary, input[type=checkbox]")
       ) {
         focus(el);
-        el.click();
+        const before = modals();
+        flushSync(() => el.click());
+        const open = modal();
+        // Go on in the question that this opened, or with the ride of the day.
+        if (open && !before.includes(open)) focus(first(controls(open)));
+        else if (el.closest("[data-pad-days]")) focus(controls(document.querySelector(".details"))[0]);
+        // The button is gone with its page: go on with the new one.
+        else if (document.activeElement === document.body && !el.isConnected) {
+          const grid = document.querySelector("[data-pad-grid]");
+          const content = grid || document.querySelector("[data-pad-content]");
+          if (content) focus(grid?.querySelector('[aria-pressed="true"]') || controls(content)[0]);
+        }
       } else {
-        focus(list[(i + step + list.length) % list.length]);
+        focus((!horizontal && inGrid(list, el, step)) || list[(i + step + list.length) % list.length]);
       }
     });
     window.addEventListener("pointerdown", reset, true);

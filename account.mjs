@@ -54,6 +54,7 @@ export function createAccount({ call, now = Date.now }) {
     favorites: setting("favorites"),
     plans: setting("plans"),
     planMeta: setting("planMeta"),
+    space: setting("space"),
   });
   const edited = () => setting("account")?.edited ?? {};
   const changes = (before, after) =>

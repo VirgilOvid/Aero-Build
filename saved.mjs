@@ -16,7 +16,7 @@ export const newRider = {
 };
 
 /** Until something is saved. */
-const first = { profile: newRider, favorites: [], plans: {} };
+const first = { profile: newRider, favorites: [], plans: {}, space: {} };
 
 const values = new Map();
 const screens = new Set();

@@ -262,6 +262,49 @@ test("a ride shows up only together with its recording", async () => {
   assert.deepEqual(Object.keys(phone!.state.known), ["ride/r2"]);
 });
 
+test("a deleted ride goes from every device", async () => {
+  const { list, wait } = await devices(aero, 2);
+  const [phone, computer] = list;
+  phone!.ride("r1");
+  phone!.ride("r2");
+  await phone!.sync();
+  await computer!.sync();
+  wait(1000);
+  computer!.edit((l) => void delete l.rides.r1);
+  await computer!.sync();
+  await phone!.sync();
+  for (const d of [phone!, computer!]) {
+    assert.deepEqual(Object.keys(d.local.rides), ["r2"]);
+    assert.deepEqual(d.state.edited, {});
+  }
+  // A backup brings it back. The next sync leaves it, although the account deleted it.
+  phone!.put((l) => void (l.rides.r1 = { id: "r1", name: "Ride" }));
+  await phone!.sync();
+  assert.deepEqual(Object.keys(phone!.local.rides).sort(), ["r1", "r2"]);
+  // With the note that restore makes, the other device gets it again.
+  wait(1000);
+  phone!.ride("r1", { restored: true });
+  await phone!.sync();
+  await computer!.sync();
+  assert.deepEqual(Object.keys(computer!.local.rides).sort(), ["r1", "r2"]);
+});
+
+test("a ride that changes after it was deleted elsewhere comes back", async () => {
+  const { list, wait } = await devices(aero, 2);
+  const [phone, computer] = list;
+  phone!.ride("r1");
+  await phone!.sync();
+  await computer!.sync();
+  wait(1000);
+  computer!.edit((l) => void delete l.rides.r1);
+  wait(1000);
+  phone!.edit((l) => void (l.rides.r1 = { ...l.rides.r1!, uploaded: true }));
+  await computer!.sync();
+  await phone!.sync();
+  await computer!.sync();
+  for (const d of list) assert.equal(d.local.rides.r1?.uploaded, true);
+});
+
 test("a ride's recording can't be replaced, and goes when the ride does", async () => {
   const { key } = await devices(aero, 1);
   const change = { kind: "ride", id: "r1", value: { id: "r1" }, base: 0, age: 0 };

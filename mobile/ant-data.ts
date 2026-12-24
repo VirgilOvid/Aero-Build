@@ -97,6 +97,10 @@ export class AntData {
 }
 
 /** The FE-C control page for a target. */
+/** Page 1. An FE-C trainer reads a temperature and a zero where a meter has no field. */
+export const calibrationPage = (kind: string, request: number) =>
+  [1, request, kind === "trainer" ? 0 : 255, 255, 255, 255, 255, 255];
+
 export function fec(mode: string, value: number): number[] {
   if (mode === "erg" && value >= 1 && value <= 2000) {
     const v = pyRound(value * 4);

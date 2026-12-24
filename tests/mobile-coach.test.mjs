@@ -146,7 +146,7 @@ test("a home server needs Android's permission, which other providers never ask 
   assert.equal((await client([good], { network: network(false) }).coach(body)).minutes, 45);
   await assert.rejects(
     client(["timeout"], { network: network(false) }).coach(body),
-    /^Refusal: Could not reach your home network\. Allow Nearby devices/,
+    /^Refusal: Could not reach the home network\. Allow Nearby devices/,
   );
   await assert.rejects(client([[401, ""]], { network: network(false) }).coach(body), /Key rejected/);
   asked.length = 0;

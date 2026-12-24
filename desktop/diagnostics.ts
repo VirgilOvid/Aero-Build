@@ -45,6 +45,7 @@ const events = new Set([
   "suspend",
   "ble-response",
   "ant-response",
+  "calibration",
   "provider",
   "readiness",
 ]);

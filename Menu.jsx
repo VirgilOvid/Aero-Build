@@ -3,6 +3,7 @@
 // start and the question before a ride.
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronRight, Minus, Plus } from "lucide-react";
+import { Shape } from "./Desk.jsx";
 import { haptic } from "./platform.mjs";
 
 export function Group({ title, action, children }) {
@@ -28,11 +29,13 @@ function Text({ label, note }) {
   );
 }
 
-/** With onClick the whole row is a button. `value` is what is set now. */
-export function Row({ icon: Icon, label, note, value, onClick, disabled, tone, children }) {
+/** With onClick the whole row is a button. `value` is what is set now, and `workout` shows
+ * its picture. */
+export function Row({ icon: Icon, workout, label, note, value, onClick, disabled, tone, children }) {
   const inside = (
     <>
       {Icon && <Icon size={22} className="menu-icon" />}
+      <Shape workout={workout} />
       <Text label={label} note={note} />
       {value != null && <span className="menu-value">{value}</span>}
       {children}
@@ -81,7 +84,7 @@ export function Switch({ label, note, checked, onChange, disabled }) {
   );
 }
 
-/** Opens Android's own list. `options` is [value, name] pairs, or groups of them. */
+/** A menu, whose list select.css draws. `options` is [value, name] pairs, or groups of them. */
 export function Choice({ label, note, value, options, onChange, disabled }) {
   const list = (pairs) =>
     pairs.map(([id, name]) => (
@@ -102,6 +105,7 @@ export function Choice({ label, note, value, options, onChange, disabled }) {
           ? list(options)
           : Object.entries(options).map(([name, pairs]) => (
               <optgroup key={name} label={name}>
+                <legend>{name}</legend>
                 {list(pairs)}
               </optgroup>
             ))}
@@ -130,10 +134,12 @@ export function Field({ label, note, value, unit, min, max, step = 1, type = "nu
     if (next == null) setText(String(value ?? ""));
     else if (next !== value) onChange(next);
   }
+  const wrong = type === "number" && !!text.trim() && read(text) == null;
   return (
     <label className="menu-row">
-      <Text label={label} note={note} />
+      <Text label={label} note={wrong ? `${min}–${max}${unit ? " " + unit : ""}` : note} />
       <input
+        aria-invalid={wrong || undefined}
         className={"menu-input " + (type === "number" ? "tabular" : "menu-input-wide")}
         type={type === "number" ? "text" : type}
         inputMode={type === "number" ? (step === 1 ? "numeric" : "decimal") : undefined}
@@ -261,6 +267,7 @@ export function Stepper({ label, value, unit, min, max, step, onChange }) {
 /** A slider below its label and value. */
 export function Slide({ label, value, text, children, ...range }) {
   const { onChange, ...rest } = range;
+  const at = (100 * (value - rest.min)) / (rest.max - rest.min);
   return (
     <div className="menu-row menu-tall">
       <span className="menu-line">
@@ -272,6 +279,7 @@ export function Slide({ label, value, text, children, ...range }) {
         type="range"
         aria-label={label}
         aria-valuetext={String(text)}
+        style={{ "--at": at + "%" }}
         value={value}
         onChange={(e) => onChange(+e.target.value)}
         {...rest}

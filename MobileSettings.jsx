@@ -8,6 +8,7 @@ import { Group, Row, Status, Switch } from "./Menu.jsx";
 import { ComputerSheet } from "./PhoneSync.jsx";
 import { coaches } from "./Providers";
 import { RideOptions } from "./RideOptions";
+import { SpaceSwitch } from "./space/on.jsx";
 
 /** The switch comes first. Turned off, Aero neither uses nor shows the connection,
  * and keeps the key. Keys are saved when the sheet closes. */
@@ -97,7 +98,7 @@ export function CoachSheet({ p, on, onSwitch, onClose }) {
         )}
       </div>
       {on && (
-        <Status text={p.result || coachPrivacy(p) || "Tell it how you feel before a ride, in your own words."} />
+        <Status text={p.result || coachPrivacy(p) || "Suggests rides from notes."} />
       )}
     </Sheet>
   );
@@ -123,6 +124,7 @@ export default function MobileSettings({
     <div className="menus">
       <Group title="Riding">
         <RideOptions profile={profile} setProfile={setProfile} route={route} />
+        <SpaceSwitch profile={profile} setProfile={setProfile} />
       </Group>
       <Group title="Accounts">
         <Row

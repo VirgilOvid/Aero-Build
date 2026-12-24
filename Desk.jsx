@@ -1,9 +1,12 @@
 // What the desktop screens share: the menu, the page head, small menus that open
 // from a button, charts without an axis, and the names of workouts.
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Bluetooth, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, Sun, X, Zap } from "lucide-react";
+import { Bluetooth, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, Minimize2, Sun, TrendingUp, X, Zap } from "lucide-react";
 import { useBack } from "./back.mjs";
 import { ZONES } from "./IntervalProfileChart";
+import { Art } from "./space/Art.jsx";
+import { CalendarIcon, LibraryIcon, PlanIcon, ProgressIcon, ShipIcon, TodayIcon } from "./space/look.jsx";
+import { useSpaceOn } from "./space/on.jsx";
 import { workoutKcal } from "./training.mjs";
 
 /** "Sweet Spot 3x12min (60min)" as "Sweet Spot 3×12". The length is always beside it. */
@@ -45,10 +48,21 @@ const pages = [
   ["today", "Today", Sun],
   ["calendar", "Calendar", CalendarDays],
   ["planner", "Plan", ChartNoAxesColumn],
+  ["progress", "Progress", TrendingUp],
   ["library", "Library", BookOpen],
   ["devices", "Devices", Bluetooth],
 ];
+const spacePages = [
+  ["today", "Today", TodayIcon],
+  ["calendar", "Calendar", CalendarIcon],
+  ["planner", "Plan", PlanIcon],
+  ["progress", "Progress", ProgressIcon],
+  ["library", "Library", LibraryIcon],
+  ["ship", "Ship", ShipIcon],
+  ["devices", "Devices", Bluetooth],
+];
 export function SideMenu({ active, onSelect, name, children }) {
+  const space = useSpaceOn();
   const item = (id, inside) => (
     <button
       key={id}
@@ -64,11 +78,11 @@ export function SideMenu({ active, onSelect, name, children }) {
   return (
     <aside className="side">
       <div className="logo">
-        <Zap size={27} fill="currentColor" />
+        {space ? <Art name="plane" /> : <Zap size={27} fill="currentColor" />}
         <span>Aero</span>
       </div>
       <nav>
-        {pages.map(([id, label, Icon]) =>
+        {(space ? spacePages : pages).map(([id, label, Icon]) =>
           item(
             id,
             <>
@@ -92,6 +106,18 @@ export function SideMenu({ active, onSelect, name, children }) {
     </aside>
   );
 }
+
+/** For full screen, where the window has no buttons of its own. */
+export const WindowButtons = () => (
+  <div className="window-buttons">
+    <button type="button" aria-label="Leave full screen" title="Leave full screen" onClick={() => window.aero.screen("workout")}>
+      <Minimize2 size={17} />
+    </button>
+    <button type="button" aria-label="Close Aero" title="Close Aero" onClick={() => window.aero.close()}>
+      <X size={19} />
+    </button>
+  </div>
+);
 
 export const Head = ({ title, children }) => (
   <header className="head">
@@ -126,6 +152,8 @@ export function Popover({ label, name, icon = <ChevronDown size={15} />, classNa
     root.current.querySelector(".pop").scrollIntoView({ block: "nearest" });
     const outside = (e) => !root.current.contains(e.target) && setOpen(false);
     function key(e) {
+      // The open list of a menu in here takes its own keys.
+      if (e.target.matches("option")) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         close();
@@ -204,10 +232,9 @@ export const Tabs = ({ label, value, options, onChange }) => (
   </div>
 );
 
-/** The shape of a workout, without numbers. */
-export const Bars = React.memo(function Bars({ intervals }) {
+/** The shape of a workout, without numbers. `top` is the % of FTP at the top. */
+export const Bars = React.memo(function Bars({ intervals, top = Math.max(110, ...intervals.map((b) => b.pctFtp)) }) {
   const total = intervals.reduce((n, b) => n + b.durationSec, 0) || 1;
-  const top = Math.max(110, ...intervals.map((b) => b.pctFtp));
   let x = 0;
   return (
     <svg className="bars" viewBox={`0 0 ${total} ${top}`} preserveAspectRatio="none" aria-hidden="true">
@@ -230,13 +257,20 @@ export const Bars = React.memo(function Bars({ intervals }) {
   );
 });
 
-/** The three numbers that every workout shows. */
+/** A small picture of a workout, for lists. */
+export const Shape = ({ workout }) =>
+  workout?.intervals?.length ? (
+    <span className="shape">
+      <Bars intervals={workout.intervals} />
+    </span>
+  ) : null;
+
+/** The two numbers that every workout shows. */
 export const Facts = ({ workout: w, ftp, scale, large }) => (
   <Numbers
     large={large}
     rows={[
       [w.durationMin, "min"],
-      [w.tss, "TSS"],
       [workoutKcal(w, ftp, scale), "kcal"],
     ]}
   />
@@ -251,23 +285,46 @@ export const Numbers = ({ rows, large }) => (
   </p>
 );
 
+/** Everything next to a dialog and its parents, but no message (its Undo still works). */
+function pageBehind(dialog) {
+  const found = [];
+  for (let node = dialog; node.parentElement && node !== document.body; node = node.parentElement)
+    for (const other of node.parentElement.children)
+      if (other !== node && !other.inert && !other.matches("[role=status]")) found.push(other);
+  return found;
+}
+
 /** A question over the page. Without onClose it needs an answer. */
-export function Dialog({ label, onClose, children }) {
+export function Dialog({ label, onClose, wide, children }) {
   const panel = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   useBack(!!onClose, onClose);
   useEffect(() => {
     const from = document.activeElement;
+    const page = pageBehind(panel.current);
+    for (const part of page) part.inert = true;
     panel.current.focus({ preventScroll: true });
-    if (!onClose) return;
-    const key = (e) => e.key === "Escape" && onClose();
+    const leave = () => {
+      for (const part of page) part.inert = false;
+      if (from?.isConnected) from.focus({ preventScroll: true });
+    };
+    if (!onClose) return leave;
+    // An open list of a menu in here takes the key first.
+    const key = (e) => {
+      if (e.key !== "Escape" || e.target.matches?.("option") || panel.current.closest("[inert]")) return;
+      // Quick settings below this stay open.
+      e.preventDefault();
+      close.current();
+    };
     window.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("keydown", key);
-      if (from?.isConnected) from.focus({ preventScroll: true });
+      leave();
     };
   }, []);
   return (
-    <div role="dialog" aria-modal="true" aria-label={label} className="dialog">
+    <div role="dialog" aria-modal="true" aria-label={label} className="dialog" data-wide={wide || undefined}>
       <div ref={panel} tabIndex={-1}>
         <div className="line">
           <h2 className="grow">{label}</h2>

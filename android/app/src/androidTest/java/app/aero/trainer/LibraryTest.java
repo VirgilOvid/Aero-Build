@@ -27,20 +27,15 @@ public class LibraryTest {
     private final Instrumentation device = InstrumentationRegistry.getInstrumentation();
     private final Context context = device.getTargetContext();
 
-    /** The app gets the real library from GitHub by itself, and tries again after a lost connection. */
+    /** The workouts come with the app. */
     @Test
-    public void domestiqueStaysOnThePhone() throws Exception {
-        String many = ".then((d) => d.rows.length > 3000 && d.rows.every((r) => r.blocks.length > 0))";
+    public void workoutsComeWithTheApp() throws Exception {
         try (AppScreen app = new AppScreen()) {
-            app.await("(async () => { for (;;) {" +
-                " if (await __aeroService.call('library', { source: 'Domestique' })" + many + ") return true;" +
-                " await new Promise((r) => setTimeout(r, 3000)); } })()", "true", 240);
-            // The screen has it too, without a restart.
             app.run("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent === 'Library').click()");
-            app.waitFor("parseInt(document.querySelector('.library .menu-status')?.textContent.replace(/\\D/g, '')) > 3000", "true");
-        }
-        try (AppScreen app = new AppScreen()) {
-            app.await("__aeroService.call('library', { source: 'Domestique' })" + many, "true", 30);
+            // More than 4,000 files. The same workout is listed once.
+            app.waitFor("parseInt(document.querySelector('.library .menu-status')?.textContent.replace(/\\D/g, '')) > 3500", "true");
+            app.waitFor("performance.getEntriesByType('resource')" +
+                ".some((r) => r.name.startsWith(location.origin) && r.name.endsWith('.dat'))", "true");
         }
     }
 
@@ -83,7 +78,7 @@ public class LibraryTest {
             app.run(String.format(button, "Library") + ".click()");
             app.waitFor("Boolean(" + String.format(button, "Filters") + ")", "true");
             app.run(String.format(button, "Filters") + ".click()");
-            String open = "[...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Import your files'))";
+            String open = "[...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Import files'))";
             app.waitFor("Boolean(" + open + ") && !" + open + ".disabled", "true");
             app.tap(open);
             app.waitFor("document.body.innerText.includes('1 new • 1 saved')", "true");

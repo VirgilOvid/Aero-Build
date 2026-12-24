@@ -2,8 +2,8 @@
 
 import asyncio
 import base64
-import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -12,11 +12,11 @@ from contextlib import suppress
 from datetime import date
 from pathlib import Path
 
-from aiohttp import ClientSession, ClientTimeout, FormData, encode_basic_auth, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, FormData, encode_basic_auth, web
 
 from account import Account
 from ant import TransferError
-from catalog import SOURCES, local_files, read_archive
+from catalog import local_files
 from coaching import coach
 from diagnostics import elapsed, report
 from storage import BASE, fit_bytes, fit_dir, fit_filename, record, save_fit_file
@@ -24,12 +24,13 @@ from sync import PhoneSync
 from trainer import Trainer
 
 ROOT = Path(__file__).resolve().parent / "dist"
-CACHE = BASE / "library.json"
 SECRET = os.environ.pop("AERO_SECRET", "")
 PORT = int(os.environ.get("AERO_PORT", "18732"))
 HOST = f"127.0.0.1:{PORT}"
 URL = "http://" + HOST
 ICU = "https://intervals.icu/api/v1/athlete/0"
+# The seconds of a ride: what to ask for
+STREAMS = ("time", "watts", "heartrate", "cadence", "velocity_smooth")
 trainer = Trainer()
 phones = PhoneSync(riding=lambda: trainer.owner is not None)
 account = Account()
@@ -124,33 +125,15 @@ def athlete_profile(data):
     return profile
 
 
-async def import_library(session, source):
-    async with session.get(SOURCES[source]) as response:
-        response.raise_for_status()
-        buf = bytearray()
-        async for chunk in response.content.iter_chunked(65536):
-            buf.extend(chunk)
-            if len(buf) > 100_000_000:
-                raise ValueError("Archive too large")
-
-    def save():
-        result = read_archive(buf, source)
-        CACHE.parent.mkdir(exist_ok=True)
-        temp = CACHE.with_suffix(".tmp")
-        temp.write_text(json.dumps(result), encoding="utf8")
-        temp.replace(CACHE)
-
-    # A ride may be going on.
-    await asyncio.to_thread(save)
-
-
 async def api(req):
     op = req.match_info["op"]
     start = time.monotonic()
     if op not in {
         "scan",
         "control",
+        "calibrate",
         "connect",
+        "seek",
         "connect-zwift",
         "route",
         "coach",
@@ -161,8 +144,7 @@ async def api(req):
         "wellness",
         "upload",
         "activities",
-        "library",
-        "import",
+        "streams",
         "import-files",
         "sync",
         "account",
@@ -170,15 +152,6 @@ async def api(req):
         raise web.HTTPNotFound()
     try:
         body = await req.json()
-        if op in ("library", "import"):
-            if op == "import":
-                # A slow connection may take long, as long as something arrives.
-                limits = ClientTimeout(total=1200, connect=30, sock_read=30)
-                async with ClientSession(timeout=limits) as session:
-                    await import_library(session, body["source"])
-            if CACHE.exists():
-                return web.FileResponse(CACHE)
-            return web.json_response({"rows": []})
         if op == "sync":
             return web.json_response(await phones.command(body))
         if op == "account":
@@ -250,9 +223,17 @@ async def api(req):
                 if left_addr and trainer.wanted.get("playLeft") != left_addr:
                     with suppress(Exception):
                         await trainer.connect("playLeft", left_addr)
+        elif op == "seek":
+            trainer.seek()
         elif op == "connect-zwift":
             linked = await trainer.auto_link_zwift()
             return web.json_response({**state(), "linked": linked})
+        elif op == "calibrate":
+            # Without a sensor, it stops what runs.
+            if body.get("kind"):
+                await trainer.calibration.start(body["kind"])
+            else:
+                await trainer.calibration.stop()
         elif op == "route":
             trainer.configure(body)
         elif op == "control":
@@ -260,10 +241,10 @@ async def api(req):
                 body["owner"], body["watts"], start=body.get("start") is True, motion=body.get("motion")
             )
             return web.json_response({**state(), "powerFrame": frame})
-        elif op in ("athlete", "wellness", "upload", "activities"):
+        elif op in ("athlete", "wellness", "upload", "activities", "streams"):
             key = body["key"].strip()
             if not key:
-                raise ValueError("Enter your Intervals.icu API key")
+                raise ValueError("Enter the Intervals.icu API key")
             async with ClientSession(timeout=ClientTimeout(total=30)) as session:
                 headers = {"Authorization": encode_basic_auth("API_KEY", key)}
                 if op == "athlete":
@@ -292,10 +273,31 @@ async def api(req):
                                 "seconds": row.get("moving_time"),
                                 "rpe": row.get("icu_rpe"),
                                 "intensity": row.get("icu_intensity"),
+                                "type": row.get("type"),
+                                "source": row.get("source"),
                             }
                             for row in recent
                             if row.get("start_date_local")
                         ]
+                    )
+                if op == "streams":
+                    ride = str(body["id"])
+                    if not re.fullmatch(r"[\w-]{1,40}", ride, re.ASCII):
+                        raise ValueError("Unknown ride")
+                    rows = await fetch(
+                        session,
+                        "GET",
+                        f"{ICU.removesuffix('/athlete/0')}/activity/{ride}/streams.json",
+                        headers=headers,
+                        params={"types": ",".join(STREAMS)},
+                    )
+                    return web.json_response(
+                        {
+                            row["type"]: row["data"]
+                            for row in (rows if isinstance(rows, list) else [])
+                            if row.get("type") in STREAMS
+                            and isinstance(row.get("data"), list)
+                        }
                     )
                 if op == "wellness":
                     day = date.fromisoformat(body["day"])
@@ -304,20 +306,45 @@ async def api(req):
                     )
                     if not data:
                         raise ValueError("No wellness data for today")
-                    return web.json_response(
-                        {
-                            k: data.get(k)
-                            for k in (
-                                "ctl",
-                                "atl",
-                                "restingHR",
-                                "weight",
-                                "hrv",
-                                "sleepSecs",
-                                "rampRate",
-                            )
+                    today = {
+                        k: data.get(k)
+                        for k in (
+                            "ctl",
+                            "atl",
+                            "restingHR",
+                            "weight",
+                            "hrv",
+                            "sleepSecs",
+                            "rampRate",
+                        )
+                    }
+                    if body.get("from"):
+                        # What is normal for this rider. Today counts without it too.
+                        params = {
+                            "oldest": str(date.fromisoformat(body["from"])),
+                            "newest": str(day),
                         }
-                    )
+                        try:
+                            past = await fetch(
+                                session,
+                                "GET",
+                                ICU + "/wellness",
+                                headers=headers,
+                                params=params,
+                            )
+                        except (ValueError, ClientError, TimeoutError):
+                            past = []
+                        today["past"] = [
+                            {
+                                "day": str(row["id"]),
+                                "hrv": row.get("hrv"),
+                                "restingHR": row.get("restingHR"),
+                                "sleepSecs": row.get("sleepSecs"),
+                            }
+                            for row in (past if isinstance(past, list) else [])
+                            if row.get("id") and row["id"] != str(day)
+                        ]
+                    return web.json_response(today)
                 form = FormData()
                 form.add_field(
                     "file",
@@ -372,10 +399,14 @@ async def lifecycle(app):
         trainer.remember(BASE / "sensors.json")
     tasks = [asyncio.create_task(fn()) for fn in workers]
     await phones.resume()
+    # The workouts come with Aero now. Older versions kept a download here.
+    with suppress(OSError):
+        (BASE / "library.json").unlink()
     yield
     await phones.stop()
     await account.stop()
     await trainer.listen(False)
+    await trainer.calibration.stop()
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)

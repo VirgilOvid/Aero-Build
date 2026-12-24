@@ -6,6 +6,7 @@ import type { Row } from "./catalog.ts";
 import { Refusal } from "./errors.ts";
 import { pack, unpack } from "./gzip.ts";
 import type { Http, HttpRequest } from "./intervals.ts";
+import { keepRides, removeRides } from "./records.ts";
 import type { Change, Store } from "./store.ts";
 import type { Vault } from "./sync.ts";
 
@@ -60,11 +61,11 @@ export function createAccountService({
       ...rest,
     }).catch(() => {
       // Native errors can quote the request, so never pass them on.
-      throw new Refusal("Can’t reach your account. Check your internet connection.");
+      throw new Refusal("Can’t reach the account. Check the internet connection.");
     });
     if (status === 200) return data;
     const text = typeof data?.error === "string" && data.error.slice(0, 200);
-    throw Object.assign(new Refusal(text || "Your account isn’t available. Try again later."), {
+    throw Object.assign(new Refusal(text || "The account isn’t available. Try again later."), {
       status,
     });
   }
@@ -111,7 +112,7 @@ export function createAccountService({
     };
   }
 
-  /** Only what changed, all at once. null removes a workout. */
+  /** Only what changed, all at once. null removes a workout or a ride. */
   async function apply({ workouts = {}, rides = {}, state }: Body) {
     const changes: Change[] = [];
     if (Object.keys(workouts).length) {
@@ -121,7 +122,10 @@ export function createAccountService({
         else delete rows[id];
       changes.push({ table: "library", key: "Local", value: rows });
     }
+    const gone = Object.keys(rides).filter((id) => !rides[id]);
+    if (gone.length) changes.push(...(await removeRides(store, gone)));
     for (const [id, log] of Object.entries(rides)) {
+      if (!log) continue;
       const [data, entry] = await Promise.all([store.get("rides", id), store.get("logs", id)]);
       if (!data || !entry) continue;
       changes.push(
@@ -161,6 +165,7 @@ export function createAccountService({
     await store.write([
       { table: "rides", key: id, value: ride.data },
       { table: "logs", key: id, value: { updated: ride.updated, log: ride.data.log } },
+      ...(await keepRides(store, [id])),
     ]);
     return true;
   }

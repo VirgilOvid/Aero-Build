@@ -53,7 +53,7 @@ export function CoachFields({ p, brief }) {
         <TextField
           label="Server"
           type="url"
-          placeholder="https://your-server/v1"
+          placeholder="https://server/v1"
           value={settings.endpoint}
           onChange={(endpoint) => patch({ endpoint, key: "" })}
         />
@@ -65,7 +65,7 @@ export function CoachFields({ p, brief }) {
         <TextField
           label="API key"
           type="password"
-          placeholder={provider === "Compatible" ? "If your server needs one" : "Paste it here"}
+          placeholder={provider === "Compatible" ? "If needed" : "Paste"}
           value={settings.key}
           onChange={(key) => patch({ key })}
         />
@@ -92,5 +92,5 @@ export const coachPrivacy = ({ provider }) =>
   provider === "Local"
     ? ""
     : provider === "Ollama"
-      ? "What you write stays on this device."
-      : `What you write before a ride goes to ${provider === "Compatible" ? "your server" : coaches[provider]}.`;
+      ? "Notes stay on this device."
+      : `Notes go to ${provider === "Compatible" ? "the server" : coaches[provider]}.`;

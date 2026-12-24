@@ -1,5 +1,5 @@
 // On-device database (IndexedDB). localStorage holds about 5 MB, which is two
-// hour-long rides. The Domestique library alone is about 10 MB.
+// hour-long rides.
 import { Refusal } from "./trainer.ts";
 
 const TABLES = ["rides", "logs", "library"] as const;

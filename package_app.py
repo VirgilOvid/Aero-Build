@@ -27,6 +27,7 @@ MODULES = [
     "account",
     "aero",
     "ant",
+    "calibration",
     "catalog",
     "coaching",
     "diagnostics",

@@ -1,0 +1,267 @@
+/* The Plan page (PlanPage.jsx), on the phone and the desktop. */
+.plan-page,
+.plan-weeks {
+  --ground: #12171f;
+  --quiet: #94a3b8;
+  --hair: #ffffff14;
+  --mark: #34d399;
+  --key-ground: #171d27;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(20px + var(--air, 0px) * 0.4);
+  align-content: start;
+}
+.plan-page {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.desk :is(.plan-page, .plan-weeks) {
+  --ground: var(--panel);
+  --quiet: var(--soft);
+  --hair: var(--line);
+  --mark: var(--go);
+  --key-ground: var(--key);
+}
+.desk .plan-page {
+  max-width: none;
+}
+html[data-android][data-space] :is(.plan-page, .plan-weeks) {
+  --ground: var(--card);
+  --quiet: var(--dim);
+  --hair: var(--line);
+  --mark: var(--tint);
+  --key-ground: var(--card);
+}
+
+/* The name of the plan, and what to do with it */
+.plan-head {
+  padding: 0 4px;
+}
+.plan-head h2 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.plan-head > p {
+  margin-top: 4px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.plan-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 18px -4px 0;
+}
+.plan-page .plan-choices > button {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  align-content: center;
+  height: 78px;
+  border-radius: 20px;
+  background: var(--key-ground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.plan-choices svg {
+  color: var(--mark);
+}
+.plan-choices [data-on],
+.desk .head [data-on] {
+  color: #fcd34d;
+}
+.plan-choices [data-on] svg {
+  color: inherit;
+}
+html[data-android][data-space] .plan-choices > button {
+  border-radius: 0;
+}
+
+/* The steps of an edit. The desktop has room for them side by side. */
+.desk .plan-steps .menu-rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.desk .plan-steps .menu-row {
+  min-height: 72px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ground);
+}
+.desk .plan-steps .menu-row:hover {
+  background: var(--key);
+}
+
+/* The weeks */
+.plan-weeks > section {
+  min-width: 0;
+  padding: 18px 16px 14px;
+  border-radius: 24px;
+  background: var(--ground);
+}
+.desk .plan-weeks > section {
+  padding: 20px 22px 16px;
+  border-radius: 14px;
+}
+html[data-android][data-space] .plan-weeks > section {
+  border-radius: 0;
+}
+.plan-load {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(2px, 0.6vw, 8px);
+}
+.plan-load button {
+  display: grid;
+  flex: 1;
+  align-content: end;
+  gap: 6px;
+  min-width: 0;
+  /* All of the column takes a press, also above a low bar. */
+  height: calc(var(--high) + 26px);
+  color: var(--quiet);
+  font-size: 12.5px;
+  text-align: center;
+}
+.plan-load {
+  --high: calc(92px + var(--air, 0px));
+}
+.desk .plan-load {
+  --high: calc(118px + var(--air, 0px) * 1.6);
+}
+.plan-load i {
+  display: block;
+  height: max(3px, var(--high) * var(--part));
+  border-radius: 5px 5px 2px 2px;
+}
+.plan-load button:hover {
+  color: inherit;
+}
+.plan-load button[aria-pressed="true"] {
+  color: #fff;
+  font-weight: 700;
+}
+.plan-load button[aria-pressed="true"] i {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.plan-load button[aria-current] span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* A long plan on a phone has room for every other number. */
+@media (max-width: 700px) {
+  .plan-load[data-many] button:nth-child(even):not([aria-pressed="true"]) span {
+    visibility: hidden;
+  }
+}
+.plan-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  color: var(--quiet);
+  font-size: 13.5px;
+}
+.plan-kinds i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 3px;
+}
+.plan-week {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.plan-week h2 {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+}
+.plan-week small {
+  display: block;
+  color: var(--quiet);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+.desk .plan-week small {
+  display: inline;
+  margin-left: 12px;
+  font-size: 15px;
+}
+.plan-week button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+}
+.desk .plan-week button {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+.desk .plan-week button:hover:enabled {
+  background: var(--key);
+}
+.plan-week button:disabled {
+  opacity: 0.3;
+}
+.plan-rides {
+  margin-top: 6px;
+}
+.plan-rides li:not(:first-child) {
+  border-top: 1px solid var(--hair);
+}
+.plan-rides li > * {
+  display: grid;
+  grid-template-columns: 6.2em auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: calc(58px + var(--air, 0px) * 0.2);
+  padding: 7px 0;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: left;
+}
+.plan-rides small {
+  color: var(--quiet);
+  font-size: 13.5px;
+}
+.plan-rides span small {
+  display: block;
+}
+.desk .plan-rides li > * {
+  grid-template-columns: 7em auto minmax(0, 1fr);
+  gap: 20px;
+}
+.desk .plan-rides button:hover {
+  background: linear-gradient(var(--key), var(--key)) center / calc(100% + 20px) 100%;
+}
+.desk .plan-rides span {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.desk .plan-rides small {
+  font-size: 14.5px;
+}
+.plan-error {
+  padding: 0 16px;
+  color: #fcd34d;
+}
+
+/* A step of the setup already has the ground. */
+.welcome .plan-weeks > section {
+  padding: 4px;
+  background: none;
+}

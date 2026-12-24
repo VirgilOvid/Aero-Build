@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Bluetooth, ChevronDown, Gamepad2, Radio, RefreshCw } from "lucide-react";
 import { Sheet } from "./AndroidShell";
+import Calibration, { calibrates } from "./Calibration.jsx";
 import { commands, modes, readiness, sourceChoices } from "./Devices";
 import { Choice, Field, Group, Row, Stepper } from "./Menu.jsx";
 import { availableMeter, meterRoles } from "./meters.mjs";
@@ -28,7 +29,7 @@ const names = {
 };
 const control = {
   erg: "Trainer holds the target",
-  match: "Your power meter holds the target",
+  match: "Holds the target on the power meter",
   free: "Trainer isn't controlled",
   grade: "Fixed slope",
   resistance: "Fixed resistance",
@@ -49,6 +50,7 @@ const read = (metric, value, imperial) =>
 function Sensor({ kind, id, hw, imperial }) {
   const { state: s, busy } = hw;
   const [open, setOpen] = useState(false);
+  const [calibrating, setCalibrating] = useState(false);
   const live = s.devices[kind];
   // The first one stays in view. A trainer sends its speed before its power.
   const raw = s.raw[kind] || {};
@@ -76,7 +78,7 @@ function Sensor({ kind, id, hw, imperial }) {
         {live && <span className="menu-value">{values[0] || "Ready"}</span>}
       </button>
       {open && (
-        <div className="menu-row">
+        <div className="menu-row sensor-more">
           <span className="menu-text menu-note">
             {[
               id.startsWith("ant:") ? "ANT+" : "Bluetooth",
@@ -86,17 +88,25 @@ function Sensor({ kind, id, hw, imperial }) {
                 : []),
             ].join(" · ")}
           </span>
-          <button
-            type="button"
-            className="menu-action menu-danger"
-            aria-label={"Forget " + roleName(s, kind)}
-            disabled={!!busy}
-            onClick={() => hw.connect(kind, "")}
-          >
-            Forget
-          </button>
+          <span className="sensor-actions">
+            {live && calibrates(kind) && (
+              <button type="button" className="menu-action" disabled={!!busy} onClick={() => setCalibrating(true)}>
+                {calibrates(kind)}
+              </button>
+            )}
+            <button
+              type="button"
+              className="menu-action menu-danger"
+              aria-label={"Forget " + roleName(s, kind)}
+              disabled={!!busy}
+              onClick={() => hw.connect(kind, "")}
+            >
+              Forget
+            </button>
+          </span>
         </div>
       )}
+      {calibrating && <Calibration kind={kind} imperial={imperial} onClose={() => setCalibrating(false)} />}
     </>
   );
 }
@@ -213,7 +223,7 @@ function Sensors({ hw, imperial }) {
               <RefreshCw size={22} className="menu-icon animate-spin" />
               <span className="menu-text" role="status">
                 <span className="menu-label">Scanning…</span>
-                {none && <span className="menu-note">Pedal, or put on your strap</span>}
+                {none && <span className="menu-note">Pedal, or put on the strap</span>}
               </span>
               <button type="button" className="menu-action" onClick={() => hw.listen(false)}>
                 Stop
@@ -290,7 +300,7 @@ function TrainerControl({ hw }) {
       {r.mode === "erg" && meterRoles.includes(r.watts) && (
         <Row
           label="Use PowerMatch"
-          note="Hold the target on your power meter"
+          note="Holds the target on the power meter"
           disabled={!!busy}
           onClick={() => route({ mode: "match" })}
         />

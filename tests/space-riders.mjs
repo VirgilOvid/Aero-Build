@@ -1,0 +1,108 @@
+// Simulated riders who play the space game for years, by its real rules.
+import { atlas } from "../space/atlas.mjs";
+import { CREW, crew } from "../space/crew.mjs";
+import { BUILDINGS, cost } from "../space/outposts.mjs";
+import { affordable, blocked, build, depart, outposts, PARTS, price, settle, settleIn, shipState, voyages } from "../space/rules.mjs";
+import { LENGTHS } from "../space/stars.mjs";
+import { dayKey } from "../training.mjs";
+
+const DAY = 86400000;
+const START = new Date("2027-01-04T18:00:00").getTime(); // A Monday.
+const DAYS = [0, 2, 4, 5, 1, 3];
+
+/** The kinds of their two hard rides, as most plans have them. They take turns by the week. */
+const HARD = [["threshold", "sweet", "threshold", "sweet"], ["sweet", "vo2", "threshold", "vo2"]];
+const [RECOVERY, LONG, TEMPO] = [["recovery"], ["endurance"], ["tempo", "endurance"]];
+/** Their rides of a week, as [minutes, share of them in zone 3 and up, kinds]. */
+export const RIDERS = {
+  "3 hours": [[60, 0.45, HARD[0]], [60, 0.4, HARD[1]], [60, 0.05, LONG]],
+  "5 hours": [[60, 0.45, HARD[0]], [60, 0.4, HARD[1]], [75, 0.05, RECOVERY], [105, 0.1, LONG]],
+  "8 hours": [[75, 0.45, HARD[0]], [75, 0.4, HARD[1]], [90, 0.05, RECOVERY], [90, 0.2, TEMPO], [150, 0.1, LONG]],
+  "12 hours": [[90, 0.4, HARD[0]], [90, 0.4, HARD[1]], [120, 0.05, RECOVERY], [120, 0.2, TEMPO], [90, 0.05, RECOVERY], [210, 0.1, LONG]],
+};
+
+const played = new Map();
+/** What is new in each week, as a map from the week (1 is the first) to names.
+ * `share` is how many of the planned rides the rider does. Every fourth week is easy. */
+export function play(rides, share, weeks) {
+  const key = JSON.stringify([rides, share, weeks]);
+  if (!played.has(key)) played.set(key, simulate(rides, share, weeks));
+  return played.get(key);
+}
+function simulate(rides, share, weeks) {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const plans = {};
+  const dayMeta = {};
+  const days = DAYS.slice(0, rides.length).sort();
+  for (let w = 0; w < weeks; w++)
+    for (const d of days) {
+      const key = dayKey(w * 7 + d, START);
+      plans[key] = "workout";
+      dayMeta[key] = { weekRole: w % 4 === 3 ? "Deload" : "Build" };
+    }
+
+  let book = {};
+  let recent = [];
+  const news = new Map();
+  let finds = 0;
+  const ranks = {};
+  const note = (w, name) => news.set(w + 1, [...(news.get(w + 1) ?? []), name]);
+  for (let w = 0; w < weeks; w++)
+    for (let d = 0; d < 7; d++) {
+      const start = START + (w * 7 + d) * DAY;
+      const now = start + DAY / 12;
+      const day = dayKey(0, now);
+      if (days.includes(d) && random() < share) {
+        const [minutes, hard, kinds] = rides[days.indexOf(d)];
+        const kind = kinds[w % kinds.length];
+        const part = hard * (w % 4 === 3 ? 0.4 : 1);
+        const work = { fuel: minutes * (1 - part) * 2, alloy: minutes * part * 3 };
+        recent = [...recent.slice(-7), { id: `${w}-${d}`, day, start, seconds: minutes * 60, minutes, work, crew: CREW.findIndex((member) => member.kinds.includes(kind)) }];
+      }
+      // Nothing else happens on a day without a ride. A stop has the time of its arrival.
+      if (d < 6 && recent.at(-1)?.day !== day) continue;
+      const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, now, today: day });
+      book = { ...book, ...added };
+      for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-")) note(w, id);
+      const { found } = atlas(book);
+      for (const find of found.slice(finds)) note(w, `find-${find.id}`);
+      finds = found.length;
+      for (const { id, steps } of crew(book, [], () => null)) {
+        if (steps.length > (ranks[id] ?? 0)) note(w, `crew-${id}-${steps.length}`);
+        ranks[id] = steps.length;
+      }
+      if (d < 6) continue;
+      // They choose the next star on the Sunday after an arrival, each length in turn.
+      const choice = voyages(book)?.choice ?? [];
+      if (choice.length) {
+        const turn = LENGTHS[Object.keys(book).filter((id) => id.startsWith("voyage-")).length % LENGTHS.length];
+        const star = choice.find(({ weeks }) => weeks === turn) ?? choice[0];
+        book = { ...book, ...depart(book, star.id, now) };
+      }
+      // On Sunday the rider builds everything that they can pay for: new parts first, and
+      // then the cheapest upgrades and buildings.
+      for (;;) {
+        const { ships, ...state } = shipState(book, now);
+        const parts = ships
+          .flatMap((ship) => PARTS.map((_, p) => ({ s: ship.index, p, level: ship.levels[p] + 1 })))
+          .filter(({ s, p }) => !blocked({ ships, ...state }, s, p))
+          .map((part) => ({ ...part, alloy: price(part.s, part.p, part.level).alloy, make: () => build(book, part.s, part.p, now) }));
+        const buildings = outposts(book)
+          .flatMap((base) => BUILDINGS.map((_, i) => ({ base, i, level: 2, ...cost(i, base.number), make: () => settleIn(book, base.id, i, now) })))
+          .filter(({ base, i }) => !base.built[i] && affordable(state.has, i, base.number));
+        const [next] = [...parts, ...buildings].sort((a, b) => (a.level > 1) - (b.level > 1) || a.alloy - b.alloy);
+        if (!next) break;
+        const added = next.make();
+        book = { ...book, ...added };
+        note(w, Object.keys(added)[0]);
+      }
+    }
+  return news;
+}
+
+/** The most weeks in a row until something is new, and the last week with something new. */
+export function waits(news) {
+  const weeks = [0, ...[...news.keys()].sort((a, b) => a - b)];
+  return { longest: Math.max(...weeks.slice(1).map((w, i) => w - weeks[i])), last: weeks.at(-1) };
+}

@@ -1,0 +1,149 @@
+/* The lists that menus open, drawn like the rest of Aero. They are still real menus, so
+   the keyboard, the controller and screen readers work as before. An Android WebView
+   from before 2025 opens Android's own list. The desktop app doesn't allow data: images. */
+:root {
+  --list: #20242a;
+  --list-edge: #3a414b;
+  --list-on: #2b3038;
+  --list-soft: #9aa3af;
+  --list-mark: #34d399;
+  --list-corner: 14px;
+}
+html[data-android] {
+  --list: #0d1117;
+  --list-edge: #ffffff14;
+  --list-on: #ffffff0f;
+  --list-soft: #94a3b8;
+  --list-corner: 28px;
+}
+html[data-space] {
+  --list: #202026;
+  --list-edge: #77777a;
+  --list-on: #2e2e32;
+  --list-soft: #b9b9bb;
+  --list-mark: #288bff;
+  --list-corner: 0px;
+}
+html[data-android][data-space] {
+  --list: #17171b;
+}
+@supports not (appearance: base-select) {
+  select :is(option, optgroup) {
+    background: var(--list);
+    color: #fff;
+  }
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  select::picker-icon {
+    content: "";
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    opacity: 0.7;
+    mask: url("/assets/down.svg") center / contain no-repeat;
+  }
+  ::picker(select) {
+    margin-block: 6px;
+    min-width: max(anchor-size(width), 220px);
+    max-width: min(420px, 100vw - 24px);
+    max-height: min(440px, 60vh);
+    padding: 8px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    position-area: block-end span-inline-start;
+    border: 1px solid var(--list-edge);
+    border-radius: var(--list-corner);
+    background: var(--list);
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
+    scrollbar-color: var(--list-edge) transparent;
+    text-align: left;
+    text-align-last: left;
+  }
+  select optgroup {
+    color: var(--list-soft);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  select optgroup > legend {
+    padding: 10px 12px 4px;
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: min(var(--list-corner), 9px);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 400;
+    white-space: normal;
+    cursor: pointer;
+  }
+  select option:focus-visible {
+    outline: 0;
+    background: var(--list-on);
+  }
+  @media (hover: hover) {
+    select option:hover {
+      background: var(--list-on);
+    }
+  }
+  select option:checked {
+    font-weight: 500;
+  }
+  /* The check goes to the right, like in Aero's own menus. */
+  select option::checkmark {
+    content: "";
+    order: 1;
+    flex: none;
+    width: 17px;
+    height: 17px;
+    margin-left: auto;
+    background: var(--list-mark);
+    mask: url("/assets/check.svg") center / contain no-repeat;
+  }
+
+  /* On a phone it rises from the bottom, like a sheet. */
+  html[data-android] select option {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  @media (orientation: portrait) and (max-width: 600px) {
+    html[data-android] ::picker(select) {
+      position: fixed;
+      inset: auto 0 0;
+      position-area: none;
+      width: 100%;
+      max-width: none;
+      max-height: 70dvh;
+      margin: 0;
+      padding: 14px 8px calc(var(--bottom, 0px) + 14px);
+      border-width: 1px 0 0;
+      border-radius: var(--list-corner) var(--list-corner) 0 0;
+      box-shadow: 0 0 0 100vmax #000000a6;
+      animation: sheet-up 220ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    html[data-android][data-space] ::picker(select) {
+      border-top: 3px solid var(--red);
+    }
+    /* A tap beside it only closes it. */
+    html[data-android]:has(select:open) body {
+      pointer-events: none;
+    }
+    html[data-android] ::picker(select) {
+      pointer-events: auto;
+    }
+  }
+}

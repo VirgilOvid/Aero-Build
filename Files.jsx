@@ -32,7 +32,7 @@ export function FileSheet({ notify }) {
   }
   return (
     name && (
-      <Sheet label="Your file is ready" onClose={() => setName("")}>
+      <Sheet label="File ready" onClose={() => setName("")}>
         <p className="selectable menu-status">{name}</p>
         <div className="menu-rows">
           <Row
@@ -44,7 +44,7 @@ export function FileSheet({ notify }) {
           <Row icon={FolderDown} label={busy ? "Saving…" : "Save"} disabled={busy} onClick={save} />
         </div>
         {name.endsWith(".gz") && (
-          <p className="menu-status">Keep it private. The file isn’t encrypted. API keys aren’t in it.</p>
+          <p className="menu-status">Not encrypted, so keep it private. No API keys inside.</p>
         )}
       </Sheet>
     )
@@ -119,7 +119,7 @@ export function BackupSection({ notify, onRestore, elsewhere }) {
     haptic("confirm");
     onRestore(
       `Restored ${count(found.newRides.length, "ride")} and ${count(found.newWorkouts, "workout")}` +
-        (settings ? ", with your calendar, plan and profile" : ""),
+        (settings ? ", with calendar, plan and profile" : ""),
     );
   }
 
@@ -131,7 +131,7 @@ export function BackupSection({ notify, onRestore, elsewhere }) {
       <Group title="Backup">
         <Row
           label="Back up"
-          note={!elsewhere && !window.aero.sync.status()?.last && "Your rides are only on this phone"}
+          note={!elsewhere && !window.aero.sync.status()?.last && "Rides are only on this device"}
           disabled={!!task}
           onClick={backUp}
         />

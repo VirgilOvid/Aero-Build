@@ -1,6 +1,8 @@
-name: Android debug APK
+name: Android app
 on:
   workflow_dispatch:
+  # build.yml calls this for a release.
+  workflow_call:
   pull_request:
     branches: [main]
   push:
@@ -28,7 +30,8 @@ jobs:
       - run: node --test tests/mobile-*.test.mjs
       - run: npm run android:sync
       # Without the secrets every build gets a throwaway key, and then a new build
-      # can't be installed over an old one. See docs/android-release.md.
+      # can't be installed over an old one. A release needs Aero's own key, because
+      # riders with another one would lose their rides. See docs/android-release.md.
       - name: Get the signing key
         env:
           KEYSTORE: ${{ secrets.AERO_KEYSTORE }}
@@ -37,6 +40,9 @@ jobs:
           file="$RUNNER_TEMP/aero.jks"
           if [ -n "$KEYSTORE" ]; then
             base64 -d <<< "$KEYSTORE" > "$file"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::Add the secrets AERO_KEYSTORE and AERO_KEYSTORE_PASSWORD, then re-run the failed jobs. See docs/android-release.md."
+            exit 1
           else
             echo "::notice::No AERO_KEYSTORE secret. This build uses a throwaway signing key."
             PASSWORD=$(openssl rand -hex 16)
@@ -46,24 +52,33 @@ jobs:
           fi
           echo "AERO_KEYSTORE=$file" >> "$GITHUB_ENV"
           echo "AERO_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
-      - run: ./gradlew --no-daemon assembleDebug
+          # Goes up with every commit, in every repository and workflow.
+          echo "AERO_VERSION_CODE=$(( $(git log -1 --format=%ct) / 60 ))" >> "$GITHUB_ENV"
+      - run: ./gradlew --no-daemon assembleRelease
         working-directory: android
       - name: Inspect APK
-        working-directory: android/app/build/outputs/apk/debug
+        working-directory: android/app/build/outputs/apk/release
         shell: bash
         run: |
+          mv app-release.apk Aero-Android.apk
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          "${aapt2%aapt2}apksigner" verify --print-certs app-debug.apk | grep SHA-256
-          "$aapt2" dump badging app-debug.apk | grep -E "^ *(package|minSdkVersion|targetSdkVersion|uses-permission|uses-feature):"
-          unzip -l app-debug.apk 'assets/public/*' | tail -n +4 | head -20
-          unzip -p app-debug.apk assets/public/index.html | grep -q '<div id="root">'
-          unzip -p app-debug.apk assets/capacitor.plugins.json | tee /dev/stderr | grep -q BluetoothLe
+          "${aapt2%aapt2}apksigner" verify --print-certs Aero-Android.apk | tee signer.txt | grep SHA-256
+          if [ "$GITHUB_REF_TYPE" = tag ] && ! grep -qf "$GITHUB_WORKSPACE/android/signer.sha256" signer.txt; then
+            echo "::error::This isn't the key of the earlier releases. See docs/android-release.md."
+            exit 1
+          fi
+          "$aapt2" dump badging Aero-Android.apk > badging.txt
+          grep -E "^ *(package|minSdkVersion|targetSdkVersion|uses-permission|uses-feature):" badging.txt
+          if grep application-debuggable badging.txt; then exit 1; fi
+          unzip -l Aero-Android.apk 'assets/public/*' | tail -n +4 | head -20
+          unzip -p Aero-Android.apk assets/public/index.html | grep -q '<div id="root">'
+          unzip -p Aero-Android.apk assets/capacitor.plugins.json | tee /dev/stderr | grep -q BluetoothLe
       - uses: actions/upload-artifact@v4
         with:
-          name: aero-android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: Aero-android
+          path: android/app/build/outputs/apk/release/Aero-Android.apk
           if-no-files-found: error
-  # Key storage, the library download and the file picker need a real Android WebView.
+  # Key storage, the workouts in the app and the file picker need a real Android WebView.
   device-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -114,7 +129,7 @@ jobs:
             nohup python ../tests/virtual_trainer.py > "$RUNNER_TEMP/trainer.log" 2>&1 &
             PYTHONPATH=.. nohup python ../tests/sync_server.py > "$RUNNER_TEMP/sync.log" 2>&1 &
             DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres nohup node ../tests/account-server.mjs 8443 > "$RUNNER_TEMP/account.log" 2>&1 &
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.trainer=virtual -Pandroid.testInstrumentationRunnerArguments.computer=10.0.2.2 -Pandroid.testInstrumentationRunnerArguments.account=local
+            ./gradlew --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.trainer=virtual -Pandroid.testInstrumentationRunnerArguments.computer=10.0.2.2 -Pandroid.testInstrumentationRunnerArguments.account=local
       - name: Virtual trainer, computer and account server logs
         if: always()
         run: tail -n 60 "$RUNNER_TEMP/trainer.log" "$RUNNER_TEMP/sync.log" "$RUNNER_TEMP/account.log"

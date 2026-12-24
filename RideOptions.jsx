@@ -46,7 +46,7 @@ export function RideOptions({ profile, setProfile, route }) {
         setTimeout(
           () =>
             beep(n, profile.cueVolume).catch(() =>
-              setError("Audio unavailable. Check your sound output."),
+              setError("Audio unavailable. Check the sound output."),
             ),
           (3 - n) * 1000,
         ),
@@ -80,13 +80,13 @@ export function RideOptions({ profile, setProfile, route }) {
       </Slide>
       {error && <p role="alert" className="menu-status">{error}</p>}
       <Switch
-        label={android ? "Auto-start" : "Start when I pedal"}
+        label={android ? "Auto-start" : "Start by pedaling"}
         note="After 10 s of riding"
         checked={profile.autoStart}
         onChange={(on) => patch({ autoStart: on })}
       />
       <Switch
-        label={android ? "Auto-resume" : "Resume when I pedal"}
+        label={android ? "Auto-resume" : "Resume by pedaling"}
         note="After 5 s of riding"
         checked={profile.autoResume}
         onChange={(on) => patch({ autoResume: on })}

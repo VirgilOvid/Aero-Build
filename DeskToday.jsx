@@ -1,8 +1,9 @@
 // Today on the desktop: one workout, and a menu to change it.
 import React from "react";
 import { Check, ChevronDown, ChevronRight, Play } from "lucide-react";
-import { Connected, Facts, Head, Item, onDay, Popover, span, title, Toggle } from "./Desk.jsx";
-import { IntervalProfileChart, ZONES } from "./IntervalProfileChart";
+import { Bars, Connected, Facts, Head, Item, onDay, Popover, span, title, Toggle } from "./Desk.jsx";
+import { ZONES } from "./IntervalProfileChart";
+import { PowerChart } from "./PowerChart.jsx";
 
 /** One line above the workout that needs an answer. */
 export const Notice = ({ children, actions }) => (
@@ -39,6 +40,7 @@ export default function DeskToday({
   onSchedule,
   onRideAnyway,
   onPlan,
+  onDayOpen,
   open,
 }) {
   const change = (
@@ -79,9 +81,9 @@ export default function DeskToday({
       <div className="line today-top">
         <div className="grow">
           <p className="sub">
-            {onDay(today, { weekday: "long" })} · {kicker}
+            {[onDay(today, { weekday: "long" }), kicker].filter(Boolean).join(" · ")}
           </p>
-          <h2 className="hero-name">{workout ? title(workout) : rest ? "Rest day" : "Choose a ride"}</h2>
+          <h2 className="hero-name">{workout ? title(workout) : rest ? (event ? "Event day" : "Rest day") : "Choose a ride"}</h2>
         </div>
         {change}
       </div>
@@ -89,7 +91,7 @@ export default function DeskToday({
         <>
           <Facts workout={workout} ftp={ftp} large />
           <div className="today-chart">
-            <IntervalProfileChart intervals={workout.intervals} ftp={ftp} height="100%" mode="clean" />
+            <PowerChart intervals={workout.intervals} ftp={ftp} />
           </div>
           <div className="line">
             <button type="button" className="btn go big" onClick={onStart}>
@@ -133,24 +135,28 @@ export default function DeskToday({
           </button>
         </div>
         <ol className="week-strip">
-          {week.map(({ key, workout: w, name, minutes, done }) => (
-            <li
-              key={key}
-              aria-current={key === today ? "date" : undefined}
-              style={{ borderColor: w ? ZONES[w.zone].color : undefined }}
-            >
-              <small>
-                {onDay(key, { weekday: "short" })} {+key.slice(8)}
-                {done && <Check size={14} strokeWidth={3} aria-label="done" />}
-              </small>
-              {w || name ? (
-                <>
-                  <span title={w ? w.name : name}>{w ? title(w) : name}</span>
-                  <small>{span(minutes)}</small>
-                </>
-              ) : (
-                <span className="sub">{hasPlan ? "Rest" : "–"}</span>
-              )}
+          {week.map(({ key, workout: w, name, minutes, done, off }) => (
+            <li key={key}>
+              <button
+                type="button"
+                aria-current={key === today ? "date" : undefined}
+                style={{ borderColor: w ? ZONES[w.zone].color : undefined }}
+                onClick={() => onDayOpen(key)}
+              >
+                <small>
+                  {onDay(key, { weekday: "short" })} {+key.slice(8)}
+                  {done && <Check size={14} strokeWidth={3} aria-label="done" />}
+                </small>
+                {w || name ? (
+                  <>
+                    {w && <Bars intervals={w.intervals} />}
+                    <span title={w ? w.name : name}>{w ? title(w) : name}</span>
+                    {minutes != null && <small>{span(minutes)}</small>}
+                  </>
+                ) : (
+                  <span className="sub">{off ? "Paused" : hasPlan ? "Rest" : "–"}</span>
+                )}
+              </button>
             </li>
           ))}
         </ol>

@@ -63,7 +63,8 @@ what it doesn't know, and doesn't show it.
 5. **The first device sets the profile and the plan.** A second one takes them over, and
    adds its rides, workouts and favorites.
 6. **Only the rider deletes.** Something that is missing on a device without being removed
-   there comes back.
+   there comes back. A ride that the rider deletes goes from the account and from every
+   device. Restoring a backup on the phone that deleted it brings it back.
 7. **A new plan replaces the old one as a whole.** Past days and workouts that the rider
    chose stay.
 8. **A ride shows up only together with its recording.**
