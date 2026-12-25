@@ -14,10 +14,10 @@ const LONGEST = 12 * 7;
 /** What changes, one short line each. */
 export function effects({ weeks, dropped, eased, easyDays, easier, ends, eventDate }) {
   const lines = [
-    weeks > 0 && `Plan ends ${weeks === 1 ? "a week" : weeks + " weeks"} later, on ${shortDay(ends)}`,
-    dropped > 0 && `${rides(dropped)} skipped${eventDate ? ". Event date stays" : ""}`,
-    eased > 0 && `Easy rides for the first ${easyDays} days back`,
-    easier > 0 && `${easier === 1 ? "1 hard ride gets" : easier + " hard rides get"} easier`,
+    weeks > 0 && `New end: ${shortDay(ends)}, ${weeks === 1 ? "a week" : weeks + " weeks"} later`,
+    dropped > 0 && `${rides(dropped)} skipped${eventDate ? ", same event date" : ""}`,
+    eased > 0 && `First ${easyDays} days back: easy rides`,
+    easier > 0 && `${easier === 1 ? "1 hard ride" : easier + " hard rides"} eased`,
   ].filter(Boolean);
   return lines.length ? lines : ["No rides change"];
 }
@@ -52,7 +52,7 @@ export default function TimeOff({ desk, away, current, first, today, plan, onApp
   const label = away ? "Ease back in?" : "Pause plan";
   const body = (
     <>
-      {away && <p className={desk ? "sub" : "change-note"}>{daysBetween(away.from, away.to) + 1} days without a ride.</p>}
+      {away && <p className={desk ? "sub" : "change-note"}>{daysBetween(away.from, away.to) + 1} days off</p>}
       <div className="menu-rows">
         <Segments
           label="Reason"

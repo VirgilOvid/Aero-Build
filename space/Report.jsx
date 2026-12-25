@@ -135,15 +135,15 @@ export default function Report({ book, logs, onClose, notify }) {
   async function give(how) {
     haptic();
     try {
-      const blob = await new Promise((done) => picture.toBlob(done, "image/png"));
-      const bytes = new Uint8Array(await blob.arrayBuffer());
+      // toBlob waits until the page has nothing else to do, which can take seconds.
+      const bytes = Uint8Array.from(atob(picture.toDataURL("image/png").split(",")[1]), (c) => c.charCodeAt(0));
       const name = `Aero-${year}.png`;
       if (how === "copy") {
         await window.aero.copyPicture(bytes);
         return notify("Copied");
       }
       if (!window.aero) {
-        const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+        const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([bytes], { type: "image/png" })), download: name });
         link.click();
         return setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       }
@@ -157,7 +157,7 @@ export default function Report({ book, logs, onClose, notify }) {
   }
   const label = `${year}: ${count(data.rides)} rides, ${count(data.hours)} hours, ${data.built} built, ${data.finds.length} found`;
   return (
-    <div className="sp-page sp-report">
+    <div className="sp-page sp-report" data-pad-content>
       <div className="sp-kinds">
         {all.slice(0, 5).map((one) => (
           <button key={one} type="button" aria-pressed={one === year} onClick={() => (haptic(), setYear(one))}>

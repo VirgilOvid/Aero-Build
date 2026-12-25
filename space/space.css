@@ -987,9 +987,8 @@ li.sp-member h2 {
 }
 
 /* The atlas */
-.sp-scan p {
-  color: var(--dim);
-  font-size: 13px;
+.sp-scan {
+  margin-bottom: 14px;
 }
 .sp-set {
   padding: 16px 0 20px;

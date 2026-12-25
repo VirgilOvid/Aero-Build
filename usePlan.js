@@ -155,13 +155,13 @@ export function usePlan({
   const changed = choices !== unchanged;
   /** What the calendar will have, and on how many days the rider has planned something else. */
   const { weeks: shown, kept: conflicts } = useMemo(() => {
-    const parts = { plans, planMeta: activePlanMeta, library: calendar, experience, today };
+    const parts = { plans, planMeta: activePlanMeta, library: calendar, experience, soon };
     const { kept } = replacePlan(parts, preview, false);
     const after = replacePlan(parts, preview, replaceFuture);
     return { kept, weeks: planWeeks(after.planMeta, after.plans, calendar) };
-  }, [plans, preview, activePlanMeta, calendar, experience, today, replaceFuture]);
+  }, [plans, preview, activePlanMeta, calendar, experience, replaceFuture]);
   function handleApply() {
-    if (!validFtp || error || !onApplyPlan(preview, replaceFuture)) return;
+    if (!validFtp || error || !onApplyPlan(preview, replaceFuture, soon)) return;
     setProfile({
       ...profile,
       ftp: Math.max(50, Math.min(600, Number(ftp) || profile.ftp)),

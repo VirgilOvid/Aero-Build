@@ -14,7 +14,7 @@ function weekText({ days, preview }) {
     `${span(weeklyHours * 60)} a week`,
     long.length > 0 && (long.length > 1 ? "Long rides " : "Long ride ") + dayNames(long),
     hard.length > 0 && (hard.length > 1 ? "Harder rides " : "Harder ride ") + dayNames(hard),
-    days.length === 7 && "Keep a day free to recover",
+    days.length === 7 && "No rest day",
   ];
   return parts.filter(Boolean).join(" • ");
 }

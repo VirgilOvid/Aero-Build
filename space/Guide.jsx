@@ -29,9 +29,9 @@ export function Hero({ ship = "plane", built = 0, levels, ghost, ahead = "moon",
 export const ALL_PARTS = (1 << PARTS.length) - 1;
 
 const PAYS = [
-  ["fuel", "Fuel", "Zones 1 and 2. Flies the ship."],
-  ["alloy", "Alloy", "Zone 3 and up. Builds and upgrades parts."],
-  ["crystal", "Crystal", "Finished workouts. Builds parts."],
+  ["fuel", "Fuel", "Zones 1 and 2 • Flight"],
+  ["alloy", "Alloy", "Zone 3 and up • Parts and upgrades"],
+  ["crystal", "Crystal", "Finished workouts • Parts"],
 ];
 
 /** `onDone` hears whether to go to the ship. */
@@ -50,7 +50,7 @@ export default function Guide({ space, week, onDone }) {
       body: (
         <div className="sp-beside">
           <Hero ghost={ALL_PARTS} />
-          <p>Rides build it and fly it to Alpha Centauri.</p>
+          <p>Built by rides • Bound for Alpha Centauri</p>
         </div>
       ),
     },
@@ -74,7 +74,7 @@ export default function Guide({ space, week, onDone }) {
       title: "Full weeks",
       body: (
         <>
-          <Points items={["Pay a bonus and find a real place in space", "Easy weeks pay the same", "Rest days still fly"]} />
+          <Points items={["A bonus and a new find", "Easy weeks count the same", "Rest days fly too"]} />
           <Week week={week} />
         </>
       ),
@@ -93,8 +93,8 @@ export default function Guide({ space, week, onDone }) {
           </div>
           <Points
             items={[
-              flown ? "Latest rides are on board" : "The first ride launches it",
-              android && "Devices is now at the top",
+              flown ? "Latest rides on board" : "Launch: first ride",
+              android && "Devices: now at the top",
             ].filter(Boolean)}
           />
         </div>

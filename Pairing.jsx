@@ -9,13 +9,13 @@ const HELP = {
   refused: ["Bluetooth access needed", "", "Ask again"],
   blocked: ["Bluetooth access needed", "Permissions → Nearby devices → Allow", "Open settings"],
   off: ["Bluetooth is off", "", "Turn on"],
-  location: ["Location is off", "Android needs it to scan.", "Open settings"],
+  location: ["Location is off", "Needed to scan", "Open settings"],
   unsupported: ["No Bluetooth on this device"],
 };
 /** Android 11 and older ask for location access instead. */
 const LEGACY = {
-  ask: ["Find sensors", "Android needs location access to scan", "Allow"],
-  refused: ["Location access needed", "Android needs it to scan.", "Ask again"],
+  ask: ["Find sensors", "Needs location access", "Allow"],
+  refused: ["Location access needed", "Needed to scan", "Ask again"],
   blocked: ["Location access needed", "Permissions → Location → Allow", "Open settings"],
 };
 

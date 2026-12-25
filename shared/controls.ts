@@ -34,15 +34,30 @@ export type ButtonPacket = {
   buttons: string[];
   name: string | null;
 };
+const directions = ["up", "down", "left", "right"];
 export class Pads {
   sources = new Map<string, string[]>();
   held = new Set<string>();
   pending = new Set<string>();
   emit: (key: string) => void;
   combo: string[];
-  constructor(emit: (key: string) => void, combo = ["lb", "rb"]) {
+  /** For menus: hears a direction again while it is held, and how often it has. */
+  repeat?: (key: string, count: number) => void;
+  timer?: ReturnType<typeof setTimeout>;
+  constructor(emit: (key: string) => void, combo = ["lb", "rb"], repeat?: (key: string, count: number) => void) {
     this.emit = emit;
     this.combo = combo;
+    this.repeat = repeat;
+  }
+  hold(key: string) {
+    let count = 0;
+    const next = () => {
+      // A controller that fell silent doesn't go on for ever.
+      if (!this.held.has(key) || ++count > 300) return;
+      this.repeat?.(key, count);
+      this.timer = setTimeout(next, 100);
+    };
+    this.timer = setTimeout(next, 450);
   }
   update({ id, buttons, name }: ButtonPacket) {
     if (!name) this.sources.delete(id);
@@ -50,6 +65,8 @@ export class Pads {
     const next = new Set([...this.sources.values()].flat());
     const was = this.held;
     this.held = next;
+    const pressed = [...next].filter((key) => !was.has(key));
+    if (pressed.length || !next.size) clearTimeout(this.timer);
     if (!name) {
       this.clear();
       return;
@@ -67,6 +84,7 @@ export class Pads {
     }
     for (const key of was)
       if (!next.has(key) && this.pending.has(key)) this.fire(key);
+    if (this.repeat && pressed.length === 1 && directions.includes(pressed[0])) this.hold(pressed[0]);
   }
   fire(k: string) {
     this.pending.delete(k);

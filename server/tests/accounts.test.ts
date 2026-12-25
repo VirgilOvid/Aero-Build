@@ -73,16 +73,33 @@ test("a code can't be guessed and doesn't last", async () => {
   assert.equal(await post(mailed(email)), 200);
 });
 
-test("only the owner of an address hears whether it has an account", async () => {
+test("an address with an account can't have another one", async () => {
+  const { email } = await aero.signUp();
+  const mails = aero.sent.length;
+  // More often than emails go out to one address.
+  for (let i = 0; i < 5; i++) {
+    const { status, data } = await ask(" " + email.toUpperCase(), "account", "10.9.4.1");
+    assert.deepEqual([status, data], [409, { error: "This email has an account. Sign in instead." }]);
+  }
+  assert.equal(aero.sent.length, mails);
+  // Also when the account came after the code.
+  await ask("later@example.com", "account", "10.9.4.1");
+  const code = mailed("later@example.com");
+  await aero.db.query("INSERT INTO accounts (email, password) VALUES ('later@example.com', 'x')");
+  const late = await aero.call("POST", "/v1/accounts", { email: "later@example.com", password: PASSWORD, device, code });
+  assert.equal(late.status, 409);
+  assert.equal(await accounts("later@example.com"), 1);
+  // Its password can still be replaced.
+  assert.equal((await ask(email, "password", "10.9.4.1")).status, 200);
+});
+
+test("only the owner of an address hears that it has no account", async () => {
   const { email } = await aero.signUp();
   const codes = async () => (await aero.db.query("SELECT FROM codes")).rowCount;
   const before = await codes();
-  const taken = await ask(email, "account", "10.9.2.1");
-  assert.match(aero.sent.at(-1)!.subject, /already have/);
   const unknown = await ask("nobody@example.com", "password", "10.9.2.1");
   assert.match(aero.sent.at(-1)!.subject, /No Aero account/);
   assert.equal(await codes(), before);
-  assert.deepEqual(taken, await ask("someone@example.com", "account", "10.9.2.1"));
   assert.deepEqual(unknown, await ask(email, "password", "10.9.2.1"));
 });
 

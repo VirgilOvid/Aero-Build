@@ -92,6 +92,34 @@ test("Single presses, overlapping Xbox bumpers and two Zwift Play halves each em
   set("Xbox", [], null);
   assert.deepEqual(events, ["lb", "switch", "switch", "a"]);
 });
+test("A held direction repeats for the menus, until it is let go or another button is pressed", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pressed = [];
+  const held = [];
+  const pad = new Pads((k) => pressed.push(k), undefined, (k, n) => held.push(k + n));
+  const set = (buttons, name = "Xbox") => pad.update({ id: "Xbox", buttons, name });
+  set(["down"]);
+  t.mock.timers.tick(400);
+  assert.deepEqual(held, []);
+  t.mock.timers.tick(50);
+  t.mock.timers.tick(100);
+  assert.deepEqual(held, ["down1", "down2"]);
+  set([]);
+  t.mock.timers.tick(1000);
+  set(["a"]);
+  t.mock.timers.tick(1000);
+  assert.deepEqual(held, ["down1", "down2"]);
+  // Another button ends it, and so does a controller that is gone.
+  set(["up"]);
+  set(["a", "up"]);
+  t.mock.timers.tick(1000);
+  set([]);
+  set(["up"]);
+  set([], null);
+  t.mock.timers.tick(1000);
+  assert.deepEqual(held, ["down1", "down2"]);
+  assert.deepEqual(pressed, ["down", "a", "up", "a", "up"]);
+});
 test("Invalid controls are discarded instead of being routed to other destinations", () => {
   const c = loadControls({
     combo: "Alt+F4",

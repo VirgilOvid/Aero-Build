@@ -1,5 +1,5 @@
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS } from "./levels.mjs";
-import { dayKey, findWorkout, fitWorkout, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
+import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
 
 // ============================================================================
 // 1. DISCIPLINE & PHASE CATALOG (Aligned with Training Plans.docx)
@@ -169,7 +169,7 @@ export function createRampTestWorkout(estimatedFtp = 200) {
       level: 5.0,
       tags: ["Aero", "Ramp Test", "FTP"],
       description:
-        "Harder every minute, to the limit. Then Done. FTP is about 75% of the best minute.",
+        "Harder every minute, to the limit. Then Done.",
       intervals: steps,
     }),
     isRampTest: true,
@@ -324,8 +324,7 @@ export function computeLocalLoadState(logs = [], activities = [], todayStr = day
 export const isTired = (feeling) => feeling === "tired" || feeling === "exhausted";
 
 export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false) {
-  const drivers = [];
-  const brief = []; // The same reasons for a small screen.
+  const brief = [];
   let risk = 0;
   const now = Date.now();
 
@@ -335,34 +334,28 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
   );
   if (saidTooHard) {
     risk += 1.0;
-    drivers.push("A recent workout was marked too hard");
     brief.push("Last ride was too hard");
   }
   if (typeof loadState.loadRatio === "number" && loadState.loadRatio > 1.25) {
     const delta = (loadState.loadRatio - 1.25) * 3.5;
     risk += delta;
-    drivers.push(`Acute load is ${loadState.loadRatio.toFixed(2)}× chronic baseline`);
     brief.push("High recent load");
   }
   if (typeof loadState.tsb === "number" && loadState.tsb <= -15) {
     risk += 0.9;
-    drivers.push(`Form (TSB ${loadState.tsb}) indicates accumulated fatigue`);
     brief.push("Low form");
   }
   // Against the rider's own normal: recoverySigns (recovery.mjs).
   if (loadState.shortSleep) {
     risk += 1.2;
-    drivers.push(`Sleep (${loadState.sleepHrs}h) was short`);
     brief.push("Short sleep");
   }
   if (loadState.lowHrv) {
     risk += 0.9;
-    drivers.push("Heart rate variability is below normal");
     brief.push("Low heart rate variability");
   }
   if (loadState.highRhr) {
     risk += 0.9;
-    drivers.push("Resting heart rate is above normal");
     brief.push("High resting heart rate");
   }
   const hard36h = recentLogs.some(
@@ -370,7 +363,6 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
   );
   if (hard36h) {
     risk += 0.85;
-    drivers.push("Hard session (RPE ≥ 8 or IF ≥ 0.90) logged in the last 36 hours");
     brief.push("Recent hard ride");
   }
   const illnessTag = recentLogs.some(
@@ -380,30 +372,17 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
   );
   if (illnessTag) {
     risk += 1.6;
-    drivers.push("Recent workout flagged illness or poor sleep");
     brief.push("Recent illness or poor sleep");
   }
   if (tiredFlag) {
     risk += 1.1;
-    drivers.push("Felt tired before a ride today");
     brief.push("Feeling tired");
   }
 
   const state = risk >= 1.9 ? "RED" : risk >= 0.85 ? "YELLOW" : "GREEN";
-  const recommendation =
-    state === "RED"
-      ? "Rest or take an easy 30m Z1 spin today."
-      : state === "YELLOW"
-        ? "Avoid high intensity — swap today's key session for Z2 Endurance."
-        : "Cleared for scheduled intensity.";
-
   return {
     state,
     brief: state === "GREEN" ? "" : brief[0] || "",
-    drivers: drivers.length
-      ? drivers
-      : ["Load ratio and recovery markers are within productive green thresholds"],
-    recommendation,
   };
 }
 
@@ -561,7 +540,8 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
     for (const { w, effort, level, core, tooMuch, logWork, logMinutes } of workoutsIn(library, cat)) {
       // Rather an easier kind of ride than too much for this rider.
       if (!fits(w) || (goal.minutes && tooMuch[experience])) continue;
-      let off = (3 * (limit - w.durationMin)) / limit;
+      // Aero's own workouts are for rides of any length (focused.mjs).
+      let off = w.least ? 0 : (3 * (limit - w.durationMin)) / limit;
       if (off >= least) continue;
       if (goal.minutes) {
         off +=
@@ -588,7 +568,7 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
           }
         }
       } else {
-        off += Math.abs(w.ifVal - goal.intensity) * 40;
+        off += Math.abs((w.least ? fitWorkout(w, limit) : w).ifVal - goal.intensity) * 40;
       }
       // The same workout may come back, but not three times in a row.
       for (const id of recent[cat] || []) if (id === w.id) off += 3;
@@ -898,7 +878,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         }
         weekDays.push({ date: dk, dow, dayName: DAY_NAMES[dow], workout: open ? workout : null, slot: open ? slot : "Rest" });
       };
-      if ((tests.has(dk) && !prevDayWasKey) || (rampDue && rampWorkout.durationMin <= limit)) {
+      if (!prevDayWasKey && (tests.has(dk) || (rampDue && rampWorkout.durationMin <= limit))) {
         rampDue = false;
         hardDays++;
         prevDayWasKey = true;
@@ -930,7 +910,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
 
       // Enforce limits on actual workouts, including all category fallbacks.
       const hardAllowed = !rampDue && !prevDayWasKey && hardDays < maxKeySessions && weekRole !== "Deload";
-      const fits = (w) => w.durationMin <= limit && (hardAllowed || !w.isKeyStress);
+      const fits = (w) => shortest(w) <= limit && (hardAllowed || !w.isKeyStress);
       const [found, foundIn] = pickWorkout({
         library,
         fits,
@@ -989,8 +969,6 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
       ...(rideDays ? { rideDays: days, weeklyHours, longRideDays: long } : { dayMinutes }),
       totalWeeks,
       disciplineName: discipline.name,
-      mesocycle: isMastersOrBeginner ? "2:1 Masters/Recovery" : "3:1 Standard",
-      distribution: isPolarized ? "Polarized (80/20)" : "Pyramidal / Sweet Spot",
     },
     from,
     phases,
@@ -1163,12 +1141,16 @@ export function movePlanned(plans, planMeta, from, to, id) {
   const meta = !planned?.id || planned.id === plans[from] ? planned : null;
   if (!meta || from === to) return { plans: from === to ? { ...plans, [to]: id } : next, planMeta };
   const { [from]: _, ...dayMeta } = planMeta.dayMeta;
-  const { startDate } = planMeta.config || {};
+  const { startDate, totalWeeks } = planMeta.config || {};
   const week = startDate
     ? Math.floor((Date.parse(to) - Date.parse(startDate)) / 604800000) + 1
     : meta.week;
+  // Before or after the plan, it is the rider's own.
+  if (week < 1 || week > totalWeeks) return { plans: next, planMeta: { ...planMeta, dayMeta } };
+  // Without the time off, it is as many days from its old one (timeoff.mjs).
+  const by = meta.was && { by: (meta.by ?? 0) + daysBetween(from, to) };
   // The kind of week comes from the other rides in it.
   const { phase, weekRole } =
     Object.values(dayMeta).find((m) => m.week === week && m.weekRole !== "Assessment") || meta;
-  return { plans: next, planMeta: { ...planMeta, dayMeta: { ...dayMeta, [to]: { ...meta, id, week, phase, weekRole } } } };
+  return { plans: next, planMeta: { ...planMeta, dayMeta: { ...dayMeta, [to]: { ...meta, ...by, id, week, phase, weekRole } } } };
 }

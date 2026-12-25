@@ -7,6 +7,7 @@ import { IntervalProfileChart, formatTime } from "./IntervalProfileChart";
 import { Row } from "./Menu.jsx";
 import { causeText } from "./MobileDialogs.jsx";
 import { RideReview, useRecording } from "./RideReview.jsx";
+import { effortText } from "./levels.mjs";
 import { feltText } from "./StartSurvey.jsx";
 import { findWorkout, rideKcal } from "./training.mjs";
 
@@ -31,7 +32,7 @@ export function RideSheet({ log, workout, ftp, busy, uploads, onExport, onDelete
   return (
     <Sheet label={title(workout)} onClose={onClose}>
       <p className="menu-note">
-        {[shortDay(log.dateLabel), log.outside, log.rpe && `Effort ${log.rpe}/10`, feltText(log), causeText(log)].filter(Boolean).join(" • ")}
+        {[shortDay(log.dateLabel), log.outside, effortText(log), feltText(log), causeText(log)].filter(Boolean).join(" • ")}
       </p>
       <RideReview ride={ride} table other={plan || null} />
       <dl className="ride-facts">

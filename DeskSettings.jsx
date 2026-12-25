@@ -5,9 +5,10 @@ import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
-import { ExperienceField, Field, Group, Row, Status, Switch, UnitsField, WeightField } from "./Menu.jsx";
+import { CatalogField, ExperienceField, Field, Group, Row, Status, Switch, UnitsField, WeightField } from "./Menu.jsx";
 import { PhonePanel } from "./PhoneSync.jsx";
 import { RideOptions } from "./RideOptions";
+import { RiderSettings } from "./Riders.jsx";
 import { SpaceSwitch } from "./space/on.jsx";
 
 function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, intervals, onImport, onRampTest }) {
@@ -93,6 +94,7 @@ function Rides({ profile, setProfile, route, fitDir, notify }) {
   return (
     <div className="menu-rows">
       <RideOptions profile={profile} setProfile={setProfile} route={route} />
+      <CatalogField profile={profile} setProfile={setProfile} />
       <SpaceSwitch profile={profile} setProfile={setProfile} />
       <Row
         label="Rides folder"
@@ -128,12 +130,12 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
           <>
             <IntervalsFields p={p} />
             <Switch
-              label="Upload my rides"
+              label="Upload rides"
               checked={profile.autoUploadIntervals !== false}
               onChange={(autoUploadIntervals) => setProfile((prev) => ({ ...prev, autoUploadIntervals }))}
             />
             <Switch
-              label="Update my profile"
+              label="Update profile"
               note="Name, weight and heart rate"
               checked={includeProfile}
               disabled={syncing}
@@ -156,7 +158,6 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
       <Group title="AI coach">
         <Switch
           label="Use an AI coach"
-          note="Suggests rides from notes"
           checked={aiOn}
           onChange={onSwitch("useAi")}
         />
@@ -195,7 +196,9 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
 }
 
 function About({ hw, version, update, onCheck, onUpdate, locked }) {
-  const found = update?.latest;
+  const { ready, percent, canInstall, checking, restarting } = update;
+  const latest = update.latest?.replace(/^v/, "");
+  const onQuit = update.onQuit && (update.asked || hw.desktop.config.autoUpdate !== false);
   return (
     <div className="stack">
       <div className="menu-rows">
@@ -203,26 +206,38 @@ function About({ hw, version, update, onCheck, onUpdate, locked }) {
           <span className="menu-text">
             <span className="menu-label">Aero {version}</span>
             <span className="menu-note" role="status">
-              {update?.error ||
-                (found
-                  ? (update.ready ? "Ready: " : "New version: ") +
-                    found +
-                    (update.canInstall ? "" : ". Install it from Releases.")
-                  : update && !update.busy && "Up to date")}
+              {update.error ||
+                (ready
+                  ? latest + (onQuit ? " installs when Aero closes" : " is ready")
+                  : percent != null
+                    ? `Downloading ${latest} · ${percent}%`
+                    : latest
+                      ? "New: " + latest
+                      : update.looked && !checking && "Up to date")}
             </span>
           </span>
-          {found && update.canInstall ? (
-            <button type="button" className="btn go" disabled={update.busy || locked} onClick={onUpdate}>
-              {update.ready
-                ? update.busy ? "Restarting…" : "Restart to update"
-                : update.busy ? "Downloading…" : "Download update"}
+          {ready || (latest && canInstall) ? (
+            <button type="button" className="btn go" disabled={restarting || percent != null || locked} onClick={onUpdate}>
+              {restarting ? "Restarting…" : ready ? "Restart to update" : percent != null ? "Downloading…" : "Update"}
             </button>
           ) : (
-            <button type="button" className="btn" disabled={update?.busy} onClick={onCheck}>
-              {update?.busy ? "Checking…" : "Check for updates"}
+            <button
+              type="button"
+              className="btn"
+              disabled={checking}
+              onClick={latest ? () => window.aero.openReleases() : onCheck}
+            >
+              {checking ? "Checking…" : latest ? "Open GitHub" : "Check for updates"}
             </button>
           )}
         </div>
+        {update.automatic && (
+          <Switch
+            label="Update automatically"
+            checked={hw.desktop.config.autoUpdate !== false}
+            onChange={(autoUpdate) => hw.configure({ autoUpdate })}
+          />
+        )}
         <Row label="All versions" note="On GitHub" onClick={() => window.aero.openReleases()} />
       </div>
       <Diagnostics hw={hw} />
@@ -237,6 +252,7 @@ const groups = [
   ["controls", "Controls", InputPanel],
   ["screens", "Screens and Plex", MediaPanel],
   ["connections", "Connections", Connections],
+  ["riders", "Riders", RiderSettings],
   ["about", "About", About],
 ];
 
@@ -247,7 +263,7 @@ export default function DeskSettings({ at, ...props }) {
     <>
       <Head title="Profile and settings" />
       <div className="settings">
-        <div className="groups" role="group" aria-label="Settings">
+        <div className="groups" role="group" aria-label="Settings" data-pad-opens="#settings">
           {groups.map(([id, label]) => (
             <button
               key={id}
@@ -260,7 +276,7 @@ export default function DeskSettings({ at, ...props }) {
             </button>
           ))}
         </div>
-        <section aria-label={name}>
+        <section id="settings" aria-label={name}>
           <Body {...props} />
         </section>
       </div>

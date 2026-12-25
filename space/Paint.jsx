@@ -30,7 +30,7 @@ export default function Paint({ book, logs, has, look, tried, onLook, onTry, onB
     if (paint.has) onLook({ ...look, [paint.kind]: paint });
   }
   return (
-    <div className="sp-build sp-paint">
+    <div className="sp-build sp-paint" data-pad-content>
       <div className="sp-kinds">
         {KINDS.map(({ id, name }) => (
           <button key={id} type="button" aria-pressed={kind === id} onClick={() => (haptic(), setKind(id), onTry(null))}>

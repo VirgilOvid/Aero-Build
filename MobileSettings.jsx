@@ -4,7 +4,7 @@ import { useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
 import { BackupSection } from "./Files.jsx";
 import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
-import { Group, Row, Status, Switch } from "./Menu.jsx";
+import { CatalogField, Group, Row, Status, Switch } from "./Menu.jsx";
 import { ComputerSheet } from "./PhoneSync.jsx";
 import { coaches } from "./Providers";
 import { RideOptions } from "./RideOptions";
@@ -43,7 +43,7 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
           <>
             <IntervalsFields p={p} />
             <Switch
-              label="Update my profile"
+              label="Update profile"
               note="Name, weight and heart rate"
               checked={includeProfile}
               disabled={syncing}
@@ -98,7 +98,7 @@ export function CoachSheet({ p, on, onSwitch, onClose }) {
         )}
       </div>
       {on && (
-        <Status text={p.result || coachPrivacy(p) || "Suggests rides from notes."} />
+        <Status text={p.result || coachPrivacy(p)} />
       )}
     </Sheet>
   );
@@ -124,6 +124,7 @@ export default function MobileSettings({
     <div className="menus">
       <Group title="Riding">
         <RideOptions profile={profile} setProfile={setProfile} route={route} />
+        <CatalogField profile={profile} setProfile={setProfile} />
         <SpaceSwitch profile={profile} setProfile={setProfile} />
       </Group>
       <Group title="Accounts">

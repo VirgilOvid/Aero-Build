@@ -1,3 +1,4 @@
+import { rideOf, ROWS } from "./focused.mjs";
 import { levelOf } from "./levels.mjs";
 import { libraryId } from "./search.mjs";
 
@@ -173,10 +174,16 @@ export function workout(row) {
 }
 
 const fitted = new WeakMap();
+/** The least minutes that a ride with this workout can have. */
+export const shortest = (w) => w.least ?? w.durationMin;
 
 /** The workout at a full `minutes`, with steady easy riding before its cool-down.
  * Its hard part stays the same. A longer workout stays as it is. */
 export function fitWorkout(w, minutes) {
+  if (minutes === w.durationMin) return w;
+  const id = libraryId(w.id);
+  const row = ROWS.get(id);
+  if (row) return minutes < w.least ? w : madeFor(w, row, id, minutes);
   const extra = minutes * 60 - w.durationSec;
   if (extra < 60) return w;
   const known = fitted.get(w) || new Map();
@@ -228,13 +235,36 @@ export function fitWorkout(w, minutes) {
   return full;
 }
 
+/** A workout of Aero's own catalog as a ride of `minutes` (focused.mjs). */
+function madeFor(w, row, id, minutes) {
+  const known = fitted.get(row) || new Map();
+  fitted.set(row, known);
+  if (!known.has(minutes)) {
+    const { name, source, tags, description, brief, least } = w;
+    known.set(minutes, workout({ id: `${id}@${minutes}`, name, source, tags, description, brief, least, blocks: rideOf(row, minutes) }));
+  }
+  return known.get(minutes);
+}
+
+/** The same ride a quarter of an hour longer (1) or shorter (-1), or null. Only Aero's own
+ * catalog is for any length. */
+export function stepLength(w, way) {
+  if (!w.least) return null;
+  const minutes = (way > 0 ? Math.floor(w.durationMin / 15) + 1 : Math.ceil(w.durationMin / 15) - 1) * 15;
+  return minutes < w.least || minutes > 300 ? null : fitWorkout(w, minutes);
+}
+
+/** The workouts that plans, the search and suggestions choose from. `others` can still be in
+ * a plan, a ride or the favorites, so findWorkout() knows them too. */
+export const libraryOf = (list, others) => Object.assign(list, { others });
+
 const indexes = new WeakMap();
 /** The workouts of a library by id, made once for each library. */
 function byId(library) {
   let known = indexes.get(library);
   if (!known) {
     known = new Map();
-    for (const w of library) if (!known.has(w.id)) known.set(w.id, w);
+    for (const w of [...library, ...(library.others ?? [])]) if (!known.has(w.id)) known.set(w.id, w);
     indexes.set(library, known);
   }
   return known;

@@ -87,6 +87,7 @@ export function createService(
       case "upload":
       case "activities":
       case "streams":
+      case "track":
         return intervals(op, body);
       case "fit":
         return fitExport(

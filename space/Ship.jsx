@@ -59,7 +59,7 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
     window.scrollTo(0, 0);
   }
   const tabs = (
-    <nav className="sp-tabs" aria-label="Ship">
+    <nav className="sp-tabs" aria-label="Ship" data-pad-grid>
       {PAGES.map(([id, name]) => (
         <button
           key={id}
@@ -326,9 +326,9 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip }) {
               {level > 0 && <span>{why === "built" ? "Built" : `Level ${level} of ${LEVELS.length}`}</span>}
             </div>
             <p>{perk(part, level || 1, level && (why === "" || why === "short") ? level + 1 : 0, state.beyond)}</p>
-            {why === "built" && <p className="sp-lock">Finish the ship to upgrade it</p>}
-            {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name}, the best there is</p>}
-            {why === "locked" && <p className="sp-lock">Finish the {SHIPS[at - 1].name} first</p>}
+            {why === "built" && <p className="sp-lock">Upgrades: after the last part</p>}
+            {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name}, the best</p>}
+            {why === "locked" && <p className="sp-lock">After the {SHIPS[at - 1].name}</p>}
             {(why === "" || why === "short") && (
               <>
                 <div className="sp-cost">
@@ -441,7 +441,7 @@ function Voyage({ beyond: { reached, next, ahead, choice }, flying, planned, onD
       {!!choice.length && (
         <section className="sp-choose">
           <h2>Choose the next star</h2>
-          <p>Full weeks fly there.{ahead >= 0.1 && ` ${ahead.toFixed(1)} flown already.`}</p>
+          {ahead >= 0.1 && <p>{ahead.toFixed(1)} weeks flown</p>}
           <div role="radiogroup" aria-label="Next star">
             {choice.map((star) => (
               <button key={star.id} type="button" role="radio" aria-checked={star === chosen} onClick={() => (haptic(), setPicked(star.id))}>
@@ -581,11 +581,11 @@ function Stores({ state, week, book, logs, workoutOf, onGuide }) {
       {store(
         "fuel",
         "Fuel",
-        "Easy riding, zones 1 and 2",
+        "Zones 1 and 2",
         state.next && state.progress,
         state.next ? `${Math.floor(state.progress * 100)}% to ${the(state.next)}` : "for outposts",
       )}
-      {store("alloy", "Alloy", "Harder riding, zone 3 and up", goal ? state.has.alloy / goal.cost.alloy : 1, goal && "of " + count(goal.cost.alloy))}
+      {store("alloy", "Alloy", "Zone 3 and up", goal ? state.has.alloy / goal.cost.alloy : 1, goal && "of " + count(goal.cost.alloy))}
       {store("crystal", "Crystal", "Finished workouts", goal ? state.has.crystal / goal.cost.crystal : 1, goal && "of " + count(goal.cost.crystal))}
       {goal && <p className="sp-note">Next {goal.level ? "upgrade" : "part"}: {goal.ship.parts[goal.p]}</p>}
       <Week week={week} />
@@ -628,7 +628,7 @@ export function Week({ week }) {
         </span>
       </div>
       <Blocks part={week.done / week.goal} of={week.goal} tone="week" />
-      <p>{week.full ? "Full week. Bonus paid." : week.byPlan ? "Bonus after all planned rides" : "Bonus after three workouts"}</p>
+      <p>{week.full ? "Bonus paid" : week.byPlan ? "Bonus: all planned rides" : "Bonus: 3 workouts"}</p>
     </section>
   );
 }
@@ -733,7 +733,6 @@ function Atlas({ sky: { found, all, part } }) {
           {!all && <span className="sp-num">{Math.floor(part * 100 + 1e-6)}%</span>}
         </div>
         <Blocks part={part} label={`${Math.round(part * 100)}%`} />
-        {!all && <p>A full week finds one.</p>}
       </div>
       {started.map((set) => {
         const shown = has.get(picked[set.id]) ?? set.latest;
@@ -784,7 +783,6 @@ function Crew({ people }) {
   const [open, setOpen] = useState(null);
   return (
     <div className="sp-page">
-      <p className="sp-note">Each planned ride grows one of them.</p>
       <ul className="sp-crew">
         {people.map(({ id, name, job, type, first, steps, next, left, part }, i) => {
           const latest = steps.at(-1);
@@ -794,7 +792,7 @@ function Crew({ people }) {
                 <Face index={i} rank={0} />
                 <div>
                   <h2>{job}</h2>
-                  <p>Comes with the first {first}</p>
+                  <p>First {first}</p>
                 </div>
               </li>
             );
@@ -812,7 +810,7 @@ function Crew({ people }) {
                   </small>
                   <span className="sp-story">{latest.story}</span>
                   <Blocks part={part} of={16} />
-                  <small>{next ? `${left} ${left === 1 ? "ride" : "rides"} to ${next}` : "The highest rank"}</small>
+                  <small>{next ? `${left} ${left === 1 ? "ride" : "rides"} to ${next}` : "Highest rank"}</small>
                 </span>
               </button>
               {open === id && (
@@ -934,7 +932,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
             "Crystal",
             ride.crystal
               ? week.byPlan ? "Planned ride finished" : "Workout finished"
-              : week.full ? "This week is full" : "For finished workouts",
+              : week.full ? "This week is full" : "Finished workouts",
           )}
           {bonus && extra(<Art name="cheering" />, bonus.easy ? "Easy week done" : "Full week", bonus)}
           {crate && extra(<Art name="crate" />, "Supply crate", crate)}
@@ -947,7 +945,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
           )}
           {!!beyond?.choice.length && (
             <div className="sp-extra">
-              <h2>Next: choose a star on the Trip page</h2>
+              <h2>Next star: choose on Trip</h2>
             </div>
           )}
           {expedition.on && !expedition.earned && ride.crystal > 0 && (

@@ -1,3 +1,5 @@
+import { libraryId } from "./search.mjs";
+
 // The position before the first numerical tick is Off. An empty range has no
 // lower or upper bound, even if a manual range was applied previously.
 export const sliders = {
@@ -53,6 +55,18 @@ export function sliderPosition(id, range = {}) {
   const { first, last, step } = sliders[id];
   const nearest = first + step * Math.round((value - first) / step);
   return +Math.max(first, Math.min(last, nearest)).toFixed(2);
+}
+/** What the Library lists. It has some workouts more than once, from several sources: the
+ * first one shows, and every favorite. */
+export function listed(rows, { favorites, onlyFavorites, ranges, copyOf }) {
+  const seen = new Set();
+  return rows.filter((w) => {
+    if (!withinRanges(w, ranges)) return false;
+    if (favorites.includes(libraryId(w.id))) return true;
+    if (onlyFavorites || seen.has(copyOf(w))) return false;
+    seen.add(copyOf(w));
+    return true;
+  });
 }
 export function withinRanges(w, ranges) {
   for (const id in ranges) {

@@ -647,6 +647,11 @@ test("A planned ride moves with what the plan knows about it", () => {
   assert.equal(onto.plans["2027-03-04"], "a");
   assert.equal(onto.planMeta.dayMeta["2027-03-04"].role, "key");
   // A ride outside the plan only changes its day.
+  // After the plan it is the rider's own.
+  const late = movePlanned(plans, { ...planMeta, config: { ...planMeta.config, totalWeeks: 6 } }, "2027-03-02", "2027-08-02", "a");
+  assert.equal(late.plans["2027-08-02"], "a");
+  assert.equal(late.planMeta.dayMeta["2027-08-02"], undefined);
+  assert.equal(late.planMeta.dayMeta["2027-03-02"], undefined);
   const own = movePlanned({ "2027-03-05": "x" }, null, "2027-03-05", "2027-03-06", "x");
   assert.deepEqual(own, { plans: { "2027-03-05": null, "2027-03-06": "x" }, planMeta: null });
   // The rider's own ride in place of the plan's stays the rider's.

@@ -3,8 +3,9 @@
 // start and the question before a ride.
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronRight, Minus, Plus } from "lucide-react";
-import { Shape } from "./Desk.jsx";
+import { Shape, span } from "./Desk.jsx";
 import { haptic } from "./platform.mjs";
+import { stepLength } from "./training.mjs";
 
 export function Group({ title, action, children }) {
   return (
@@ -50,6 +51,37 @@ export function Row({ icon: Icon, workout, label, note, value, onClick, disabled
     <div className="menu-row">{inside}</div>
   );
 }
+
+/** Buttons in even columns (see Even), with their label above. `on` tells which ones are
+ * chosen. The third part of an option is how many columns it takes. */
+export function Picks({ label, name = label, options, columns = 3, narrow, on, style, onPick }) {
+  return (
+    <div className="picks" role="group" aria-label={name}>
+      {label && <span className="menu-label">{label}</span>}
+      <Even columns={columns} narrow={narrow} all={options.reduce((n, [, , span = 1]) => n + span, 0)}>
+        {options.map(([id, text, span]) => (
+          <button
+            key={id}
+            type="button"
+            className="chip"
+            aria-pressed={on(id)}
+            style={{ ...style?.(id), gridColumn: span && `span ${span}` }}
+            onClick={() => onPick(id)}
+          >
+            {text}
+          </button>
+        ))}
+      </Even>
+    </div>
+  );
+}
+
+/** `columns` on a phone held upright, `narrow` on a small one, and `all` in one row where there is room. */
+export const Even = ({ columns, narrow = columns, all, children }) => (
+  <div className="even" style={{ "--columns": columns, "--narrow": narrow, "--all": all }}>
+    {children}
+  </div>
+);
 
 /** What a button above did. New text scrolls into view. */
 export function Status({ text }) {
@@ -115,9 +147,11 @@ export function Choice({ label, note, value, options, onChange, disabled }) {
 }
 
 /** Saves when the rider leaves the field. A value out of range goes back. With
- * `live` it saves every keystroke, and null for what isn't a value yet. */
-export function Field({ label, note, value, unit, min, max, step = 1, type = "number", disabled, live, onChange }) {
+ * `live` it saves every keystroke, and null for what isn't a value yet. A controller steps
+ * through the numbers (usePadNavigation.js), from `usual` when there is none. */
+export function Field({ label, note, value, unit, min, max, step = 1, type = "number", disabled, live, usual, onChange }) {
   const [text, setText] = useState(String(value ?? ""));
+  const [refused, setRefused] = useState(false);
   /** The value of a text, or null. Some keyboards only have a decimal comma. */
   function read(entry) {
     const trimmed = entry.trim();
@@ -131,31 +165,36 @@ export function Field({ label, note, value, unit, min, max, step = 1, type = "nu
   }, [value]);
   function save() {
     const next = read(text);
+    setRefused(wrong);
     if (next == null) setText(String(value ?? ""));
     else if (next !== value) onChange(next);
   }
   const wrong = type === "number" && !!text.trim() && read(text) == null;
   return (
     <label className="menu-row">
-      <Text label={label} note={wrong ? `${min}–${max}${unit ? " " + unit : ""}` : note} />
-      <input
-        aria-invalid={wrong || undefined}
-        className={"menu-input " + (type === "number" ? "tabular" : "menu-input-wide")}
-        type={type === "number" ? "text" : type}
-        inputMode={type === "number" ? (step === 1 ? "numeric" : "decimal") : undefined}
-        enterKeyHint="done"
-        maxLength={40}
-        value={text}
-        disabled={disabled}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (live) onChange(read(e.target.value));
-        }}
-        onFocus={(e) => e.target.select()}
-        onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && e.target.blur()}
-      />
-      {unit && <span className="menu-unit">{unit}</span>}
+      <Text label={label} note={wrong || refused ? `${min}–${max}${unit ? " " + unit : ""}` : note} />
+      <span className="menu-entry" data-unit={unit}>
+        <input
+          aria-invalid={wrong || undefined}
+          className={"menu-input " + (type === "number" ? "tabular" : "menu-input-wide")}
+          type={type === "number" ? "text" : type}
+          inputMode={type === "number" ? (step === 1 ? "numeric" : "decimal") : undefined}
+          enterKeyHint="done"
+          maxLength={40}
+          {...(type === "number" && { "data-min": min, "data-max": max, "data-step": Math.max(step, 0.5), "data-usual": usual ?? min })}
+          value={text}
+          disabled={disabled}
+          onChange={(e) => {
+            setText(e.target.value);
+            setRefused(false);
+            if (live) onChange(read(e.target.value));
+          }}
+          onFocus={(e) => e.target.select()}
+          onBlur={save}
+          onKeyDown={(e) => e.key === "Enter" && e.target.blur()}
+        />
+        {unit && <span className="menu-unit">{unit}</span>}
+      </span>
     </label>
   );
 }
@@ -173,6 +212,7 @@ export function WeightField({ value, imperial, min = 20, max = 300, onChange, ..
       max={Math.floor(max * unit)}
       step={0.1}
       value={value == null ? null : +(value * unit).toFixed(1)}
+      usual={Math.round(75 * unit)}
       onChange={(next) => onChange(next == null ? null : next / unit)}
       {...rest}
     />
@@ -205,6 +245,50 @@ export function ExperienceField({ value, onChange }) {
       ]}
       onChange={onChange}
     />
+  );
+}
+
+/** Which workouts plans, the Library and suggestions use. */
+export function CatalogField({ profile, setProfile }) {
+  return (
+    <Choice
+      label="Workout catalog"
+      value={profile.fullCatalog === true ? "full" : ""}
+      options={[
+        ["", "Aero (255)"],
+        ["full", "Large (3,500)"],
+      ]}
+      onChange={(name) => setProfile((prev) => ({ ...prev, fullCatalog: name === "full" }))}
+    />
+  );
+}
+
+/** The length of a ride, in quarters of an hour. Nothing for a workout that has only one. */
+export function Length({ workout, onChange }) {
+  if (!workout.least) return null;
+  const step = (way, name, Icon) => {
+    const next = stepLength(workout, way);
+    return (
+      <button
+        type="button"
+        className="menu-step"
+        aria-label={name}
+        disabled={!next}
+        onClick={() => {
+          haptic();
+          onChange(next);
+        }}
+      >
+        <Icon size={18} />
+      </button>
+    );
+  };
+  return (
+    <span className="length" role="group" aria-label="Length">
+      {step(-1, "Shorter", Minus)}
+      <b role="status">{span(workout.durationMin)}</b>
+      {step(1, "Longer", Plus)}
+    </span>
   );
 }
 
@@ -320,7 +404,7 @@ export function Days({ label, names, value, only, onToggle }) {
   return (
     <div className="menu-row menu-tall">
       <Text label={label} />
-      <span className="day-picks" role="group" aria-label={label}>
+      <span className="day-picks" role="group" aria-label={label} data-pad-grid>
         {[1, 2, 3, 4, 5, 6, 0].map((day) => (
           <button
             key={day}

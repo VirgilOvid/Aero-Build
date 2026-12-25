@@ -12,7 +12,9 @@ import {
   Slide,
   Switch,
 } from "./Menu.jsx";
+import { shortDate as dayOf } from "./Chart.jsx";
 import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
+import { dayKey } from "./training.mjs";
 
 export const PHASES = [
   ["Base", "base", "#3B82F6", "Endurance"],
@@ -31,12 +33,12 @@ const bases = [
 const baseNotes = {
   general: "Endurance and sweet spot",
   traditional: "Long and easy",
-  polarized: "Mostly easy, a little very hard",
+  polarized: "Easy and very hard",
 };
 const fromMonday = (days) => [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 
-export const shortDate = (date) =>
-  new Date(date + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+/** With the year if it isn't this one. */
+export const shortDate = (date) => dayOf(date, dayKey());
 export const span = (minutes) =>
   minutes < 60
     ? minutes + " min"
@@ -153,7 +155,7 @@ export function FitnessFields({ plan, profile, importedFtp }) {
       )}
       <Switch
         label="Start with a ramp test"
-        note={plan.rampFits ? "Finds FTP" : "Needs a day with 45 min"}
+        note={!plan.rampFits && "Needs a day with 45 min"}
         checked={plan.rampFits && plan.powerSource === "ramp"}
         disabled={!plan.rampFits}
         onChange={(on) => plan.setPowerSource(on ? "ramp" : "manual")}
@@ -161,7 +163,6 @@ export function FitnessFields({ plan, profile, importedFtp }) {
       {plan.rampFits && (
         <Switch
           label="Ramp test in easy weeks"
-          note="Keeps FTP right"
           checked={plan.retest}
           onChange={plan.setRetest}
         />
@@ -192,8 +193,11 @@ export function Phases({ phases }) {
       <div className="phase-names">
         {used.map(([name, key, color, note]) => (
           <span key={key}>
-            <i style={{ background: color }} />
-            {name} {phases[key]} wk
+            <b>
+              <i style={{ background: color }} />
+              {name}
+            </b>
+            <b>{phases[key]} wk</b>
             <small>{note}</small>
           </span>
         ))}

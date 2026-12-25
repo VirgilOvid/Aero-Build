@@ -79,9 +79,9 @@ test("easy rides", () => {
   assert.equal(say({}), "Heart rate steady all the way.");
   assert.equal(say({ hr: null }), "Ridden as planned.");
   assert.equal(say({ hr: (i) => 130 + i / 200 }), "Ridden as planned.", "a small rise is usual");
-  assert.match(say({ hr: (i) => 125 + i / 100 }), /^Heart rate rose in the second half/);
-  assert.equal(say({ share: 1.2, hr: null }), "20% harder than planned. Easy rides work best easy.");
-  assert.equal(say({ intensity: 120, hr: null }), "Power turned up to 120%. Easy rides work best easy.");
+  assert.match(say({ hr: (i) => 125 + i / 100 }), /^Heart rate up in the second half/);
+  assert.equal(say({ share: 1.2, hr: null }), "20% harder than planned.");
+  assert.equal(say({ intensity: 120, hr: null }), "Power turned up to 120%.");
 });
 
 test("rides from before the targets were saved use the workout", () => {

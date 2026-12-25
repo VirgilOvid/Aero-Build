@@ -181,7 +181,7 @@ function Sensors({ hw, imperial, finding, stop }) {
           {!rows.length && (
             <p className="sub">
               {s.scanning || busy
-                ? "Turn the pedals or put on the strap."
+                ? "Pedal, or put on the strap"
                 : "Nothing found. Close other cycling apps."}
             </p>
           )}
@@ -286,7 +286,6 @@ function TrainerControl({ hw }) {
           <div className="menu-row">
             <span className="menu-text">
               <span className="menu-label">Follow the power meter</span>
-              <span className="menu-note">Holds the target on the meter</span>
             </span>
             <button type="button" className="btn" disabled={!!busy} onClick={() => route({ mode: "match" })}>
               Use PowerMatch
@@ -381,7 +380,7 @@ export default function DeskDevices({ hw, imperial }) {
       <Readings hw={hw} imperial={imperial} />
       <Sensors hw={hw} imperial={imperial} {...finder} />
       <TrainerControl hw={hw} />
-      <small className="sub">{hw.state.ant ? "ANT+ receiver connected." : "No ANT+ receiver. Bluetooth works without one."}</small>
+      <small className="sub">{hw.state.ant ? "ANT+ receiver connected" : "No ANT+ receiver"}</small>
     </>
   );
 }

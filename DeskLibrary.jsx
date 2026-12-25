@@ -2,9 +2,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Heart, Play, Search } from "lucide-react";
 import { Connected, Dialog, Facts, Head, Item, longDay, onDay, Popover, span, Tabs, title } from "./Desk.jsx";
+import { ask } from "./Ask.jsx";
 import { atPosition, offPosition, rangeText, sliderPosition, sliders } from "./filters.mjs";
 import { ZONES } from "./IntervalProfileChart";
+import { Length } from "./Menu.jsx";
 import { PowerChart } from "./PowerChart.jsx";
+import { libraryId } from "./search.mjs";
 import { workoutKcal } from "./training.mjs";
 
 const any = (text) => (text === "Off" ? "Any" : text);
@@ -107,13 +110,25 @@ function Pick({ label, value, options, onChange }) {
   );
 }
 
-function Details({ workout: w, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onRemove, onClose }) {
+function Details({ workout, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onRemove, onClose }) {
+  const [w, setLength] = useState(workout);
   return (
     <Dialog label={title(w)} wide onClose={onClose}>
       <PowerChart intervals={w.intervals} ftp={ftp} height={220} />
-      <Facts workout={w} ftp={ftp} />
+      {w.least ? (
+        <div className="line">
+          <Length workout={w} onChange={setLength} />
+          <p className="facts">
+            <b>{w.brief}</b>
+            <span><b>{workoutKcal(w, ftp)}</b> kcal</span>
+            <span>Level <b>{w.level}</b></span>
+          </p>
+        </div>
+      ) : (
+        <Facts workout={w} ftp={ftp} />
+      )}
       <div className="line">
-        <button type="button" className="btn go grow" onClick={() => (day ? onAdd : onRide)(w)}>
+        <button type="button" className="btn go grow" data-pad-first onClick={() => (day ? onAdd : onRide)(w)}>
           {day ? (
             `Add to ${onDay(day, { weekday: "long" })}`
           ) : (
@@ -130,7 +145,7 @@ function Details({ workout: w, ftp, day, favorite, onFavorite, onRide, onAdd, on
         <button type="button" className="btn" onClick={() => onSimilar(w)}>
           Similar
         </button>
-        <button type="button" className="btn" aria-label="Favorite" aria-pressed={favorite} onClick={() => onFavorite(w.id)}>
+        <button type="button" className="btn" aria-label="Favorite" aria-pressed={favorite} onClick={() => onFavorite(libraryId(w.id))}>
           <Heart size={16} fill={favorite ? "currentColor" : "none"} />
         </button>
       </div>
@@ -145,6 +160,7 @@ function Details({ workout: w, ftp, day, favorite, onFavorite, onRide, onAdd, on
 
 export default function DeskLibrary({
   list,
+  fullCatalog,
   ftp,
   search,
   setSearch,
@@ -251,7 +267,7 @@ export default function DeskLibrary({
                   {f.matches && <Check size={17} />}
                 </button>
                 <RangeField id="tss" label="Training load (TSS)" ranges={f.ranges} setRanges={f.setRanges} />
-                <Pick label="Source" value={f.source} options={SOURCES} onChange={f.setSource} />
+                <Pick label="Source" value={f.source} options={fullCatalog ? SOURCES : SOURCES.filter(([id]) => id !== "Domestique")} onChange={f.setSource} />
                 <Pick label="Sort by" value={f.sort} options={SORTS} onChange={f.setSort} />
                 <hr />
                 <Item
@@ -295,15 +311,19 @@ export default function DeskLibrary({
       <div>
         <div>
           <div className="cards" data-pad-grid>
-            {list.slice(0, shown).map((w) => (
+            {list.slice(0, shown).map((w, i) => (
               <button
                 key={w.id}
+                data-pad-first={!i || undefined}
                 type="button"
                 className="card"
                 data-workout-seconds={w.durationSec}
                 onClick={() => setSelected(w.id)}
               >
-                <b title={w.name}>{title(w)}</b>
+                <span className="card-head">
+                  <b title={w.name}>{title(w)}</b>
+                  {w.brief && <small>{w.brief}</small>}
+                </span>
                 <PowerChart intervals={w.intervals} ftp={ftp} height={76} still />
                 <small>
                   {span(w.durationMin)} · {workoutKcal(w, ftp)} kcal · Level {w.level}
@@ -325,7 +345,7 @@ export default function DeskLibrary({
             workout={workout}
             ftp={ftp}
             day={addTo}
-            favorite={favorites.includes(workout.id)}
+            favorite={favorites.includes(libraryId(workout.id))}
             onFavorite={favorite}
             onRide={onRide}
             onAdd={onAdd}
@@ -334,8 +354,8 @@ export default function DeskLibrary({
               setSelected(null);
               onAlternatives(w);
             }}
-            onRemove={(w) =>
-              confirm("Remove this workout and its dates? Rides stay.") && onRemove(w.id)
+            onRemove={async (w) =>
+              (await ask("Remove this workout and its dates?\n\nRides stay.", "Remove")) && onRemove(w.id)
             }
             onClose={() => setSelected(null)}
           />

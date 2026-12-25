@@ -348,6 +348,24 @@
 .desk .side-end .btn {
   white-space: normal;
 }
+.desk .rider {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.desk .switch-rider {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 42px;
+  border-radius: 9px;
+  color: var(--soft);
+}
+.desk .switch-rider:hover {
+  background: var(--key);
+  color: var(--text);
+}
 .desk .side-end b {
   display: grid;
   place-items: center;
@@ -466,10 +484,6 @@
 }
 
 /* The parts of a plan, two in a row */
-.desk .phase-names {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 /* Workouts */
 .desk .facts {
   display: flex;
@@ -624,6 +638,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.desk .length .menu-step {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+}
+.desk .card .card-head {
+  align-items: baseline;
+}
+.desk .card small {
+  flex: none;
+  color: var(--soft);
+}
 .desk .card .power-chart {
   margin: 12px 0 11px;
 }
@@ -718,6 +744,121 @@
 }
 .desk .totals {
   margin-top: 12px;
+}
+.activity-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 12px 14px;
+  color: #a4abb5;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.activity-totals p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.activity-totals b {
+  color: #f3f5f7;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.activity-totals small {
+  display: block;
+  min-height: 1.45em;
+  color: #f3f5f7;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.desk .activity-totals {
+  margin-top: 14px;
+}
+.done-list {
+  color: var(--soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.done-list li {
+  display: flex;
+  gap: 6px;
+  overflow: hidden;
+  max-height: 19px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.done-list p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 7px;
+}
+.desk .done-list svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--soft);
+}
+/* In a day of the month, the distance has its own line if there is no room beside the time. */
+.desk .month .done-list {
+  width: calc(100% + 6px);
+  margin-top: auto;
+}
+.desk .month .done-list :is(li, p) {
+  column-gap: 5px;
+}
+.desk .month .done-list li:only-child {
+  max-height: 38px;
+}
+.desk .month button b {
+  -webkit-line-clamp: 2;
+}
+@media (min-width: 1241px) and (max-height: 929px) {
+  .desk .month button:has(> .done-list li:nth-child(2), > .done-list span:nth-child(2)) b {
+    -webkit-line-clamp: 1;
+  }
+}
+.desk .list .done-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.desk .recorded .facts:has(> :nth-child(4)) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 4px 28px;
+}
+.route-map {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #171b20;
+}
+.route-map svg {
+  display: block;
+  width: 100%;
+}
+/* The map is made for paper. This turns its white into black, and keeps the colors. */
+.route-map g {
+  filter: invert(1) hue-rotate(180deg) saturate(0.55) brightness(1.1) contrast(0.85);
+}
+.route-map polyline {
+  fill: none;
+  stroke: #ff7a1a;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.route-map button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-height: 0;
+  padding: 2px 7px;
+  border-radius: 8px 0 0;
+  background: rgb(0 0 0 / 0.65);
+  color: #c6ccd4;
+  font-size: 12px;
+  line-height: 1.4;
 }
 .desk .list > li:not(:first-child) {
   border-top: 1px solid var(--line);
@@ -885,7 +1026,10 @@
   color: var(--soft);
 }
 .desk .menu-unit {
-  min-width: 34px;
+  font-size: 14px;
+}
+.desk .phase-names {
+  grid-template-columns: repeat(2, auto auto 1fr);
 }
 .desk :is(.menu-input, .menu-select) {
   height: 38px;
@@ -895,7 +1039,7 @@
   font-size: 15px;
 }
 .desk .menu-input {
-  width: 104px;
+  width: 116px;
 }
 .desk .menu-input-wide {
   width: 200px;
@@ -960,7 +1104,7 @@
   display: block;
 }
 .desk .key {
-  min-width: 86px;
+  min-width: 104px;
   min-height: 34px;
   padding: 0 12px;
   border-radius: 8px;
@@ -969,6 +1113,11 @@
 }
 .desk .key[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--go);
+}
+/* Also where there is none, so that all keys stand in one column. */
+.desk .clear {
+  justify-content: center;
+  width: 16px;
 }
 .desk .clear:disabled {
   visibility: hidden;
@@ -1005,6 +1154,13 @@
   padding: 20px;
   background: rgb(2 4 6 / 0.72);
 }
+/* A question can come up over the setup. */
+.desk .dialog:has(.answers) {
+  z-index: 80;
+}
+.desk .answers > .btn {
+  flex: 1;
+}
 .desk .dialog > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1035,13 +1191,14 @@
   background-color: #262b32;
 }
 .desk .picks {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 0;
+  container-type: normal;
 }
 .desk .picks > span {
-  width: 100%;
+  grid-column: 1 / -1;
   font-weight: 500;
 }
 .desk .dialog .btn[aria-pressed="true"] {
@@ -1129,7 +1286,11 @@
   width: min(560px, 100%);
   padding: 12px 24px 0;
 }
-/* The button stays in view when a step is longer than the window. */
+/* The button stays in view when a step is longer than the window, and so does the field
+   that a controller is on. */
+.desk [data-in-page] .welcome-page :focus {
+  scroll-margin-bottom: 140px;
+}
 .desk [data-in-page] .welcome-foot {
   position: sticky;
   bottom: 0;
@@ -1264,7 +1425,6 @@
 }
 /* The unit hangs at the side, so the number itself is in the middle. */
 .ride-box > b {
-  position: relative;
   display: table;
   margin: 0 auto;
   color: var(--text);
@@ -1280,10 +1440,9 @@
   line-height: 1.46;
 }
 .ride-box > b span {
-  position: absolute;
-  bottom: 0.75em;
-  left: 100%;
-  margin-left: 6px;
+  display: inline-block;
+  width: 0;
+  margin: 0 -6px 0 6px;
   color: var(--soft);
   font-size: clamp(15px, 1.3cqw, 22px);
   font-weight: 500;
@@ -1338,6 +1497,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ride-sums .text-btn {
+  align-items: baseline;
   color: inherit;
   font-size: inherit;
 }
@@ -1474,9 +1634,39 @@
     height: clamp(56px, (100vh - 352px - var(--air) * 2.4) / var(--weeks), 142px);
     scroll-margin-bottom: 240px;
   }
+  .desk .month:has(~ .activity-totals) > :is(button, div) {
+    height: clamp(56px, (100vh - 412px - var(--air) * 2.4) / var(--weeks), 142px);
+  }
   .desk .month b {
     margin-top: 4px;
     -webkit-line-clamp: 2;
+  }
+  .desk .month .done-list {
+    display: none;
+  }
+  /* Two activities of a day beside each other, with the map on the left */
+  .desk .split:has(.month) .details:not(:has(> .power-chart)):has(> .recorded) {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+  .desk .split:has(.month) .details:not(:has(> .power-chart)) > :not(.recorded) {
+    grid-column: 1 / -1;
+  }
+  .desk .split:has(.month) .recorded {
+    align-content: start;
+  }
+  .desk .split:has(.month) .recorded > .btn {
+    justify-self: start;
+  }
+  .desk .split:has(.month) .recorded:has(.route-map) {
+    grid-template-columns: 184px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  .desk .split:has(.month) .recorded:has(.route-map) > * {
+    grid-column: 2;
+  }
+  .desk .split:has(.month) .recorded > .route-map {
+    grid-area: 1 / 1 / span 5;
+    align-self: start;
   }
   /* A message lies above the buttons of the day. */
   .desk.app:has(.month) .toast {
@@ -1521,6 +1711,12 @@
     justify-items: start;
   }
 }
+/* Low days have room for one whole line. */
+@media (max-width: 1240px) and (max-height: 820px) {
+  .desk .month button b {
+    -webkit-line-clamp: 1;
+  }
+}
 @media (max-width: 1080px) {
   .desk main {
     padding-inline: 24px;
@@ -1554,6 +1750,9 @@
   }
   .desk .logo {
     margin-inline: 9px;
+  }
+  .desk .rider {
+    flex-direction: column;
   }
   .desk .side .btn {
     padding: 6px 2px;
@@ -1590,4 +1789,66 @@
   .desk .today-chart {
     min-height: 110px;
   }
+}
+
+/* Who's riding? (WhoRides.jsx) */
+.desk.who {
+  background: #0b0d10;
+}
+.desk.who main {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 44px;
+  padding: 40px 32px;
+}
+.desk.who h1 {
+  font-size: 34px;
+}
+.desk .who-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+.desk .who-list button {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: 172px;
+  padding: 22px 12px 18px;
+  border-radius: 18px;
+  font-size: 18px;
+  font-weight: 500;
+}
+.desk .who-list button:hover,
+.desk .who-list button[data-busy] {
+  background: var(--key);
+}
+.desk .who-list b {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: #3b4350;
+  font-size: 44px;
+  font-weight: 600;
+}
+.desk .who-list .new {
+  color: var(--soft);
+}
+.desk .who-list .new b {
+  border: 2px dashed #4a5361;
+  background: none;
+}
+.desk .who-list span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk.who [role="status"] {
+  min-height: 1.5em;
+  color: var(--soft);
 }

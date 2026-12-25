@@ -5,6 +5,21 @@ const KINDS = ["", "recovery", "endurance", "tempo", "threshold", "vo2", "anaero
 /** The kind of ride that a workout trains. */
 export const kindOf = (w) => (w.isSweetSpot ? "sweet" : KINDS[w.zone] || "endurance");
 
+/** The workout of every kind that is closest to the rider's level, then the next one of
+ * every kind, and so on. */
+export function byLevel(list, levels) {
+  const off = (w) => Math.abs(w.level - (levels[kindOf(w)] ?? w.level));
+  const count = {};
+  const place = new Map();
+  for (const w of [...list].sort((a, b) => off(a) - off(b))) {
+    const kind = kindOf(w);
+    count[kind] = (count[kind] ?? 0) + !w.isTrainerTest;
+    const first = count[kind] * 10 + ["endurance", ...Object.keys(PROGRESS), "recovery"].indexOf(kind);
+    place.set(w, w.isTrainerTest ? Infinity : first);
+  }
+  return [...place].sort(([, a], [, b]) => (a === b ? 0 : a - b)).map(([w]) => w);
+}
+
 /** Each kind of hard ride from level 1 to level 10: the minutes at work, the minutes
  * of an interval, and its power in % of FTP. `floor` is the power that counts as work,
  * `core` the power that most of the work should have,
@@ -175,6 +190,8 @@ export const EFFORTS = [
   [10, "All out"],
 ];
 export const USUAL_EFFORT = 5;
+/** The answer in words. Older rides have numbers in between. */
+export const effortText = ({ rpe }) => rpe && `${(EFFORTS.findLast(([value]) => rpe >= value) ?? EFFORTS[0])[1]} effort`;
 /** From this intensity on, a ride was turned down: one step of the 5% buttons. */
 const EASED = 97;
 /** How a ride differed from its workout: ended "early", turned down ("eased"), "paused" in

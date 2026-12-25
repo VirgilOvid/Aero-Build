@@ -52,6 +52,7 @@ const PROFILE = [
   ["lthr"],
   ["experience"],
   ["mastersMode"],
+  ["fullCatalog"],
   ["imperial"],
 ];
 /** Where the FIT file is matters only on that computer. As in sync.py. */

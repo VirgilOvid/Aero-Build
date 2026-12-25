@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   activateRelease,
   assetNames,
@@ -12,6 +13,7 @@ import {
   newerBuild,
   releaseAsset,
   replaceApp,
+  tidy,
   verify,
   verifyAndExtract,
 } from "../shell/desktop/updates.js";
@@ -60,6 +62,32 @@ test("A same-version rebuild is remembered and not offered again", (t) => {
   fs.writeFileSync(join(dir, ".release-tag"), tag);
   assert.equal(installedRelease(dir, "0.4.4"), "0.4.4");
   assert.equal(newerBuild([release], installedRelease(dir, "0.4.5"), name), "");
+});
+test("A test build gets the release of its version", () => {
+  const rows = [{ ...release, tag_name: "v0.4.5" }];
+  assert.equal(newerBuild(rows, "0.4.5", name), "v0.4.5");
+  assert.equal(newerBuild(rows, "v0.4.5", name), "");
+  assert.equal(newerBuild(rows, "0.4.6", name), "");
+});
+test("Only the downloads and versions that are still of use stay", async (t) => {
+  const dir = temporary(t);
+  const exe = "Aero";
+  for (const [i, x] of [".download-v0.4.5", ".download-v0.4.6", ".download-old", "version-a", "version-b", "version-c", "mine"].entries()) {
+    fs.mkdirSync(join(dir, x));
+    fs.writeFileSync(join(dir, x, exe), "");
+    fs.utimesSync(join(dir, x), i, i);
+  }
+  const left = async (names) => {
+    for (let i = 0; i < 100 && fs.readdirSync(dir).length > names.length; i++) await delay(20);
+    assert.deepEqual(fs.readdirSync(dir).sort(), names.sort());
+  };
+  tidy(join(dir, "none"), "0.4.5");
+  tidy(dir, "v0.4.5", join(dir, "mine", exe));
+  await left([".download-v0.4.6", "version-a", "version-b", "version-c", "mine"]);
+  if (process.platform === "win32") return;
+  fs.symlinkSync(join(dir, "version-a"), join(dir, "current"));
+  tidy(dir, "v0.4.5", join(dir, "version-a", exe));
+  await left([".download-v0.4.6", "version-a", "version-c", "mine", "current"]);
 });
 test("Setup and the .deb know their release from the package", (t) => {
   const dir = temporary(t);
@@ -128,6 +156,10 @@ test("A Mac update replaces the whole app, or leaves the old one", (t) => {
   replaceApp(exe, folder, (x) => opened.push(x));
   assert.deepEqual(opened, [app]);
   assert.equal(fs.readFileSync(exe, "utf8"), "new");
+  // The same download again, with the app from last time still in its folder
+  macApp(join(folder, "new/My Aero.app"), "again");
+  replaceApp(exe, folder, (x) => opened.push(x));
+  assert.equal(fs.readFileSync(exe, "utf8"), "again");
   assert.deepEqual(fs.readdirSync(dir).sort(), ["My Aero.app", "download"]);
 });
 test("An unmanaged copy cannot activate a staged release", (t) => {

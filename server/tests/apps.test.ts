@@ -289,6 +289,15 @@ test("what goes wrong is said in words, and nothing is lost", async () => {
   }
 });
 
+test("a phone and a computer hear that an address has an account", async () => {
+  const { email } = await aero.signUp();
+  for (const kind of ["phone", "computer"] as const)
+    await assert.rejects(
+      device(kind).run("sendCode", { way: "new", email }),
+      /^Error: This email has an account\. Sign in instead\.$/, // Account.jsx looks for it
+    );
+});
+
 test("a forgotten password is replaced with a code, and the device goes on where it stopped", async () => {
   for (const kind of ["phone", "computer"] as const) {
     const email = `forgot-${kind}@example.com`;

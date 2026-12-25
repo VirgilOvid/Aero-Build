@@ -1,4 +1,5 @@
 import { atomicWrite, riderStore } from "./profile";
+import { addRider, removeRider, riderDir, riders } from "./riders";
 import {
   activateRelease,
   assetNames,
@@ -11,8 +12,9 @@ import {
   replaceApp,
   runSetup,
   stageRelease,
-  updateFailure,
+  tidy,
 } from "./updates";
+import { Updater } from "./updater";
 import { position, restoreFullscreen } from "./display";
 import { Diagnostics, diagnosticsFilename } from "./diagnostics";
 import { checkPicture } from "./picture";
@@ -65,7 +67,6 @@ const port = testing ? 18742 : 18732;
 const base = "http://127.0.0.1:" + port;
 const secret = randomBytes(32).toString("hex");
 const file = path.join(store, "desktop.json");
-const vault = path.join(store, "credentials.bin");
 const root = path.join(__dirname, "../..");
 let config = {
   workout: "",
@@ -81,6 +82,9 @@ let config = {
   fullscreen: true,
   autoOpen: false,
   diagnostics: true,
+  autoUpdate: true,
+  version: "", // That ran last
+  rider: "", // Who rode last, if there are several (riders.ts)
 };
 try {
   Object.assign(config, JSON.parse(fs.readFileSync(file, "utf8")));
@@ -101,6 +105,7 @@ let riding = false,
   mediaFocus = false,
   quitting = false;
 let mediaStatus = "Closed";
+let updates: Updater | undefined;
 const send = (data: object) => {
   if (main && !main.isDestroyed()) main.webContents.send("aero:event", data);
 };
@@ -110,7 +115,10 @@ const pads = new Pads((key) => {
   const event = padEvent(key, config, layout(), riding, settings);
   if (event.type === "action") route(event.action);
   else if (settings || main?.isFocused() || player?.isFocused()) send(event);
-}, config.padCombo.split("+"));
+}, config.padCombo.split("+"), (key, again) => {
+  const event = padEvent(key, config, layout(), riding, settings);
+  if (event.type === "navigate" && (settings || main?.isFocused() || player?.isFocused())) send({ ...event, again });
+});
 function toggle() {
   if (settings) return;
   if (!hasPlayer()) {
@@ -468,9 +476,69 @@ function handlers() {
       return handle(...args);
     });
   }
-  const rider = riderStore(store);
-  ipc("readProfile", rider.read);
-  ipc("savePreference", rider.save);
+  // Who rides, or null while the page asks. The page loads again before each change, so
+  // that nothing of one rider is saved for the next.
+  let now = riders(store).length > 1 ? null : "";
+  let wanted: { add?: true; remove?: string } = {};
+  let rider = riderStore(store);
+  let vault = path.join(store, "credentials.bin");
+  const nameOf = (one: typeof rider) => (one.read().profile as { name?: string } | undefined)?.name;
+  async function rideAs(id: string) {
+    if (now !== null) throw Error("Unknown rider");
+    const folder = riderDir(store, id);
+    const next = riderStore(folder);
+    await service("rider", { id, name: nameOf(next) });
+    rider = next;
+    vault = path.join(folder, "credentials.bin");
+    config.rider = id;
+    atomicWrite(file, JSON.stringify(config));
+    return (now = id);
+  }
+  function leave(next: typeof wanted = {}) {
+    if (riding) throw Error("Finish the ride first");
+    now = null;
+    wanted = next;
+    main.webContents.reload();
+  }
+  // The page asks this first, also after a reload, which closes a ride.
+  ipc("riders", async () => {
+    rideShown(false);
+    const { add, remove } = wanted;
+    let problem = "";
+    wanted = {};
+    try {
+      if (remove) {
+        await rideAs("");
+        now = null;
+        const rides = testing ? store : process.env.AERO_DATA || path.join(app.getPath("home"), ".aero");
+        removeRider([store, rides], remove);
+      }
+      // Also out of a first start that isn't finished.
+      if (now === null && !add && riders(store).length < 2) await rideAs("");
+    } catch (error) {
+      problem = (error as Error).message;
+    }
+    return { now, last: config.rider, list: riders(store), add, gone: remove, problem };
+  });
+  ipc("rideAs", (id) => {
+    if (!riders(store).some((one) => one.id === id)) throw Error("Unknown rider");
+    return rideAs(id);
+  });
+  ipc("addRider", () => (now === null ? rideAs(addRider(store)) : leave({ add: true })));
+  ipc("switchRider", () => leave());
+  ipc("removeRider", () => {
+    if (!now) throw Error("Unknown rider");
+    leave({ remove: now });
+  });
+  ipc("readProfile", () => rider.read());
+  ipc("savePreference", (key, value) => {
+    if (now === null) return;
+    const before = nameOf(rider);
+    rider.save(key, value);
+    // The folder with the FIT files has the rider's name.
+    if (now && nameOf(rider) !== before)
+      void service("rider", { id: now, name: nameOf(rider) }).catch(() => {});
+  });
   const dataHome =
     process.env.XDG_DATA_HOME || path.join(app.getPath("home"), ".local/share");
   const installDir = path.join(testing ? store : dataHome, "aero-desktop");
@@ -479,87 +547,63 @@ function handlers() {
     app.getVersion(),
     root,
   );
-  const updates = path.join(store, "updates");
-  // An update that ran left its Setup or .deb here.
-  fs.rm(updates, { recursive: true, force: true }, () => {});
-  const kind = () =>
-    (mac || process.arch === "x64") && app.isPackaged ? installKind(installDir, process.execPath) : "";
-  let offered = "",
-    staged = "",
-    installedDeb = false;
-  let download: AbortController | undefined;
-  const drop = () => {
-    download?.abort();
-    if (staged) {
-      try {
-        fs.rmSync(staged, { recursive: true, force: true });
-      } catch {}
-    }
-  };
-  app.once("before-quit", drop);
-  /** `quietly` is the check at the start, only for copies that can update themselves. */
-  ipc("checkUpdates", async (quietly) => {
-    const how = kind();
-    if (quietly && !how) return {};
-    if (staged || download)
-      return { latest: offered, ready: !!staged, canInstall: true };
-    const name = assetNames[how || (mac ? "mac" : process.platform === "win32" ? "windows" : "folder")];
-    const result = await checkUpdate(installed, name);
-    if (!download && !staged) offered = result.latest || "";
-    return { ...result, canInstall: !!how };
-  });
-  ipc("downloadUpdate", async (tag) => {
-    const how = kind();
-    if (!offered || offered !== tag || !how || quitting || download || staged)
-      return { error: "Check for updates again before downloading." };
-    if (riding) return { error: "Finish the ride before updating." };
-    download = new AbortController();
-    try {
-      staged = await stageRelease(how, how === "folder" ? installDir : updates, offered, download.signal);
-      return { ready: true };
-    } catch (err) {
-      return { error: updateFailure(err) + " Nothing changed." };
-    } finally {
-      download = undefined;
-    }
-  });
-  ipc("installUpdate", async (tag) => {
-    if (riding || quitting)
-      return { error: "Finish the ride before updating." };
-    const how = kind();
-    if (!staged || tag !== offered || !how)
-      return { error: "Installation changed. Restart Aero and check again." };
-    const relaunch = (execPath: string) =>
-      app.relaunch({ execPath, args: process.argv.slice(1) });
-    try {
-      if (how === "folder") activateRelease(installDir, process.execPath, staged, relaunch);
-      else if (how === "deb") {
-        if (!installedDeb) await installDeb(staged);
-        installedDeb = true;
+  const kind = (mac || process.arch === "x64") && app.isPackaged ? installKind(installDir, process.execPath) : "";
+  // A copy without an installation on Windows can still install the new version.
+  const loose = !kind && app.isPackaged && process.platform === "win32" && process.arch === "x64";
+  const how = loose ? "windows" : kind;
+  const downloads = how === "folder" ? installDir : path.join(store, "updates");
+  tidy(downloads, installed, how === "folder" ? process.execPath : "");
+  const relaunch = (execPath: string) => app.relaunch({ execPath, args: process.argv.slice(1) });
+  let hasDeb = false;
+  // Linux asks for a password, so a .deb waits for the button.
+  const onQuit = !!kind && kind !== "deb";
+  const about = { canInstall: !!how, automatic: !!kind, onQuit };
+  updates = new Updater({
+    canInstall: !!how,
+    installsOnQuit: onQuit,
+    auto: () => !!kind && config.autoUpdate !== false,
+    find: () => checkUpdate(installed, assetNames[how || (mac ? "mac" : "folder")]),
+    stage: (tag, signal, percent) => stageRelease(how || "folder", downloads, tag, signal, percent),
+    install: async (folder, reopen) => {
+      if (how === "deb") {
+        if (!hasDeb) await installDeb(folder);
+        hasDeb = true;
         // A ride can start while Linux waits for the password.
-        if (riding) return { error: "Aero is updated. Restart it after the ride." };
-        relaunch(process.execPath);
-      } else if (how === "mac") {
-        replaceApp(process.execPath, staged, reopenApp);
-        staged = "";
-      } else {
-        await runSetup(staged);
-        // Setup still runs from there. The next start removes it.
-        staged = "";
+        if (updates!.riding) throw Error("Aero is updated. Restart it after the ride.");
+        return relaunch(process.execPath);
       }
-    } catch (err) {
-      return {
-        error:
-          how === "deb"
-            ? (err as Error).message
-            : how === "mac"
-              ? "macOS blocked the update. Install the new version from Releases."
-              : "Could not switch versions. Restart Aero and try again.",
-      };
-    }
-    app.quit();
-    return { restarting: true };
+      try {
+        if (how === "folder") activateRelease(installDir, process.execPath, folder, reopen ? relaunch : () => {});
+        else if (how === "mac") replaceApp(process.execPath, folder, reopen ? reopenApp : () => {});
+        else await runSetup(folder, reopen, !loose);
+      } catch {
+        throw Error(mac ? "macOS blocked it. Get the new version from GitHub." : "Could not install it. Restart Aero and try again.");
+      }
+    },
+    tell: (state) => send({ type: "update", ...state, ...about }),
   });
+  // Only once, after a new version came.
+  let updated = config.version && config.version !== installed ? installed : "";
+  if (config.version !== installed) {
+    config.version = installed;
+    atomicWrite(file, JSON.stringify(config));
+  }
+  ipc("updates", () => {
+    const now = { ...updates!.state, ...about, updated };
+    updated = "";
+    return now;
+  });
+  ipc("checkUpdates", async () => ({ ...(await updates!.check()), ...about }));
+  ipc("downloadUpdate", async () => ({ ...(await updates!.fetch(true)), ...about }));
+  ipc("installUpdate", async () => {
+    if (await updates!.install()) app.quit();
+    return { ...updates!.state, ...about };
+  });
+  const look = () => {
+    if (!quitting && (!testing || process.env.AERO_RELEASES)) void updates!.check(true);
+  };
+  setTimeout(look, 3000);
+  setInterval(look, 6 * 3600e3);
   ipc("openReleases", () => shell.openExternal(releasesUrl));
   ipc("openKeyPage", async (name) => {
     if (Object.hasOwn(keyPages, name)) await shell.openExternal(keyPages[name]);
@@ -601,19 +645,11 @@ function handlers() {
     clipboard.writeImage(picture);
   });
   ipc("openRidesFolder", async () => {
-    const home = app.getPath("home");
-    const docs = path.join(home, "Documents");
-    const targetDir = process.env.AERO_FIT_DIR
-      ? process.env.AERO_FIT_DIR
-      : testing
-        ? path.join(store, "rides")
-        : fs.existsSync(docs) && !mac // See fit_dir() in storage.py
-          ? path.join(docs, "Aero Rides")
-          : path.join(home, "Aero Rides");
-    fs.mkdirSync(targetDir, { recursive: true });
-    const err = await shell.openPath(targetDir);
+    const { fitDir } = await service("status");
+    fs.mkdirSync(fitDir, { recursive: true });
+    const err = await shell.openPath(fitDir);
     if (err) throw Error(err);
-    return targetDir;
+    return fitDir;
   });
   ipc("ui-error", (line, column) =>
     diagnostic.log("ui-error", { line: Number(line), column: Number(column) }),
@@ -628,14 +664,16 @@ function handlers() {
   });
   ipc("switch", toggle);
   ipc("media", media);
-  ipc("ride", (active, quick) => {
+  function rideShown(active: boolean, quick = false) {
     const starting = active && !riding;
     riding = active;
+    updates?.ride(active);
     settings = quick;
     diagnostic.log("window", { active, quick });
     if ((!active || quick || starting) && mediaFocus) setFocus(false);
     if (starting && config.plexEnabled !== false && config.autoOpen && !hasPlayer()) openPlayer();
-  });
+  }
+  ipc("ride", rideShown);
   ipc("displays", snapshot);
   // Not at once: the answer to the page comes first.
   ipc("close", () => void setTimeout(() => main.close()));
@@ -663,7 +701,8 @@ function handlers() {
       }
     }
     const turnedOffPlex = config.plexEnabled !== false && next.plexEnabled === false;
-    config = { ...next, ...loadControls(next) };
+    const turnedOnUpdates = config.autoUpdate === false && next.autoUpdate !== false;
+    config = { ...next, ...loadControls(next), version: config.version, rider: config.rider };
     if (config.padCombo !== pads.combo.join("+")) pads.clear();
     pads.combo = config.padCombo.split("+");
     fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600 });
@@ -676,6 +715,7 @@ function handlers() {
       rearrange();
     }
     changed();
+    if (turnedOnUpdates) void updates?.check(true);
   });
   ipc("identify", () => {
     for (const [i, d] of screen.getAllDisplays().entries()) {
@@ -732,6 +772,17 @@ function handlers() {
     atomicWrite(vault, safeStorage.encryptString(JSON.stringify(data)));
     return true;
   });
+}
+/** A request to the service, as the page makes them. */
+async function service(op: string, body: object = {}) {
+  const response = await fetch(base + "/api/" + op, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Aero": "1", "X-Aero-Session": secret },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(String(data.error).replace(/^.*? • /, ""));
+  return data;
 }
 async function backend() {
   const command = serviceCommand(root);
@@ -806,17 +857,31 @@ app
       diagnostic.log("suspend");
       if (riding) route("pause");
     });
-    // Without one, Mac apps get no copy and paste.
-    if (mac)
-      Menu.setApplicationMenu(
-        Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]),
-      );
+    // Electron's own has Reload, which would close a ride. Without any, Mac apps get no
+    // copy and paste, and Windows no zoom.
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        ...(mac ? [{ role: "appMenu" } as const] : []),
+        { role: "editMenu" },
+        ...(mac
+          ? []
+          : [
+              {
+                label: "View",
+                submenu: [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { role: "togglefullscreen" }],
+              } as Electron.MenuItemConstructorOptions,
+            ]),
+        { role: "windowMenu" },
+      ]),
+    );
     await backend();
     const local = session.defaultSession;
     local.webRequest.onBeforeSendHeaders(
-      { urls: [base + "/*"] },
+      { urls: [base + "/*", "https://tile.openstreetmap.org/*"] },
       (details, cb) => {
-        details.requestHeaders["X-Aero-Session"] = secret;
+        if (details.url.startsWith(base + "/")) details.requestHeaders["X-Aero-Session"] = secret;
+        // OpenStreetMap wants to know which app asks for its maps.
+        else details.requestHeaders["User-Agent"] = "AeroIndoor/" + app.getVersion();
         cb({ requestHeaders: details.requestHeaders });
       },
     );
@@ -904,17 +969,25 @@ app.on("before-quit", (e) => {
   const end = () => {
     if (mac) setTimeout(() => app.exit(), 2000);
   };
-  if (child && child.exitCode === null && child.pid) {
-    e.preventDefault();
-    const quit = () => {
+  const service = child?.exitCode === null && child.pid ? child : undefined;
+  e.preventDefault();
+  const stopped = new Promise<void>((done) => {
+    if (!service) return done();
+    service.once("exit", () => done());
+    service.stdin?.end("\n");
+    setTimeout(() => {
+      service.kill();
+      done();
+    }, 7500).unref();
+  });
+  // An update goes in once nothing uses the files.
+  void stopped
+    .then(() => updates?.quit())
+    .catch(() => diagnostic.log("update-failed"))
+    .finally(() => {
       end();
       app.quit();
-    };
-    child.once("exit", quit);
-    child.stdin?.end("\n");
-    setTimeout(() => {
-      child?.kill();
-      quit();
-    }, 7500).unref();
-  } else end();
+    });
 });
+// Closing the main window quits (above). Otherwise Electron wouldn't wait for the service.
+app.on("window-all-closed", () => {});

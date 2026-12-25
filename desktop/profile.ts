@@ -19,7 +19,6 @@ const allowed = new Set([
   "favorites",
   "plans",
   "planMeta",
-  "ftpRescueBanner",
   "route",
   "space",
   "last",

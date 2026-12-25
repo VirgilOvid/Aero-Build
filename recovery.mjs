@@ -4,7 +4,7 @@
 import { intervalEffort, kindOf, PROGRESS } from "./levels.mjs";
 import { addDaysStr, daysBetween, MOST_WORK, pickWorkout } from "./planner.mjs";
 import { easyRide, untouched } from "./timeoff.mjs";
-import { findWorkout, fitWorkout } from "./training.mjs";
+import { findWorkout, fitWorkout, shortest } from "./training.mjs";
 
 /** How far back a rider's own normal looks, and how many mornings it needs. */
 export const USUAL_DAYS = 60;
@@ -48,14 +48,14 @@ export function recoverySigns(wellness, today) {
 /** The same ride for a day with another length, or null when it doesn't fit in there. */
 function fitTo(hard, limit, library, experience) {
   const base = findWorkout(library, hard.id.replace(/@\d+$/, "")) ?? hard;
-  if (base.durationMin <= limit) return fitWorkout(base, limit);
+  if (shortest(base) <= limit) return fitWorkout(base, limit);
   const kind = kindOf(hard);
   if (hard.isRampTest || !PROGRESS[kind]) return null;
   const rider = MOST_WORK[experience] ? experience : "intermediate";
   const most = Math.min(MOST_WORK[rider][kind], PROGRESS[kind].share * limit);
   const [found] = pickWorkout({
     library,
-    fits: (w) => w.durationMin <= limit && kindOf(w) === kind,
+    fits: (w) => shortest(w) <= limit && kindOf(w) === kind,
     category: kind,
     limit,
     aim: () => ({ ...intervalEffort(hard, kind), most, level: hard.level }),

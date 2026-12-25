@@ -100,6 +100,7 @@ class Trainer:
         self.found = {}
         self.found_until = 0
         self.file = None
+        self.own = None
         self.failed_setup = set()
         self.listing = {}
         self.clients = {}
@@ -143,9 +144,26 @@ class Trainer:
     def remember(self, file):
         """Start with the sensors in this file, and keep it up to date."""
         self.file = file
+        self.recall(file, KINDS)
+
+    async def belong(self, own):
+        """Another rider, whose heart rate belt is in the file `own`. All other sensors stay
+        connected. The first rider's belt is in the same file as those."""
+        if not self.file or own == self.own:
+            return
+        file, self.file = self.file, None  # The belt only leaves. It isn't forgotten.
+        try:
+            if self.wanted.get("belt"):
+                await self.connect("belt", "")
+        finally:
+            self.file = file
+        self.own = own
+        self.recall(own or file, ("belt",))
+
+    def recall(self, file, kinds):
         with suppress(OSError, ValueError, TypeError, KeyError, AttributeError):
             for kind, row in json.loads(file.read_text()).items():
-                if kind in KINDS and isinstance(row["address"], str):
+                if kind in kinds and isinstance(row["address"], str):
                     self.listing[row["address"]] = {
                         "name": str(row["name"]),
                         "roles": list(row["roles"]),
@@ -167,10 +185,17 @@ class Trainer:
                 "roles": row.get("roles", []),
                 **{k: row[k] for k in ("zwiftKind",) if k in row},
             }
-        with suppress(OSError):
-            temp = self.file.with_suffix(".tmp")
-            temp.write_text(json.dumps(rows))
-            temp.replace(self.file)
+        files = {self.file: rows}
+        if self.own:
+            files[self.own] = {k: rows.pop(k) for k in ("belt",) if k in rows}
+            with suppress(OSError, ValueError, KeyError):
+                rows["belt"] = json.loads(self.file.read_text())["belt"]
+        for file, rows in files.items():
+            with suppress(OSError):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                temp = file.with_suffix(".tmp")
+                temp.write_text(json.dumps(rows))
+                temp.replace(file)
 
     async def foreground(self):
         # A user scan, replacement or disconnect outranks a sleeping device.

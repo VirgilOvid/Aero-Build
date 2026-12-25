@@ -8,7 +8,7 @@ real Bluetooth code, without hardware.
     python tests/virtual_trainer.py            # joins the running emulator
 
 Every control command is printed. The rider pedals at 88 rpm and the power
-follows the ERG target, or stays at 96 W without one.
+follows the ERG target, or stays at 140 W without one.
 """
 
 import asyncio
@@ -22,7 +22,7 @@ from bumble.gatt import Characteristic, CharacteristicValue, Service
 from bumble.hci import Address
 from bumble.transport import open_transport
 
-COASTING_WATTS = 96
+COASTING_WATTS = 140  # Far from what a workout starts with, so reaching a target shows.
 
 
 class Peripheral:

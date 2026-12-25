@@ -23,7 +23,11 @@ test("Beta releases compare versions numerically and need a complete file for th
     { ...release("v3.0.0"), assets: [{ name, state: "starter" }] },
   ];
   assert.equal(newerBuild(rows, "0.4.3", name), "v0.4.10-build.1");
-  assert.equal(newerBuild(rows, "0.4.10", name), "");
+  assert.equal(newerBuild(rows, "v0.4.10-build.1", name), "");
+  assert.equal(newerBuild(rows, "v0.4.10", name), "");
+  // A build without a tag is from before the release.
+  assert.equal(newerBuild(rows, "0.4.10", name), "v0.4.10-build.1");
+  assert.equal(newerBuild(rows, "0.4.11", name), "");
   assert.equal(newerBuild(rows.slice(0, 1), "0.4.3", name), "v0.4.3-build.2");
   // Before the first release there is nothing new.
   assert.equal(newerBuild([], "0.4.3", name), "");

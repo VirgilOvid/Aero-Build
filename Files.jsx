@@ -171,7 +171,7 @@ export function BackupSection({ notify, onRestore, elsewhere }) {
             <Row label="New workouts" value={found.newWorkouts} />
             {found.settings && (
               <Switch
-                label="Replace my settings"
+                label="Replace settings"
                 note="Calendar, plan and profile"
                 checked={settings}
                 onChange={setSettings}

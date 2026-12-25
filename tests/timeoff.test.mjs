@@ -229,7 +229,7 @@ const again = (plan, day, config = {}) => {
     levels,
     { from: day },
   );
-  const after = replacePlan({ ...plan, library, experience: "intermediate", today: day }, preview, false);
+  const after = replacePlan({ ...plan, library, experience: "intermediate", soon: day }, preview, false);
   return { preview, plans: after.plans, planMeta: after.planMeta };
 };
 
@@ -303,6 +303,27 @@ test("an edit during a pause goes on right after it, and Resume works as before"
   assert.ok(days(early)[0] >= today && days(early)[0] < days(edited)[0]);
 });
 
+test("an edit on the last day of a pause, after a ride, doesn't apply it again", () => {
+  const { after } = off(14);
+  const { to } = after.planMeta.timeOff;
+  const edited = again(after, addDaysStr(to, 1), { dayMinutes: { 2: 60, 4: 60, 6: 120 } });
+  assert.deepEqual(daysOf(edited.plans), daysOf(after.plans));
+  assert.equal(edited.planMeta.timeOff, undefined);
+});
+
+test("without the pause, a ride that moved is as far from its old day", () => {
+  const { after } = off(7);
+  const [day] = daysOf(after.plans).filter((date) => date > after.planMeta.timeOff.to);
+  const to = addDaysStr(day, 1);
+  assert.equal(after.plans[to], undefined);
+  const moved = movePlanned(after.plans, after.planMeta, day, to, after.plans[day]);
+  const { was } = after.planMeta.dayMeta[day];
+  const back = withoutTimeOff(moved.plans, moved.planMeta);
+  assert.equal(back.plans[addDaysStr(was, 1)], setup().plans[was]);
+  assert.ok(!back.plans[was]);
+  assert.equal(back.planMeta.dayMeta[addDaysStr(was, 1)].by, undefined);
+});
+
 test("another plan during a pause starts after it, and doesn't move", () => {
   const { after } = off(14);
   const to = after.planMeta.timeOff.to;
@@ -310,7 +331,7 @@ test("another plan during a pause starts after it, and doesn't move", () => {
     { startDate: addDaysStr(to, 1), totalWeeks: 8, dayMinutes: { 1: 60, 3: 60, 6: 90 }, disciplineId: "gran_fondo", experience: "intermediate", ftp: 250, weightKg: 75 },
     library, levels, { from: addDaysStr(from, 8) },
   );
-  const next = replacePlan({ ...after, library, experience: "intermediate", today: addDaysStr(from, 8) }, fresh, false);
+  const next = replacePlan({ ...after, library, experience: "intermediate", soon: addDaysStr(from, 8) }, fresh, false);
   assert.equal(next.planMeta.timeOff.weeks, 0);
   assert.equal(next.planMeta.config.totalWeeks, 8);
   for (const day of Object.keys(fresh.planMap)) assert.ok(next.plans[day], day);

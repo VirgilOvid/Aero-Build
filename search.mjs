@@ -1,4 +1,5 @@
 import { kindOf } from "./levels.mjs";
+import { fitWorkout } from "./training.mjs";
 
 // An offline query is a union of alternatives. All the constraints inside an
 // alternative apply together. Numeric comparisons use the actual work blocks.
@@ -293,10 +294,12 @@ function parseClause(input) {
     },
   );
   const metric = (k) =>
-    k === "if" || k.startsWith("intensity") ? "ifVal" : "tss";
+    k === "level" ? k : k === "if" || k.startsWith("intensity") ? "ifVal" : "tss";
   text = text.replace(
-    /\b(tss|training stress|if|intensity factor)\b\s*(?:of |is )?(<=|>=|<|>|=)?\s*(\d*\.?\d+)(?:\s*(?:-|to)\s*(\d*\.?\d+))?\s*(\+|lowerbound|upperbound)?/g,
+    /\b(tss|training stress|level|if|intensity factor)\b\s*(?:of |is )?(<=|>=|<|>|=)?\s*(\d*\.?\d+)(?:\s*(?:-|to)\s*(\d*\.?\d+))?\s*(\+|lowerbound|upperbound)?/g,
     (_, k, op, n, hi, after) => {
+      // No ride has exactly this level, and nobody means everything below it.
+      if (k === "level" && !op && !hi && !after) [op, n, hi] = ["", n - 0.5, +n + 0.5];
       addLimit(out, metric(k), +n, hi ? ">=" : op, after);
       if (hi) addLimit(out, metric(k), +hi, "<=");
       return " ";
@@ -398,7 +401,7 @@ export function parseQuery(raw = "") {
     if (time.target != null) withTime[0].limits.minutes = { max: time.target };
   }
   const byMetric = Object.fromEntries(
-    ["ifVal", "tss"].map((k) => [k, branches.filter((b) => b.limits[k])]),
+    ["ifVal", "tss", "level"].map((k) => [k, branches.filter((b) => b.limits[k])]),
   );
 
   for (const b of branches) {
@@ -410,7 +413,7 @@ export function parseQuery(raw = "") {
           ? { min: time.max, openMin: true }
           : { ...time };
     }
-    for (const key of ["ifVal", "tss"]) {
+    for (const key of ["ifVal", "tss", "level"]) {
       const values = byMetric[key];
       if (values.length === 1 && !b.limits[key])
         b.limits[key] = { ...values[0].limits[key] };
@@ -436,7 +439,7 @@ export function describeQuery(q) {
     const tags = [];
     if (b.title) tags.push("“" + b.title + "”");
     for (const [k, v] of Object.entries(b.limits)) {
-      const name = k === "minutes" ? "min" : k === "tss" ? "TSS" : "IF";
+      const name = { minutes: "min", tss: "TSS", level: "Level" }[k] ?? "IF";
       if (v.target != null) tags.push("Target " + fmt(v.target) + " min");
       if (v.min == null && v.max == null) continue;
       const value =
@@ -447,7 +450,7 @@ export function describeQuery(q) {
           : v.min != null
             ? (v.openMin ? "> " : "≥ ") + fmt(v.min)
             : (v.openMax ? "< " : "≤ ") + fmt(v.max);
-      tags.push(value + " " + name);
+      tags.push(k === "level" ? name + " " + value : value + " " + name);
     }
     if (b.anyTime && !b.limits.minutes) tags.push("Any duration");
     if (b.focus.length) tags.push(b.focus.map((id) => labels[id]).join(" / "));
@@ -613,6 +616,13 @@ export function copyOf(w) {
   return copies.get(w);
 }
 
+/** A workout of Aero's own catalog at the wanted length, if its hard part fits in there.
+ * "Up to an hour" is an hour. */
+function sized(w, { target, min, max, openMin, openMax } = {}) {
+  const minutes = Math.min(target ?? (openMax ? null : max) ?? (openMin ? min + 15 : min) ?? 0, 300);
+  return !w.least || !minutes || minutes < w.least ? w : fitWorkout(w, Math.round(minutes));
+}
+
 export const isTest = (w) => w.isTrainerTest || /\b(?:ftp|ramp) test\b/i.test(w.name);
 
 export function alternativesFor(library, anchor, kind = "Similar") {
@@ -637,8 +647,12 @@ export function alternativesFor(library, anchor, kind = "Similar") {
   const rows = [];
   const own = libraryId(anchor.id);
   const seen = new Set([copyOf(anchor)]);
-  for (const w of library) {
-    if (w.id === own || category(w) !== focus || isTest(w) || seen.has(copyOf(w))) continue;
+  const quarters = anchor.durationMin / 15;
+  const target =
+    kind === "Shorter" ? Math.floor(quarters * 0.75) * 15 : kind === "Longer" ? Math.ceil(quarters * 1.25) * 15 : anchor.durationMin;
+  for (const one of library) {
+    const w = sized(one, { target });
+    if (one.id === own || category(w) !== focus || isTest(w) || seen.has(copyOf(w))) continue;
     seen.add(copyOf(w));
     const seconds = w.durationSec - anchor.durationSec;
     const level = w.level - anchor.level;
@@ -672,7 +686,8 @@ export function searchLibrary(library, q, { duration, zones, levels, level } = {
     else if (duration && !b.limits.minutes) b.limits.minutes = duration;
     if (zones?.length && !b.focus.length) b.focus = zones;
     const rows = [];
-    for (const w of library) {
+    for (const one of library) {
+      const w = sized(one, b.limits.minutes);
       // The library also serves as a title lookup. A workout's proper name
       // can contain zone or time words that don't describe its actual blocks.
       if (zones?.length && !zones.includes(w.zone)) continue;

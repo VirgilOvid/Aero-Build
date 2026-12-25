@@ -33,6 +33,7 @@ const plans = plan.planMap;
 const at = (id) => findWorkout(library, id);
 const keys = (kind) => Object.keys(plans).filter((d) => plan.dayMeta[d].slot.startsWith("Key") && plan.dayMeta[d].weekRole === "Build" && kindOf(at(plans[d])) === kind);
 const kind = "threshold";
+const rowsOf = (kind) => library.filter((w) => kindOf(w) === kind);
 const today = keys(kind)[2];
 /** The rider's levels after the hardest ride of each kind so far. */
 const after = (day, change = {}) => {
@@ -91,6 +92,20 @@ test("rides that the rider chose, or moved, are treated right", () => {
   const to = keys(kind)[2].slice(0, 8) + String(+today.slice(8) + 1).padStart(2, "0");
   const moved = movePlanned(plans, planMeta, today, to, plans[today]);
   assert.ok(ask({ [kind]: -0.8 }, moved).changes.some((c) => c.day === to));
+});
+
+test("another ride of the same kind today asks nothing before it is ridden", () => {
+  let steep = 0;
+  for (const day of keys(kind).slice(1, -1)) {
+    const [, next] = keys(kind).filter((d) => d >= day);
+    const other = rowsOf(kind).filter(({ id }) => id !== plans[day]).sort((a, b) => Math.abs(a.level - at(plans[day]).level) - Math.abs(b.level - at(plans[day]).level))[0];
+    for (const by of [0, -0.1, -0.2]) {
+      if (ask({ [kind]: by }, { today: day })) continue;
+      if (at(plans[next]).level - after(day, { [kind]: by })[kind] > 0.8) steep++;
+      assert.equal(ask({ [kind]: by }, { today: day, plans: { ...plans, [day]: other.id } }), null, `${day} ${by}`);
+    }
+  }
+  assert.ok(steep, "a plan where the ride after it is a big step");
 });
 
 test("the plan is asked about once: after yes and after no", () => {

@@ -525,10 +525,10 @@ export const BUILTIN = [
         cadenceTarget: "86-92",
       },
       {
-        name: "Mid Tempo Touch",
+        name: "Steady Touch",
         durationSec: 600,
-        pctFtp: 76,
-        zone: 3,
+        pctFtp: 75,
+        zone: 2,
         cadenceTarget: "90-95",
       },
       {

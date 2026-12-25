@@ -31,11 +31,21 @@ public class LibraryTest {
     @Test
     public void workoutsComeWithTheApp() throws Exception {
         try (AppScreen app = new AppScreen()) {
-            app.run("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent === 'Library').click()");
-            // More than 4,000 files. The same workout is listed once.
-            app.waitFor("parseInt(document.querySelector('.library .menu-status')?.textContent.replace(/\\D/g, '')) > 3500", "true");
+            String tab = "[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent === 'Library')";
+            String catalog = "localStorage.setItem('aero:profile', JSON.stringify(" +
+                "{ ...JSON.parse(localStorage.getItem('aero:profile')), fullCatalog: %s }))";
+            app.run(tab + ".click()");
+            String shown = "parseInt(document.querySelector('.library .menu-status')?.textContent.replace(/\\D/g, ''))";
+            // Aero's own workouts and three trainer tests.
+            app.waitFor(shown, "258");
+            // The large catalog has more than 4,000 files. The same workout is listed once.
+            app.restart(String.format(catalog, "true"));
+            app.waitFor("Boolean(" + tab + ")", "true");
+            app.run(tab + ".click()");
+            app.waitFor(shown + " > 3500", "true");
             app.waitFor("performance.getEntriesByType('resource')" +
                 ".some((r) => r.name.startsWith(location.origin) && r.name.endsWith('.dat'))", "true");
+            app.restart(String.format(catalog, "false"));
         }
     }
 

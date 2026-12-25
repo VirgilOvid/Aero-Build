@@ -1,14 +1,16 @@
 // The Plan page of both builds. Without a plan it is the setup, step by step. With one it
 // shows the weeks, and has three ways on: a pause, an edit, or another plan.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Pencil, Repeat } from "lucide-react";
+import { leaveUnsaved, unsaved } from "./Ask.jsx";
 import { useBack } from "./back.mjs";
-import { Head, Shape, shortDay, title } from "./Desk.jsx";
+import { android } from "./platform.mjs";
+import { Head, inShort, Shape, shortDay, title } from "./Desk.jsx";
 import { Group, Row } from "./Menu.jsx";
 import { dayNames, PHASES, ReplaceField, shortDate, span, weekLabel } from "./PlanFields.jsx";
 import PlanSetup, { STEPS } from "./PlanSetup.jsx";
-import { DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
-import { workoutKcal } from "./training.mjs";
+import { addDaysStr, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
+import { spanOf } from "./timeoff.mjs";
 import { COLORS } from "./space/colors.js";
 import { usePlan } from "./usePlan.js";
 import "./plan.css";
@@ -24,12 +26,12 @@ export function PlanWeeks({ weeks, current, ftp, openDay }) {
   const shown = weeks.find((w) => w.week === week) ?? weeks[0];
   const kinds = [
     ...PHASES.filter(([name]) => weeks.some((w) => w.phase === name && !isEasy(w))),
-    ...(weeks.some(isEasy) ? [["Easy week", "easy", COLORS.easy]] : []),
+    ...(weeks.some(isEasy) ? [["Easy", "easy", COLORS.easy]] : []),
   ];
   return (
     <div className="plan-weeks">
       <section>
-        <div className="plan-load" data-many={weeks.length > 16 || undefined}>
+        <div className="plan-load" data-pad-grid data-many={weeks.length > 16 || undefined}>
           {weeks.map((w) => (
             <button
               key={w.week}
@@ -81,7 +83,7 @@ export function PlanWeeks({ weeks, current, ftp, openDay }) {
                     <span>
                       {title(w)}
                       <small>
-                        {span(w.durationMin)} • {workoutKcal(w, ftp)} kcal
+                        {inShort(w, ftp, !android)}
                       </small>
                     </span>
                   </Ride>
@@ -94,7 +96,7 @@ export function PlanWeeks({ weeks, current, ftp, openDay }) {
   );
 }
 
-function Current({ desk, activePlanMeta: meta, plans, calendar, profile, today, timeOff, onTimeOff, setEditing, openDay }) {
+function Current({ desk, activePlanMeta: meta, plans, calendar, profile, today, rode, timeOff, onTimeOff, setEditing, openDay }) {
   const { config } = meta;
   const weeks = useMemo(() => planWeeks(meta, plans, calendar), [meta, plans, calendar]);
   const week = weekAt(config, today);
@@ -109,8 +111,10 @@ function Current({ desk, activePlanMeta: meta, plans, calendar, profile, today, 
   ]
     .filter(Boolean)
     .join(" • ");
+  // A day may be left that has its ride already, or only the event.
+  const done = over || !spanOf(meta, rode ? addDaysStr(today, 1) : today);
   const choices = (
-    over
+    done
       ? [["New plan", Repeat, () => setEditing("again")]]
       : [
           [timeOff ? "Paused" : "Pause plan", Pause, onTimeOff, !!timeOff],
@@ -141,10 +145,9 @@ function Current({ desk, activePlanMeta: meta, plans, calendar, profile, today, 
 }
 
 /** One row for each step of the setup, and what the plan becomes. */
-function Edit({ desk, plan, meta, plans, calendar, today, profile, importedFtp, busy, onLeave }) {
+function Edit({ desk, plan, meta, plans, calendar, today, profile, importedFtp, busy, onLeave: leave }) {
   const [step, setStep] = useState(-1);
   const { preview, changed } = plan;
-  const leave = () => (!changed || confirm("Discard changes?")) && onLeave();
   useBack(step < 0, leave);
   const old = useMemo(() => planWeeks(meta, plans, calendar), [meta, plans, calendar]);
   if (step >= 0)
@@ -234,11 +237,22 @@ function Steps({ desk, title, onLeave, children }) {
 
 function Editor({ desk, editing, onLeave, ...props }) {
   const plan = usePlan({ ...props, fresh: editing === "new" });
-  const parts = { plan, profile: props.profile, importedFtp: props.importedFtp, busy: props.pullingIcu, onLeave };
+  useEffect(() => {
+    unsaved.now = plan.changed;
+    return () => {
+      unsaved.now = false;
+    };
+  }, [plan.changed]);
+  const leave = onLeave && (async () => {
+    if (!(await leaveUnsaved())) return;
+    unsaved.now = false;
+    onLeave();
+  });
+  const parts = { plan, profile: props.profile, importedFtp: props.importedFtp, busy: props.pullingIcu, onLeave: leave };
   if (editing === "edit") return <Edit desk={desk} meta={props.activePlanMeta} {...props} {...parts} />;
   return (
-    <Steps desk={desk} title={editing === "new" ? "Replace plan" : "New plan"} onLeave={props.activePlanMeta && onLeave}>
-      <PlanSetup {...parts} onLeave={desk && !props.activePlanMeta ? undefined : onLeave} inPage={desk} />
+    <Steps desk={desk} title={editing === "new" ? "Replace plan" : "New plan"} onLeave={props.activePlanMeta && leave}>
+      <PlanSetup {...parts} onLeave={desk && !props.activePlanMeta ? undefined : leave} inPage={desk} />
     </Steps>
   );
 }

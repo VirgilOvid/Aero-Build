@@ -13,7 +13,7 @@ from fit_tool.profile.messages.session_message import SessionMessage
 from fit_tool.profile.profile_type import EventType
 
 from catalog import local_files
-from storage import change_account_data, connect, fit_bytes, fit_dir, record
+from storage import account_data, change_account_data, connect, fit_bytes, fit_dir, record
 
 
 class RidesFolder(unittest.TestCase):
@@ -35,6 +35,19 @@ class Recordings(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.enterContext(patch("storage.DB", Path(directory) / "rides.sqlite3"))
+
+    def test_a_damaged_ride_leaves_the_others_alone(self):
+        ride = {"log": {"id": "good", "start": 1710000000000}, "samples": []}
+        record({"action": "finish", "id": "good", "data": ride})
+        with closing(connect()) as conn, conn:
+            conn.execute("DROP INDEX IF EXISTS logs")
+            for name, data in {"cut": '{"log": {"id": "cu', "undated": '{"log": {"id": "undated"}}'}.items():
+                conn.execute("INSERT INTO records VALUES ('local',?,1,?)", (name, data))
+        self.assertEqual([log["id"] for log in record({"action": "logs"})], ["good", "undated"])
+        self.assertEqual(set(record({"action": "ids"})), {"good", "undated"})
+        self.assertEqual(set(account_data()["rides"]), {"good", "undated"})
+        record({"action": "finish", "id": "next", "data": {**ride, "log": {"id": "next", "start": 1710000000001}}})
+        self.assertEqual(record({"action": "logs"})[0]["id"], "next")
 
     def test_finish_replaces_checkpoint_and_keeps_ride_ftp(self):
         ride = {"ftp": 225, "samples": [[1710000000000, 110, None, 88]]}

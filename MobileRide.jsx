@@ -113,7 +113,7 @@ export default function MobileRide({
           <small className="ride-unit">W</small>
         </span>
         <div className="ride-lock">
-          <span className="ride-lock-zone" />
+          <span className="ride-lock-zone" style={{ insetInline: 50 - lock.zone + "%" }} />
           <span
             className="ride-lock-dot"
             style={{ left: lock.pos + "%", backgroundColor: lock.color }}

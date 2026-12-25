@@ -87,7 +87,7 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
               note={change != null && (Math.abs(change) < 2 ? "About the same " + since : `${Math.abs(change)} ${change < 0 ? "lower" : "higher"} ${since}`)}
             >
               {pulse.now === null ? (
-                <p className="progress-soft">Needs three easy rides in four weeks.</p>
+                <p className="progress-soft">3 easy rides in 4 weeks needed</p>
               ) : (
                 <Chart
                   key={span}
@@ -148,7 +148,7 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
       </div>
     );
   }
-  const page = found ? parts() : <p className="progress-soft">Starts with the first ride.</p>;
+  const page = found ? parts() : <p className="progress-soft">No rides yet</p>;
   return desk ? (
     <>
       <Head title="Progress">{found && view}</Head>

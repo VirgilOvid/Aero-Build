@@ -112,7 +112,7 @@ public class WelcomeTest {
             assertEquals("\"70 175 false\"", app.run("(({ weightKg, ftp, saved }) => [weightKg, ftp, saved].join(' '))(" + profile + ")"));
             // Today asks again until there is an FTP.
             app.run("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent.includes('Today')).click()");
-            app.waitFor("document.querySelector('main').textContent.includes('175 W is an estimate')", "true");
+            app.waitFor("document.querySelector('main').textContent.includes('175 W, estimated')", "true");
             app.picture("Ramp test");
             app.run("[...document.querySelectorAll('main .menu-action')].find((b) => b.textContent === 'Keep 175 W').click()");
             app.waitFor(profile + ".saved", "true");

@@ -30,7 +30,7 @@ final class AppScreen implements AutoCloseable {
           const real = __aeroService.call;
           let target = null;
           __aeroService.call = async (op, body = {}) => {
-            if (op !== 'status' && op !== 'control') return real(op, body);
+            if (!['status', 'control', 'seek'].includes(op)) return real(op, body);
             if (op === 'control') target = body.watts;
             const watts = target ?? 96;
             return { ...(await real('status', {})), watts, rpm: 88, hr: 147, kph: 31.4, target,

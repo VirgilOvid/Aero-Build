@@ -69,7 +69,7 @@ html[data-android]:where([data-space]) .field {
 
 /* ------------------------------------------------------------- Buttons -- */
 html[data-android]:where([data-space])
-  :is(.today-start, .big-button, .sheet-foot > button, .menu-foot button, .card-actions > button:first-child) {
+  :is(.today-start, .big-button, .sheet-foot > button:not(.quiet), .menu-foot button, .card-actions > button:first-child) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -85,10 +85,14 @@ html[data-android]:where([data-space])
   text-align: left;
 }
 /* Those without an icon of their own get the arrow. */
-html[data-android]:where([data-space]) :is(.big-button, .sheet-foot > button, .menu-foot button, .card-actions > button:first-child):not(:has(svg))::after {
+html[data-android]:where([data-space]) :is(.big-button, .sheet-foot > button:not(.quiet), .menu-foot button, .card-actions > button:first-child):not(:has(svg))::after {
   content: var(--go);
   flex: none;
   height: 20px;
+}
+html[data-android]:where([data-space]) .sheet-foot > button.quiet {
+  color: var(--tint);
+  font-size: 16px;
 }
 html[data-android]:where([data-space]) .today-start {
   flex-direction: row-reverse;
@@ -166,11 +170,8 @@ html[data-android]:where([data-space]) .feelings button {
   color: #fff;
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .chip-row {
+html[data-android]:where([data-space]) .even {
   gap: 6px;
-}
-html[data-android]:where([data-space]) .chip-row > span {
-  color: var(--dim);
 }
 html[data-android]:where([data-space]) .segments {
   gap: 2px;
@@ -184,7 +185,7 @@ html[data-android]:where([data-space]) .segments button:is([aria-pressed="true"]
   color: #fff;
 }
 /* Not the zone's own color: white is hard to read on pink. */
-html[data-android]:where([data-space]) .zone-picks .chip[aria-pressed="true"] {
+html[data-android]:where([data-space]) .even > .chip[aria-pressed="true"] {
   background: var(--blue) !important;
 }
 html[data-android]:where([data-space]) .chip-main {
@@ -346,9 +347,7 @@ html[data-android]:where([data-space]) .menu-rows > :not(:last-child) {
 }
 html[data-android]:where([data-space]) .menu-row,
 html[data-android]:where([data-space]) .menu-tall,
-html[data-android]:where([data-space]) .chip-row,
 html[data-android]:where([data-space]) .ride-facts,
-html[data-android]:where([data-space]) .zone-picks,
 html[data-android]:where([data-space]) .picks,
 html[data-android]:where([data-space]) .menu-status,
 html[data-android]:where([data-space]) .menu-state,
@@ -458,7 +457,7 @@ html[data-android]:where([data-space]) .today-hero > p:first-child {
   gap: 8px;
   color: #fff !important;
 }
-html[data-android]:where([data-space]) .today-hero > p:first-child::before {
+html[data-android]:where([data-space]) .today-hero:not(.today-rest) > p:first-child::before {
   content: "";
   width: 10px;
   height: 10px;

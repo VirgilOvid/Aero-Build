@@ -47,7 +47,7 @@ export function managedInstall(dest: string, exe: string) {
   }
 }
 
-/** Nothing for a portable copy, which can't update itself. */
+/** Nothing for a portable copy. */
 export function installKind(
   dest: string,
   exe: string,
@@ -73,9 +73,17 @@ export function installKind(
   return "";
 }
 
+/** A build without a tag, for a test, is older than the release of its version. */
 function version(tag: string) {
-  const parts = /^v?(\d+)\.(\d+)\.(\d+)(?:-build\.(\d+))?$/.exec(tag);
-  return parts?.slice(1).map((n) => Number(n || 1));
+  const parts = /^(v?)(\d+)\.(\d+)\.(\d+)(?:-build\.(\d+))?$/.exec(tag);
+  if (!parts) return undefined;
+  const [, v, ...numbers] = parts;
+  return numbers.map((n) => Number(n ?? (v ? 1 : 0)));
+}
+/** Whether the first is newer than the second. */
+function newer(a: number[], b: number[]) {
+  const i = a.findIndex((n, i) => n !== b[i]);
+  return i >= 0 && a[i] > b[i];
 }
 
 /** The tag of the newest release with this file, if it is newer. */
@@ -87,8 +95,7 @@ export function newerBuild(rows: any[], installed: string, name: string) {
     const v = version(row.tag_name);
     if (!v || row.draft || !row.assets?.some((a: any) => a.name === name && a.state === "uploaded"))
       continue;
-    const i = v.findIndex((n, i) => n !== best![i]);
-    if (i >= 0 && v[i] > best[i]) {
+    if (newer(v, best)) {
       best = v;
       latest = row.tag_name;
     }
@@ -136,8 +143,8 @@ export async function checkUpdate(installed: string, name: string) {
     return {
       error:
         (err as Error).message === "No access"
-          ? "GitHub refused the check. Try again later, or open Releases."
-          : "Could not check for updates. Check the connection and try again.",
+          ? "GitHub refused the check. Try again later."
+          : "Could not check for updates. Check the connection.",
     };
   }
 }
@@ -196,15 +203,15 @@ function checkPackage(exe: string, resources: string, tag: string) {
 export async function verifyAndExtract(folder: string, tag: string, asset: Asset) {
   const file = path.join(folder, assetNames.folder);
   await verify(file, asset);
+  const dir = path.join(folder, "Aero");
+  fs.rmSync(dir, { recursive: true, force: true });
   await run(
     "tar",
     ["-xzf", file, "--no-same-owner", "--no-same-permissions", "-C", folder, "Aero"],
     { timeout: 120000, env: { ...process.env, TAR_OPTIONS: "" } },
   );
-  const dir = path.join(folder, "Aero");
   checkPackage(path.join(dir, "Aero"), path.join(dir, "resources/app"), tag);
   fs.writeFileSync(path.join(dir, ".release-tag"), tag, { flag: "wx" });
-  fs.unlinkSync(file);
 }
 
 /** The new .app in the download folder. */
@@ -216,6 +223,7 @@ async function verifyAndUnpack(folder: string, tag: string, asset: Asset) {
   const file = path.join(folder, assetNames.mac);
   await verify(file, asset);
   const out = path.join(folder, "new");
+  fs.rmSync(out, { recursive: true, force: true });
   await run("ditto", ["-x", "-k", file, out], { timeout: 120000 });
   // A rider can rename the app. The new one keeps that name.
   const [name] = fs.readdirSync(out).filter((x) => x.endsWith(".app"));
@@ -225,30 +233,36 @@ async function verifyAndUnpack(folder: string, tag: string, asset: Asset) {
   const contents = path.join(next, "Contents");
   checkPackage(path.join(contents, "MacOS", path.basename(exe)), path.join(contents, "Resources/app"), tag);
   await run("codesign", ["--verify", "--deep", "--strict", next], { timeout: 120000 });
-  fs.unlinkSync(file);
 }
 
 export function updateFailure(err: unknown) {
   // Avoid exposing CLI output or signed download URLs in the renderer.
   const e = err as NodeJS.ErrnoException & { stderr?: string };
   if (e.code === "ENOSPC" || e.stderr?.includes("No space left on device"))
-    return "Free some disk space, then try the download again.";
+    return "Free some disk space first.";
   if (e.code === "ENOENT" && e.syscall === "spawn tar")
-    return "Install tar to unpack the Linux update.";
+    return "Install tar to unpack it.";
   if (
     ["Incomplete download", "Digest mismatch", "Missing release digest", "Wrong package"].includes(
       e.message,
     )
   )
-    return "Update verification failed. Check for updates again before retrying.";
-  return "Could not download the update. Check the connection, then retry.";
+    return "The download was damaged. Try again.";
+  return "Could not download it. Check the connection.";
 }
 
-async function download(tag: string, name: string, folder: string, signal: AbortSignal) {
+async function download(tag: string, name: string, folder: string, signal: AbortSignal, got: (bytes: number) => void) {
   const response = await fetch(files + tag + "/" + name, { signal });
   if (response.ok && response.body) {
     const body = Readable.fromWeb(response.body as any);
-    return pipeline(body, fs.createWriteStream(path.join(folder, name), { flags: "wx" }), { signal });
+    let bytes = 0;
+    async function* counted(source: AsyncIterable<Buffer>) {
+      for await (const chunk of source) {
+        got((bytes += chunk.length));
+        yield chunk;
+      }
+    }
+    return pipeline(body, counted, fs.createWriteStream(path.join(folder, name), { flags: "wx" }), { signal });
   }
   if (local || response.status !== 404) throw Error("Download failed");
   // A private repository
@@ -261,8 +275,15 @@ async function download(tag: string, name: string, folder: string, signal: Abort
 
 // The renderer cannot supply a URL, path or shell command. Recheck the tag
 // against GitHub before downloading and pin the digest before using the file.
-/** Downloads into a new folder in `dest`, and returns that folder. */
-export async function stageRelease(kind: Kind, dest: string, tag: string, signal: AbortSignal) {
+/** Downloads into a folder in `dest`, and returns that folder. What an earlier start of Aero
+ * has downloaded is used again. */
+export async function stageRelease(
+  kind: Kind,
+  dest: string,
+  tag: string,
+  signal: AbortSignal,
+  percent: (n: number) => void = () => {},
+) {
   if (!version(tag)) throw Error("Invalid release");
   const name = assetNames[kind];
   const row = await ask(
@@ -270,13 +291,24 @@ export async function stageRelease(kind: Kind, dest: string, tag: string, signal
     AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   );
   const asset = releaseAsset(row, tag, name);
-  fs.mkdirSync(dest, { recursive: true });
-  const folder = fs.mkdtempSync(path.join(dest, ".download-"));
+  const folder = path.join(dest, waiting + tag);
+  const file = path.join(folder, name);
+  const here = await verify(file, asset).then(
+    () => true,
+    () => false,
+  );
+  if (!here) {
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.mkdirSync(folder, { recursive: true });
+  }
   try {
-    await download(tag, name, folder, AbortSignal.any([signal, AbortSignal.timeout(1800000)]));
+    if (!here)
+      await download(tag, name, folder, AbortSignal.any([signal, AbortSignal.timeout(1800000)]), (bytes) =>
+        percent(Math.min(99, Math.floor((bytes / asset.size) * 100))),
+      );
     if (kind === "folder") await verifyAndExtract(folder, tag, asset);
     else if (kind === "mac") await verifyAndUnpack(folder, tag, asset);
-    else await verify(path.join(folder, name), asset);
+    else await verify(file, asset);
     signal.throwIfAborted();
     return folder;
   } catch (err) {
@@ -285,11 +317,36 @@ export async function stageRelease(kind: Kind, dest: string, tag: string, signal
   }
 }
 
-/** Setup waits until Aero has closed, replaces it and opens it again. */
-export function runSetup(folder: string) {
+const waiting = ".download-";
+/** Removes the downloads that aren't newer than this version, and all versions of
+ * install-linux.sh's folder but this one and the one before. */
+export function tidy(dest: string, installed: string, exe = "") {
+  const mine = version(installed);
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(dest);
+  } catch {}
+  const remove = (name: string) => fs.rm(path.join(dest, name), { recursive: true, force: true }, () => {});
+  for (const name of names.filter((x) => x.startsWith(waiting))) {
+    const tag = version(name.slice(waiting.length));
+    if (!tag || !mine || !newer(tag, mine)) remove(name);
+  }
+  if (!exe || !managedInstall(dest, exe)) return;
+  const current = path.basename(fs.realpathSync(path.join(dest, "current")));
+  names
+    .filter((x) => x.startsWith("version-") && x !== current)
+    .map((x) => ({ x, at: fs.statSync(path.join(dest, x)).mtimeMs }))
+    .sort((a, b) => b.at - a.at)
+    .slice(1)
+    .forEach(({ x }) => remove(x));
+}
+
+/** Setup waits until Aero has closed and replaces it. For a copy without an installation,
+ * it makes one. */
+export function runSetup(folder: string, reopen: boolean, installed = true) {
   const setup = spawn(
     path.join(folder, assetNames.windows),
-    ["--updated", "/S", "--force-run"],
+    [...(installed ? ["--updated"] : []), "/S", ...(reopen ? ["--force-run"] : [])],
     { detached: true, stdio: "ignore" },
   );
   return new Promise<void>((done, failed) => {
@@ -316,8 +373,8 @@ export async function installDeb(folder: string) {
       code === 126 || code === 127
         ? "Linux needs a password to update Aero."
         : code === "ENOENT"
-          ? "Install pkexec (polkit), or install the new .deb from Releases."
-          : "Linux could not install the update. Install the new .deb from Releases.",
+          ? "Install pkexec (polkit), or the new .deb from GitHub."
+          : "Linux could not install it. Get the new .deb from GitHub.",
     );
   }
 }
@@ -329,6 +386,7 @@ export function replaceApp(exe: string, folder: string, reopen: (app: string) =>
   const next = nextApp(folder, exe);
   const old = path.join(folder, "old.app");
   fs.accessSync(next);
+  fs.rmSync(old, { recursive: true, force: true });
   fs.renameSync(app, old);
   try {
     fs.renameSync(next, app);

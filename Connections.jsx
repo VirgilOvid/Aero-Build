@@ -17,11 +17,10 @@ function KeyPage({ name, label, note }) {
 export function IntervalsFields({ p }) {
   return (
     <>
-      <KeyPage name="Intervals" label="Open Intervals.icu" note="The key is under Developer settings" />
+      <KeyPage name="Intervals" label="Open Intervals.icu" note="Developer settings" />
       <TextField
         label="API key"
         type="password"
-        placeholder="Paste it here"
         value={p.data.intervals}
         onChange={(intervals) => p.set({ ...p.data, intervals })}
       />

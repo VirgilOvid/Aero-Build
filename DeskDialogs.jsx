@@ -7,7 +7,7 @@ import { DateRow, Row, Switch } from "./Menu.jsx";
 import { causeQuestion, causeText, freeDay } from "./MobileDialogs.jsx";
 import { RideReview, useRecording } from "./RideReview.jsx";
 import { feltText } from "./StartSurvey.jsx";
-import { EFFORTS } from "./levels.mjs";
+import { EFFORTS, effortText } from "./levels.mjs";
 import { addDaysStr } from "./planner.mjs";
 import { findWorkout, rideKcal } from "./training.mjs";
 
@@ -18,8 +18,8 @@ export function ScheduleDialog({ workout, from, today, plans, library, onAdd, on
   const replaces = other && day !== from && other.id !== workout.id;
   return (
     <Dialog label={from ? "Move ride" : "Schedule workout"} onClose={onClose}>
-      <p className="sub">{title(workout)}</p>
-      <div className="week-picks" role="group" aria-label="Day">
+      <p className="sub">{[title(workout), workout.brief].filter(Boolean).join(" · ")}</p>
+      <div className="week-picks" role="group" aria-label="Day" data-pad-grid>
         {Array.from({ length: 7 }, (_, i) => addDaysStr(today, i)).map((key) => {
           const planned = findWorkout(library, plans[key]);
           return (
@@ -66,7 +66,7 @@ export function RideCompleteDialog({
   const test = ride.workout.isRampTest;
   const question = causeQuestion(ride);
   const picks = (label, options, value, onPick) => (
-    <div className="picks" role="group" aria-label={label}>
+    <div className="picks" role="group" aria-label={label} data-pad-grid>
       <span>{label}</span>
       {options.map(([id, name]) => (
         <button key={id} type="button" className="btn" aria-pressed={value === id} onClick={() => onPick(id)}>
@@ -88,9 +88,8 @@ export function RideCompleteDialog({
           [rideKcal(ride.avgWatts, ride.elapsedSec), "kcal"],
         ]}
       />
-      {picks("How hard was it?", EFFORTS, effort, setEffort)}
+      {picks("Effort", EFFORTS, effort, setEffort)}
       {!test && picks(question.label, question.options, cause, (id) => setCause(cause === id ? "" : id))}
-      {!test && question.note && <p className="sub">{question.note}</p>}
       {test && (
         <div className="menu-rows">
           {ramp?.sufficientData ? (
@@ -120,7 +119,7 @@ export function RideDialog({ log, ftp, onClose }) {
   const ride = useRecording(log, ftp);
   return (
     <Dialog label={title(log)} onClose={onClose}>
-      <p className="sub">{[longDay(log.dateLabel), log.outside, log.rpe && "Effort " + log.rpe + "/10", feltText(log), causeText(log)].filter(Boolean).join(" · ")}</p>
+      <p className="sub">{[longDay(log.dateLabel), log.outside, effortText(log), feltText(log), causeText(log)].filter(Boolean).join(" · ")}</p>
       <Numbers
         large
         rows={[
@@ -131,7 +130,7 @@ export function RideDialog({ log, ftp, onClose }) {
         ]}
       />
       {ride && <RideReview ride={ride} height={150} table />}
-      {ride === null && <p className="sub">Details aren’t on this device.</p>}
+      {ride === null && <p className="sub">No details on this device</p>}
     </Dialog>
   );
 }

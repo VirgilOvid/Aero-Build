@@ -3,6 +3,7 @@
   "appName": "Aero",
   "webDir": "dist-mobile",
   "loggingBehavior": "none",
+  "appendUserAgent": "AeroIndoor",
   "plugins": {
     "CapacitorHttp": {
       "enabled": true

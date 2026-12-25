@@ -3,16 +3,22 @@
 import React, { useState } from "react";
 import { CalendarPlus, Check, Play, Shuffle } from "lucide-react";
 import { Sheet } from "./AndroidShell";
-import { onDay, Shape, title } from "./Desk.jsx";
+import { inShort, nextDay, onDay, Shape, title } from "./Desk.jsx";
 import { ftpReason } from "./ftp.mjs";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
-import { Group, Row } from "./Menu.jsx";
+import { Group, Picks, Row } from "./Menu.jsx";
 import { COLORS } from "./space/colors.js";
 import { useSpaceOn } from "./space/on.jsx";
 import { workoutKcal } from "./training.mjs";
 
-const times = ["Any", "30m", "45m", "60m", "90m"];
+const times = [
+  ["Any", "Any"],
+  ["30m", "30"],
+  ["45m", "45"],
+  ["60m", "60"],
+  ["90m", "90"],
+];
 const focuses = [
   ["any", "Any"],
   ["recovery", "Recovery"],
@@ -26,19 +32,6 @@ const readiness = {
   YELLOW: "Take it easier today",
   RED: "Rest or ride easy",
 };
-
-function Chips({ label, options, value, onSelect }) {
-  return (
-    <div className="chip-row" role="group" aria-label={label}>
-      <span>{label}</span>
-      {options.map(([id, name]) => (
-        <button key={id} type="button" className="chip" aria-pressed={value === id} onClick={() => onSelect(id)}>
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Workout({ ride, backup, ftp, mode, onSwap, onChange }) {
   const { workout, original, suggested, done, scale } = ride;
@@ -55,7 +48,7 @@ function Workout({ ride, backup, ftp, mode, onSwap, onChange }) {
     <section className="today-hero" style={{ borderColor: zone.color + "45", "--zone": zone.color }}>
       <p style={{ color: zone.color }}>
         {done && !ride.short && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-        {original ? "Chosen" : ride.kicker} • {workout.isRampTest ? "FTP test" : zone.name}
+        {original ? "Chosen" : ride.kicker} • {workout.isRampTest ? "FTP test" : (workout.brief ?? zone.name)}
       </p>
       <h2>{title(workout)}</h2>
       {space ? (
@@ -107,7 +100,7 @@ function RestDay({ kicker, event, next }) {
       {next && (
         <>
           <p className="menu-note">
-            Next: {onDay(next.key, { weekday: "long" })} • {title(next.workout)}
+            Next: {nextDay(next.key)} • {title(next.workout)}
           </p>
           <Shape workout={next.workout} />
         </>
@@ -116,7 +109,7 @@ function RestDay({ kicker, event, next }) {
   );
 }
 
-const about = (w, ftp) => `${w.durationMin} min • ${workoutKcal(w, ftp)} kcal • Level ${w.level}`;
+const about = (w, ftp) => `${inShort(w, ftp)} • Level ${w.level}`;
 
 /** Another workout for today, or another day for this one. */
 function ChangeSheet({ ride, ftp, onAlternatives, onClose }) {
@@ -204,7 +197,7 @@ export default function MobileToday({
       <div className="menus">
         {findFtp && (
           <div className="menu-rows">
-            <Row label="FTP" note={`${profile.ftp} W is an estimate`} />
+            <Row label="FTP" note={`${profile.ftp} W, estimated`} />
             <div className="menu-row">
               <button type="button" className="menu-action" onClick={onRampTest}>
                 Ramp test
@@ -289,19 +282,15 @@ export default function MobileToday({
 
       <div className="menus">
         <Group title={suggested || (!rest && !workout) ? undefined : "Something else"}>
-          <Chips
-            label="Time"
-            options={times.map((t) => [t, t === "Any" ? t : t.slice(0, -1) + " min"])}
-            value={time}
-            onSelect={(id) => onAdjust("time", id)}
+          <Picks label="Minutes" columns={5} options={times} on={(id) => id === time} onPick={(id) => onAdjust("time", id)} />
+          <Picks
+            label="Focus"
+            options={focuses}
+            on={(id) => id === (coach.recovery ? "recovery" : focus)}
+            onPick={(id) => onAdjust("focus", id)}
           />
-          <Chips label="Focus" options={focuses} value={focus} onSelect={(id) => onAdjust("focus", id)} />
           {!suggested && suggestion && suggestion.id !== workout?.id && (
-            <Row workout={suggestion} label={title(suggestion)} note={about(suggestion, profile.ftp)}>
-              <button type="button" className="menu-action" onClick={() => ride.onUse(suggestion)}>
-                Choose
-              </button>
-            </Row>
+            <Row workout={suggestion} label={title(suggestion)} note={about(suggestion, profile.ftp)} onClick={() => ride.onUse(suggestion)} />
           )}
           <Row
             label={matches + (matches === 1 ? " match" : " matches")}
@@ -317,8 +306,8 @@ export default function MobileToday({
             />
           )}
         </Group>
-        <Group title={load ? "Readiness" : "Plan"}>
-          {load && (
+        <Group title={load ? "Readiness" : undefined}>
+          {load && !(planned && hint) && (
             <Row label={ready} note={light.brief}>
               <i className="zone-dot" style={{ background: color }} />
             </Row>
@@ -337,7 +326,7 @@ export default function MobileToday({
             </dl>
           )}
           {offerIntervals && (
-            <Row label="Connect Intervals.icu" note="Adds fitness, sleep and HRV" onClick={onConnect} />
+            <Row label="Connect Intervals.icu" note="Fitness, sleep and HRV" onClick={onConnect} />
           )}
           <Row label={hasPlan ? "Plan" : "Make a plan"} onClick={onPlan} />
         </Group>

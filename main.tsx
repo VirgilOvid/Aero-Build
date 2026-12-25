@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import { forget, own, ownBy } from "./own.mjs";
+import WhoRides from "./WhoRides.jsx";
 import "./styles.css";
 import "./desk.css";
 import "./select.css";
@@ -15,16 +16,31 @@ window.addEventListener("unhandledrejection", () =>
 async function start() {
   // Only the Android build (vite --mode mobile) includes the in-app service.
   if (import.meta.env.MODE === "mobile") await import("./mobile/install.ts");
+  const { aero } = window as any;
+  const root = createRoot(document.getElementById("root")!);
+  if (aero?.riders) {
+    const { now, gone, ...rest } = await aero.riders();
+    const { full } = await aero.displays();
+    forget(gone);
+    ownBy(
+      now ??
+        (await new Promise<string>((onRider) =>
+          root.render(<WhoRides {...rest} full={full} onRider={onRider} />),
+        )),
+    );
+  }
   try {
-    const stored = await (window as any).aero?.readProfile();
+    const stored = await aero?.readProfile();
     for (const [key, value] of Object.entries(stored || {})) {
-      localStorage.setItem("aero:" + key, JSON.stringify(value));
+      own.setItem("aero:" + key, JSON.stringify(value));
     }
   } catch {
     window.alert(
       "Could not load the rider file. Aero will use the existing local profile.",
     );
   }
-  createRoot(document.getElementById("root")!).render(<App />);
+  // Not before the rider is known, because it reads the rider's files.
+  const { default: App } = await import("./App");
+  root.render(<App />);
 }
 void start();

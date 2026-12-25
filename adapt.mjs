@@ -4,7 +4,7 @@
 // difference. Their day, their length and their kind stay.
 import { intervalEffort, kindOf, PROGRESS } from "./levels.mjs";
 import { addDaysStr, MOST_WORK, pickWorkout } from "./planner.mjs";
-import { findWorkout, fitWorkout } from "./training.mjs";
+import { findWorkout, fitWorkout, shortest } from "./training.mjs";
 
 /** How far apart the levels may be. A ride that is too hard is worse than one that is
  * too easy, so the plan gets easier sooner than harder. */
@@ -17,12 +17,12 @@ const AIM = 0.3;
 /** A plan that was too hard also climbs more slowly from there. */
 const SLOWER = 0.6;
 
-/** The hard rides that are still as the plan made them, in order. */
+/** The hard rides in order. `own` ones are still as the plan made them. */
 function hardRides({ plans, planMeta, library }) {
   return Object.entries(planMeta.dayMeta)
-    .filter(([day, meta]) => plans[day] && meta.weekRole === "Build" && meta.slot?.startsWith("Key ") && (!meta.id || meta.id === plans[day]))
+    .filter(([day, meta]) => plans[day] && meta.weekRole === "Build" && meta.slot?.startsWith("Key "))
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([day]) => ({ day, workout: findWorkout(library, plans[day]) }))
+    .map(([day, { id }]) => ({ day, own: !id || id === plans[day], workout: findWorkout(library, plans[day]) }))
     .filter(({ workout }) => workout && PROGRESS[kindOf(workout)])
     .map((ride) => ({ ...ride, kind: kindOf(ride.workout) }));
 }
@@ -49,7 +49,8 @@ const firstOpen = (today, ridden) => (ridden ? addDaysStr(today, 1) : today);
 export function adaptPlan({ plans, planMeta, library, levels, experience = "intermediate", today, ridden = false, tired = false }) {
   if (!planMeta?.dayMeta) return null;
   const from = firstOpen(today, ridden);
-  const rides = hardRides({ plans, planMeta, library });
+  const all = hardRides({ plans, planMeta, library });
+  const rides = all.filter((r) => r.own);
   const kinds = [];
   const changes = [];
   for (const kind of new Set(rides.filter((r) => r.day >= from).map((r) => r.kind))) {
@@ -58,9 +59,11 @@ export function adaptPlan({ plans, planMeta, library, levels, experience = "inte
     const done = rides.filter((r) => r.kind === kind && r.day >= since && r.day < from);
     const expected = Math.max(counted ?? -Infinity, ...done.map((r) => r.workout.level));
     let off = levels[kind] - expected;
-    // The next ride can also be a big step, although the level is right.
+    // The next ride can also be a big step, although the level is right. One that the rider
+    // chose instead comes first, and its result can change the level.
+    const { own } = all.find((r) => r.kind === kind && r.day >= from);
     const next = rides.find((r) => r.kind === kind && r.day >= from).workout.level;
-    if (done.length && next - levels[kind] > (off < 0 ? STEP.short : STEP.kept)) off = Math.min(off, levels[kind] + AIM - next);
+    if (own && done.length && next - levels[kind] > (off < 0 ? STEP.short : STEP.kept)) off = Math.min(off, levels[kind] + AIM - next);
     // A plan from before 0.4.12 doesn't say what it counted on, so it can only get easier.
     if (!(off <= -EASIER || (off >= HARDER && counted != null && !tired)) || !Number.isFinite(off)) continue;
 
@@ -75,7 +78,7 @@ export function adaptPlan({ plans, planMeta, library, levels, experience = "inte
       const goal = { ...shift(intervalEffort(workout, kind), by, kind, most), level: Math.max(1, workout.level + by) };
       const [found] = pickWorkout({
         library,
-        fits: (w) => w.durationMin <= limit && kindOf(w) === kind,
+        fits: (w) => shortest(w) <= limit && kindOf(w) === kind,
         category: kind,
         limit,
         aim: () => goal,

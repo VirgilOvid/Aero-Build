@@ -84,6 +84,7 @@ export function installBridge(
     screen: missing("Display placement"),
     identify: missing("Display identification"),
     diagnostics: missing("Diagnostics export"),
+    updates: missing("In-app updates"),
     checkUpdates: missing("In-app updates"),
     downloadUpdate: missing("In-app updates"),
     installUpdate: missing("In-app updates"),

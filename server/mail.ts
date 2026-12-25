@@ -29,11 +29,7 @@ export const mails = {
     subject: `Your Aero code: ${code}`,
     text: `${code}\n\nType this code in Aero to set a new password. ${LASTS}\n\n${IGNORE}`,
   }),
-  // The app doesn't say who has an account. Only the owner of the address hears it.
-  exists: () => ({
-    subject: "You already have an Aero account",
-    text: `This address already has an Aero account. Sign in with it, or choose “Forgot password?” in Aero.\n\n${IGNORE}`,
-  }),
+  // The app doesn't say that there is none. Only the owner of the address hears it.
   unknown: () => ({
     subject: "No Aero account with this address",
     text: `You asked for a new password, but this address has no Aero account. Try another address, or create an account in Aero.\n\n${IGNORE}`,

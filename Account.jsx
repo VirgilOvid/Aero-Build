@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { account, useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
+import { ask } from "./Ask.jsx";
 import { useBack } from "./back.mjs";
 import { Group, Row, Segments, Status, TextField } from "./Menu.jsx";
 import { android } from "./platform.mjs";
@@ -68,15 +69,21 @@ export function useSignIn() {
   const sendCode = () =>
     run(async () => {
       if (way === "new") weak();
-      await account.sendCode({ way, email: address });
-      if (sent) setNote("Sent again. Only the newest code works.");
+      try {
+        await account.sendCode({ way, email: address });
+      } catch (e) {
+        // On to signing in, with what is there already.
+        if (/has an account/.test(e.message)) setForm((old) => ({ ...old, way: "in" }));
+        throw e;
+      }
+      if (sent) setNote("New code sent");
       setSent(true);
     });
   const signIn = () =>
     run(async () => {
       if (way !== "in") weak();
       const other = account.other(address);
-      if (other && !confirm(`This ${here} has rides from ${other}. Add them to this account?`)) return;
+      if (other && !(await ask(`Add rides to this account?\n\nThis ${here} has rides from ${other}.`, "Add"))) return;
       await account.signIn({ way, email: address, password, code });
       setSent(false);
       setForm((old) => ({ ...old, ...EMPTY }));
@@ -142,7 +149,7 @@ export function useSignIn() {
         ? {
             title: way === "new" ? "Aero account" : "Forgot password?",
             show: way === "new" ? ["way", "email", "password"] : ["email"],
-            hint: "A code comes by email.",
+            hint: "Code by email",
             main: {
               label: busy ? "Sending…" : way === "new" ? "Continue" : "Send code",
               run: sendCode,
@@ -219,10 +226,10 @@ function useAccountPage() {
       ...sign,
       status:
         sign.status ||
-        (sign.back ? "" : info.again ? "Sign in again to sync." : "Rides, plan and profile on every device."),
+        (sign.back ? "" : info.again ? "Sign in again to sync." : "Syncs rides, plan and profile"),
     };
   if (page === "password") {
-    const save = () => run(() => account.changePassword(current, password), "Password changed. Other devices are signed out.");
+    const save = () => run(() => account.changePassword(current, password), "Password changed");
     return {
       title: "Change password",
       back: () => open(""),
@@ -246,7 +253,7 @@ function useAccountPage() {
           />
         </>
       ),
-      status: message || "Signs out other devices.",
+      status: message || "Signs out other devices",
       main: { label: busy ? "Saving…" : "Save", run: save, disabled: busy || !current || password.length < LONG_ENOUGH },
     };
   }

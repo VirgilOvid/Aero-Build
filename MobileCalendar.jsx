@@ -1,14 +1,17 @@
 // The Calendar screen of the Android app: the next seven days, or a month.
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Flag, Plus } from "lucide-react";
+import { ActivityTotals, amounts } from "./ActivityTotals.jsx";
 import { Sheet } from "./AndroidShell";
-import { Shape, title } from "./Desk.jsx";
+import { inShort, Shape, title } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Row } from "./Menu.jsx";
-import { aboutOf, dayShows, isDone, nameOf } from "./outside.mjs";
+import { dayShows, isDone, isSecret, nameOf, onBike, SECRET } from "./outside.mjs";
 import { addDaysStr } from "./planner.mjs";
-import { findWorkout, workoutKcal } from "./training.mjs";
+import { RouteMap } from "./RouteMap.jsx";
+import { deeds, hasRoute, KINDS } from "./totals.mjs";
+import { findWorkout } from "./training.mjs";
 
 const at = (key) => new Date(key + "T12:00:00");
 const format = (key, options) => at(key).toLocaleDateString(undefined, options);
@@ -24,13 +27,17 @@ export default function MobileCalendar({
   onRemove,
   onOpen,
   timeOff,
+  event,
   hasPlan,
   onPlan,
   logs,
   activities,
+  since,
+  reach,
   outside,
   library,
   ftp,
+  imperial,
   launch,
   onAdd,
   waiting,
@@ -40,13 +47,17 @@ export default function MobileCalendar({
   const [selected, select] = useState(openAt ?? today);
   const [open, setOpen] = useState("");
   const find = (id) => findWorkout(library, id);
-  const day = (key) => ({
-    key,
-    plan: find(plans[key]),
-    rides: logs.filter((l) => l.dateLabel === key),
-    other: activities.filter((a) => a.day === key),
-    off: !!timeOff && key >= timeOff.from && key <= timeOff.to,
-  });
+  const day = (key) => {
+    const did = deeds({ logs, activities, from: key, to: key });
+    return {
+      key,
+      plan: find(plans[key]),
+      did,
+      rides: did.flatMap(({ log }) => log ?? []),
+      other: did.flatMap(({ log, activity }) => (log ? [] : activity)),
+      off: !!timeOff && key >= timeOff.from && key <= timeOff.to,
+    };
+  };
   // On a small phone, the rides of a chosen day are below the screen.
   const list = useRef(null);
   const chosen = useRef(selected);
@@ -60,11 +71,17 @@ export default function MobileCalendar({
 
   const first = selected.slice(0, 8) + "01";
   const count = new Date(at(first).getFullYear(), at(first).getMonth() + 1, 0).getDate();
-  const month = monthly ? Array.from({ length: count }, (_, i) => day(addDaysStr(first, i))) : [];
+  const month = monthly
+    ? Array.from({ length: count }, (_, i) => day(addDaysStr(first, i))).map((d) => ({ ...d, shows: dayShows({ ...d, external: d.other }, today) }))
+    : [];
+  useEffect(() => {
+    if (monthly) void reach(first);
+  }, [monthly, first, reach]);
   const move = (by) => {
     const next = at(first);
     next.setMonth(next.getMonth() + by);
-    select(addDaysStr(first, Math.round((next - at(first)) / 86400e3)));
+    chosen.current = addDaysStr(first, Math.round((next - at(first)) / 86400e3)); // The arrows stay in view
+    select(chosen.current);
   };
 
   const openDay = open && day(open);
@@ -75,31 +92,38 @@ export default function MobileCalendar({
         <span className="menu-text">
           <span className="menu-label">{title(plan)}</span>
           <span className="menu-note">
-            {plan.durationMin} min • {workoutKcal(plan, ftp)} kcal
+            {inShort(plan, ftp)}
           </span>
         </span>
         <ChevronRight size={18} className="menu-more" />
       </button>
     );
+  const map = ({ kind, activity }) => activity && kind !== "indoor" && hasRoute(activity) && <RouteMap id={activity.id} load={outside.track} />;
   const details = (d) => (
     <>
-      {d.rides.map((ride) => (
-        <Row key={ride.id} icon={Check} onClick={() => onOpen(ride.id)} label={title(ride)} note={[ride.outside, `${Math.round(ride.seconds / 60)} min`, `${ride.tss ?? "—"} TSS`].filter(Boolean).join(" • ")} />
+      {d.did.filter((deed) => deed.log).map(({ log: ride, ...deed }) => (
+        <React.Fragment key={ride.id}>
+          <Row icon={Check} onClick={() => onOpen(ride.id)} label={title(ride)} note={[ride.outside, ...amounts(deed, imperial), `${ride.tss ?? "—"} TSS`].filter(Boolean).join(" • ")} />
+          {map(deed)}
+        </React.Fragment>
       ))}
-      {d.other.map((ride) => (
-        <Row
-          key={ride.id}
-          icon={Check}
-          label={nameOf(ride)}
-          note={aboutOf(ride).join(" • ")}
-        >
-          {ride.seconds > 0 && d.key <= today && d.plan && !isDone(d.plan, d.key, d.rides) && (
-            <button type="button" className="menu-action" disabled={outside.busy} aria-label={"Count as " + title(d.plan)} onClick={() => outside.count(ride, d.plan)}>
-              Count
-            </button>
-          )}
-        </Row>
+      {d.did.filter((deed) => !deed.log).map(({ activity: ride, ...deed }) => (
+        <React.Fragment key={ride.id}>
+          <Row
+            icon={Check}
+            label={nameOf(ride)}
+            note={isSecret(ride) ? SECRET : [KINDS[deed.kind], ...amounts(deed, imperial), ride.tss != null && ride.tss + " TSS"].filter(Boolean).join(" • ")}
+          >
+            {ride.seconds > 0 && onBike(ride) && d.key <= today && d.plan && !isDone(d.plan, d.key, d.rides) && (
+              <button type="button" className="menu-action" disabled={outside.busy} aria-label={"Count as " + title(d.plan)} onClick={() => outside.count(ride, d.plan)}>
+                Count
+              </button>
+            )}
+          </Row>
+          {map({ ...deed, activity: ride })}
+        </React.Fragment>
       ))}
+      {d.key === event && <Row icon={Flag} label="Event" />}
       {!isDone(d.plan, d.key, d.rides) && planRow(d)}
       {d.off && !d.plan && <Row label="Paused" />}
       {!d.off && !d.plan && d.key >= today && <Row icon={Plus} label="Add a workout" onClick={() => onAdd(d.key)} />}
@@ -156,7 +180,7 @@ export default function MobileCalendar({
                 <button
                   key={d.key}
                   type="button"
-                  aria-label={format(d.key, { weekday: "long", month: "long", day: "numeric" }) + (d.plan ? ", " + title(d.plan) : "")}
+                  aria-label={[format(d.key, { weekday: "long", month: "long", day: "numeric" }), d.plan && title(d.plan), d.key === event && "event", d.shows.done && "done"].filter(Boolean).join(", ")}
                   aria-pressed={d.key === selected}
                   aria-current={d.key === today ? "date" : undefined}
                   style={i ? undefined : { gridColumnStart: ((at(first).getDay() + 6) % 7) + 1 }}
@@ -164,12 +188,14 @@ export default function MobileCalendar({
                 >
                   {i + 1}
                   <i>
-                    {dayShows({ ...d, external: d.other }, today).plan && <b style={{ background: ZONES[d.plan.zone].color }} />}
-                    {(d.rides.length > 0 || d.other.length > 0) && <Check size={12} strokeWidth={4} />}
+                    {d.shows.plan && <b style={{ background: ZONES[d.plan.zone].color }} />}
+                    {d.key === event && <Flag size={12} strokeWidth={3} />}
+                    {d.shows.done && <Check size={12} strokeWidth={4} />}
                   </i>
                 </button>
               ))}
             </div>
+            <ActivityTotals imperial={imperial} logs={logs} activities={activities} since={since} from={first} to={month.at(-1).key} />
           </div>
         ) : (
           <p className="menu-status">
@@ -216,8 +242,7 @@ export default function MobileCalendar({
           }
         >
           <p className="menu-note">
-            {format(open, { weekday: "long", month: "short", day: "numeric" })} • {openDay.plan.durationMin} min •{" "}
-            {workoutKcal(openDay.plan, ftp)} kcal
+            {format(open, { weekday: "short", month: "short", day: "numeric" })} • {inShort(openDay.plan, ftp, true)}
           </p>
           <PowerChart intervals={openDay.plan.intervals} ftp={ftp} height={160} />
           <div className="menu-rows">

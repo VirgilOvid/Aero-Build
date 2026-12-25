@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 from openant.base.driver import AdvancedOptions
 from openant.base.message import Message
 
+from aero import api
 from ant import AntLink, Radio, TransferError, fec
 from trainer import SETUP_WINDOW, Trainer
 
@@ -219,6 +220,24 @@ class RadioTests(unittest.IsolatedAsyncioTestCase):
                 radio.detect(),
                 "A replacement on a new USB address must reopen its channels",
             )
+
+    async def test_the_saved_mode_goes_in_while_a_sensor_connects(self):
+        t = Trainer()
+        entered = asyncio.Event()
+
+        async def connecting():
+            async with t.setup_lock:
+                entered.set()
+                await asyncio.sleep(60)
+
+        t.ble_retry = asyncio.create_task(connecting())
+        await entered.wait()
+        route = {"mode": "match", "watts": "power"}
+        req = MagicMock(method="POST", match_info={"op": "route"}, json=AsyncMock(return_value=route))
+        with patch("aero.trainer", t):
+            res = await api(req)
+        self.assertEqual(res.status, 200)
+        self.assertEqual((t.route["mode"], t.route["watts"]), ("match", "power"))
 
     async def test_sleeping_ble_sensor_does_not_occupy_workout_lock(self):
         t = Trainer()

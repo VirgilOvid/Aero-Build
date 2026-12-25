@@ -97,7 +97,9 @@ const tag = `v${version}-build.99`;
 const repo = JSON.parse(fs.readFileSync(join(resources, "package.json"), "utf8")).releases || "VirgilOvid/Aero-Build";
 const bytes = fs.readFileSync(update);
 const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
-let served = bytes;
+const damaged = Buffer.from(bytes);
+damaged[damaged.length >> 1] ^= 1;
+let served = damaged;
 const row = { tag_name: tag, assets: [{ name, state: "uploaded", size: bytes.length, digest }] };
 const asked = [];
 const server = createServer((req, res) => {
@@ -127,30 +129,29 @@ if (!windows && !mac) {
 const args = windows || mac ? ["--mute-audio"] : ["--ozone-platform=x11", "--disable-gpu", "--mute-audio"];
 // Only for root in a container
 if (process.env.AERO_NO_SANDBOX) args.push("--no-sandbox");
-const app = await electron.launch({ executablePath: exe, args, env, chromiumSandbox: !process.env.AERO_NO_SANDBOX, timeout: 60000 });
+const launch = () =>
+  electron.launch({ executablePath: exe, args, env, chromiumSandbox: !process.env.AERO_NO_SANDBOX, timeout: 60000 });
+let app = await launch();
 const pause = 60000;
+const offer = "Update to " + tag.slice(1);
 try {
-  const w = await app.firstWindow();
+  let w = await app.firstWindow();
   w.setDefaultTimeout(pause);
   await skipSetup(w);
   const button = (label) => w.getByRole("button", { name: label, exact: true }).first();
-  await button("Update to " + tag).waitFor();
+  // It downloads by itself, but the file is damaged. Aero refuses it and stays as it is.
+  await button(offer).waitFor();
   assert.ok(asked.includes(`/repos/${repo}/releases`), asked.join(" "));
-
-  // A damaged download is refused, and Aero stays as it is.
-  served = Buffer.from(bytes);
-  served[served.length >> 1] ^= 1;
-  await button("Update to " + tag).click();
-  await w.getByText(/Update verification failed.*Nothing changed/).first().waitFor();
+  assert.match((await w.evaluate(() => window.aero.updates())).error, /damaged.*Nothing changed/);
   served = bytes;
 
   // Not during a ride.
   await w.evaluate(() => window.aero.ride(true, false));
-  await button("Update to " + tag).click();
+  await button(offer).click();
   await w.getByText("Finish the ride before updating.").first().waitFor();
   await w.evaluate(() => window.aero.ride(false, false));
 
-  await button("Update to " + tag).click();
+  await button(offer).click();
   await button("Restart to update").waitFor();
   const before = fs.statSync(exe).ctimeMs;
   // GitHub's Macs can stay on their way into full screen, where macOS closes no window.
@@ -166,6 +167,23 @@ try {
   console.log("Updated from inside Aero, and it opened again");
   await delay(4000);
   assert.ok(running(), "Aero is still open");
+  stop();
+  await until("Aero to close", () => !running());
+
+  // The same file has the same version, so there is still a newer one. Without a click it goes
+  // in when Aero closes, which doesn't open again. Linux would ask for a password.
+  app = await launch();
+  w = await app.firstWindow();
+  w.setDefaultTimeout(pause);
+  await button("Restart to update").waitFor();
+  const old = fs.statSync(exe).ctimeMs;
+  if (mac) await w.evaluate(() => window.aero.screen("workout"));
+  await app.close();
+  if (windows || mac) await until("the update", () => fs.existsSync(exe) && fs.statSync(exe).ctimeMs > old, 120);
+  await delay(8000);
+  assert.equal(fs.statSync(exe).ctimeMs > old, windows || mac);
+  assert.ok(!running(), "Aero stays closed");
+  console.log(windows || mac ? "Updated while it closed" : "Waits for the button");
 } finally {
   await app.close().catch(() => {});
   stop();

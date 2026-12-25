@@ -162,12 +162,12 @@ function sentence({ intervals, wanted, full, total, ridden }, samples, workout, 
     if (early) return `${minutes(ridden)} of ${minutes(total)} min ridden.`;
     const { target, watts } = measure(samples, 0, ftp);
     if (samples.every((row) => row[5] > 0) && watts > target * 1.1)
-      return `${Math.round(100 * (watts / target - 1))}% harder than planned. Easy rides work best easy.`;
+      return `${Math.round(100 * (watts / target - 1))}% harder than planned.`;
     const intensity = mean(samples.map((row) => (row[6] > 0 ? row[6] : 100)));
-    if (intensity > 110) return `Power turned up to ${Math.round(intensity)}%. Easy rides work best easy.`;
+    if (intensity > 110) return `Power turned up to ${Math.round(intensity)}%.`;
     const more = drift(samples, ftp);
     if (more != null && more <= 3) return "Heart rate steady all the way.";
-    if (more > 8) return "Heart rate rose in the second half: heat, thirst or tired legs.";
+    if (more > 8) return "Heart rate up in the second half.";
     return "Ridden as planned.";
   }
   if (!full) return wanted > 1 && intervals.length > 1 ? "Intervals cut short." : "Stopped during the interval.";

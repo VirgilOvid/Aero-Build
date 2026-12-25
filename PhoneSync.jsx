@@ -43,7 +43,7 @@ export function PhonePanel() {
       <Group title="Phone sync">
         <Switch
           label="Sync with Aero on Android"
-          note="Rides and workouts, over the home network"
+          note="Rides and workouts, same network"
           checked={state?.on}
           disabled={!state || busy}
           onChange={(on) => send({ action: on ? "on" : "off" })}
@@ -69,7 +69,7 @@ export function PhonePanel() {
       {state?.on &&
         (waiting ? (
           <div role="group" aria-label="Pair a phone" className="pair">
-            <p>On the phone, open Settings, then Computer:</p>
+            <p>On the phone: Settings, Computer</p>
             <dl>
               <dt>Address</dt>
               <dd>{state.addresses.join(" or ") || "No network"}</dd>
@@ -157,7 +157,7 @@ export function ComputerSheet({ onSynced, onClose }) {
       }
     >
       {!computer && (
-        <p className="menu-status">On the computer: Settings, then Phone sync.</p>
+        <p className="menu-status">On the computer: Settings, Phone sync</p>
       )}
       <div className="menu-rows">
         <TextField label="Address" placeholder="192.168.1.20" value={address} onChange={setAddress} />

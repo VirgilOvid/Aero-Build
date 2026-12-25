@@ -6,7 +6,7 @@ import { loadControls } from "./controls.ts";
 /** What the screens keep in localStorage and a backup has. API keys are never there:
  * they stay in KeyVault.java. Sensors are paired again on a new phone. A new entry
  * needs a check in `readers`. */
-export const SETTINGS = ["profile", "favorites", "plans", "planMeta", "ftpRescueBanner", "route", "controls", "space"];
+export const SETTINGS = ["profile", "favorites", "plans", "planMeta", "route", "controls", "space"];
 
 export type Ride = { id: string; updated: number; data: Record<string, any> };
 /** An imported workout. Row in mobile/catalog.ts. */
@@ -104,6 +104,7 @@ const readers: Record<string, (value: any) => unknown> = {
       autoUploadIntervals: flag,
       mastersMode: flag,
       useSpace: flag,
+      fullCatalog: flag,
     }),
   favorites: (v) => (list(text(), 20000)(v) ? v : undefined),
   plans: (v) => (map(optional(text()), DAY)(v) ? v : undefined),
@@ -132,8 +133,6 @@ const readers: Record<string, (value: any) => unknown> = {
       }),
     };
   },
-  ftpRescueBanner: (v) =>
-    map(plain)(v) && number(50, 600)(v.suggestedFtp) && text()(v.summary) ? v : undefined,
   space: (v) =>
     object(v)
       ? Object.fromEntries(Object.entries(v).filter(([id, value]) => /^[\x21-\x7e]{1,200}$/.test(id) && entry(value)))

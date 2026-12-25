@@ -145,13 +145,23 @@ export function createIntervals(http: Http) {
           rpe: row.icu_rpe ?? null,
           intensity: row.icu_intensity ?? null,
           type: row.type ?? null,
+          trainer: row.trainer === true,
           source: row.source ?? null,
+          meters: row.distance || row.icu_distance || null,
+          kcal: row.calories ?? null,
+          map: (row.stream_types ?? ["latlng"]).includes("latlng"),
         }));
     }
-    if (op === "streams") {
-      const ride = String(body.id);
-      if (!/^[\w-]{1,40}$/.test(ride)) throw new Refusal("Unknown ride");
-      const rows = await read(key, `${ICU.replace("/athlete/0", "")}/activity/${ride}/streams.json?types=${STREAMS}`);
+    if (op === "streams" || op === "track") {
+      if (!/^[\w-]{1,40}$/.test(String(body.id))) throw new Refusal("Unknown ride");
+      const ride = `${ICU.replace("/athlete/0", "")}/activity/${body.id}`;
+      if (op === "track") {
+        const points = (await read(key, ride + "/map"))?.latlngs;
+        return (Array.isArray(points) ? points : []).filter(
+          (point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite),
+        );
+      }
+      const rows = await read(key, `${ride}/streams.json?types=${STREAMS}`);
       return Object.fromEntries(
         (Array.isArray(rows) ? rows : [])
           .filter((row) => STREAMS.includes(row?.type) && Array.isArray(row.data))

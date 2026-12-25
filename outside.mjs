@@ -19,16 +19,20 @@ const BREAK = 60;
 
 export const outsideId = (activity) => "icu-" + String(activity.id).replace(/[^\w-]/g, "");
 
-/** What to call a ride of another app, and what is known about it. Strava doesn't let
- * Intervals.icu share anything but the day. */
+/** What to call a ride of another app. */
 export const nameOf = ({ name, source }) => name || (source === "STRAVA" ? "Strava ride" : "Ride");
-export const aboutOf = ({ seconds, tss, source }) =>
-  source === "STRAVA" && !seconds
-    ? ["Strava doesn’t share the details"]
-    : ["Intervals.icu", seconds && Math.round(seconds / 60) + " min", tss != null && tss + " TSS"].filter(Boolean);
+/** Strava doesn't let Intervals.icu share anything but the day. */
+export const isSecret = ({ seconds, source }) => source === "STRAVA" && !seconds;
+export const SECRET = "Strava doesn’t share the details";
 
-/** E-bikes help too much, and a run is no ride. */
-const isRide = ({ type }) => /^(?!E)\w*Ride$|^(Cyclocross|Handcycle|Velomobile)$/.test(type ?? "");
+export const BIKES = /Ride$|^(Cyclocross|Handcycle|Velomobile)$/;
+/** Whether the rider was on a bike. Strava doesn't say what it was, so it can be. */
+export const onBike = ({ type }) => !type || BIKES.test(type);
+/** A ride that can be the planned one. E-bikes help too much. */
+const isRide = ({ type }) => !!type && BIKES.test(type) && !type.startsWith("E");
+/** The days with a ride, also with another app. */
+export const daysRidden = (logs, activities, today) =>
+  [...logs.map((log) => log.dateLabel), ...activities.filter(onBike).map((a) => a.day)].filter((day) => day && day <= today).sort();
 
 /** Whether both are the same ride: one that Aero uploaded, or that a second device saw. */
 export function sameRide(log, activity) {
@@ -190,9 +194,10 @@ export function candidates({ activities, logs, plans, find, today, from, compare
 /** Whether the planned ride of a day is done already. */
 export const isDone = (workout, day, logs) => !!workout && logs.some((log) => log.dateLabel === day && log.workoutId === workout.id);
 /** What a day stands for: its planned ride, or what was ridden instead once the day is over.
+ * A walk doesn't take the place of a ride.
  * A ride that was cut short isn't done. */
 export function dayShows({ key, plan, rides, external }, today) {
-  const ridden = rides[0] ?? external[0];
+  const ridden = rides[0] ?? external.find(onBike) ?? (plan ? undefined : external[0]);
   const tried = plan ? rides.filter((log) => isDone(plan, key, [log])) : [];
   if (plan && (tried.length || !ridden || key >= today))
     return { plan, done: tried.some((log) => shortfall(log, plan) !== "early") };

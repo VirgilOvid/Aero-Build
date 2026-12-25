@@ -105,7 +105,7 @@ describe("Items from the account", () => {
     const { next, dayMeta } = mergeSchedule({}, preview, true, null);
     const { config, phases, createdAt } = preview;
     const local = {
-      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner" },
+      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true },
       favorites: ["w-ss-60"], plans: next, planMeta: { config, phases, dayMeta, createdAt }, workouts: { [ID]: row }, rides: { r1: log },
     };
     const items = Object.entries(toItems(JSON.parse(JSON.stringify(local))));

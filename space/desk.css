@@ -226,8 +226,9 @@
   color: #000;
   font-weight: 600;
 }
-/* Beside the menu, where it never covers the button that builds. */
+/* Beside the menu and above the ship's name, where it never covers a button. */
 :where([data-space]) .desk:has(.space) > .toast {
+  bottom: 88px;
   right: auto;
   left: 224px;
 }
@@ -717,6 +718,9 @@
 }
 :where([data-space]) .desk :is(.sp-scan, .sp-later-sets) {
   grid-column: 1 / -1;
+}
+:where([data-space]) .desk .sp-scan {
+  margin-bottom: 14px;
 }
 :where([data-space]) .desk .sp-set + .sp-set {
   border: 0;

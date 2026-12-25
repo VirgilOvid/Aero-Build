@@ -11,14 +11,39 @@ from pathlib import Path
 
 BASE = Path(os.environ.get("AERO_DATA", Path.home() / ".aero"))
 DB = BASE / "rides.sqlite3"
+# In the folder for FIT files. The first rider has none.
+FITS = ""
+
+
+def rider_dir(rider):
+    """Several people can ride on one computer. The first one's files are where they always
+    were. The others have a folder each, by an id from desktop/riders.ts."""
+    if not isinstance(rider, str) or not re.fullmatch(r"([0-9a-f]{12})?", rider):
+        raise ValueError("Unknown rider")
+    return BASE / "riders" / rider if rider else BASE
+
+
+def use_rider(rider, name=""):
+    """From now on, everything here is about this rider."""
+    global DB, FITS
+    DB = rider_dir(rider) / "rides.sqlite3"
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    folder = re.sub(r'[<>:"/\\|?*\x00-\x1f\s]+', " ", str(name or ""))[:40].strip(" .")
+    if re.fullmatch(r"con|prn|aux|nul|(com|lpt)\d", folder, re.IGNORECASE):
+        folder = ""  # Windows has no such folder
+    FITS = (folder or "Rider " + rider[:4]) if rider else ""
 
 
 def fit_dir():
     """Return an easy-to-find folder for exported FIT files (~/Documents/Aero Rides).
 
     A Mac asks before an app may use Documents, and the end of a ride would wait for
-    the answer. The home folder needs none. desktop/main.ts opens the same folder.
+    the answer. The home folder needs none.
     """
+    return all_fits() / FITS
+
+
+def all_fits():
     override = os.environ.get("AERO_FIT_DIR")
     if override:
         return Path(override)
@@ -56,7 +81,7 @@ def save_fit_file(samples, date_label, workout_name, directory=None):
 
 
 def connect():
-    DB.parent.mkdir(exist_ok=True)
+    DB.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS records (rider TEXT, id TEXT, updated INTEGER, data TEXT, PRIMARY KEY(rider,id))"
@@ -83,7 +108,7 @@ def account_data():
     """What syncs with the account, but for the settings, which the screens have."""
     with closing(connect()) as conn:
         rides = conn.execute(
-            "SELECT id, json_extract(data,'$.log') FROM records WHERE rider='local' AND id NOT IN ('pending','custom')"
+            "SELECT id, json_extract(data,'$.log') FROM records WHERE rider='local' AND id NOT IN ('pending','custom') AND json_valid(data)"
         ).fetchall()
         custom = conn.execute(
             "SELECT data FROM records WHERE rider='local' AND id='custom'"
@@ -154,7 +179,7 @@ def record(body):
             )
         elif action == "ids":
             rows = conn.execute(
-                "SELECT id FROM records WHERE rider=? AND id!='pending' AND json_extract(data,'$.log') IS NOT NULL",
+                "SELECT id FROM records WHERE rider=? AND id!='pending' AND json_valid(data) AND json_extract(data,'$.log') IS NOT NULL",
                 (args[0],),
             )
             return [r[0] for r in rows]
@@ -170,12 +195,12 @@ def record(body):
             return json.loads(row[0]) if row else None
         elif action == "logs":
             rows = conn.execute(
-                "SELECT json_extract(data,'$.log') FROM records WHERE rider=? AND id!='pending' ORDER BY updated DESC",
+                "SELECT json_extract(data,'$.log') FROM records WHERE rider=? AND id!='pending' AND json_valid(data) ORDER BY updated DESC",
                 (args[0],),
             )
             return sorted(
                 [json.loads(r[0]) for r in rows if r[0]],
-                key=lambda log: log["start"],
+                key=lambda log: log.get("start", 0),
                 reverse=True,
             )
         else:

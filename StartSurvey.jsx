@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, BatteryLow, Frown, Meh, RefreshCw, Smile } from "lucide-react";
 import { Sheet } from "./AndroidShell";
-import { Dialog, title } from "./Desk.jsx";
+import { Dialog, span, title } from "./Desk.jsx";
 import { Row } from "./Menu.jsx";
 import { haptic, android } from "./platform.mjs";
 import { coaches } from "./Providers";
@@ -38,6 +38,7 @@ const facts = (w, ftp) => `${w.durationMin} min • ${workoutKcal(w, ftp)} kcal`
  * gets the feeling and what changes in the session. */
 export default function StartSurvey({ session, ftp, coach, suggest, relief, onStart, onClose }) {
   const { workout } = session;
+  const same = (found) => libraryId(found.id) === libraryId(workout.id);
   const [feeling, setFeeling] = useState("");
   const [note, setNote] = useState("");
   const [status, setStatus] = useState("");
@@ -55,7 +56,7 @@ export default function StartSurvey({ session, ftp, coach, suggest, relief, onSt
   }, [feeling]);
   const easier = useMemo(() => {
     const found = feeling && suggest(coachQuery(`tired, up to ${workout.durationMin} min`));
-    return found && found.id !== libraryId(workout.id) && found.tss < workout.tss ? found : null;
+    return found && !same(found) && found.tss < workout.tss ? found : null;
   }, [feeling]);
 
   function choose(id) {
@@ -82,15 +83,15 @@ export default function StartSurvey({ session, ftp, coach, suggest, relief, onSt
     if (request.signal.aborted) return;
     question.current = null;
     const found = suggest(query);
-    setIdea(found && found.id !== libraryId(workout.id) ? { workout: found, tired: query.tired } : null);
-    setStatus(answer || (!found ? "No workout fits that." : found.id === libraryId(workout.id) ? "This workout fits." : ""));
+    setIdea(found && !same(found) ? { workout: found, tired: query.tired } : null);
+    setStatus(answer || (!found ? "No workout fits that." : same(found) ? "This workout fits." : ""));
   }
 
   const scaled = Math.round(((session.scale || 100) * (lighter[feeling] || 100)) / 100);
   return (
     <Frame onClose={onClose}>
       <p className="menu-note">
-        {title(workout)} • {workout.durationMin} min
+        {[title(workout), workout.brief, span(workout.durationMin)].filter(Boolean).join(" • ")}
       </p>
       <div className="feelings" role="group" aria-label={label}>
         {answers.map(([id, name, Icon]) => (

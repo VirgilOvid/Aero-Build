@@ -27,6 +27,7 @@ export default function MobileProfile({
   rampRate,
   logs,
   recentLogs,
+  elsewhere,
   library,
   sending,
   exportRide,
@@ -37,9 +38,12 @@ export default function MobileProfile({
   const [zones, setZones] = useState(false);
   const change = (values) => setProfile((prev) => ({ ...prev, ...values }));
   const queued = logs.filter((l) => l.queued);
+  // As in the Calendar, also what only another app has.
+  const recent = [...recentLogs, ...elsewhere.filter((a) => a.day >= dayKey(-6) && a.day <= dayKey(0))];
+  const sum = (rides, key) => Math.round(rides.reduce((n, ride) => n + (ride[key] || 0), 0));
   const days = Array.from({ length: 7 }, (_, i) => {
     const key = dayKey(i - 6);
-    return [key, recentLogs.filter((l) => l.dateLabel === key).reduce((n, l) => n + l.tss, 0)];
+    return [key, sum(recent.filter((l) => (l.dateLabel ?? l.day) === key), "tss")];
   });
   const most = Math.max(1, ...days.map(([, tss]) => tss));
 
@@ -57,7 +61,7 @@ export default function MobileProfile({
         </header>
         {!profile.saved && (
           <p className="menu-alert">
-            <AlertCircle size={20} /> {profile.ftp} W is an estimate
+            <AlertCircle size={20} /> {profile.ftp} W, estimated
           </p>
         )}
         <Group>
@@ -121,11 +125,11 @@ export default function MobileProfile({
       <div className="menus">
         <Group title="Last 7 days">
           <Row
-            label={`${status.total7dTss} TSS • ${(status.total7dMin / 60).toFixed(1)} h`}
+            label={`${sum(recent, "tss")} TSS • ${(sum(recent, "seconds") / 3600).toFixed(1)} h`}
             note={
               typeof rampRate === "number"
                 ? `Fitness ${rampRate > 0 ? "+" : ""}${rampRate} this week`
-                : status.status
+                : status
             }
           />
           <div className="menu-row day-bars">
@@ -167,7 +171,7 @@ export default function MobileProfile({
                 <span className="menu-text">
                   <span className="menu-label">{title(workout)}</span>
                   <span className="menu-note">
-                    {date(log.dateLabel)} • {Math.round(log.seconds / 60)} min
+                    {[date(log.dateLabel), workout.brief, `${Math.round(log.seconds / 60)} min`].filter(Boolean).join(" • ")}
                   </span>
                 </span>
                 <span className="menu-value">{log.tss ?? "—"} TSS</span>

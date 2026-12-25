@@ -23,7 +23,6 @@ export function SpaceSwitch({ profile, setProfile }) {
   return (
     <Switch
       label="Space game"
-      note="Rides build and fly a ship"
       checked={isOn(profile)}
       onChange={(useSpace) => setProfile((prev) => ({ ...prev, useSpace }))}
     />

@@ -5,12 +5,12 @@ import { entries, RESOURCES, shipState } from "./rules.mjs";
 /** What the best paints ask for. None of it is about riding harder or more often than the
  * plan says. `so` is how far the rider is. */
 const GOALS = {
-  hours: { how: (n) => `Ride for ${n.toLocaleString("en-US")} hours`, so: (facts) => facts.hours },
-  rides: { how: (n) => `Finish ${n} planned rides`, so: (facts) => facts.rides },
-  weeks: { how: (n) => `Finish ${n} full weeks`, so: (facts) => facts.weeks },
-  easy: { how: (n) => `Finish ${n} easy weeks as planned`, so: (facts) => facts.easy },
-  plans: { how: () => "Finish a training plan", so: (facts) => facts.plans },
-  tests: { how: () => "Beat an earlier ramp test", so: (facts) => facts.tests },
+  hours: { how: (n) => `${n.toLocaleString("en-US")} hours ridden`, so: (facts) => facts.hours },
+  rides: { how: (n) => `${n} planned rides`, so: (facts) => facts.rides },
+  weeks: { how: (n) => `${n} full weeks`, so: (facts) => facts.weeks },
+  easy: { how: (n) => `${n} easy weeks as planned`, so: (facts) => facts.easy },
+  plans: { how: () => "One finished plan", so: (facts) => facts.plans },
+  tests: { how: () => "A better ramp test", so: (facts) => facts.tests },
 };
 
 export const KINDS = [

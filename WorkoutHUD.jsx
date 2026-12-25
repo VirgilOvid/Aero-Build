@@ -18,6 +18,9 @@ import MobileRide from "./MobileRide";
 import { android, haptic } from "./platform.mjs";
 import { formatTime, ZONES } from "./IntervalProfileChart";
 import { COLORS } from "./space/colors.js";
+
+/** Power this close to the target, as a part of it, is on target. */
+const LOCKED = 0.03;
 export default function WorkoutHUD({
   workout,
   initialScale,
@@ -206,7 +209,7 @@ export default function WorkoutHUD({
   const lockColor =
     currentWatts == null
       ? COLORS.lock.none
-      : diffPct <= 0.03
+      : diffPct <= LOCKED
         ? COLORS.lock.on
         : diffPct <= 0.08
           ? COLORS.lock.near
@@ -218,6 +221,8 @@ export default function WorkoutHUD({
           8,
           Math.min(92, 50 + (diffW / Math.max(30, targetWatts * 0.2)) * 40),
         );
+  // The band ends where the number stops being green.
+  const lockZone = Math.max(1, (targetWatts * LOCKED) / Math.max(30, targetWatts * 0.2) * 40);
   const lockText = (diffW >= 0 ? "+" : "−") + Math.abs(diffW) + " W";
   const activeZone = ZONES[currentBlock?.zone] || ZONES[4];
   // Android's back button never leaves a running ride. It pauses, which
@@ -232,7 +237,7 @@ export default function WorkoutHUD({
         ? issue
         : elapsedSec > 0
           ? android ? "Paused" : "" // The desktop says so beside the name.
-          : `Confirm FTP ${ftp} W • Peak target ${Math.round((workout.peak * ftp * intensityPct) / 10000)} W • Press Start`);
+          : `FTP ${ftp} W • Peak ${Math.round((workout.peak * ftp * intensityPct) / 10000)} W`);
   const overlays = (
     <>
       {ride.quick && (
@@ -263,7 +268,7 @@ export default function WorkoutHUD({
         onToggleTotal={() => setShowRemainingTotal((v) => !v)}
         watts={currentWatts}
         zone={activeZone}
-        lock={{ pos: lockPos, color: lockColor, diff: diffW, text: lockText }}
+        lock={{ zone: lockZone, pos: lockPos, color: lockColor, diff: diffW, text: lockText }}
         hold={{ progress: holdProgress, start: startHoldEnd, cancel: cancelHoldEnd }}
         message={prompt}
         inRamp={!!rampOver}

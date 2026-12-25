@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Bluetooth, ChevronDown, Gamepad2, Radio, RefreshCw } from "lucide-react";
 import { Sheet } from "./AndroidShell";
 import Calibration, { calibrates } from "./Calibration.jsx";
-import { commands, modes, readiness, sourceChoices } from "./Devices";
+import { commands, modes, notes, readiness, sourceChoices } from "./Devices";
 import { Choice, Field, Group, Row, Stepper } from "./Menu.jsx";
 import { availableMeter, meterRoles } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
@@ -26,13 +26,6 @@ const names = {
   auto: "Automatic",
   rpm: "Cadence only",
   kph: "Speed only",
-};
-const control = {
-  erg: "Trainer holds the target",
-  match: "Holds the target on the power meter",
-  free: "Trainer isn't controlled",
-  grade: "Fixed slope",
-  resistance: "Fixed resistance",
 };
 const response = { smooth: "Smooth", balanced: "Balanced", responsive: "Responsive" };
 const readings = { watts: "Power", rpm: "Cadence", hr: "Heart rate", kph: "Speed" };
@@ -291,7 +284,7 @@ function TrainerControl({ hw }) {
     <Group title="Trainer">
       <Choice
         label="Control"
-        note={control[r.mode]}
+        note={notes[r.mode]}
         value={r.mode}
         options={Object.entries(modes)}
         disabled={!!busy}
@@ -414,7 +407,7 @@ function Controller({ hw }) {
         <Row
           icon={Gamepad2}
           label={name || "None connected"}
-          note={s.inputError || (name ? "Change what the buttons do" : "Zwift: scan. Others: pair in Android.")}
+          note={s.inputError || (name ? "Buttons" : "Zwift: scan • Others: pair in Android")}
           onClick={() => setOpen(true)}
         />
       </Group>

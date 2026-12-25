@@ -25,6 +25,7 @@ class Account:
     def __init__(self, base=BASE):
         self.file = base / "account.json"
         self.session = None
+        self.over = False
         self.saved = None
         with suppress(OSError, ValueError, TypeError, KeyError):
             saved = json.loads(self.file.read_text())
@@ -32,6 +33,8 @@ class Account:
                 self.saved = saved
 
     async def stop(self):
+        """Also ends what still waits for the server."""
+        self.over = True
         session, self.session = self.session, None
         if session:
             await session.close()
@@ -45,6 +48,8 @@ class Account:
         headers = {"Authorization": "Bearer " + key} if key else {}
         if data is not None:
             headers["Content-Type"] = "application/gzip"
+        if self.over:
+            raise ValueError(OFFLINE)
         if not self.session:
             self.session = ClientSession(timeout=ClientTimeout(total=60, connect=20))
         try:

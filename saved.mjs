@@ -1,7 +1,8 @@
-// The rider's settings: in memory for the screens, in localStorage, and on the
+// The rider's settings: in memory for the screens, in localStorage (own.mjs), and on the
 // desktop in the rider file too. A change is saved at once, together with the note
 // that the account needs it (shared/account.ts).
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { own } from "./own.mjs";
 import { noteItems, same, saveSettings } from "./shared/account.ts";
 
 /** The profile that nobody has filled in yet. */
@@ -26,7 +27,7 @@ export function setting(key) {
   if (!values.has(key)) {
     let saved = null;
     try {
-      saved = JSON.parse(localStorage.getItem("aero:" + key) ?? "null");
+      saved = JSON.parse(own.getItem("aero:" + key) ?? "null");
     } catch {}
     values.set(key, saved ?? first[key] ?? null);
   }
@@ -60,7 +61,7 @@ function edit(work) {
 export function save(changes) {
   // Also if it can't be saved.
   for (const [key, value] of Object.entries(changes)) values.set(key, value);
-  edit(() => saveSettings(localStorage, changes));
+  edit(() => saveSettings(own, changes));
 }
 
 /** What comes from the account, or is about it. Without a note. */
@@ -71,7 +72,7 @@ export function put(changes) {
 function store(changes) {
   keep(() => {
     for (const [key, value] of Object.entries(changes))
-      localStorage.setItem("aero:" + key, JSON.stringify(value));
+      own.setItem("aero:" + key, JSON.stringify(value));
     return changes;
   });
 }
@@ -81,7 +82,7 @@ export const reload = () => values.clear();
 
 /** Rides that were saved again, by id. */
 export const noteRides = (...ids) =>
-  edit(() => noteItems(localStorage, ids.map((id) => "ride/" + id)));
+  edit(() => noteItems(own, ids.map((id) => "ride/" + id)));
 
 /** Imported workouts that came or went, as rows. */
 export function noteWorkouts(before, after) {
@@ -90,7 +91,7 @@ export function noteWorkouts(before, after) {
     return rows.filter((row) => !ids.has(row.id)).map((row) => "workout/" + row.id);
   };
   const keys = [...without(before, after), ...without(after, before)];
-  edit(() => noteItems(localStorage, keys));
+  edit(() => noteItems(own, keys));
 }
 
 /** `changed` runs after everything the account doesn't have yet. */

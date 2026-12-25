@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DIGEST, digest } from "./progress.mjs";
+import { own } from "./own.mjs";
 import { recordings } from "./services.mjs";
 
 // Only on this device. Another one, or a restored backup, reads its rides again.
@@ -7,7 +8,7 @@ const KEY = "aero:digests";
 let kept;
 function known() {
   try {
-    kept ??= JSON.parse(localStorage.getItem(KEY)) ?? {};
+    kept ??= JSON.parse(own.getItem(KEY)) ?? {};
   } catch {
     kept = {};
   }
@@ -17,7 +18,7 @@ function keep(logs) {
   const ids = new Set(logs.map((log) => log.id));
   kept = Object.fromEntries(Object.entries(kept).filter(([id]) => ids.has(id)));
   try {
-    localStorage.setItem(KEY, JSON.stringify(kept));
+    own.setItem(KEY, JSON.stringify(kept));
   } catch {} // Then the next start reads them again.
 }
 

@@ -49,10 +49,10 @@ describe("The paints", () => {
 describe("Paints from training", () => {
   test("hours count from all rides, also from before the game", () => {
     const rides = Array.from({ length: 50 }, (_, i) => log("r" + i, 2));
-    assert.deepEqual(of(paints({}, rides), "violet").goal, { how: "Ride for 100 hours", so: 100, of: 100 });
+    assert.deepEqual(of(paints({}, rides), "violet").goal, { how: "100 hours ridden", so: 100, of: 100 });
     assert.equal(of(paints({}, rides), "violet").has, true);
     assert.equal(of(paints({}, rides.slice(1)), "violet").has, false);
-    assert.equal(of(paints({}, rides), "nebula").goal.how, "Ride for 1,000 hours");
+    assert.equal(of(paints({}, rides), "nebula").goal.how, "1,000 hours ridden");
   });
 
   test("full weeks, easy weeks and planned rides come from the log book", () => {

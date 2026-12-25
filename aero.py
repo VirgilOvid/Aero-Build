@@ -19,7 +19,7 @@ from ant import TransferError
 from catalog import local_files
 from coaching import coach
 from diagnostics import elapsed, report
-from storage import BASE, fit_bytes, fit_dir, fit_filename, record, save_fit_file
+from storage import BASE, fit_bytes, fit_dir, fit_filename, record, rider_dir, save_fit_file, use_rider
 from sync import PhoneSync
 from trainer import Trainer
 
@@ -34,6 +34,38 @@ STREAMS = ("time", "watts", "heartrate", "cadence", "velocity_smooth")
 trainer = Trainer()
 phones = PhoneSync(riding=lambda: trainer.owner is not None)
 account = Account()
+rider = ""
+# What reads or writes the rider's files, and how many of those run.
+FILES = {"account", "fit", "import-files", "record", "sync"}
+using = 0
+
+
+async def ride_as(body):
+    """The rider's rides, account, phones and heart rate belt. The trainer stays connected."""
+    global rider, phones, account
+    new, name = body.get("id"), body.get("name")
+    base = rider_dir(new)
+    if new == rider:
+        return use_rider(rider, name)
+    if trainer.owner is not None or trainer.lock.locked():
+        raise ValueError("Finish the ride first")
+    await phones.stop()
+    await account.stop()
+    try:
+        # What still runs for the last rider must not write into the files of the next.
+        for _ in range(200):
+            if not using:
+                break
+            await asyncio.sleep(0.05)
+        else:
+            raise ValueError("Aero is still saving. Try again.")
+        await trainer.belong(base / "sensors.json" if new else None)
+        use_rider(new, name)
+        rider = new
+    finally:
+        phones = PhoneSync(rider_dir(rider), riding=lambda: trainer.owner is not None)
+        account = Account(rider_dir(rider))
+        await phones.resume()
 
 
 def state():
@@ -53,7 +85,7 @@ async def local_only(req, handler):
     response = await handler(req)
     response.headers.update(
         {
-            "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
             "Referrer-Policy": "no-referrer",
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
@@ -145,11 +177,15 @@ async def api(req):
         "upload",
         "activities",
         "streams",
+        "track",
         "import-files",
         "sync",
         "account",
+        "rider",
     }:
         raise web.HTTPNotFound()
+    global using
+    using += op in FILES
     try:
         body = await req.json()
         if op == "sync":
@@ -228,6 +264,8 @@ async def api(req):
         elif op == "connect-zwift":
             linked = await trainer.auto_link_zwift()
             return web.json_response({**state(), "linked": linked})
+        elif op == "rider":
+            await ride_as(body)
         elif op == "calibrate":
             # Without a sensor, it stops what runs.
             if body.get("kind"):
@@ -235,13 +273,16 @@ async def api(req):
             else:
                 await trainer.calibration.stop()
         elif op == "route":
+            # A remembered sensor that connects by itself waits for the rider's choice.
+            if not trainer.owner:
+                await trainer.foreground()
             trainer.configure(body)
         elif op == "control":
             frame = await trainer.control(
                 body["owner"], body["watts"], start=body.get("start") is True, motion=body.get("motion")
             )
             return web.json_response({**state(), "powerFrame": frame})
-        elif op in ("athlete", "wellness", "upload", "activities", "streams"):
+        elif op in ("athlete", "wellness", "upload", "activities", "streams", "track"):
             key = body["key"].strip()
             if not key:
                 raise ValueError("Enter the Intervals.icu API key")
@@ -274,20 +315,40 @@ async def api(req):
                                 "rpe": row.get("icu_rpe"),
                                 "intensity": row.get("icu_intensity"),
                                 "type": row.get("type"),
+                                "trainer": row.get("trainer") is True,
                                 "source": row.get("source"),
+                                "meters": row.get("distance")
+                                or row.get("icu_distance"),
+                                "kcal": row.get("calories"),
+                                "map": "latlng"
+                                in (row.get("stream_types") or ["latlng"]),
                             }
                             for row in recent
                             if row.get("start_date_local")
                         ]
                     )
-                if op == "streams":
+                if op in ("streams", "track"):
                     ride = str(body["id"])
                     if not re.fullmatch(r"[\w-]{1,40}", ride, re.ASCII):
                         raise ValueError("Unknown ride")
+                    ride = f"{ICU.removesuffix('/athlete/0')}/activity/{ride}"
+                if op == "track":
+                    data = await fetch(session, "GET", ride + "/map", headers=headers)
+                    points = data.get("latlngs") if isinstance(data, dict) else None
+                    return web.json_response(
+                        [
+                            point
+                            for point in points or []
+                            if isinstance(point, list)
+                            and len(point) == 2
+                            and all(type(v) in (int, float) for v in point)
+                        ]
+                    )
+                if op == "streams":
                     rows = await fetch(
                         session,
                         "GET",
-                        f"{ICU.removesuffix('/athlete/0')}/activity/{ride}/streams.json",
+                        ride + "/streams.json",
                         headers=headers,
                         params={"types": ",".join(STREAMS)},
                     )
@@ -390,6 +451,8 @@ async def api(req):
             else type(error).__name__
         )
         return web.json_response({"error": f"{op.title()} • {msg}"}, status=400)
+    finally:
+        using -= op in FILES
 
 
 async def lifecycle(app):

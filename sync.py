@@ -217,6 +217,7 @@ class PhoneSync:
             ]
             self.on = saved["on"] is True
         self.runner = None
+        self.working = set()
         self.fingerprint = ""
         self.code = ""
         self.until = 0
@@ -256,6 +257,9 @@ class PhoneSync:
         runner, self.runner = self.runner, None
         if runner:
             await runner.cleanup()
+        # Afterwards, another rider's files can take the place of these.
+        if self.working:
+            await asyncio.wait(self.working)
 
     async def resume(self):
         """When Aero starts. A problem here must not keep the app from opening."""
@@ -353,7 +357,10 @@ class PhoneSync:
         }.get(op)
         if not work:
             raise Refused(404, "Update Aero on the computer")
-        reply = await asyncio.to_thread(work, body)
+        task = asyncio.create_task(asyncio.to_thread(work, body))
+        self.working.add(task)
+        task.add_done_callback(self.working.discard)
+        reply = await asyncio.shield(task)
         if op == "list":
             phone["last"] = round(time.time() * 1000)
             self.save()

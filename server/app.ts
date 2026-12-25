@@ -77,11 +77,12 @@ export function createApp(
       const body = await json(req);
       const address = String(body?.email).trim().toLowerCase();
       if (route === "POST /v1/codes") {
-        // Nobody's mailbox gets flooded, and the email service has a limit too.
-        count("mail to " + address, 3);
-        count("mail from " + from, 10);
-        count("mail", 60);
-        return sendCode(db, body, email, now);
+        return sendCode(db, body, email, now, () => {
+          // Nobody's mailbox gets flooded, and the email service has a limit too.
+          count("mail to " + address, 3);
+          count("mail from " + from, 10);
+          count("mail", 60);
+        });
       }
       count("email " + address, 100);
       if (route === "POST /v1/accounts") return signUp(db, body, now);

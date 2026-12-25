@@ -8,6 +8,8 @@ import ssl
 import stat
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -120,6 +122,23 @@ class SyncTests(ServerCase):
         await self.sync.command({"action": "off"})
         with self.assertRaises(OSError):
             await self.ask("list")
+
+    async def test_it_ends_after_what_a_phone_is_saving(self):
+        key = await self.pair()
+        begun, saved = threading.Event(), []
+
+        def slow(body):
+            begun.set()
+            time.sleep(2.5)  # Longer than the server waits
+            saved.append(1)
+            return {}
+
+        with patch.object(self.sync, "change_workouts", slow):
+            asked = asyncio.create_task(self.ask("change-workouts", {}, key=key))
+            await asyncio.to_thread(begun.wait, 5)
+            await self.sync.stop()
+        self.assertEqual(saved, [1])
+        await asyncio.gather(asked, return_exceptions=True)
 
     async def test_the_certificate_is_the_one_a_phone_sees(self):
         await self.sync.command({"action": "on"})

@@ -66,14 +66,18 @@ export type Who = { account: string; device: string };
 const CODE_LASTS = 15 * 60_000;
 const CODE_TRIES = 5;
 
-/** Emails a code for a new account or a new password. Every request sends one email, and
- * the answer is always the same, so nobody learns here who has an account. */
-export async function sendCode(db: Database, body: any, send: Send, now: () => number) {
+const taken = () => new Refused(409, "This email has an account. Sign in instead.");
+
+/** Emails a code for a new account or a new password. An address with an account can't have
+ * a new one, and hears that right away. `limit` counts what goes out by email. */
+export async function sendCode(db: Database, body: any, send: Send, now: () => number, limit: () => void) {
   const email = readEmail(body?.email);
   const { rowCount: exists } = await db.query("SELECT FROM accounts WHERE email = $1", [email]);
   if (body?.for !== "account" && body?.for !== "password") throw new Refused(400, "Unreadable request");
   const forNew = body.for === "account";
-  if (forNew === !!exists) return send({ to: email, ...(exists ? mails.exists() : mails.unknown()) });
+  if (forNew && exists) throw taken();
+  limit();
+  if (!forNew && !exists) return send({ to: email, ...mails.unknown() });
   const code = String(randomInt(1e8)).padStart(8, "0");
   await db.query("DELETE FROM codes WHERE expires_at < $1", [new Date(now())]);
   await db.query(
@@ -115,7 +119,7 @@ export async function signUp(db: Database, body: any, now: () => number) {
       "INSERT INTO accounts (email, password) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id",
       [email, password],
     );
-    if (!rows.length) throw new Refused(409, "This email has an account. Sign in instead.");
+    if (!rows.length) throw taken();
     return addDevice(c, rows[0].id, body?.device);
   });
 }

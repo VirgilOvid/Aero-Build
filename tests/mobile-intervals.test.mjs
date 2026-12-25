@@ -76,13 +76,13 @@ test("wellness of the days before, for what is normal", async () => {
 
 test("activities", async () => {
   const { call, sent } = client([
-    { id: 7, start_date_local: "2026-12-14T18:00:00", start_date: "2026-12-14T23:00:00Z", type: "VirtualRide", icu_training_load: 61, moving_time: 3600, icu_rpe: 6, icu_intensity: 74.2, notes: "private" },
-    { id: "i8", start_date_local: "2026-12-15T07:00:00", name: "Commute" },
+    { id: 7, start_date_local: "2026-12-14T18:00:00", start_date: "2026-12-14T23:00:00Z", type: "VirtualRide", trainer: true, icu_training_load: 61, moving_time: 3600, icu_rpe: 6, icu_intensity: 74.2, notes: "private", distance: 30000.5, icu_distance: 29000, calories: 610, stream_types: ["time", "watts"] },
+    { id: "i8", start_date_local: "2026-12-15T07:00:00", name: "Commute", icu_distance: 5000 },
     { id: 9 },
   ]);
   assert.deepEqual(await call("activities", { key: "k", from: "2026-09-23", day: "2026-12-21" }), [
-    { id: "7", day: "2026-12-14", start: "2026-12-14T23:00:00Z", name: "VirtualRide", tss: 61, seconds: 3600, rpe: 6, intensity: 74.2, type: "VirtualRide", source: null },
-    { id: "i8", day: "2026-12-15", start: "2026-12-15T07:00:00", name: "Commute", tss: null, seconds: null, rpe: null, intensity: null, type: null, source: null },
+    { id: "7", day: "2026-12-14", start: "2026-12-14T23:00:00Z", name: "VirtualRide", tss: 61, seconds: 3600, rpe: 6, intensity: 74.2, type: "VirtualRide", trainer: true, source: null, meters: 30000.5, kcal: 610, map: false },
+    { id: "i8", day: "2026-12-15", start: "2026-12-15T07:00:00", name: "Commute", tss: null, seconds: null, rpe: null, intensity: null, type: null, trainer: false, source: null, meters: 5000, kcal: null, map: true },
   ]);
   assert.equal(sent[0].url, ICU + "/activities?oldest=2026-09-23&newest=2026-12-21");
 });
@@ -98,6 +98,14 @@ test("the seconds of a ride", async () => {
   assert.equal(sent[0].url, "https://intervals.icu/api/v1/activity/i123/streams.json?types=time,watts,heartrate,cadence,velocity_smooth");
   await assert.rejects(call("streams", { key: "k", id: "../athlete" }), /Unknown ride/);
   assert.deepEqual(await client(null).call("streams", { key: "k", id: "7" }), {});
+});
+
+test("the places of an activity", async () => {
+  const { call, sent } = client({ bounds: [[57, 9], [58, 10]], latlngs: [[57.01, 9.97], null, [57.02, null], [57.03, 9.99]], weather: {} });
+  assert.deepEqual(await call("track", { key: "k", id: "i123" }), [[57.01, 9.97], [57.03, 9.99]]);
+  assert.equal(sent[0].url, "https://intervals.icu/api/v1/activity/i123/map");
+  await assert.rejects(call("track", { key: "k", id: "../athlete" }), /Unknown ride/);
+  for (const none of [null, {}, { latlngs: null }]) assert.deepEqual(await client(none).call("track", { key: "k", id: "7" }), []);
 });
 
 test("upload sends the ride as a TCX file", async () => {

@@ -32,7 +32,10 @@ export function createPads(storage: Storage, visible: () => boolean) {
       const { action } = event;
       send({ type: "ride", action: action === "playPause" && !visible() ? "pause" : action });
     }
-  }, []);
+  }, [], (key, again) => {
+    const event = padEvent(key, controls(), "workout", riding, quick);
+    if (event.type === "navigate" && visible()) send({ ...event, again });
+  });
 
   return {
     update: pads.update.bind(pads),

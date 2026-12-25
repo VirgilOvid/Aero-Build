@@ -3,7 +3,7 @@
 // event goes on where it stopped, and the first days back are easy.
 import { adaptPlan, applyChanges } from "./adapt.mjs";
 import { addDaysStr, daysBetween, mergeSchedule, pickWorkout } from "./planner.mjs";
-import { findWorkout, fitWorkout } from "./training.mjs";
+import { findWorkout, fitWorkout, shortest } from "./training.mjs";
 
 /** How many days back are easy: after an illness as many as it took, up to a week. */
 export const easyDays = (off, ill) => (ill ? Math.min(7, Math.max(2, off)) : off < 7 ? 0 : off < 14 ? 3 : 7);
@@ -11,10 +11,11 @@ export const easyDays = (off, ill) => (ill ? Math.min(7, Math.max(2, off)) : off
 /** A ride that is still as the plan made it. Plans from an earlier version have no ids. */
 export const untouched = (plans, day, meta) => !!plans[day] && (!meta.id || meta.id === plans[day]);
 
-/** What a day was before the time off is in its meta: its date (was), and for a ride that
+/** What a day was before the time off is in its meta: its date (was, and `by`
+ * how many days the rider moved it since), and for a ride that
  * became easy also its workout and its kind. This takes it out again. */
-function plainMeta({ was, wasId, wasSlot, wasRole, wasTest, ...meta }) {
-  return { meta, was, ...(wasId && { hard: { id: wasId, slot: wasSlot, weekRole: wasRole, ...(wasTest && { isRampTest: true }) } }) };
+function plainMeta({ was, by, wasId, wasSlot, wasRole, wasTest, ...meta }) {
+  return { meta, was, by, ...(wasId && { hard: { id: wasId, slot: wasSlot, weekRole: wasRole, ...(wasTest && { isRampTest: true }) } }) };
 }
 
 /** The plan as it was before its time off. What the rider changed since stays. */
@@ -25,18 +26,18 @@ export function withoutTimeOff(plans, planMeta) {
   const dayMeta = {};
   const back = timeOff.dropped.map(({ day, ...meta }) => [day, meta]);
   for (const [day, all] of Object.entries(rest.dayMeta)) {
-    const { meta, was, hard } = plainMeta(all);
+    const { meta, was, by, hard } = plainMeta(all);
     if ((was || hard) && untouched(plans, day, meta)) {
       delete next[day];
-      const before = was ?? day;
-      back.push([before, { ...meta, ...hard, week: Math.floor(daysBetween(rest.config.startDate, before) / 7) + 1 }]);
+      back.push([addDaysStr(was ?? day, by ?? 0), { ...meta, ...hard }, was]);
     } else dayMeta[day] = meta;
   }
-  for (const [day, meta] of back)
-    if (!next[day]) {
-      next[day] = meta.id;
-      dayMeta[day] = meta;
-    }
+  for (const [day, meta, was] of back) {
+    const free = [day, was].find((one) => one && !next[one]);
+    if (!free) continue;
+    next[free] = meta.id;
+    dayMeta[free] = { ...meta, week: Math.floor(daysBetween(rest.config.startDate, free) / 7) + 1 };
+  }
   return { plans: next, planMeta: { ...rest, config: longer(rest.config, -timeOff.weeks), dayMeta } };
 }
 const longer = (config, weeks) => ({ ...config, totalWeeks: config.totalWeeks + weeks });
@@ -135,14 +136,14 @@ export function keepTimeOff(old, { plans, planMeta, library, experience, day }) 
 }
 
 /** A new or an edited plan (generateTrainingPlan) in place of the one before, `planMeta`,
- * with the time off that isn't over. `added` and `kept` are from mergeSchedule. */
-export function replacePlan({ plans, planMeta, library, experience, today }, preview, replace) {
+ * with the time off that isn't over on `soon`, the first day that it may use. `added` and `kept` are from mergeSchedule. */
+export function replacePlan({ plans, planMeta, library, experience, soon }, preview, replace) {
   const { next, dayMeta, added, kept } = mergeSchedule(plans, preview, replace, planMeta);
   const { config, phases, levels, createdAt, from } = preview;
   // The rides before it don't say how hard the new ones may be.
   const levelsFrom = Object.fromEntries(Object.keys(levels).map((kind) => [kind, from]));
   const meta = { config, phases, dayMeta, levels, levelsFrom, createdAt };
-  const now = keepTimeOff(planMeta, { plans: next, planMeta: meta, library, experience, day: today });
+  const now = keepTimeOff(planMeta, { plans: next, planMeta: meta, library, experience, day: soon });
   return { plans: now.plans, planMeta: now.planMeta, added, kept };
 }
 
@@ -150,7 +151,7 @@ export function replacePlan({ plans, planMeta, library, experience, today }, pre
 export function easyRide({ durationMin: limit }, library, experience) {
   const [found] = pickWorkout({
     library,
-    fits: (w) => w.durationMin <= limit && !w.isKeyStress,
+    fits: (w) => shortest(w) <= limit && !w.isKeyStress,
     category: "endurance",
     limit,
     aim: () => ({ intensity: 0.58 }),

@@ -6,7 +6,7 @@ import { title } from "./Desk.jsx";
 import { ZONES, formatTime } from "./IntervalProfileChart";
 import { doubtReason } from "./ftp.mjs";
 import { RideReview } from "./RideReview.jsx";
-import { DateRow, Row, Switch } from "./Menu.jsx";
+import { DateRow, Even, Picks, Row, Switch } from "./Menu.jsx";
 import { EFFORTS, shortfall } from "./levels.mjs";
 import { addDaysStr } from "./planner.mjs";
 import { findWorkout, rideKcal } from "./training.mjs";
@@ -77,7 +77,6 @@ export function causeQuestion(ride) {
   return {
     label: questions[short] || "Anything wrong?",
     options: short ? causes : causes.filter(([id]) => id !== "too_hard"),
-    note: short === "early" || short === "eased" ? "“Too hard” lowers levels and FTP." : "",
   };
 }
 /** For the ride history. Empty when the rider gave no reason. */
@@ -135,30 +134,9 @@ export function RideCompleteSheet({
       </dl>
       {/* First on a phone on its side, where there is only room for a few lines */}
       <div className="menu-rows finish-ask">
-        <div className="picks" role="group" aria-label="Effort">
-          <span className="menu-label">Effort</span>
-          {EFFORTS.map(([value, name]) => (
-            <button key={value} type="button" className="chip" aria-pressed={effort === value} onClick={() => setEffort(value)}>
-              {name}
-            </button>
-          ))}
-        </div>
+        <Picks label="Effort" options={EFFORTS} on={(id) => id === effort} onPick={setEffort} />
         {!test && (
-          <div className="picks" role="group" aria-label={question.label}>
-            <span className="menu-label">{question.label}</span>
-            {question.options.map(([value, name]) => (
-              <button
-                key={value}
-                type="button"
-                className="chip"
-                aria-pressed={cause === value}
-                onClick={() => setCause(cause === value ? "" : value)}
-              >
-                {name}
-              </button>
-            ))}
-            {question.note && <p className="menu-note">{question.note}</p>}
-          </div>
+          <Picks label={question.label} options={question.options} on={(id) => id === cause} onPick={(id) => setCause(cause === id ? "" : id)} />
         )}
         {test && !ramp?.sufficientData && <Row label="Test not finished" note="FTP unchanged" />}
         {test && ramp?.sufficientData && (
@@ -182,17 +160,19 @@ export function InterruptedRide({ ride, unfinished, onResume, onSave, onDiscard 
     <section className="menu-rows interrupted" aria-label="Last ride">
       <Row label={unfinished ? "Unfinished ride" : "Unsaved ride"} note={`${title(ride.workout)} • ${formatTime(ride.samples.length)}`} />
       <div className="picks">
-        {unfinished && (
-          <button type="button" className="chip chip-main" onClick={onResume}>
-            Resume
+        <Even columns={unfinished ? 3 : 2} all={unfinished ? 3 : 2}>
+          {unfinished && (
+            <button type="button" className="chip chip-main" onClick={onResume}>
+              Resume
+            </button>
+          )}
+          <button type="button" className="chip" onClick={onSave}>
+            Save
           </button>
-        )}
-        <button type="button" className="chip" onClick={onSave}>
-          Save
-        </button>
-        <button type="button" className="chip" onClick={onDiscard}>
-          Discard
-        </button>
+          <button type="button" className="chip" onClick={onDiscard}>
+            Discard
+          </button>
+        </Even>
       </div>
     </section>
   );

@@ -16,7 +16,7 @@ Aero as an Android app. It runs the React UI in a Capacitor app, with a TypeScri
 - **PowerMatch,** as on the desktop: the three response profiles, time-aligned power, and a learned correction that lasts for one ride with the same trainer and meter. After steady efforts at two targets it also tells a fixed watt difference from a percentage.
 - **Ride recordings,** stored in the app's database. The first builds kept them in `localStorage`, which filled up during the second hour-long ride. Those rides move over at the first start.
 - **Setup on first start:** asks whether you use Intervals.icu and an AI coach, and helps you connect them. What you turn off stays out of every screen, until you turn it on in Settings.
-- **Workout library:** about 3,500 workouts from Domestique come with the app, in `workouts/library.dat`. **Import files**, under **Filters**, opens the Android file picker. It reads files exactly as the desktop does.
+- **Workout library:** the 255 workouts of `focused.mjs` come with the app, and so does the large catalog with about 3,500 workouts, in `workouts/library.dat`. **Settings → Workout catalog** chooses one. **Import files**, under **Filters**, opens the Android file picker. It reads files exactly as the desktop does.
 - **How you feel:** the app asks before each ride. If you're tired, it offers the same workout with less power, or an easier one.
 - **Intervals.icu:** profile, wellness and activity import, and ride upload. As on the desktop, finished rides upload by themselves unless you turn off **Upload rides** in Settings.
 - **Portrait and landscape,** on phones and tablets. Portrait has a bottom bar, landscape a side rail, and the ride screen has a layout for each. Turning the phone never restarts a ride.

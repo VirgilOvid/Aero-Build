@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount } from "./account.mjs";
 import { levelsLost } from "./levels.mjs";
 import { asPlanned, candidates, LOOK_BACK, outsideId } from "./outside.mjs";
+import { own } from "./own.mjs";
 import { evaluatePostRideAdaptation, recountLevels } from "./planner.mjs";
 import { setting } from "./saved.mjs";
 import { api, recordings } from "./services.mjs";
@@ -13,7 +14,7 @@ import { dayKey } from "./training.mjs";
 const KEY = "aero:compared";
 function compared() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) ?? {};
+    return JSON.parse(own.getItem(KEY)) ?? {};
   } catch {
     return {};
   }
@@ -21,7 +22,7 @@ function compared() {
 function note(id, workoutId) {
   try {
     const known = Object.entries({ ...compared(), [id]: workoutId }).slice(-300);
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(known)));
+    own.setItem(KEY, JSON.stringify(Object.fromEntries(known)));
   } catch {} // Then it's compared again
 }
 
@@ -96,6 +97,8 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
 
   return {
     busy,
+    /** The places of an activity, for its map. */
+    track: (id, signal) => api("track", { key: apiKey, id }, signal),
     /** The rider says that a ride is the planned one. */
     async count(activity, workout) {
       setBusy(true);
