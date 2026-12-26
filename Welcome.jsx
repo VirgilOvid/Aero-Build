@@ -225,7 +225,7 @@ export default function Welcome({
         <div className="menu-rows">
           <Field
             label="FTP"
-            note={rider.ftp && rider.ftp === importedFtp ? "From Intervals.icu" : "Functional threshold power: the most you can hold for an hour"}
+            note={rider.ftp && rider.ftp === importedFtp ? "From Intervals.icu" : "Functional threshold power: the most power for an hour"}
             unit="W"
             min={50}
             max={600}

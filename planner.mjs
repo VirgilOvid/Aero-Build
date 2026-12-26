@@ -441,9 +441,9 @@ export function startWarning({ minutes, days, experience, recent }) {
   const usual = (START_HOURS[experience] ?? START_HOURS.intermediate) * 60;
   if (recent == null ? minutes > usual : minutes > Math.max(1.5 * recent, recent + 120, usual / 2))
     return recent > 0
-      ? `That’s a big step: lately you rode about ${Math.round(recent / 30) / 2} h a week. Start with less, and add more later.`
+      ? `That’s a big step up from about ${Math.round(recent / 30) / 2} h a week. Start with less, and add more later.`
       : "That’s a lot to start with. Begin with less, and add more later.";
-  return experience === "beginner" && days === 7 ? "Your body gets stronger while it rests. Take a day off every week." : "";
+  return experience === "beginner" && days === 7 ? "A rest day every week helps." : "";
 }
 
 /** The most minutes at work that coaches give a rider in one session. */

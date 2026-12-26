@@ -764,6 +764,6 @@ test("A plan that starts with too much says so", () => {
   assert.equal(warn(4, { recent: 0 }), "", "after a month without a ride");
   assert.match(warn(8, { recent: 0 }), /a lot to start with/);
   // A week without a day off.
-  assert.match(warn(5, { days: 7, experience: "beginner" }), /day off/);
+  assert.match(warn(5, { days: 7, experience: "beginner" }), /^A rest day every week helps);
   assert.equal(warn(5, { days: 7 }), "");
 });
