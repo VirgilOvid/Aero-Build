@@ -43,7 +43,7 @@ export function PhonePanel() {
       <Group title="Phone sync">
         <Switch
           label="Sync with Aero on Android"
-          note="Rides and workouts, same network"
+          note="Both need the same Wi-Fi"
           checked={state?.on}
           disabled={!state || busy}
           onChange={(on) => send({ action: on ? "on" : "off" })}

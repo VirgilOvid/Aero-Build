@@ -113,7 +113,7 @@ class ErrorBoundary extends React.Component {
   static getDerivedStateFromError(error) {
     return {
       hasError: true,
-      errorMessage: error?.message || "Unexpected runtime error",
+      errorMessage: error?.message || "Something went wrong",
     };
   }
   componentDidCatch(error, info) {
@@ -125,7 +125,7 @@ class ErrorBoundary extends React.Component {
         <div className="min-h-screen bg-black text-white flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-white/5 border border-rose-500/40 p-6 text-center space-y-4">
             <div className="text-rose-400 font-extrabold text-lg">
-              AERO // System Recovery
+              Aero ran into a problem
             </div>
             <p className="text-sm text-slate-300">{this.state.errorMessage}</p>
             <button
@@ -134,7 +134,7 @@ class ErrorBoundary extends React.Component {
               }
               className="px-4 py-2 bg-[#dc3025] text-white font-bold text-sm"
             >
-              Reload Interface
+              Try again
             </button>
           </div>
         </div>
@@ -353,7 +353,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     setImporting(true);
     try {
       if (selected.length > 50 || selected.some((f) => f.size > 500000))
-        throw Error("Select up to 50 files, each 500 kB or smaller");
+        throw Error("50 files at most, 500 kB each");
       const files = await Promise.all(
         selected.map(async (f) => ({ name: f.name, text: await f.text() })),
       );
@@ -372,7 +372,7 @@ function AeroTrainerApp({ notice, onRestore }) {
             data.rows.length +
             " saved" +
             (data.skipped.length
-              ? " • Could not import " + data.skipped.join(", ")
+              ? " • could not open " + data.skipped.join(", ")
               : ""),
         );
       }
@@ -416,7 +416,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         setArchiveReady(true);
       })
       .catch((e) =>
-        showToast("Could not open local recordings • " + e.message),
+        showToast("Could not open the saved rides • " + e.message),
       );
   }, [showToast]);
   /** After a sync with the account, or `nearby` with the phone or the computer. */
@@ -472,13 +472,13 @@ function AeroTrainerApp({ notice, onRestore }) {
   const [asking, setAsking] = useState(null); // The session that waits for the rider's answer.
   function launch(session) {
     if (!archiveReady) {
-      showToast("Local recordings are still loading");
+      showToast("Rides are still loading");
       return;
     }
     // Its recording would take the place of the one that waits for an answer.
     if (rpeSummary) return;
     if (pending && !session.resume) {
-      showToast("Finish the interrupted ride first");
+      showToast("Save or finish the last ride first");
       if (!android) setActiveTab("today");
       window.scrollTo(0, 0);
       return;
@@ -494,7 +494,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       syncRequest.current.abort();
       syncRequest.current = null;
       setSyncing(false);
-      setSyncMessage("Refresh cancelled when the workout opened");
+      setSyncMessage("Import stopped for the ride");
     }
     setToast(null);
     setActiveWorkoutSession(session);
@@ -560,7 +560,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       const [{ log, note }] = news;
       showToast(
         news.length > 1
-          ? news.length + " Intervals.icu rides count for the plan"
+          ? news.length + " rides from Intervals.icu count for the plan"
           : [`${log.outside} counts as ${title(log)}`, note].filter(Boolean).join(" • "),
       );
     },
@@ -741,18 +741,18 @@ function AeroTrainerApp({ notice, onRestore }) {
           ...fields,
           ftp: prev.ftp,
         }));
-        profileMessage = "Profile updated • FTP unchanged";
-      } else profileMessage = "No usable profile fields found";
-      if (ftp) profileMessage = `FTP unchanged • ${ftp} W on Intervals.icu`;
+        profileMessage = "Profile updated, FTP not changed";
+      } else profileMessage = "Nothing to update";
+      if (ftp) profileMessage = `FTP on Intervals.icu: ${ftp} W`;
     } else if (includeProfile) profileMessage = athlete.reason.message;
     setSyncMessage(
       [
         profileMessage,
         daily.status === "fulfilled"
-          ? "Wellness refreshed"
+          ? "Fitness and sleep updated"
           : daily.reason.message,
         past.status === "fulfilled"
-          ? past.value.length + " activity summaries loaded"
+          ? "Rides loaded: " + past.value.length
           : past.reason.message,
       ]
         .filter(Boolean)
@@ -908,7 +908,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   }
   const trainingStatus =
     loadState.tsb <= -15
-      ? "High recent load"
+      ? "Hard training lately"
       : loadState.shortSleep
         ? "Short sleep"
         : recentLogs.length
@@ -947,7 +947,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       setPending(await recordings("get", "pending"));
       setRpeSummary(null);
       setActiveTab("today");
-      showToast("Not saved yet. The ride is on Today.");
+      showToast("Ride not saved yet. It’s on Today.");
     } catch (e) {
       showToast(e.message);
     }
@@ -1053,13 +1053,13 @@ function AeroTrainerApp({ notice, onRestore }) {
           await recordings("put", id, { samples, workout, log: savedLog });
           syncNote = up.duplicate
             ? " • Already on Intervals.icu"
-            : " • Synced to Intervals.icu";
+            : " • Uploaded to Intervals.icu";
         } catch {
           savedLog = { ...savedLog, queued: true };
           await recordings("put", id, { samples, workout, log: savedLog }).catch(() => {});
           syncNote = android
-            ? " • Intervals.icu sync queued (retry from Calendar/Profile)"
-            : " • Upload to Intervals.icu failed. Try again in Calendar, under Rides.";
+            ? " • Not uploaded yet. Try again in Profile."
+            : " • Not uploaded yet. Try again in Calendar.";
         }
         const sent = savedLog;
         setLogs((prev) => prev.map((l) => (l.id === id ? sent : l)));
@@ -1070,15 +1070,15 @@ function AeroTrainerApp({ notice, onRestore }) {
       if (android) setActiveTab("today");
       else openCalendar({ view: "rides" });
       setApplyRampFtp(false);
-      const fitNote = android ? "" : savedLog.fitFilename ? ` • FIT: ${savedLog.fitFilename}` : " • The FIT file could not be saved. Use Save FIT in Calendar.";
+      const fitNote = android ? "" : savedLog.fitFilename ? "" : " • FIT file not saved. Save it from Calendar.";
       const note =
         (rampResult?.sufficientData && applyRampFtp
           ? `New FTP: ${rampResult.calculatedFtp} W`
-          : adaptation?.summary || "Saved locally") +
+          : adaptation?.summary || "Ride saved") +
           syncNote +
           fitNote;
       // The screen that shows what the ride paid has the note.
-      if (spaceOn) setBanked((shown) => shown && { ...shown, note });
+      if (spaceOn) setBanked((shown) => shown && { ...shown, note: note.replace(/^Ride saved( • )?/, "") });
       else showToast(note);
     } catch (e) {
       showToast("Save failed • " + e.message);
@@ -1091,9 +1091,9 @@ function AeroTrainerApp({ notice, onRestore }) {
     const question = [
       `Delete “${title(log)}” from ${shortDay(log.dateLabel)}?`,
       "This can’t be undone.",
-      account.info().on && "The account and other devices delete it too.",
-      log.fitFilename && "Its FIT file stays in Aero Rides.",
-      log.uploaded && "The copy on Intervals.icu stays.",
+      account.info().on && "It’s deleted on the account and other devices too.",
+      log.fitFilename && "The FIT file stays.",
+      log.uploaded && "It stays on Intervals.icu.",
     ];
     if (!(await ask(question.filter(Boolean).join("\n\n"), "Delete"))) return;
     try {
@@ -1110,7 +1110,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   async function exportRide(log, upload, format = "tcx") {
     if (upload && !intervalsApiKey) {
       openAccount();
-      showToast("Enter an Intervals.icu key to upload");
+      showToast("Connect Intervals.icu first");
       return;
     }
     setSending(log.id);
@@ -1135,7 +1135,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       if (format === "erg") {
         const csv = ergReport(ride.samples);
         if (csv.trimEnd().includes("\n")) await download(csv, "Aero-ERG-" + log.start + ".csv");
-        else showToast("This ride has no recorded ERG or PowerMatch intervals.");
+        else showToast("No ERG or PowerMatch data in this ride");
         return;
       }
       if (format === "sensors") {
@@ -1167,12 +1167,12 @@ function AeroTrainerApp({ notice, onRestore }) {
   async function uploadUnsyncedRides() {
     if (!intervalsApiKey) {
       openAccount();
-      showToast("Enter an Intervals.icu key to upload");
+      showToast("Connect Intervals.icu first");
       return;
     }
     const pendingList = logs.filter((l) => !l.uploaded);
     if (!pendingList.length) {
-      showToast("All recorded rides are already synced to Intervals.icu");
+      showToast("All rides are uploaded");
       return;
     }
     for (const item of pendingList) {
@@ -1401,7 +1401,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 </>
               }
             >
-              <b>Ease back in?</b> · {awayNote}
+              <b>Adjust plan after the break?</b> · {awayNote}
             </Notice>
           )}
           {offToday && (

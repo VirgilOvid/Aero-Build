@@ -122,7 +122,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
       <Group title="Intervals.icu">
         <Switch
           label="Use Intervals.icu"
-          note="Fitness and ride uploads"
+          note="Loads fitness, uploads rides"
           checked={intervalsOn}
           onChange={onSwitch("useIntervals")}
         />
@@ -189,7 +189,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
       </Group>
       {aiOn && <Status text={p.result || coachPrivacy(p)} />}
       {(aiOn || intervalsOn) && hw.desktop.vault === false && (
-        <p className="sub">Keys aren’t remembered. Unlock the system keyring, then restart Aero.</p>
+        <p className="sub">Keys can’t be saved. Unlock the system keyring and restart Aero.</p>
       )}
     </div>
   );

@@ -110,7 +110,7 @@ export function createService(
       } catch (e) {
         const err = e as Error;
         if (err.name === "TimeoutError")
-          throw Error("Connection timed out. Check device or network.");
+          throw Error("Timed out. Check the device or network.");
         throw Error(`${title(op)} • ${err instanceof Refusal ? err.message : err.name}`);
       }
     },

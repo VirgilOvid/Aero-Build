@@ -136,7 +136,7 @@ export function useSignIn() {
         onChange={(code) => set({ code })}
       />
     ),
-    again: <Row key="again" label="Send a new code" note="Check spam first" disabled={busy} onClick={sendCode} />,
+    again: <Row key="again" label="Send a new code" note="Look in the spam folder first" disabled={busy} onClick={sendCode} />,
   };
   const page =
     way === "in"
@@ -272,7 +272,7 @@ function useAccountPage() {
           onEnter={close}
         />
       ),
-      status: message || "Deletes the server copy. Devices keep theirs.",
+      status: message || "Rides stay on each device.",
       main: { label: busy ? "Deleting…" : "Delete account", run: close, disabled: busy || !password },
     };
   }

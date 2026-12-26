@@ -218,7 +218,7 @@ export function createIntervals(http: Http) {
       ],
     });
     if (status !== 200 && status !== 201)
-      throw new Refusal(`Upload failed (HTTP ${status}). Ride remains local.`);
+      throw new Refusal(`Not uploaded (HTTP ${status}). The ride stays on this device.`);
     return { duplicate: status === 200 };
   };
 }

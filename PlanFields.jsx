@@ -19,8 +19,8 @@ import { dayKey } from "./training.mjs";
 export const PHASES = [
   ["Base", "base", "#1c67e3", "Endurance"],
   ["Build", "build", "#fa8c87", "Harder intervals"],
-  ["Specialty", "specialty", "#f64137", "Like the event"],
-  ["Taper", "taper", "#b9b9bb", "Fresh legs"],
+  ["Specialty", "specialty", "#f64137", "Event practice"],
+  ["Taper", "taper", "#b9b9bb", "Less riding"],
 ];
 const goals = {};
 for (const { id, group, name } of DISCIPLINES)
@@ -31,9 +31,9 @@ const bases = [
   ["polarized", "Polarized"],
 ];
 const baseNotes = {
-  general: "Endurance and sweet spot",
-  traditional: "Long and easy",
-  polarized: "Easy and very hard",
+  general: "Easy and medium rides",
+  traditional: "Long, easy rides",
+  polarized: "Easy rides, a few very hard",
 };
 const fromMonday = (days) => [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 
@@ -155,7 +155,7 @@ export function FitnessFields({ plan, profile, importedFtp }) {
       )}
       <Switch
         label="Start with a ramp test"
-        note={!plan.rampFits && "Needs a day with 45 min"}
+        note={!plan.rampFits && "Needs a day with at least 45 min"}
         checked={plan.rampFits && plan.powerSource === "ramp"}
         disabled={!plan.rampFits}
         onChange={(on) => plan.setPowerSource(on ? "ramp" : "manual")}
@@ -171,7 +171,7 @@ export function FitnessFields({ plan, profile, importedFtp }) {
       {plan.experience !== "beginner" && (
         <Switch
           label="Extra recovery"
-          note="Easy week every 3 weeks"
+          note="Every third week is easy"
           checked={plan.mastersMode}
           onChange={plan.setMastersMode}
         />

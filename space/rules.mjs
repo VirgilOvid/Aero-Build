@@ -24,7 +24,7 @@ export const PARTS = [
   { id: "engine", name: "Engine", perk: (up, beyond) => (beyond ? `Voyages go ${up(VOYAGE)}% faster` : `Fly ${up(10)}% further per ride`) },
   { id: "tanks", name: "Tanks", perk: (up) => `${up(10)}% more fuel from rides` },
   { id: "power", name: "Power", perk: (up) => `${up(10)}% more alloy from rides` },
-  { id: "habitat", name: "Habitat", perk: (up) => `Full weeks pay ${up(15)}% more` },
+  { id: "habitat", name: "Habitat", perk: (up) => `${up(15)}% bigger bonus for full weeks` },
   { id: "shield", name: "Shield", perk: (up) => `Miss one ride, keep ${up(25)}% of the bonus` },
   { id: "comms", name: "Comms", perk: (up) => `${up(CRATE.alloy)} alloy and ${up(CRATE.crystal)} crystal every week with a ride` },
 ];

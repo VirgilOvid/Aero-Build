@@ -461,7 +461,7 @@ class AntLink:
                             if event[2][0] == good:
                                 return
                             raise TransferError(
-                                "FE-C transmission failed • check radio range"
+                                "Lost the trainer. Move it closer to the ANT+ stick."
                             )
                     node._event_cond.wait(max(0, until - time.monotonic()))
             raise ValueError("FE-C command timed out")

@@ -92,7 +92,7 @@ export default function Outposts({ bases, has, onBuild }) {
             </>
           )}
           <p className="sp-supply">
-            {finished(base) ? "Sends" : "Finish it for"} {SUPPLY} crystal every week with a ride.
+            {finished(base) ? `Sends ${SUPPLY} crystal for every week with a ride.` : `Once finished, it sends ${SUPPLY} crystal a week.`}
           </p>
         </div>
       </section>

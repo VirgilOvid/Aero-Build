@@ -429,7 +429,7 @@ async def api(req):
                 ) as response:
                     if response.status not in (200, 201):
                         raise ValueError(
-                            f"Upload failed (HTTP {response.status}). Ride remains local."
+                            f"Not uploaded (HTTP {response.status}). The ride stays on this device."
                         )
                     return web.json_response({"duplicate": response.status == 200})
         elif op != "status":
@@ -438,7 +438,7 @@ async def api(req):
     except TimeoutError:
         report("request", op=op, status="timeout", elapsedMs=elapsed(start))
         return web.json_response(
-            {"error": "Connection timed out. Check device or network."}, status=504
+            {"error": "Timed out. Check the device or network."}, status=504
         )
     except Exception as error:  # noqa: BLE001 - provider errors must not expose credential-bearing URLs
         report(

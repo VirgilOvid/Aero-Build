@@ -266,7 +266,7 @@ describe("control pages", () => {
     assert.deepEqual(pages(), [erg(50), erg(60)]);
     assert.equal(stick.written.length, 3);
     stick.reply = ["fail", "fail"];
-    await assert.rejects(finish(link.send("erg", 70)), /transmission failed/);
+    await assert.rejects(finish(link.send("erg", 70)), /Lost the trainer/);
     assert.equal(stick.written.length, 5);
     for (const [reply, error] of [["silent", /timed out/], ["refuse", /refused/]]) {
       stick.written = [];

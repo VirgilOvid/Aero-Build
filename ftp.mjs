@@ -38,7 +38,7 @@ export function ftpAdvice({ logs, profile, levels, today }) {
   return ftp === profile.ftp ? null : { ftp, up };
 }
 
-export const ftpReason = ({ up }) => (up ? "Rides are stronger" : "Hard rides are too hard");
+export const ftpReason = ({ up }) => (up ? "Recent rides were strong" : "Hard rides have been too hard");
 
 /** Why a ramp test is probably wrong, or "". Far below the rider's FTP it probably ended
  * early ("early"). And riders who do their hard rides don't have a lower FTP ("rides"). */
@@ -48,7 +48,7 @@ export function doubtTest({ calculatedFtp: found }, logs, profile, today) {
   const rides = hardRides(logs, profile, today);
   return rides.length >= 3 && rides.filter(tooHard).length <= 1 ? "rides" : "";
 }
-export const doubtReason = { early: "Far below FTP", rides: "Rides fit the FTP" };
+export const doubtReason = { early: "Much lower than the current FTP", rides: "Recent rides fit the current FTP" };
 
 /** The FTP as a part of the best minute of a ramp test is different for each rider. After
  * a test that was wrong, the next one knows better, but goes only half of the way, as a
