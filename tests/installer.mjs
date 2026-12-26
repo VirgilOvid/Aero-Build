@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { Data, NtExecutable, NtExecutableResource, Resource } from "resedit";
 import { skipSetup } from "./first-start.mjs";
 
 assert.ok(process.env.CI || process.env.AERO_DISPOSABLE, "This installs and removes Aero");
@@ -88,7 +89,20 @@ await until("the installed app", () => fs.existsSync(exe) && fs.existsSync(short
 await delay(windows ? 3000 : 0);
 if (!windows && !mac) assert.ok(fs.existsSync("/usr/lib/udev/rules.d/70-aero-ant.rules"));
 // desktop/updates.ts knows an installed copy by this file.
-if (windows) assert.deepEqual(fs.readdirSync(dir).filter((x) => /uninstall/i.test(x)), ["Uninstall Aero.exe"]);
+if (windows) {
+  assert.deepEqual(fs.readdirSync(dir).filter((x) => /uninstall/i.test(x)), ["Uninstall Aero.exe"]);
+  // The taskbar and the shortcuts take Aero's icon and name from inside the program.
+  const { entries } = NtExecutableResource.from(NtExecutable.from(fs.readFileSync(exe)));
+  const [icon] = Resource.IconGroupEntry.fromEntries(entries);
+  const sums = (images) =>
+    images.map((x) => createHash("sha256").update(Buffer.from(x.isIcon() ? x.generate() : x.bin)).digest("hex"));
+  assert.deepEqual(
+    sums(icon.getIconItemsFromEntries(entries)),
+    sums(Data.IconFile.from(fs.readFileSync("packaging/icon.ico")).icons.map((x) => x.data)),
+  );
+  const shown = run("powershell", "-NoProfile", "-Command", `(Get-Item '${exe}').VersionInfo | ForEach-Object { $_.FileDescription; $_.ProductVersion }`);
+  assert.deepEqual(shown.trim().split(/\r?\n/), ["Aero Trainer", version]);
+}
 stop();
 console.log("Installed", exe);
 

@@ -37,6 +37,7 @@
     "electron": "^43.9.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "resedit": "^1.7.2",
     "typescript": "^5.9.3"
   },
   "main": "shell/desktop/main.js"
