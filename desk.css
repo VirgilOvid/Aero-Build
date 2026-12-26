@@ -290,8 +290,24 @@
   height: 18px;
   -webkit-app-region: drag;
 }
-[data-bare] .side .logo {
+[data-bare] .side .logo,
+[data-bare] .desk.app main :is(.head, .sp-head),
+[data-bare] .desk.app main :is(.head, .sp-head)::before {
   -webkit-app-region: drag;
+}
+[data-bare] .desk.app main :is(.head, .sp-head) > :not(h1) {
+  -webkit-app-region: no-drag;
+}
+/* And the space above it */
+[data-bare] .desk.app main :is(.head, .sp-head) {
+  position: relative;
+}
+[data-bare] .desk.app main :is(.head, .sp-head)::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  width: 100%;
+  height: 54px;
 }
 /* In line with the top bar of a ride, and gone with it. */
 .window-buttons {
