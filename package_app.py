@@ -244,6 +244,10 @@ def build(options):
             suffix = ".exe" if windows else ""
             (folder / ("electron" + suffix)).rename(folder / ("Aero" + suffix))
             (folder / "resources/default_app.asar").unlink(missing_ok=True)
+        if windows:
+            subprocess.run(
+                ["node", "packaging/windows-exe.mjs", str(folder / "Aero.exe")], check=True
+            )
         app = folder / "resources/app"
         app.mkdir(parents=True, exist_ok=True)
         meta = {key: PACKAGE[key] for key in ("name", "version", "main")}
