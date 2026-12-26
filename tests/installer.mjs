@@ -165,6 +165,9 @@ try {
     await button("Minimize").waitFor({ state: "detached" });
     await button("Leave full screen").click();
     await button("Minimize").waitFor();
+    // To a window that looks like one, and not as large as the screen.
+    const share = () => w.evaluate(() => Math.min(outerWidth / screen.availWidth, outerHeight / screen.availHeight));
+    await until("a smaller window", async () => (await share()) < 0.95, 5);
   }
 
   // Not during a ride.
