@@ -133,7 +133,7 @@ Extend the desktop, choose each screen in **Screens and Plex** and open Plex. Si
 
 **+1 min** makes the current interval a minute longer. In the cool-down, it adds a minute of the interval before it, at 75% of FTP at most, and then the cool-down goes on.
 
-On Windows and Linux, Aero has no title bar. Its own buttons at the top right minimize the window, switch full screen and close Aero. Drag the top edge to move the window.
+On Windows and Linux, Aero has no title bar. Its own buttons at the top right minimize the window, switch between full screen and a smaller window, and close Aero. Drag the top of a page to move the window.
 
 Pair Xbox in the OS or plug in via USB. Connect each Zwift Play half in Aero over Bluetooth. Both bumper inputs form the default switch. Configure buttons and keyboard shortcuts in **Profile and settings → Controls**. The ride continues while media has control.
 
