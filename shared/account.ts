@@ -313,6 +313,17 @@ export type Account = {
   edited: State["edited"];
   /** When the last sync finished. */
   last: number | null;
+  /** About the login to Intervals.icu, which itself is only in the vault. */
+  login?: Login;
+};
+export type Login = {
+  /** The one of the account that this device has. */
+  version: number;
+  /** When the rider connected or disconnected it here, until the account knows. */
+  edited?: number;
+  gone?: boolean;
+  /** It's from the rider of another account. */
+  other?: boolean;
 };
 type Kept = Pick<Storage, "getItem" | "setItem">;
 

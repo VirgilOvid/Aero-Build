@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../server/app.ts";
 import { connect, migrate } from "../server/database.ts";
+import { createSeal } from "../server/logins.ts";
 
 const [cert, key] = ["cert.pem", "key.pem"].map((name) => join(mkdtempSync(join(tmpdir(), "aero-")), name));
 execFileSync("openssl", [
@@ -18,7 +19,10 @@ execFileSync("openssl", [
 const db = connect(process.env.DATABASE_URL);
 await migrate(db);
 let mail = "";
-const app = createApp(db, { send: async ({ text }) => void (mail = text) });
+const app = createApp(db, {
+  send: async ({ text }) => void (mail = text),
+  seal: createSeal("only for the tests on this machine"),
+});
 const port = Number(process.argv[2]);
 createServer({ cert: readFileSync(cert), key: readFileSync(key) }, (req, res) => {
   // The test reads its mail here.

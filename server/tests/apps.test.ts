@@ -318,6 +318,82 @@ test("a forgotten password is replaced with a code, and the device goes on where
   }
 });
 
+test("Intervals.icu is connected once for all devices", async () => {
+  for (const [kind, second] of [["phone", "computer"], ["computer", "phone"]] as const) {
+    const email = `icu-${kind}@example.com`;
+    const one = device(kind);
+    // From before this version of Aero, or before there was an account.
+    await one.run("vault", { login: "key-1" });
+    await create(one, email);
+    const other = device(second);
+    await other.run("signIn", signIn(email));
+    assert.equal(await other.run("login"), "key-1");
+    // A new key, and one that doesn't work.
+    await other.run("connect", { login: "key-2" });
+    await other.sync();
+    await one.sync();
+    assert.equal(await one.run("login"), "key-2");
+    await one.run("connect", { login: "wrong", works: false });
+    await one.sync();
+    await other.sync();
+    assert.equal(await other.run("login"), "key-2");
+    assert.equal(await one.run("login"), "wrong", "the rider sees what is wrong there");
+    await one.run("connect", { login: "key-3" });
+    await one.sync();
+    await other.sync();
+    assert.equal(await other.run("login"), "key-3");
+    // Lost isn't disconnected.
+    await other.run("vault", { login: "" });
+    await other.sync();
+    await one.sync();
+    for (const each of [one, other]) assert.equal(await each.run("login"), "key-3");
+    await other.run("connect", { login: "" });
+    await other.sync();
+    await one.sync();
+    assert.equal(await one.run("login"), "");
+    // The settings say when, never what.
+    for (const each of [one, other]) assert.doesNotMatch(JSON.stringify(await each.run("settings")), /key-\d/);
+    const { rows } = await aero.db.query("SELECT row_to_json(i)::text AS row FROM items i");
+    assert.doesNotMatch(JSON.stringify(rows), /key-\d/);
+  }
+  assert.deepEqual(aero.errors, []);
+});
+
+test("a server that can't keep logins is no problem", async () => {
+  await aero.stop();
+  aero = await start({ now: Date.now, seal: undefined });
+  for (const kind of ["phone", "computer"] as const) {
+    const one = device(kind);
+    await one.run("vault", { login: "stays" });
+    await create(one, `plain-${kind}@example.com`);
+    await one.sync();
+    assert.equal(await one.run("login"), "stays");
+  }
+  const { rows } = await aero.db.query("SELECT row_to_json(i)::text AS row FROM items i");
+  assert.doesNotMatch(JSON.stringify(rows), /stays/);
+});
+
+test("somebody else's login doesn't get into an account", async () => {
+  for (const kind of ["phone", "computer"] as const) {
+    const one = device(kind);
+    await one.run("vault", { login: "theirs" });
+    await create(one, `icu-first-${kind}@example.com`);
+    await one.run("signOut");
+    const email = `icu-second-${kind}@example.com`;
+    await create(one, email);
+    await one.sync();
+    await one.sync();
+    const other = device("phone");
+    await other.run("signIn", signIn(email));
+    assert.equal(await other.run("login"), "");
+    // Until the rider connects one here.
+    await one.run("connect", { login: "mine" });
+    await one.sync();
+    await other.sync();
+    assert.equal(await other.run("login"), "mine");
+  }
+});
+
 test("nothing syncs during a ride", async () => {
   const phone = device("phone");
   await create(phone, "riding@example.com");

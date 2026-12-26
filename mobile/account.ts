@@ -211,6 +211,13 @@ export function createAccountService({
         return {};
       case "sync":
         return request("POST", "/v1/sync", { data: { since: body.since, changes: body.changes } });
+      case "login":
+        const { service, since, login, age } = body;
+        // This server can't keep it, so it stays on the phone.
+        return request("POST", "/v1/logins/" + service, { data: { since, login, age } }).catch((e) => {
+          if (e.status === 404) return {};
+          throw e;
+        });
       case "send":
         await send(body.id);
         return {};
