@@ -303,13 +303,14 @@ try {
       main.setContentSize(...size);
       return before;
     }, size);
-  const wide = await resize([1280, 1000]);
+  const [across, high] = await resize([1280, 1000]);
   await w.waitForFunction(() => innerHeight === 1000 && document.querySelector("main").offsetHeight === 1000);
   const [, tall] = await resize([1280, 660]);
   assert.ok(tall > 660, "The window was " + tall);
   await w.waitForFunction(() => innerHeight === 660 && document.querySelector("main").offsetHeight === 660);
   await shot("today-smaller");
-  await resize(wide);
+  // On a small screen the window starts too narrow for the three rides in a row below.
+  await resize([Math.max(across, 1320), Math.max(high, 820)]);
   const plex = w.getByLabel("Open Plex", { exact: true });
   await plex.waitFor();
   await navigate("back");
