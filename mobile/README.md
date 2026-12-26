@@ -96,7 +96,7 @@ Capacitor's logging is off (`loggingBehavior` in `capacitor.config.json`), becau
 
 ## Build
 
-**From CI:** the Android app workflow (`.github/workflows/android.yml`) builds `Aero-Android.apk` for every release of `DBYoder/Aero-Build`, for pull requests to `main`, and for pushes to `main` and `claude/android-*` branches. Between releases, download `Aero-android` from the run's artifacts; artifacts are kept for 90 days. The run's Inspect APK step prints the package, SDK levels, permissions and bundled web files, and fails if the web app or the Bluetooth plugin is missing. On a fork, enable workflows first, under the Actions tab.
+**From CI:** the Android app workflow (`.github/workflows/android.yml`) builds `Aero-Android.apk` for every release of `VirgilOvid/Aero-Build`, for pull requests to `main`, and for pushes to `main` and `claude/android-*` branches. Between releases, download `Aero-android` from the run's artifacts; artifacts are kept for 90 days. The run's Inspect APK step prints the package, SDK levels, permissions and bundled web files, and fails if the web app or the Bluetooth plugin is missing. On a fork, enable workflows first, under the Actions tab.
 
 **Locally:** you need Node 24, JDK 21 and the Android SDK, for example from Android Studio.
 
