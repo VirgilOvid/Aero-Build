@@ -55,7 +55,7 @@ public class RideService extends Service {
             new NotificationChannel(WARNINGS, "Trainer warnings", NotificationManager.IMPORTANCE_HIGH));
         notifications.notify(WARNING, new Notification.Builder(context, WARNINGS)
             .setSmallIcon(R.drawable.ic_ride)
-            .setColor(context.getColor(R.color.aero_green))
+            .setColor(context.getColor(R.color.aero_tint))
             .setContentTitle("Check the trainer")
             .setContentText("Aero couldn't confirm that resistance is off.")
             .setContentIntent(open(context))
@@ -110,7 +110,7 @@ public class RideService extends Service {
     private Notification notification(String title, String text, boolean running) {
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_ride)
-            .setColor(getColor(R.color.aero_green))
+            .setColor(getColor(R.color.aero_tint))
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open(this))

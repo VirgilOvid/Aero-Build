@@ -58,11 +58,6 @@
   font-size: 13px;
   font-style: normal;
 }
-/* On the phone, everything lines up with the title of the sheet. */
-html:not([data-space]) .sheet .review,
-html:not([data-space]) .sheet :is(.menu-note:has(+ .review), .review + .ride-facts) {
-  padding-inline: 4px;
-}
 @media (max-width: 380px) {
   .review table {
     font-size: 14px;

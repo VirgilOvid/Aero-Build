@@ -356,12 +356,6 @@
   font-size: 17px;
   font-weight: 700;
 }
-.desk .logo svg {
-  padding: 4px;
-  border-radius: 7px;
-  background: var(--go);
-  color: #06140e;
-}
 .desk .nav-item {
   display: flex;
   align-items: center;
@@ -1908,7 +1902,7 @@
 
 /* Who's riding? (WhoRides.jsx) */
 .desk.who {
-  background: #0b0d10;
+  background: #000;
 }
 .desk.who main {
   display: grid;
@@ -1945,8 +1939,7 @@
   place-items: center;
   width: 108px;
   height: 108px;
-  border-radius: 50%;
-  background: #3b4350;
+  background: #0b3d91;
   font-size: 44px;
   font-weight: 600;
 }
@@ -1954,7 +1947,7 @@
   color: var(--soft);
 }
 .desk .who-list .new b {
-  border: 2px dashed #4a5361;
+  border: 2px dashed #77777a;
   background: none;
 }
 .desk .who-list span {

@@ -1,30 +1,22 @@
 // Navigation and sheets for the Android app. The desktop keeps its own sidebar
 // and dialogs, and its build drops this file.
 import React, { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  Bluetooth,
-  Calendar as CalendarIcon,
-  Flame,
-  Library,
-  Settings2,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Bluetooth, Settings2, X } from "lucide-react";
 import { useBack } from "./back.mjs";
 import { haptic } from "./platform.mjs";
-import { spaceTabs } from "./space/look.jsx";
+import { CalendarIcon, LibraryIcon, PlanIcon, ShipIcon, TodayIcon } from "./space/look.jsx";
 import { useSpaceOn } from "./space/on.jsx";
 
 const destinations = [
-  { id: "today", label: "Today", icon: Sparkles },
-  { id: "library", label: "Library", icon: Library },
+  { id: "today", label: "Today", icon: TodayIcon },
+  { id: "library", label: "Library", icon: LibraryIcon },
   { id: "calendar", label: "Calendar", icon: CalendarIcon },
-  { id: "planner", label: "Plan", icon: Flame },
+  { id: "planner", label: "Plan", icon: PlanIcon },
   { id: "devices", label: "Devices", icon: Bluetooth },
 ];
+/** The space game has a tab, in place of Devices, which then opens from the pill at the top. */
+const spaceTabs = [...destinations.slice(0, -1), { id: "ship", label: "Ship", icon: ShipIcon }];
 const inner = { profile: "Athlete profile", settings: "Settings", progress: "Progress" };
-/** The space game has a tab. Devices then opens from the pill at the top. */
 const spaceInner = { ...inner, devices: "Devices" };
 
 /** The on-screen keyboard takes a large part of the height, and no width. */

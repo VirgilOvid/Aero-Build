@@ -5,10 +5,10 @@ Riding pays for a spaceship and flies it to Alpha Centauri. It's off until the r
 ## The switch
 
 - It's `useSpace` in the profile. Like the switches for Intervals.icu and the AI coach, it belongs to the device and isn't in the account. A backup has it.
-- **Off, Aero is as if the game weren't there.** No ride is paid, no page is added, and every screen looks as it did. New code outside `space/` asks `useSpaceOn()` first.
-- The first start asks about it after the AI coach. "Turn it on" shows the new look at once, and "Turn off" is right there.
+- **Off, Aero is as if the game weren't there.** No ride is paid, no page is added, and the look of Aero is the same either way. New code outside `space/` asks `useSpaceOn()` first.
+- The first start asks about it after the AI coach. After "Turn it on", "Turn off" is right there.
 - `space/Guide.jsx` then explains the game in four pages: the ship, what rides pay, the week, and what's on board. It opens by itself once per rider, not per device: having seen it is an entry in the log book. The first start, a ride and Devices go before it. **How it works** in Stores opens it again.
-- On, Aero has the Ship pages, a counter during a ride, a screen after it, and the black, blue and red look. On the phone, Ship takes the place of Devices, which opens from the pill at the top.
+- On, Aero has the Ship pages, a counter during a ride, and a screen after it. On the phone, Ship takes the place of Devices, which opens from the pill at the top.
 - Nothing is lost by turning it off. The ship and its parts stay, and rides from the time in between are paid when it's on again.
 
 ## The rules
@@ -164,10 +164,13 @@ Six people, one for each kind of riding. The first finished ride of their kind b
 - The drawings are in `space/art`. `Art.jsx` knows where each one is on the sheet. `space/art/draw.py` draws the newer stops and adds them to it.
 - A new stop needs a line in `STOPS`, a drawing, and nothing else: the map makes room for it. Riders who are already past it get it with their next visit.
 
-## The look
+## The look of Aero
 
-- `space/look.css` has the phone's and `space/desk.css` the desktop's. They load after `styles.css` and `desk.css`, and every rule waits for `html[data-space]`. `:where()` around it keeps the rules' weight.
+It came with the game. Now all of Aero has it, also with the game off. There is no other one.
+
+- `space/look.css` has the phone's and `space/desk.css` the desktop's. They load after `styles.css` and `desk.css`, which have the layout.
 - They change colors, type and corners, and hardly any layout. A new screen gets the look by itself if it uses the shared classes.
-- `space/colors.js` has the colors that screens set in code, for both looks. Read `ZONES`, `PHASES` and `COLORS` while a screen renders, not once at the top of a file. `space/look.jsx` has the icons and the steps of a setup.
+- `space/colors.js` has the colors that screens set in code. Those of the zones are in `ZONES`, and those of a plan's phases in `PHASES`. `space/look.jsx` has the logo, the icons and the steps of a setup.
+- The logo is `public/assets/aero.svg`. `icon.png` and `packaging/icon.icns` are made from it, and Android has its own copies in `res/drawable`.
 - Red is the main action and the current page. Blue is what's selected, and blue text can be tapped.
 - Inter is for headings and buttons, Public Sans for text, DM Mono for numbers. Jersey 10 is only for the game. Their licenses are in `public/assets/font-licenses.txt`, so every build has them.

@@ -7,6 +7,7 @@ import WhoRides from "./WhoRides.jsx";
 import "./styles.css";
 import "./desk.css";
 import "./select.css";
+import "./space/space.css";
 import "./space/look.css";
 import "./space/desk.css";
 window.addEventListener("error", (event) =>

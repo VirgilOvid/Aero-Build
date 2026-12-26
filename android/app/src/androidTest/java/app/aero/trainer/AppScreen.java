@@ -73,7 +73,8 @@ final class AppScreen implements AutoCloseable {
             "; localStorage.setItem('aero:profile', JSON.stringify(p));" +
             " const book = JSON.parse(localStorage.getItem('aero:space')) ?? {};" +
             " localStorage.setItem('aero:space', JSON.stringify({ 'guide-seen': { at: Date.now() }, ...book })); })()");
-        waitFor("document.documentElement.hasAttribute('data-space')", String.valueOf(on));
+        // Ship has the place of Devices.
+        waitFor("document.querySelector('.nav-bar > button:last-child')?.dataset.padPage", on ? "\"ship\"" : "\"devices\"");
     }
 
     /** Starts the page again without the ride that an earlier test may have left

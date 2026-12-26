@@ -9,7 +9,6 @@ import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Picks, Row } from "./Menu.jsx";
 import { COLORS } from "./space/colors.js";
-import { useSpaceOn } from "./space/on.jsx";
 import { workoutKcal } from "./training.mjs";
 
 const times = [
@@ -36,7 +35,6 @@ const readiness = {
 function Workout({ ride, backup, ftp, mode, onSwap, onChange }) {
   const { workout, original, suggested, done, scale } = ride;
   const zone = ZONES[workout.zone];
-  const space = useSpaceOn();
   const kcal = workoutKcal(workout, ftp, scale);
   const facts = [
     [workout.durationMin, "min"],
@@ -51,21 +49,13 @@ function Workout({ ride, backup, ftp, mode, onSwap, onChange }) {
         {original ? "Chosen" : ride.kicker} • {workout.isRampTest ? "FTP test" : (workout.brief ?? zone.name)}
       </p>
       <h2>{title(workout)}</h2>
-      {space ? (
-        <p className="hero-facts">
-          {facts.map(([value, unit]) => (
-            <span key={unit}>
-              <b>{value}</b> {unit}
-            </span>
-          ))}
-        </p>
-      ) : (
-        <p className="menu-note">
-          {workout.durationMin} min • {kcal} kcal
-          {!workout.isRampTest && ` • Level ${workout.level}`}
-          {scale !== 100 && ` • ${scale}%`}
-        </p>
-      )}
+      <p className="hero-facts">
+        {facts.map(([value, unit]) => (
+          <span key={unit}>
+            <b>{value}</b> {unit}
+          </span>
+        ))}
+      </p>
       <PowerChart intervals={workout.intervals} ftp={ftp} scale={scale} height={160} className="hero-chart" />
       <div className="today-actions">
         <button type="button" className="today-start" onClick={ride.onStart}>

@@ -6,7 +6,7 @@
     <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="colorPrimary">@color/aero_background</item>
         <item name="colorPrimaryDark">@color/aero_background</item>
-        <item name="colorAccent">@color/aero_green</item>
+        <item name="colorAccent">@color/aero_tint</item>
         <item name="android:colorBackground">@color/aero_surface</item>
         <item name="android:windowBackground">@color/aero_background</item>
     </style>

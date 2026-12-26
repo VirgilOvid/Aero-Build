@@ -11,7 +11,6 @@ export const sliders = {
     step: 15,
     limit: 720,
     precision: 1,
-    color: "#34d399",
   },
   // How hard a workout is within its zone, as every card shows it.
   level: {
@@ -22,7 +21,6 @@ export const sliders = {
     step: 1,
     limit: 10,
     precision: 0.1,
-    color: "#22d3ee",
   },
   tss: {
     label: "Training stress",
@@ -32,7 +30,6 @@ export const sliders = {
     step: 5,
     limit: 19200,
     precision: 1,
-    color: "#fb923c",
   },
 };
 export const offPosition = (id) =>

@@ -150,7 +150,7 @@ export function badge(win: BrowserWindow, text: string) {
       `(()=>{
  const id='aero-control-indicator';document.getElementById(id)?.remove();
  const b=document.createElement('div');b.id=id;b.textContent=${JSON.stringify(text)};
- b.style.cssText='pointer-events:none;position:fixed;top:6%;left:50%;transform:translateX(-50%);z-index:2147483647;border-radius:30px;color:#fff;font:700 18px sans-serif;padding:15px 26px;background:#121721eb;border:2px solid ${text.includes("Media") ? "#fbbf24" : "#34d399"}';
+ b.style.cssText='pointer-events:none;position:fixed;top:6%;left:50%;transform:translateX(-50%);z-index:2147483647;color:#fff;font:700 18px sans-serif;padding:15px 26px;background:#000000eb;border:2px solid ${text.includes("Media") ? "#ffb224" : "#288bff"}';
  (document.fullscreenElement||document.body).append(b);setTimeout(()=>b.remove(),1700)})()`,
     )
     .catch(() => {});

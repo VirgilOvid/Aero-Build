@@ -208,15 +208,12 @@ try {
   await setup.getByLabel("API key").fill("");
   await setup.getByLabel("Service").selectOption("Gemini");
   await next("Later");
-  // The space game: the question comes in Aero's look, and "on" shows the other one.
-  const inSpace = () => w.locator("html[data-space]").count();
+  // The space game. Aero looks the same with and without it.
   const shipPage = w.locator('[data-pad-page="ship"]');
   await setup.getByRole("heading", { name: "Space game?" }).waitFor();
-  assert.equal(await inSpace(), 0);
   await shot("setup-space");
   await next("Turn it on");
   await setup.getByRole("heading", { name: "The game is on" }).waitFor();
-  assert.equal(await inSpace(), 1);
   await shot("setup-space-on");
   await next("Turn off");
   assert.match(await setup.innerText(), /Space game\s+Off/);
@@ -226,7 +223,11 @@ try {
   const seen = async () => await w.locator("main").innerText();
   assert.doesNotMatch(await seen(), /HRV|Sleep/);
   // The space game waits for its switch.
-  assert.deepEqual([await inSpace(), await shipPage.count()], [0, 0]);
+  assert.equal(await shipPage.count(), 0);
+  const colors = () =>
+    w.evaluate(() => ["body", ".desk.app", ".nav-item[aria-current]"].map((s) => getComputedStyle(document.querySelector(s))).map((s) => [s.backgroundColor, s.color, s.fontFamily]));
+  const look = await colors();
+  assert.equal(look[1][0], "rgb(0, 0, 0)");
   await settings("Account and sync");
   const own = w.getByRole("region", { name: "Aero account" });
   await own.getByLabel("Email").fill(" Ada@Example.com ");
@@ -987,6 +988,8 @@ try {
     const left = () => mini.locator(".mini-foot > span:not(.mini-plot)").innerText();
     const before = await left();
     await mini.waitForFunction((was) => document.querySelector(".mini-foot > span:not(.mini-plot)").innerText !== was, before);
+    // A blank page can't load the fonts itself.
+    await mini.waitForFunction(() => ["Inter", "DM Mono", "Public Sans"].every((name) => [...document.fonts].some((font) => font.family.includes(name) && font.status === "loaded")));
     if (process.env.AERO_SHOTS) await mini.screenshot({ path: join(process.env.AERO_SHOTS, "mini.png") });
     const easy = calls.at(-1);
     await mini.getByRole("button", { name: "5% harder" }).click();
@@ -1200,7 +1203,7 @@ try {
   await settings("Ride");
   await w.getByLabel("Space game").check();
   await shipPage.waitFor();
-  assert.equal(await inSpace(), 1);
+  assert.deepEqual(await colors(), look);
   // The game explains itself, but the unfinished ride goes first.
   const guide = w.getByRole("dialog", { name: "Space game" });
   assert.equal(await guide.count(), 0);
@@ -1310,7 +1313,6 @@ try {
   await settings("Ride");
   await w.getByLabel("Space game").uncheck();
   await shipPage.waitFor({ state: "detached" });
-  assert.equal(await inSpace(), 0);
   assert.ok(await w.evaluate(() => "part-plane-engine" in JSON.parse(localStorage.getItem("aero:space"))));
   // The ride is too short for a best power. Its seconds are read once.
   await open("progress");

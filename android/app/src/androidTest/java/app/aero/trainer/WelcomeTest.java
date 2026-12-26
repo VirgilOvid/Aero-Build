@@ -134,7 +134,7 @@ public class WelcomeTest {
     public void theSpaceGameExplainsItself() throws Exception {
         String next = "document.querySelector('.welcome .big-button')";
         String other = "document.querySelector('.welcome .quiet-button')";
-        String inSpace = "document.documentElement.hasAttribute('data-space')";
+        String ship = "Boolean(document.querySelector('.nav-bar [data-pad-page=ship]'))";
         try (AppScreen app = new AppScreen()) {
             app.restart("localStorage.removeItem('aero:space'); const p = JSON.parse(localStorage.getItem('aero:profile'));" +
                 " delete p.welcomed; delete p.useSpace; p.saved = true; localStorage.setItem('aero:profile', JSON.stringify(p))");
@@ -147,10 +147,10 @@ public class WelcomeTest {
             }
             try {
                 fits(app, "Space game?");
-                assertEquals("false", app.run(inSpace));
+                assertEquals("false", app.run(ship));
                 app.tap(next);
                 app.waitFor(TITLE, "\"The game is on\"");
-                assertEquals("true", app.run(inSpace));
+                assertEquals("true", app.run(ship));
                 app.tap(next);
                 app.waitFor(TITLE, "\"All set\"");
                 app.tap(next);

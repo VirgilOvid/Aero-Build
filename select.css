@@ -2,21 +2,6 @@
    the keyboard, the controller and screen readers work as before. An Android WebView
    from before 2025 opens Android's own list. The desktop app doesn't allow data: images. */
 :root {
-  --list: #20242a;
-  --list-edge: #3a414b;
-  --list-on: #2b3038;
-  --list-soft: #9aa3af;
-  --list-mark: #34d399;
-  --list-corner: 14px;
-}
-html[data-android] {
-  --list: #0d1117;
-  --list-edge: #ffffff14;
-  --list-on: #ffffff0f;
-  --list-soft: #94a3b8;
-  --list-corner: 28px;
-}
-html[data-space] {
   --list: #202026;
   --list-edge: #77777a;
   --list-on: #2e2e32;
@@ -24,7 +9,7 @@ html[data-space] {
   --list-mark: #288bff;
   --list-corner: 0px;
 }
-html[data-android][data-space] {
+html[data-android] {
   --list: #17171b;
 }
 @supports not (appearance: base-select) {
@@ -135,7 +120,7 @@ html[data-android][data-space] {
       box-shadow: 0 0 0 100vmax #000000a6;
       animation: sheet-up 220ms cubic-bezier(0.2, 0, 0, 1);
     }
-    html[data-android][data-space] ::picker(select) {
+    html[data-android] ::picker(select) {
       border-top: 3px solid var(--red);
     }
     /* A tap beside it only closes it. */

@@ -35,7 +35,7 @@ import { moveHard, recoverySigns, undoMove, USUAL_DAYS } from "./recovery.mjs";
 import { daysRidden, dayShows, isDone, nameOf, sameRide } from "./outside.mjs";
 import { daysAway, keepGoing, replacePlan, takeTimeOff, withoutTimeOff } from "./timeoff.mjs";
 import Guide from "./space/Guide.jsx";
-import { useLook } from "./space/on.jsx";
+import { useSpaceOn } from "./space/on.jsx";
 import Ship, { RideBanked, the } from "./space/Ship.jsx";
 import { expedition, weekState } from "./space/rules.mjs";
 import { useSpace } from "./space/useSpace.js";
@@ -122,8 +122,8 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#090B10] text-white flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white/5 border border-rose-500/40 rounded-2xl p-6 text-center space-y-4">
+        <div className="min-h-screen bg-black text-white flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white/5 border border-rose-500/40 p-6 text-center space-y-4">
             <div className="text-rose-400 font-extrabold text-lg">
               AERO // System Recovery
             </div>
@@ -132,7 +132,7 @@ class ErrorBoundary extends React.Component {
               onClick={() =>
                 this.setState({ hasError: false, errorMessage: "" })
               }
-              className="px-4 py-2 rounded-xl bg-emerald-400 text-[#090B10] font-bold text-sm"
+              className="px-4 py-2 bg-[#dc3025] text-white font-bold text-sm"
             >
               Reload Interface
             </button>
@@ -148,7 +148,7 @@ class ErrorBoundary extends React.Component {
 // Application shell
 // ============================================================================
 function AeroTrainerApp({ notice, onRestore }) {
-  const spaceOn = useLook();
+  const spaceOn = useSpaceOn();
   const [activeTab, setActiveTab] = useState("today"); // or planner, calendar, library, progress, ship, devices, settings; on Android also profile
   // On Android each tab keeps its scroll position, and tapping the open tab
   // returns to the top.
@@ -1812,7 +1812,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#090B10] text-white flex flex-col md:flex-row selection:bg-emerald-400/30">
+    <div className="min-h-screen bg-black text-white flex flex-col md:flex-row selection:bg-[#1c67e3]">
 
       <main className="app-main">
           {ship}
