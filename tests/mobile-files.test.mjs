@@ -105,6 +105,24 @@ const file = (lines, header = { aero: "backup", version: 1, created: "2026-12-21
 const restore = async (to, backup, options = { settings: true }) =>
   restoreBackup(to.store, to.storage, backup, await checkBackup(to.store, backup), options);
 
+test("an older backup takes nothing out of the space game", async () => {
+  const account = { email: "a@b.c", id: "A", on: true, edited: {}, last: 1 };
+  const next = await phone(["a"], [], { ...settings, account });
+  const backup = new Blob(await Array.fromAsync(createBackup(next.store, next.storage)));
+  const since = { "part-plane-tanks": { at: START + 1, paid: { fuel: 0, alloy: 70, crystal: 70 } }, "stop-moon": { at: START + 2, alloy: 40 } };
+  next.storage.setItem("aero:space", JSON.stringify({ ...settings.space, ...since }));
+  await restore(next, backup);
+  assert.deepEqual(JSON.parse(next.storage.getItem("aero:space")), { ...settings.space, ...since });
+  // The account would take them from the rider's other devices, too.
+  const { edited } = JSON.parse(next.storage.getItem("aero:account"));
+  assert.deepEqual(Object.keys(edited).filter((key) => key.startsWith("space/")), []);
+  // On a phone without the game, the backup brings it back.
+  const { space, ...others } = settings;
+  const fresh = await phone([], [], others);
+  await restore(fresh, backup);
+  assert.deepEqual(JSON.parse(fresh.storage.getItem("aero:space")), space);
+});
+
 describe("FIT", () => {
   test("has the desktop's bytes", () => {
     for (const [samples, expected] of vectors.rides)

@@ -77,7 +77,7 @@ export default function PlanSetup({ plan, profile, importedFtp, busy, only, onLe
           )}
         </>
       ),
-      status: plan.hasPlan && `Replaces the current plan from ${shortDate(preview.from)}.`,
+      status: [plan.warning, plan.hasPlan && `Replaces the current plan from ${shortDate(preview.from)}.`].filter(Boolean).join(" "),
       main: { label: "Add to calendar", run: plan.handleApply, disabled: !!plan.error || !plan.validFtp || busy },
     },
   ][step];

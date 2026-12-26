@@ -193,6 +193,7 @@ export class Trainer {
   matchContext: [string, string, string, string] | null = null;
   alert = "";
   releaseUnconfirmed = false;
+  nextRelease = 0;
   errors: Record<string, string> = {};
   wanted: Record<string, string> = {};
   features: Record<string, boolean> = {};
@@ -735,6 +736,7 @@ export class Trainer {
           delete this.waitingSince[kind];
           delete this.errors[kind];
         }
+        if (kind === "trainer" && this.releaseUnconfirmed) await this.releaseAgain();
         continue;
       }
       const since = (this.waitingSince[kind] ??= now);
@@ -803,6 +805,27 @@ export class Trainer {
       if (pause && !this.releaseUnconfirmed) this.match.pause();
       else this.resetMatch();
     }
+  }
+
+  /** A trainer that was lost may still hold its last target when it is back. No ride owns
+   * it any more, so nothing else would let go of it. */
+  async releaseAgain() {
+    const now = this.clock();
+    if (this.owner || this.lock.locked || now < this.nextRelease) return;
+    this.nextRelease = now + 10;
+    await this.lock.run(async () => {
+      const link = this.clients.trainer;
+      try {
+        if (isAnt(link)) await link.send("resistance", 0);
+        else {
+          // A new connection has to ask for control first.
+          await this.command(0, frame.request());
+          await this.command(8, frame.stop());
+        }
+        this.releaseUnconfirmed = false;
+        this.guard.letGo();
+      } catch {} // It tries again, and the warning stays.
+    });
   }
 
   powerFrame(state: Record<string, any>, now: number): PowerFrame | null {

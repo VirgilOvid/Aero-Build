@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Bluetooth, ChevronDown, Gamepad2, Radio, RefreshCw } from "lucide-react";
 import { Sheet } from "./AndroidShell";
 import Calibration, { calibrates } from "./Calibration.jsx";
-import { commands, modes, notes, readiness, sourceChoices } from "./Devices";
+import { commands, modes, NOT_CONTROLLED, notControlled, notes, readiness, sourceChoices } from "./Devices";
 import { Choice, Field, Group, Row, Stepper } from "./Menu.jsx";
 import { availableMeter, meterRoles } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
@@ -290,6 +290,14 @@ function TrainerControl({ hw }) {
         disabled={!!busy}
         onChange={(mode) => route({ mode, level: 0 })}
       />
+      {notControlled(s) && (
+        <Row
+          label="Use ERG"
+          note="Aero holds the target power"
+          disabled={!!busy}
+          onClick={() => route({ mode: "erg", level: 0 })}
+        />
+      )}
       {r.mode === "erg" && meterRoles.includes(r.watts) && (
         <Row
           label="Use PowerMatch"
@@ -425,8 +433,8 @@ export default function MobileDevices({ hw, imperial, quick = false }) {
   return (
     <div className={"menus" + (quick ? "" : " menus-wide")}>
       <div className="menus-column">
-        <p role="status" className={"menu-state" + (waiting ? " menu-warn" : "")}>
-          {waiting || "Ready to ride"}
+        <p role="status" className={"menu-state" + (waiting || notControlled(hw.state) ? " menu-warn" : "")}>
+          {waiting || (notControlled(hw.state) ? NOT_CONTROLLED : "Ready to ride")}
         </p>
         <Sensors hw={hw} imperial={imperial} />
       </div>

@@ -214,8 +214,13 @@ export async function settleRestore(store: Store, storage: Storage) {
   const journal: Journal | undefined = await store.get("library", JOURNAL);
   if (!journal) return;
   const undo: Change[] = [];
-  if (journal.settings) saveSettings(storage, journal.settings);
-  else {
+  if (journal.settings) {
+    // The space game only ever adds to its log book. So an older one takes nothing away,
+    // here or on the rider's other devices.
+    const { space, ...settings } = journal.settings;
+    const book = saved(storage, "space");
+    saveSettings(storage, space || book ? { ...settings, space: { ...(space as object), ...book } } : settings);
+  } else {
     const complete = new Set(await store.keys("logs"));
     for (const id of journal.rides ?? [])
       if (!complete.has(id)) undo.push({ table: "rides", key: id });

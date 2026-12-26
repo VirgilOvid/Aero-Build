@@ -1169,6 +1169,12 @@ html[data-android] button.menu-row:not(:disabled):active {
   font-size: 15px;
   font-weight: 600;
 }
+.plan-warning {
+  padding: 14px 0;
+  color: #fcd34d;
+  font-size: 14px;
+  line-height: 1.4;
+}
 .menu-state.menu-warn {
   color: #fcd34d;
 }

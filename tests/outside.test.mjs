@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { levelAfter, levelOf } from "../levels.mjs";
-import { asPlanned, candidates, dayShows, daysRidden, findIntervals, isDone, isSecret, nameOf, outsideId, sameRide, toSamples } from "../outside.mjs";
+import { asPlanned, candidates, dayShows, daysRidden, findIntervals, isDone, isSecret, nameOf, outsideId, recentMinutes, sameRide, toSamples } from "../outside.mjs";
 import { digest } from "../progress.mjs";
 import { reviewRide } from "../review.mjs";
 import { readRide } from "../shared/checks.ts";
@@ -186,4 +186,19 @@ test("A walk doesn't end a break from riding", () => {
   const logs = [{ dateLabel: "2026-11-28" }, { dateLabel: undefined }, { dateLabel: "2026-12-25" }];
   // Strava hides what an activity was. That can be a ride.
   assert.deepEqual(daysRidden(logs, [...others, ...rides], "2026-12-24"), ["2026-11-28", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
+});
+
+test("the time of the last four weeks, when all of it is known", () => {
+  const today = "2026-12-20";
+  const logs = [
+    { dateLabel: "2026-10-01", seconds: 9000 },
+    { dateLabel: "2026-12-01", seconds: 3600 },
+    { dateLabel: "2026-12-20", seconds: 3600 },
+  ];
+  const others = [activity({ day: "2026-12-10", seconds: 7200 }), activity({ day: "2026-12-11", seconds: 7200, type: "Run" })];
+  assert.equal(recentMinutes(logs, others, today), 60);
+  assert.equal(recentMinutes(logs.slice(1), others, today), null, "rides for less than four weeks");
+  assert.equal(recentMinutes([], [], today), null);
+  assert.equal(recentMinutes(logs, [activity({ day: "2026-12-12", source: "STRAVA", type: undefined, seconds: null })], today), null, "Strava keeps the time to itself");
+  assert.equal(recentMinutes(logs.slice(0, 1), [], today), 0);
 });

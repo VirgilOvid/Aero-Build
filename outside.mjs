@@ -2,6 +2,7 @@
 // its day, and how hard it was. A road isn't a trainer, so this looks for the planned
 // intervals anywhere in the ride instead of comparing it second by second.
 import { kindOf, levelFrom, PROGRESS, riddenLevel, shortfall, workRuns } from "./levels.mjs";
+import { addDaysStr } from "./planner.mjs";
 import { rideSummary } from "./training.mjs";
 
 /** The days in which a ride may still be found for the plan. */
@@ -33,6 +34,16 @@ const isRide = ({ type }) => !!type && BIKES.test(type) && !type.startsWith("E")
 /** The days with a ride, also with another app. */
 export const daysRidden = (logs, activities, today) =>
   [...logs.map((log) => log.dateLabel), ...activities.filter(onBike).map((a) => a.day)].filter((day) => day && day <= today).sort();
+
+/** The minutes a week on the bike in the last four weeks, or null if nobody can tell. */
+export function recentMinutes(logs, activities, today) {
+  const from = addDaysStr(today, -27);
+  const rides = activities.filter((a) => onBike(a) && a.day >= from && a.day <= today);
+  const first = daysRidden(logs, activities, today)[0];
+  if (!first || first > from || rides.some(isSecret)) return null;
+  const seconds = [...logs.filter((log) => log.dateLabel >= from && log.dateLabel <= today), ...rides].map((ride) => ride.seconds || 0);
+  return seconds.reduce((sum, n) => sum + n, 0) / 60 / 4;
+}
 
 /** Whether both are the same ride: one that Aero uploaded, or that a second device saw. */
 export function sameRide(log, activity) {

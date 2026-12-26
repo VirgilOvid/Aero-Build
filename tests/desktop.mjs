@@ -162,6 +162,10 @@ try {
   await shot("setup-rider");
   await next("Continue");
   assert.ok(await go.isDisabled());
+  // Whoever doesn't know the number learns what Aero does without it.
+  await setup.getByText(/Aero starts with \d+ W, and a ramp test measures it/).waitFor();
+  await setup.getByRole("button", { name: "I don’t know it" }).waitFor();
+  await shot("setup-ftp-unknown");
   await setup.getByLabel("FTP").fill("245");
   await shot("setup-ftp");
   await next("Continue");
@@ -795,6 +799,14 @@ try {
   await planSetup.getByRole("slider", { name: "Tue" }).fill("45");
   await planSetup.getByText("3 h 15 a week • Long ride Sat • Harder rides Tue, Thu").waitFor();
   await shot("plan-days");
+  // A plan that starts with too much says so, and nothing stops the rider.
+  assert.equal(await planSetup.getByText(/That’s a /).count(), 0);
+  for (const day of ["Tue", "Thu", "Sat"]) await planSetup.getByRole("slider", { name: day }).fill("300");
+  await planSetup.getByText(/That’s a (lot to start with|big step)/).first().waitFor();
+  assert.ok(await planSetup.getByRole("button", { name: "Continue" }).isEnabled());
+  await shot("plan-days-too-much");
+  for (const [day, minutes] of [["Tue", "45"], ["Thu", "60"], ["Sat", "90"]]) await planSetup.getByRole("slider", { name: day }).fill(minutes);
+  await planSetup.getByText("3 h 15 a week").waitFor();
   await nextStep();
   await planSetup.getByRole("button", { name: /Use 235 W/ }).click();
   // The field shows the new value a frame later.
@@ -854,6 +866,19 @@ try {
   assert.ok(!(await plansNow())[gone]);
   await click("Undo");
   assert.deepEqual(await plansNow(), before);
+  // A ride weeks from now moves within its own week.
+  const later = Object.keys(before).sort()[6];
+  while (!(await w.locator(`[data-day="${later}"]`).count())) await click("Next month");
+  await w.locator(`[data-day="${later}"]`).click();
+  await click("Move");
+  const move = w.getByRole("dialog", { name: "Move ride" });
+  await shot("move-ride");
+  await move.getByRole("button", { name: "Move", exact: true }).click();
+  await move.waitFor({ state: "detached" });
+  const moved = Object.keys(await plansNow()).find((day) => !before[day]);
+  assert.equal(Math.abs(new Date(moved) - new Date(later)), 86400000, `from ${later} to ${moved}`);
+  await click("Undo");
+  assert.deepEqual(await plansNow(), before);
   await settings("Profile");
   // Importing the profile doesn't change the FTP by itself.
   await b(/^Import from Intervals\.icu/).click();
@@ -898,6 +923,7 @@ try {
   await click("Start ride");
   await survey.getByRole("button", { name: "Great" }).click();
   await waitText("No power yet");
+  await waitText("Connect a trainer, or a sensor for Free ride");
   lateProfile.resolve();
   await waitText("FTP 235W");
   assert.equal((await savedRider()).ftp, 235);
@@ -947,10 +973,15 @@ try {
   });
   const calls = [];
   const starts = [];
+  let connecting = false; // Then the service refuses a change once.
   for (const op of ["status", "route", "control"]) {
     await w.route("**/api/" + op, async (r) => {
       const params = r.request().postDataJSON();
       if (op === "route") {
+        if (connecting) {
+          connecting = false;
+          return r.fulfill({ status: 400, json: { error: "Pause before changing sources" } });
+        }
         Object.assign(state.route, params);
         if (state.route.mode === "match" && state.route.watts === "trainer") state.route.watts = "power";
         state.sources.watts = state.route.watts;
@@ -976,6 +1007,22 @@ try {
       await r.fulfill({ json: state });
     });
   }
+  // Free ride stays when a trainer is there, so Aero says that nothing controls it.
+  await open("devices");
+  await w.getByLabel("Mode").selectOption("free");
+  await waitText("Free ride: the trainer isn’t controlled");
+  // The next start brings the choice back, also when a sensor is still connecting.
+  state.route.mode = "erg";
+  connecting = true;
+  await w.reload();
+  await open("devices");
+  await waitText("Free ride: the trainer isn’t controlled");
+  assert.deepEqual([connecting, state.route.mode], [false, "free"]);
+  await shot("devices-free");
+  await click("Use ERG");
+  await waitText("Ready to ride");
+  assert.equal(state.route.mode, "erg");
+  await open("today");
   await click("Start ride");
   await survey.getByRole("button", { name: "Skip" }).click();
   await waitText(/^Power/);
@@ -1322,6 +1369,19 @@ try {
   // The service only lets the page load files, so no picture may be in the styles.
   const sky = await w.evaluate(() => getComputedStyle(document.querySelector(".sp-stage")).backgroundImage);
   assert.match(sky, /^url\("http/);
+  // In a low window, its stores are beside the window's buttons and not below them.
+  const roomy = await resize([1320, 820]);
+  await w.waitForFunction(() => innerHeight === 820);
+  const overlap = await w.evaluate(() => {
+    const buttons = document.querySelector(".window-buttons")?.getBoundingClientRect();
+    return !!buttons && [...document.querySelectorAll(".sp-head *")].some((el) => {
+      const box = el.getBoundingClientRect();
+      return box.width && box.right > buttons.left && box.left < buttons.right && box.top < buttons.bottom && box.bottom > buttons.top;
+    });
+  });
+  await shot("space-ship-low");
+  assert.equal(overlap, false, "The stores are below the window's buttons");
+  await resize(roomy);
   await shot("space-ship");
   await click("Build");
   await w.waitForFunction((n) => +document.querySelectorAll(".sp-has .sp-num")[1].textContent === n, alloy - 100);
@@ -1627,6 +1687,7 @@ try {
     httpFailures,
     [
       ["/api/coach", 400],
+      ["/api/route", 400],
       ["/api/control", 400],
       ["/api/upload", 400],
     ],

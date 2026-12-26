@@ -12,7 +12,7 @@ import MiniRide from "./MiniRide.jsx";
 import { useBars } from "./rideBars.mjs";
 import { endRamp } from "./planner.mjs";
 import { addMinute, partsOf, stepAt, targetPower } from "./training.mjs";
-import { readiness } from "./Devices";
+import { NOT_CONTROLLED, notControlled, readiness } from "./Devices";
 import { QuickSettings, useRide } from "./Ride";
 import { useBack } from "./back.mjs";
 import MobileRide from "./MobileRide";
@@ -252,7 +252,9 @@ export default function WorkoutHUD({
         ? issue
         : elapsedSec > 0
           ? android ? "Paused" : "" // The desktop says so beside the name.
-          : `FTP ${ftp} W • Peak ${Math.round((workout.peak * ftp * intensityPct) / 10000)} W`);
+          : notControlled(hw.state)
+            ? NOT_CONTROLLED + ". Quick settings has ERG."
+            : `FTP ${ftp} W • Peak ${Math.round((workout.peak * ftp * intensityPct) / 10000)} W`);
   const overlays = (
     <>
       {ride.quick && (

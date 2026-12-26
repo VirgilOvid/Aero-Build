@@ -5,6 +5,7 @@ import {
   generateTrainingPlan,
   planWeeks,
   riderLevels,
+  startWarning,
   weekAt,
 } from "./planner.mjs";
 import { replacePlan, spanOf } from "./timeoff.mjs";
@@ -21,6 +22,7 @@ export function usePlan({
   plans,
   today,
   rode, // Something today, so a plan starts tomorrow
+  recent = null, // Minutes a week that the rider rode lately (recentMinutes)
   lost = 0, // Levels that a break has cost (levelsLost)
   fresh, // Starts without the choices of the plan before.
 }) {
@@ -147,6 +149,9 @@ export function usePlan({
 
   const validFtp = Number.isInteger(ftp) && ftp >= 50 && ftp <= 600;
   const error = dateError || (days.length ? "" : "Choose at least one day.");
+  const warning = days.length
+    ? startWarning({ minutes: preview.shape.weeklyHours * 60, days: days.length, experience, recent })
+    : "";
   const choices = JSON.stringify([
     ftp, powerSource, retest, experience, mastersMode, disciplineId, baseStyle, lengthMode, totalWeeks,
     eventDate, startDate, days, limits, timeMode, hours, longDays,
@@ -224,6 +229,7 @@ export function usePlan({
     minEvent,
     maxEvent,
     error,
+    warning,
     handleApply,
   };
 }

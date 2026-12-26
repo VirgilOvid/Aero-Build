@@ -10,6 +10,7 @@ import {
   affordable, blocked, build, BURN, distance, expedition, expeditions, GUIDE, LEVELS, outposts, PARTS, perk, price, rideWork, settle, settleIn, SHIPS,
   shipState, STOPS, weekGoal, weekStart, weekState,
 } from "../space/rules.mjs";
+import { dayKey } from "../training.mjs";
 
 const DAY = 86400000;
 const at = (day, hour = 18) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).getTime();
@@ -86,6 +87,20 @@ describe("What the plan pays", () => {
     assert.ok(Math.abs(crystal(all) - crystal(all.slice(0, 3))) <= 3);
   });
 
+  test("a plan with one or two days pays as much crystal in a week as any other", () => {
+    const crystal = (days, config, done = days) => {
+      const { plans, planMeta } = plan(days);
+      const book = play(start, done.map((day) => ride(day)), { plans, planMeta: { ...planMeta, config }, ...after });
+      return done.reduce((sum, day) => sum + book["ride-r" + day].crystal, 0);
+    };
+    assert.equal(crystal(WEEK.slice(0, 2), { dayMinutes: { 1: 60, 3: 60 } }), 70);
+    assert.equal(crystal(WEEK.slice(0, 1), { rideDays: [1], weeklyHours: 1 }), 70);
+    // A longer plan that lost its other rides doesn't pay more for the one that is left.
+    assert.equal(crystal(WEEK.slice(0, 1), { dayMinutes: { 1: 60, 3: 60, 5: 60, 6: 60 } }), 23);
+    // Plans from before don't say.
+    assert.equal(crystal(WEEK.slice(0, 1), undefined), 23);
+  });
+
   test("an easy week pays the whole bonus", () => {
     const week = (role) => play(start, WEEK.map((day) => ride(day)), { ...plan(WEEK, role), ...after })["week-2026-11-02"];
     const { easy, ...bonus } = week("Deload");
@@ -122,6 +137,24 @@ describe("Rest", () => {
     assert.equal(before.has.fuel, 0);
     assert.equal(before.flying, false);
     assert.equal(before.days, null);
+  });
+
+  test("the days to the next stop are about right from the first ride on", () => {
+    const days = Array.from({ length: 4 }, (_, week) => [0, 2, 5].map((d) => dayKey(week * 7 + d, at("2026-11-02")))).flat();
+    const rides = days.map((day) => ride(day));
+    const all = play(start, rides, { now: at("2026-12-20"), today: "2026-12-20" });
+    const moon = all["stop-moon"].at;
+    let checked = 0;
+    for (const day of days) {
+      const now = at(day, 21);
+      if (now > moon) break;
+      const book = play(start, rides.filter((r) => r.start < now), { now, today: day });
+      const real = (moon - now) / DAY;
+      const { days: told } = shipState(book, now);
+      assert.ok(told >= real * 0.5 - 1 && told <= real * 2 + 1, `${day}: ${told} days, and it took ${real.toFixed(1)}`);
+      checked++;
+    }
+    assert.ok(checked >= 3);
   });
 
   test("a ride's fuel burns evenly for a week", () => {

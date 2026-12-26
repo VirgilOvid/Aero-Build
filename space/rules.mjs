@@ -172,6 +172,13 @@ function power(book, part, when) {
   return levels.reduce((sum, level) => sum + worth(level), 0);
 }
 
+/** The rides of a usual week, up to three. A plan with one or two days has fewer. Not the
+ * rides that this week still has, or whoever takes some out gets more for the others. */
+function usualRides(config) {
+  const days = config?.rideDays?.length ?? Object.values(config?.dayMinutes ?? {}).filter((minutes) => minutes > 0).length;
+  return Math.min(USUAL, days || USUAL);
+}
+
 /** The rides that a week asks for. Only a training plan can ask for more or fewer. */
 export function weekGoal(monday, plans, planMeta) {
   const days = Array.from({ length: 7 }, (_, i) => later(monday, i));
@@ -301,7 +308,8 @@ export function settle(book, { rides, plans, planMeta, now = Date.now(), today =
   for (const ride of waiting) {
     if (all["ride-" + ride.id] || !ride.work) continue;
     const week = weekStart(ride.day);
-    const { goal } = weekGoal(week, plans, planMeta);
+    const { goal, byPlan } = weekGoal(week, plans, planMeta);
+    const usual = byPlan ? usualRides(planMeta.config) : USUAL;
     const before = entries(all, "ride").filter((r) => r.week === week && r.crystal).length;
     const counts = isFinished(ride.seconds, ride.minutes) && before < goal;
     const end = ride.start + ride.seconds * 1000;
@@ -311,7 +319,7 @@ export function settle(book, { rides, plans, planMeta, now = Date.now(), today =
       week,
       fuel,
       alloy: Math.round(ride.work.alloy * (1 + 0.1 * power(all, 2, end))),
-      crystal: counts ? Math.round(RIDES.crystal / Math.max(goal, USUAL)) : 0,
+      crystal: counts ? Math.round(RIDES.crystal / Math.max(goal, usual)) : 0,
       far: Math.round(fuel * (1 + 0.1 * power(all, 0, end))),
       ...(counts && ride.crew >= 0 && { crew: ride.crew }),
     });
@@ -500,7 +508,10 @@ export function shipState(book, now = Date.now()) {
   const next = STOPS.find((stop) => stop.at > far && !book["stop-" + stop.id]) ?? null;
   const last = next ? STOPS[STOPS.indexOf(next) - 1] : STOPS.at(-1);
   const recent = burns(book).filter((e) => e.at > now - 14 * DAY && e.at <= now);
-  const pace = recent.reduce((sum, e) => sum + e.far, 0) / 14;
+  // A ride also stands for the days until the next one, or the first ones would seem to have
+  // taken two weeks.
+  const since = Math.min(now, ...recent.map((e) => e.at));
+  const pace = recent.reduce((sum, e) => sum + e.far, 0) / Math.min(14, (now - since) / DAY + 7 / USUAL);
   const sure = next && arrival(book, next.at);
   return {
     has,

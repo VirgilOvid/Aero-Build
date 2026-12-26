@@ -134,6 +134,11 @@ export function DayFields({ plan }) {
           onChange={(minutes) => plan.setLimit(day, minutes)}
         />
       ))}
+      {plan.warning && (
+        <p role="status" className="plan-warning">
+          {plan.warning}
+        </p>
+      )}
     </>
   );
 }

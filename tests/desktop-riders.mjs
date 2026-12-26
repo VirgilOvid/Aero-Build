@@ -130,6 +130,13 @@ try {
   await settings("Riders");
   await button("Switch rider").waitFor();
   await shot("riders-two");
+  // A long name leaves the button in the menu.
+  await rename("Maximiliane-Alexandra von Hohenstein");
+  const [side, change] = await w.evaluate(() =>
+    [".side", ".side .rider > :last-child"].map((s) => document.querySelector(s).getBoundingClientRect().right));
+  await shot("riders-long-name");
+  assert.ok(change <= side, `The button ends at ${change}, and the menu at ${side}`);
+  await rename("Ben");
   await app.close();
 
   // The next start asks. The controller alone can answer.

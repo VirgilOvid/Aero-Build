@@ -292,12 +292,16 @@ export function loadByDay(logs, activities) {
 export const aCtl = 1 - Math.exp(-1 / 42);
 export const aAtl = 1 - Math.exp(-1 / 7);
 
+/** Days until fitness, which starts at zero, says something about form. */
+export const FORM_AFTER = 42;
+
 export function computeLocalLoadState(logs = [], activities = [], todayStr = dayKey(), wellness = null) {
   const tssByDay = loadByDay(logs, activities);
+  const first = [...tssByDay.keys()].sort()[0] ?? todayStr;
   let ctl = 0;
   let atl = 0;
   let ctl7Ago = 0;
-  for (let offset = -89; offset <= 0; offset++) {
+  for (let offset = -Math.max(7, daysBetween(first, todayStr)); offset <= 0; offset++) {
     const dk = addDaysStr(todayStr, offset);
     const load = tssByDay.get(dk) || 0;
     ctl = ctl * (1 - aCtl) + load * aCtl;
@@ -309,15 +313,17 @@ export function computeLocalLoadState(logs = [], activities = [], todayStr = day
   const effCtl = hasIcuToday ? Number(wellness.ctl) : ctl;
   const effAtl = hasIcuToday ? Number(wellness.atl) : atl;
   const hasLoad = hasIcuToday || effCtl > 0.1 || effAtl > 0.1;
+  // Until then, normal training would look like far too much of it.
+  const hasForm = hasLoad && (hasIcuToday || daysBetween(first, todayStr) >= FORM_AFTER);
   const tsb = Math.round(effCtl - effAtl);
-  const loadRatio = hasLoad ? +(effAtl / Math.max(effCtl, 15.0)).toFixed(2) : 1.0;
+  const loadRatio = hasForm ? +(effAtl / Math.max(effCtl, 15.0)).toFixed(2) : 1.0;
   const localRamp = hasLoad ? +(ctl - ctl7Ago).toFixed(1) : "—";
 
   return {
     source: hasIcuToday ? "Intervals.icu" : "Local",
     ctl: hasLoad ? Math.round(effCtl) : "—",
     atl: hasLoad ? Math.round(effAtl) : "—",
-    tsb: hasLoad ? tsb : "—",
+    tsb: hasForm ? tsb : "—",
     loadRatio,
     sleepHrs: wellness?.day === todayStr && wellness.sleepSecs ? +(wellness.sleepSecs / 3600).toFixed(1) : "—",
     hrv: wellness?.day === todayStr && wellness.hrv != null ? Math.round(wellness.hrv) : "—",
@@ -427,6 +433,19 @@ function workoutMatchesCategory(w, cat) {
   return true;
 }
 
+/** The hours in a week that a rider can start with when no rides tell more. */
+const START_HOURS = { beginner: 6, intermediate: 10, experienced: 15 };
+/** What the rider should know before a plan starts with too much, or "". `minutes` is the
+ * time of its weeks, and `recent` that of the last four (recentMinutes in outside.mjs). */
+export function startWarning({ minutes, days, experience, recent }) {
+  const usual = (START_HOURS[experience] ?? START_HOURS.intermediate) * 60;
+  if (recent == null ? minutes > usual : minutes > Math.max(1.5 * recent, recent + 120, usual / 2))
+    return recent > 0
+      ? `That’s a big step: lately you rode about ${Math.round(recent / 30) / 2} h a week. Start with less, and add more later.`
+      : "That’s a lot to start with. Begin with less, and add more later.";
+  return experience === "beginner" && days === 7 ? "Your body gets stronger while it rests. Take a day off every week." : "";
+}
+
 /** The most minutes at work that coaches give a rider in one session. */
 export const MOST_WORK = {
   beginner: { tempo: 60, sweet: 45, threshold: 40, vo2: 15, anaerobic: 5, sprint: 3 },
@@ -435,8 +454,14 @@ export const MOST_WORK = {
 };
 const LEVELS_A_WEEK = 0.5;
 const HARD = ["sweet", "threshold", "vo2", "anaerobic", "sprint"];
-/** Before an event, a hard ride goes down one zone. */
-const EASIER = { sprint: "anaerobic", anaerobic: "vo2", vo2: "threshold", threshold: "sweet", sweet: "tempo" };
+/** How long a ride of the taper is, `left` days before its end. About half the time with the
+ * same power keeps a rider's fitness and takes the fatigue away. Right before an event, no
+ * ride is long. */
+function taperTime(minutes, { hard, left, event }) {
+  const most = !event || left > 3 ? LONGEST : left > 1 ? 60 : SHORTEST;
+  const time = Math.min(most, Math.round((minutes * (left > 7 ? 0.7 : 0.5)) / 5) * 5);
+  return Math.min(minutes, Math.max(hard ? 45 : SHORTEST, time));
+}
 
 /** What a ride of `limit` minutes aims for. Within a block of weeks the work and its
  * intervals get longer. The next block adds power. `progress` counts both steps. */
@@ -592,6 +617,23 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
     if (best) return [best, cat];
   }
   return [];
+}
+
+/** The seven days to choose from for a ride: from today on, or the week of a planned ride
+ * that moves (`from`). */
+export function daysToPick(today, from) {
+  const later = from && daysBetween(today, from) >= 7;
+  const first = later ? addDaysStr(from, -((new Date(from + "T12:00:00").getDay() + 6) % 7)) : today;
+  return Array.from({ length: 7 }, (_, i) => addDaysStr(first, i));
+}
+/** The first of them without a ride, or else tomorrow. A ride that moves goes to the
+ * nearest one, rather later than earlier. Without one, it stays until the rider chooses. */
+export function freeDay(plans, today, from) {
+  const days = daysToPick(today, from);
+  const free = days.filter((day) => !plans[day]);
+  if (!from) return free[0] ?? days[1];
+  const away = (day) => Math.abs(daysBetween(from, day));
+  return free.sort((a, b) => away(a) - away(b) || (a < b ? 1 : -1))[0] ?? from;
 }
 
 export const daysBetween = (from, to) =>
@@ -853,12 +895,15 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     if (wk === current) last = {}; // From here on they climb.
     const { phase, weekRole, keyFocus } = outline[wk];
     let hardDays = 0;
-    let sharpened = false;
     const weekDays = [];
     for (let offset = 0; offset < 7; offset++) {
       const dk = addDaysStr(startDate, wk * 7 + offset);
       const dow = new Date(dk + "T12:00:00").getDay();
-      const limit = lengths[wk][dow];
+      const left = eventDate ? daysBetween(dk, eventDate) : (totalWeeks - wk) * 7 - offset;
+      // The taper keeps the hard rides, but not in the last three days.
+      const sharp = weekRole === "Taper" && left > 3 && PROGRESS[usual[dow]?.cat] ? usual[dow].cat : "";
+      const whole = lengths[wk][dow];
+      const limit = weekRole === "Taper" && whole > 0 ? taperTime(whole, { hard: !!sharp, left, event: !!eventDate }) : whole;
       if (dk === from) {
         rampDue = includeRampTest && testFits;
         prevDayWasKey ||= hardBefore;
@@ -884,29 +929,20 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         }
         weekDays.push({ date: dk, dow, dayName: DAY_NAMES[dow], workout: open ? workout : null, slot: open ? slot : "Rest" });
       };
-      if (!prevDayWasKey && (tests.has(dk) || (rampDue && rampWorkout.durationMin <= limit))) {
+      if (!prevDayWasKey && (tests.has(dk) || (rampDue && rampWorkout.durationMin <= whole))) {
         rampDue = false;
         hardDays++;
         prevDayWasKey = true;
         // Easy riding after the ramp fills the day.
-        plan(fitWorkout(rampWorkout, limit), "Ramp Test", { weekRole: "Assessment", isRampTest: true });
+        plan(fitWorkout(rampWorkout, Math.max(limit, rampWorkout.durationMin)), "Ramp Test", { weekRole: "Assessment", isRampTest: true });
         continue;
       }
 
-      // Easy weeks and the taper have full rides at a lower intensity.
+      // Easy weeks have full rides at a lower intensity.
       let cat = "endurance";
       if (weekRole === "Build") {
         if (role.startsWith("KEY_")) cat = keyFocus[role.at(-1) - 1];
-      } else {
-        cat = "recovery";
-        // The taper has one ride a week with some intervals, but not in the last three days.
-        const left = eventDate ? daysBetween(dk, eventDate) : totalWeeks * 7 - wk * 7 - offset;
-        const easier = EASIER[usual[dow]?.cat];
-        if (weekRole === "Taper" && !sharpened && left > 3 && easier) {
-          cat = easier;
-          sharpened = true;
-        }
-      }
+      } else cat = sharp || "recovery";
 
       // Hard cross-day spacing guardrail: never place two key-stress rides back to back
       const wantsKey = HARD.includes(cat);
@@ -926,7 +962,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         recent,
         experience,
         last: weekRole === "Build" ? last : {},
-        below: weekRole === "Taper" ? (usual[dow]?.ifVal ?? 9) - 0.03 : 9,
+        // A shorter ride has less easy riding around its intervals.
+        below: weekRole === "Taper" ? (usual[dow]?.ifVal ?? 9) + 0.03 : 9,
       });
       if (found) {
         const picked = fitWorkout(found, limit);

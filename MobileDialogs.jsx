@@ -8,21 +8,15 @@ import { doubtReason } from "./ftp.mjs";
 import { RideReview } from "./RideReview.jsx";
 import { DateRow, Even, Picks, Row, Switch } from "./Menu.jsx";
 import { EFFORTS, shortfall } from "./levels.mjs";
-import { addDaysStr } from "./planner.mjs";
+import { daysToPick, freeDay } from "./planner.mjs";
 import { findWorkout, rideKcal } from "./training.mjs";
 
 export const shortDay = (key) =>
   new Date(key + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
-/** The first of the next seven days without a ride, or else tomorrow. */
-export const freeDay = (plans, today) => {
-  const days = Array.from({ length: 7 }, (_, i) => addDaysStr(today, i));
-  return days.find((key) => !plans[key]) ?? days[1];
-};
-
 /** `from` is the day that a planned ride moves away from. */
 export function ScheduleSheet({ workout, from, today, plans, library, onAdd, onClose }) {
-  const [day, setDay] = useState(() => freeDay(plans, today));
+  const [day, setDay] = useState(() => freeDay(plans, today, from));
   const planned = findWorkout(library, plans[day]);
   return (
     <Sheet
@@ -36,7 +30,7 @@ export function ScheduleSheet({ workout, from, today, plans, library, onAdd, onC
     >
       <div className="menu-rows">
         <div className="week-picks" role="group" aria-label="Day">
-          {Array.from({ length: 7 }, (_, i) => addDaysStr(today, i)).map((key) => {
+          {daysToPick(today, from).map((key) => {
             const other = findWorkout(library, plans[key]);
             return (
               <button

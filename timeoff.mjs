@@ -1,12 +1,22 @@
 // Holidays, illness, and weeks without a ride. A missed ride or two change nothing: the
 // plan goes on, and the rider doesn't catch up. After a week or more, a plan without an
-// event goes on where it stopped, and the first days back are easy.
+// event goes on where it stopped, and the first days back are easy. After an illness they
+// are also short.
 import { adaptPlan, applyChanges } from "./adapt.mjs";
 import { addDaysStr, daysBetween, mergeSchedule, pickWorkout } from "./planner.mjs";
 import { findWorkout, fitWorkout, shortest } from "./training.mjs";
 
 /** How many days back are easy: after an illness as many as it took, up to a week. */
 export const easyDays = (off, ill) => (ill ? Math.min(7, Math.max(2, off)) : off < 7 ? 0 : off < 14 ? 3 : 7);
+
+/** The most minutes for an easy ride on this day after an illness. The rides get longer
+ * again step by step, and after a long illness the week after the easy days is still one. */
+function mostAfter(day, { to, off, minutes }) {
+  const back = daysBetween(to, day);
+  const easy = easyDays(off, true);
+  if (back <= easy) return back <= Math.ceil(easy / 2) ? 45 : 60;
+  return off >= 7 && back <= easy + 7 ? Math.max(90, Math.round((minutes * 2) / 15) * 5) : minutes;
+}
 
 /** A ride that is still as the plan made it. Plans from an earlier version have no ids. */
 export const untouched = (plans, day, meta) => !!plans[day] && (!meta.id || meta.id === plans[day]);
@@ -74,6 +84,7 @@ export function takeTimeOff({ plans: given, planMeta: meta0, library, experience
   const easyUntil = addDaysStr(to, easyDays(off, ill));
   const dropped = [];
   let eased = 0;
+  let shorter = 0;
   for (const day of rides) {
     const meta = { ...planMeta.dayMeta[day], id: plans[day] };
     const target = addDaysStr(day, weeks * 7);
@@ -83,9 +94,15 @@ export function takeTimeOff({ plans: given, planMeta: meta0, library, experience
       continue;
     }
     let now = weeks ? { ...meta, week: meta.week + weeks, was: day } : meta;
-    const workout = target <= easyUntil && findWorkout(library, meta.id);
-    const easy = workout && workout.isKeyStress && (ill || !meta.isRampTest) && easyRide(workout, library, experience);
-    if (easy) {
+    const soon = target <= easyUntil;
+    const workout = (soon || ill) && findWorkout(library, meta.id);
+    const hard = workout && soon && workout.isKeyStress && (ill || !meta.isRampTest);
+    const most = workout && ill && (hard || !workout.isKeyStress) ? mostAfter(target, { to, off, minutes: workout.durationMin }) : Infinity;
+    const easy = workout && (hard || workout.durationMin > most) && easyRide(workout, library, experience, most);
+    if (easy && !soon) {
+      now = { ...now, id: easy.id, wasId: meta.id, wasSlot: meta.slot, wasRole: meta.weekRole };
+      shorter++;
+    } else if (easy) {
       const { isRampTest, ...others } = now;
       const week = Object.values(planMeta.dayMeta).find((m) => m.week === meta.week && !m.isRampTest);
       now = { ...others, id: easy.id, slot: "Endurance", wasId: meta.id, wasSlot: meta.slot, wasRole: meta.weekRole };
@@ -107,6 +124,8 @@ export function takeTimeOff({ plans: given, planMeta: meta0, library, experience
     weeks,
     dropped: dropped.length,
     eased,
+    shorter,
+    ill,
     easyDays: easyDays(off, ill),
     ends: Object.keys(dayMeta).sort().at(-1),
     eventDate: eventDate || "",
@@ -147,8 +166,9 @@ export function replacePlan({ plans, planMeta, library, experience, soon }, prev
   return { plans: now.plans, planMeta: now.planMeta, added, kept };
 }
 
-/** An easy ride of the same length. */
-export function easyRide({ durationMin: limit }, library, experience) {
+/** An easy ride of the same length, or of `most` minutes. */
+export function easyRide({ durationMin }, library, experience, most = Infinity) {
+  const limit = Math.min(durationMin, most);
   const [found] = pickWorkout({
     library,
     fits: (w) => shortest(w) <= limit && !w.isKeyStress,
