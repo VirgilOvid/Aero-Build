@@ -11,7 +11,7 @@ import DeskRide from "./DeskRide.jsx";
 import MiniRide from "./MiniRide.jsx";
 import { useBars } from "./rideBars.mjs";
 import { endRamp } from "./planner.mjs";
-import { partsOf, stepAt, targetPower } from "./training.mjs";
+import { addMinute, partsOf, stepAt, targetPower } from "./training.mjs";
 import { readiness } from "./Devices";
 import { QuickSettings, useRide } from "./Ride";
 import { useBack } from "./back.mjs";
@@ -146,13 +146,7 @@ export default function WorkoutHUD({
     setElapsedSec(Math.min(totalSec - 1, parts[at].end));
   }, [rampOver, parts, at, last, totalSec, showToast]);
 
-  const handleExtendInterval = useCallback(() => {
-    setIntervals((prev) =>
-      prev.map((blk, i) =>
-        i === currentIdx ? { ...blk, durationSec: blk.durationSec + 60 } : blk,
-      ),
-    );
-  }, [currentIdx]);
+  const handleExtendInterval = () => setIntervals((prev) => addMinute(prev, elapsedSec));
 
   // Quick settings need the whole window.
   useEffect(() => {

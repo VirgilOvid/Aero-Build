@@ -44,6 +44,7 @@ Bluetooth devices remain selectable after repeated scans. Manual connections tak
 - **Time in zone** is separate from total duration. Try “two hours with 30 minutes at threshold”. Both are approximate targets. Workout cards show actual work time and difficulty. Threshold counts blocks above 94% through 105% FTP, separately from Sweet Spot.
 - **Similar**, in the details of a workout, searches all sources for a similar training focus. Compare easier, harder, shorter or longer rides and return to your filters with **Back to results**.
 - The suggestion on **Today** considers progression and readiness. When it is an easy ride because of your recent load, **Ride hard anyway** overrides it. Library searches work independently unless you select **More → Suggested today**.
+- On a computer, **Today** also has up to two alternates for a planned ride: the same kind of training, as long and about as hard. The planned ride stays one click away. On a day without a plan, **Train now** has an endurance, a steady and a punchy ride near your levels. They change every day.
 
 ## Linux beta 0.4.3
 
@@ -129,6 +130,10 @@ Extend the desktop, choose each screen in **Screens and Plex** and open Plex. Si
 | Keyboard left / right | Extend / skip | Seek 15 seconds |
 | P or Menu | Pause workout | Pause workout |
 | Q or View | Quick settings | Quick settings |
+
+**+1 min** makes the current interval a minute longer. In the cool-down, it adds a minute of the interval before it, at 75% of FTP at most, and then the cool-down goes on.
+
+On Windows and Linux, Aero has no title bar. Its own buttons at the top right minimize the window, switch full screen and close Aero. Drag the top edge to move the window.
 
 Pair Xbox in the OS or plug in via USB. Connect each Zwift Play half in Aero over Bluetooth. Both bumper inputs form the default switch. Configure buttons and keyboard shortcuts in **Profile and settings → Controls**. The ride continues while media has control.
 

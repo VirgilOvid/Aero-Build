@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("aero", {
   uiError: (line: number, column: number) => call("ui-error", line, column),
   displays: () => call("displays"),
   close: () => call("close"),
+  minimize: () => call("minimize"),
+  resize: () => call("resize"),
   configure: (value: unknown) => call("configure", value),
   open: () => call("open"),
   closeMedia: () => call("closeMedia"),

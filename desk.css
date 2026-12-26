@@ -260,11 +260,38 @@
 }
 
 /* The menu on the left */
-[data-full] .desk.app main {
+[data-bare] .desk.app main {
   padding-top: max(72px, 24px + var(--air, 0px));
 }
-[data-full] .ride-frame > header {
-  margin-right: 96px;
+[data-bare] .ride-frame > header {
+  margin-right: 142px;
+}
+/* A low window has the page's head in line with them. */
+@media (max-height: 860px) {
+  [data-bare] .desk.app main {
+    padding-top: 20px;
+  }
+  [data-bare] .desk.app main .head {
+    min-height: 38px;
+    margin-right: 142px;
+  }
+}
+/* What stays while the page scrolls is below them. */
+[data-bare] .desk .details {
+  top: max(72px, 24px + var(--air, 0px));
+}
+/* What moves the window. */
+.window-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 180px;
+  z-index: 89;
+  height: 18px;
+  -webkit-app-region: drag;
+}
+[data-bare] .side .logo {
+  -webkit-app-region: drag;
 }
 /* In line with the top bar of a ride, and gone with it. */
 .window-buttons {
@@ -274,6 +301,7 @@
   z-index: 90;
   display: flex;
   gap: 8px;
+  -webkit-app-region: no-drag;
   transition: opacity 250ms;
 }
 .ride-desk:has([data-bars="rest"]) ~ .window-buttons {
@@ -535,6 +563,42 @@
   flex: 1 1 0px;
   min-height: 150px;
   max-height: 46vh;
+}
+/* Other rides for today, in columns of one width. */
+.desk .others > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.desk .others button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--panel);
+  line-height: 1.35;
+  text-align: left;
+}
+.desk .others button:hover {
+  background: var(--key);
+}
+.desk .others [aria-pressed="true"] {
+  border-color: var(--go);
+}
+.desk .others .bars {
+  flex: none;
+  width: 84px;
+  height: 36px;
+}
+.desk .others b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .desk .hint {
   margin-left: auto;
@@ -1749,6 +1813,13 @@
   .desk .hero-name {
     font-size: 34px;
   }
+  .desk .others button {
+    gap: 10px;
+    padding-inline: 10px;
+  }
+  .desk .others .bars {
+    width: 48px;
+  }
   .desk .settings {
     grid-template-columns: 160px minmax(0, 1fr);
     gap: 24px;
@@ -1805,11 +1876,33 @@
     gap: 12px;
     padding-block: 12px;
   }
+  .ride-desk ~ .window-buttons {
+    top: 12px;
+  }
   .desk .ride-frame > footer .btn {
     min-height: 46px;
   }
+}
+/* Today fits in a low window, also with a week of rides. */
+@media (max-height: 800px) {
+  .desk main[data-page="today"]:not([data-page="library"]) {
+    gap: 14px;
+    padding-bottom: 20px;
+  }
   .desk .today-chart {
-    min-height: 110px;
+    min-height: 100px;
+  }
+  .desk .others {
+    gap: 8px;
+  }
+  .desk .others button {
+    min-height: 0;
+    padding-block: 5px;
+  }
+}
+@media (max-height: 700px) {
+  .desk .today-chart {
+    min-height: 84px;
   }
 }
 

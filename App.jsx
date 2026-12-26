@@ -30,7 +30,7 @@ import PlanChange, { planQuestion } from "./PlanChange.jsx";
 import TimeOff from "./TimeOff.jsx";
 import { adaptPlan, applyChanges, countOn } from "./adapt.mjs";
 import { doubtTest, ftpAdvice, ftpReason, learnRatio, rampRatio } from "./ftp.mjs";
-import { byLevel, levelsLost, shortfall, USUAL_EFFORT } from "./levels.mjs";
+import { byLevel, kindOf, levelsLost, shortfall, USUAL_EFFORT } from "./levels.mjs";
 import { moveHard, recoverySigns, undoMove, USUAL_DAYS } from "./recovery.mjs";
 import { daysRidden, dayShows, isDone, nameOf, sameRide } from "./outside.mjs";
 import { daysAway, keepGoing, replacePlan, takeTimeOff, withoutTimeOff } from "./timeoff.mjs";
@@ -43,6 +43,7 @@ import { useLevels } from "./useLevels.js";
 import { useOlder } from "./useOlder.js";
 import { useOutside } from "./useOutside.js";
 import {
+  KINDS,
   LEVEL_RULES,
   addDaysStr,
   daysBetween,
@@ -61,12 +62,14 @@ import {
   parseQuery,
   describeQuery,
   searchLibrary,
+  alternatesFor,
   alternativesFor,
   copyOf,
   libraryId,
   coachQuery,
   selectedChips,
   overrideQuery,
+  trainNow,
 } from "./search.mjs";
 import { AppBar, NavBar } from "./AndroidShell";
 import { FileSheet } from "./Files.jsx";
@@ -1266,6 +1269,15 @@ function AeroTrainerApp({ notice, onRestore }) {
         !test && ["Shorter", shorter() ?? pick("Shorter", (w) => w.durationMin <= workout.durationMin * 0.75)],
       ].filter((row) => row && row[1] && !seen.has(row[1].id) && seen.add(row[1].id));
     }
+    // Another choice doesn't change what fits the plan.
+    const inPlan = planned && ((replaced?.day === today && find(replaced.id)) || planned);
+    const alternates =
+      !planned || done
+        ? []
+        : [inPlan, ...alternatesFor(WORKOUT_LIBRARY, inPlan)]
+            .filter((w) => w.id !== workout.id)
+            .map((w) => [w === inPlan ? "Planned" : (w.brief ?? KINDS[kindOf(w)] ?? "Recovery"), w])
+            .slice(0, 2);
     const hint = done
       ? null
       : planned
@@ -1300,6 +1312,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       done,
       short,
       options,
+      alternates,
       hint,
       event: rest && planMeta.config.eventDate === today,
       next: rest && coming && { key: coming, workout: find(plans[coming]) },
@@ -1342,6 +1355,12 @@ function AeroTrainerApp({ notice, onRestore }) {
         };
       }),
       hasPlan,
+      trainNow:
+        planned || ride.rest || ride.done
+          ? []
+          : trainNow(WORKOUT_LIBRARY, { levels, day: today, first: primaryWorkout }),
+      // The suggestion is no choice of the rider, so what Aero says about it comes back too.
+      onTrainNow: (w) => (w.id === primaryWorkout?.id ? setChosen(null) : rideToday(w)),
       notices: (
         <>
           {pending && (

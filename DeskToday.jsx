@@ -13,6 +13,24 @@ export const Notice = ({ children, actions }) => (
   </div>
 );
 
+/** Rides to choose with one click. The first word says what each one is. */
+const Others = ({ label, rows, now, onUse }) => (
+  <section className="others">
+    <h2>{label}</h2>
+    <div>
+      {rows.map(([note, w]) => (
+        <button key={w.id} type="button" title={w.name} aria-pressed={now ? now.id === w.id : undefined} onClick={() => onUse(w)}>
+          <Bars intervals={w.intervals} />
+          <span className="grow">
+            <b>{title(w)}</b>
+            <small>{[note, span(w.durationMin)].join(" · ")}</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  </section>
+);
+
 export default function DeskToday({
   today,
   workout,
@@ -23,6 +41,9 @@ export default function DeskToday({
   original,
   done,
   options,
+  alternates,
+  trainNow,
+  onTrainNow,
   hint,
   next,
   ftp,
@@ -123,6 +144,8 @@ export default function DeskToday({
           )}
         </div>
       )}
+      {alternates.length > 0 && <Others label="Alternates" rows={alternates} onUse={onUse} />}
+      {trainNow.length > 0 && <Others label="Train now" rows={trainNow} now={workout} onUse={onTrainNow} />}
       <section className="this-week">
         <div className="line">
           <h2 className="grow">This week</h2>
