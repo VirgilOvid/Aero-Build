@@ -304,8 +304,7 @@ try {
       return before;
     }, size);
   const wide = await resize([1280, 1000]);
-  // A Mac keeps the window on its screen, which can be lower than that.
-  await w.waitForFunction(() => innerHeight > 700 && document.querySelector("main").offsetHeight === innerHeight);
+  await w.waitForFunction(() => innerHeight === 1000 && document.querySelector("main").offsetHeight === 1000);
   const [, tall] = await resize([1280, 660]);
   assert.ok(tall > 660, "The window was " + tall);
   await w.waitForFunction(() => innerHeight === 660 && document.querySelector("main").offsetHeight === 660);
