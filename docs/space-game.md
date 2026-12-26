@@ -48,6 +48,18 @@ After Alpha Centauri the rider chooses the next star. There are always three to 
 - The choice is the entry `voyage-<star>`, and the arrival is `stop-<star>`. Two devices without a connection can each choose one, and then the ship flies to both, one after the other.
 - `space/art/stars.py` draws them, 96 by 96 pixels each, into `stars.png`.
 
+## The map
+
+The Trip page is a small 3D galaxy in pixels. It has three levels, and the zoom goes smoothly through them: the first trip around the Sun, the stars of the voyages, and the whole galaxy. The way that is flown is red, and every dash of a voyage is a week.
+
+- `space/galaxy.mjs` draws it on a plain canvas, without a library, in 1 pixel for every 2 of the page. The galaxy and its clouds are made from a seed when the page opens for the first time, so nothing is downloaded.
+- The stars are where they really are, but the distances are pressed together a little. The first trip isn't to scale, because a true map would be empty.
+- The names are ordinary buttons over the canvas, so the keyboard, the controller and a screen reader can use the map. A name that would cover another one isn't shown.
+- `space/Trip.jsx` has the page around it: the levels, and a card for the place that is picked. The next star is chosen on the map too.
+- Between the stars the camera turns so that those to choose from are far apart.
+- Only the flame and a few stars move by themselves, 4 times a second. If the device asks for less movement, nothing does.
+- `space/art/map.py` makes the small pictures from the large ones, into `map.png`. `map.json` says where each one is. Run it again when a drawing changes.
+
 ## The expeditions
 
 Every month has one: four weeks from its first Monday on, named after a real mission from that month. It has its own patch.
@@ -162,7 +174,7 @@ Six people, one for each kind of riding. The first finished ride of their kind b
 - `space/useSpace.js` pays every ride that isn't in the book yet, from its recording. That includes rides from other devices, and rides from the two weeks before the game was first turned on.
 - The book is the setting `space`. It's in backups, and in the account as items of the kind `space`, so every device has the same ship. An older Aero ignores them.
 - The drawings are in `space/art`. `Art.jsx` knows where each one is on the sheet. `space/art/draw.py` draws the newer stops and adds them to it.
-- A new stop needs a line in `STOPS`, a drawing, and nothing else: the map makes room for it. Riders who are already past it get it with their next visit.
+- A new stop needs a line in `STOPS`, a drawing, a small one from `space/art/map.py`, and a place in `space/galaxy.mjs`. Riders who are already past it get it with their next visit.
 
 ## The look of Aero
 
