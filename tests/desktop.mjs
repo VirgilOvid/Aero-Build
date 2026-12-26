@@ -279,6 +279,15 @@ try {
   await w.getByLabel("Use an AI coach").check();
   await open("today");
   await shot("today");
+  // Without a plan, there's a ride of each kind. A click makes it the ride of today.
+  const others = w.locator(".others button");
+  assert.deepEqual(await others.locator("small").allInnerTexts(), ["Endurance · 1 h", "Steady · 1 h", "Punchy · 1 h"]);
+  const [suggestion, , punchy] = await others.locator("b").allInnerTexts();
+  await others.nth(2).click();
+  await w.locator(".hero-name", { hasText: punchy }).waitFor();
+  assert.equal(await others.nth(2).getAttribute("aria-pressed"), "true");
+  await others.first().click();
+  await w.locator(".hero-name", { hasText: suggestion }).waitFor();
   // The chart takes what the rest of the page leaves, also after the window got smaller.
   const resize = (size) =>
     app.evaluate(({ BrowserWindow }, size) => {
@@ -917,12 +926,14 @@ try {
   const fullScreen = () => w.evaluate(() => window.aero.screen("workout"));
   const exitIs = (opacity) =>
     w.waitForFunction((at) => getComputedStyle(document.querySelector(".window-buttons")).opacity === at, opacity);
-  assert.equal(await exit.count(), 0);
   // GitHub's Macs can stay on their way into full screen, where macOS closes no window.
   const mac = process.platform === "darwin";
+  assert.equal(await exit.count(), mac ? 0 : 1);
+  const minimize = w.getByRole("button", { name: "Minimize" });
   if (!mac) {
+    await minimize.waitFor();
     await fullScreen();
-    await exit.waitFor();
+    await minimize.waitFor({ state: "detached" });
     await w.locator('.ride-frame[data-bars="rest"]').waitFor();
     await exitIs("0");
     await shot("ride-rest");
@@ -932,7 +943,7 @@ try {
     await exitIs("1");
     await shot("ride-full");
     await fullScreen();
-    await exit.waitFor({ state: "detached" });
+    await minimize.waitFor();
   }
   // A small window over all others, so that a film has the screen. The ride goes on behind it.
   {
@@ -1069,7 +1080,7 @@ try {
     await quick.getByText("End the ride first").waitFor();
     await shot("quick-full");
     await quick.getByRole("button", { name: "Leave full screen" }).click();
-    await exit.first().waitFor({ state: "detached" });
+    await minimize.first().waitFor();
   }
   await w.route("**/api/scan", (r) => {
     const { on } = r.request().postDataJSON();

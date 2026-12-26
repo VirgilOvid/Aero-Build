@@ -46,6 +46,28 @@ export function partsOf(intervals) {
   return parts;
 }
 
+const cooling = ({ name, pct: [from, to] }) => /cool/i.test(name) || to < from || from <= 55;
+/** The intervals with one more minute at `elapsedSec`. In the cool-down it's a minute of the
+ * ride before it, at endurance power at most, and then the cool-down goes on. */
+export function addMinute(intervals, elapsedSec) {
+  const { currentIdx, currentBlock, blockRemaining } = stepAt(intervals, elapsedSec);
+  const parts = partsOf(intervals);
+  const now = parts.findIndex((p) => elapsedSec < p.end);
+  const before = parts.slice(0, parts.findLastIndex((p) => !cooling(p)) + 1);
+  if (!before.length || (now >= 0 && now < before.length))
+    return intervals.map((b, i) => (i === currentIdx ? { ...b, durationSec: b.durationSec + 60 } : b));
+  const { name, pct } = before.at(-1);
+  const pctFtp = Math.min(75, pct[1]);
+  const ridden = currentBlock.durationSec - blockRemaining;
+  return [
+    ...intervals.slice(0, currentIdx),
+    ridden > 0 && { ...currentBlock, durationSec: ridden },
+    { name, durationSec: 60, pctFtp, cadenceTarget: null, zone: zone(pctFtp) },
+    blockRemaining > 0 && { ...currentBlock, durationSec: blockRemaining },
+    ...intervals.slice(currentIdx + 1),
+  ].filter(Boolean);
+}
+
 export function targetPower(block, ftp, intensityPct) {
   return Math.max(1, Math.round((ftp * block.pctFtp * intensityPct) / 10000));
 }

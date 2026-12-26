@@ -7,7 +7,7 @@ import { listed } from "../filters.mjs";
 import { FOCUSED, ROWS } from "../focused.mjs";
 import { byLevel, kindOf, PROGRESS } from "../levels.mjs";
 import { addDaysStr, DISCIPLINES, generateTrainingPlan } from "../planner.mjs";
-import { alternativesFor, copyOf, isTest, libraryId, parseQuery, recommend, searchLibrary } from "../search.mjs";
+import { alternatesFor, alternativesFor, copyOf, isTest, libraryId, parseQuery, recommend, searchLibrary, trainNow } from "../search.mjs";
 import { takeTimeOff } from "../timeoff.mjs";
 import { findWorkout, fitWorkout, libraryOf, stepLength, workout } from "../training.mjs";
 
@@ -187,4 +187,46 @@ test("the Library starts with every kind at the rider's level", () => {
   assert.equal(list.at(-1).id, "check");
   assert.equal(new Set(list.slice(0, 8).map(kindOf)).size, 8);
   for (const w of list.slice(1, 7)) assert.ok(Math.abs(w.level - levels[kindOf(w)]) <= 0.7, `${w.name} ${w.level}`);
+});
+
+test("the rides beside a planned one train the same, as long and about as hard", () => {
+  for (const list of [library, others])
+    for (const w of list) {
+      for (const minutes of [w.durationMin, 90]) {
+        const planned = fitWorkout(w, minutes);
+        const found = alternatesFor(list, planned);
+        assert.ok(found.length <= 2);
+        if (isTest(planned)) assert.equal(found.length, 0);
+        for (const other of found) {
+          assert.notEqual(libraryId(other.id), libraryId(planned.id));
+          assert.equal(kindOf(other), kindOf(planned), planned.name);
+          assert.ok(Math.abs(other.durationMin - planned.durationMin) <= 5 && Math.abs(other.level - planned.level) <= 1);
+          assert.equal(findWorkout(list, other.id)?.durationMin, other.durationMin);
+        }
+      }
+    }
+  assert.equal(alternatesFor(library, fitWorkout(named("Orion"), 60)).length, 2);
+});
+
+test("a day without a plan has an endurance, a steady and a punchy ride", () => {
+  const levels = { endurance: 4, tempo: 4, sweet: 4, threshold: 4, vo2: 4, anaerobic: 4, sprint: 4 };
+  const kinds = [["endurance"], ["tempo", "sweet"], ["vo2", "anaerobic"]];
+  for (const list of [library, both, others]) {
+    const seen = new Set();
+    for (let i = 0; i < 14; i++) {
+      const day = addDaysStr("2026-12-26", i);
+      const rows = trainNow(list, { levels, day });
+      assert.deepEqual(rows.map(([mood]) => mood), ["Endurance", "Steady", "Punchy"]);
+      assert.deepEqual(trainNow(list, { levels, day }), rows, "the same all day");
+      for (const [at, [, w]] of rows.entries()) {
+        assert.ok(kinds[at].includes(kindOf(w)), w.name);
+        assert.ok(Math.abs(w.durationMin - 60) <= 15 && Math.abs(w.level - 4) <= 1.5, `${w.name} ${w.durationMin} ${w.level}`);
+        seen.add(w.id);
+      }
+    }
+    if (list !== others) assert.ok(seen.size > 20, "they change");
+  }
+  // The suggestion of the day is one of them.
+  const first = fitWorkout(named("Antares"), 60);
+  assert.equal(trainNow(library, { levels, day: "2026-12-26", first })[1][1], first);
 });

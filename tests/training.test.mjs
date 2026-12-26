@@ -7,6 +7,7 @@ import {
   preferences,
   recommend,
   tcx,
+  addMinute,
   partsOf,
   stepAt,
   wattsOf,
@@ -75,6 +76,34 @@ test("On the ride screen, a slope is one interval", () => {
   const ramp = createRampTestWorkout(200).intervals;
   assert.equal(partsOf(ramp).length, ramp.length);
   for (const w of library) assert.equal(partsOf(w.intervals).at(-1).end, w.durationMin * 60, w.name);
+});
+test("One more minute is a minute of the ride, not of the cool-down", () => {
+  const block = (name, durationSec, pctFtp) => ({ name, durationSec, pctFtp, cadenceTarget: null });
+  const down = Array.from({ length: 20 }, (_, i) => block("Cooldown", 15, 60 - i));
+  const seconds = (list) => list.reduce((n, b) => n + b.durationSec, 0);
+  const ride = [block("Warm-up", 300, 50), block("Steady", 1200, 62), ...down];
+  // During the ride, the interval gets longer.
+  assert.equal(addMinute(ride, 400)[1].durationSec, 1260);
+  assert.equal(addMinute(ride, 10)[0].durationSec, 360);
+  // In the cool-down, the ride goes on for a minute, and then the cool-down does.
+  const at = 1500 + 20;
+  const more = addMinute(ride, at);
+  assert.equal(seconds(more), seconds(ride) + 60);
+  assert.equal(seconds(more.slice(0, 4)), at);
+  assert.deepEqual([more[4].name, more[4].durationSec, more[4].pctFtp, more[4].zone], ["Steady", 60, 62, 2]);
+  assert.deepEqual([more[5].durationSec, more[5].pctFtp], [10, 59]);
+  assert.equal(stepAt(more, at).currentIdx, 4);
+  // Once more in that minute makes it two.
+  assert.equal(addMinute(more, at + 30)[4].durationSec, 120);
+  // Nobody has to do a hard minute in the cool-down.
+  const hard = [block("Warm-up", 300, 50), block("Work", 600, 100), block("Easy", 180, 50), ...down];
+  assert.equal(addMinute(hard, 1080)[3].pctFtp, 75);
+  // An easy ride only gets longer.
+  assert.deepEqual(addMinute([block("Easy", 600, 50)], 30), [block("Easy", 660, 50)]);
+  for (const w of library) {
+    const end = w.durationSec - 1;
+    assert.equal(Math.round(seconds(addMinute(w.intervals, end))), w.durationSec + 60, w.name);
+  }
 });
 test("Training load for an hour at threshold and half-power", () => {
   assert.deepEqual(stats([[3600, 220]], 220), {

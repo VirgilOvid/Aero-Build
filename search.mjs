@@ -672,6 +672,40 @@ export function alternativesFor(library, anchor, kind = "Similar") {
   return rows.sort((a, b) => a.cost - b.cost).map(({ w }) => w);
 }
 
+/** Up to two rides that train the same as `planned`, are as long and about as hard. */
+export function alternatesFor(library, planned) {
+  if (isTest(planned) || planned.isRampTest) return [];
+  return alternativesFor(library, planned)
+    .filter((w) => Math.abs(w.durationMin - planned.durationMin) <= 5 && Math.abs(w.level - planned.level) <= 1)
+    .slice(0, 2);
+}
+
+const MOODS = [
+  ["Endurance", ["endurance"]],
+  ["Steady", ["tempo", "sweet"]],
+  ["Punchy", ["vo2", "anaerobic"]],
+];
+/** For a day without a plan: an endurance, a steady and a punchy ride of `minutes` near the
+ * rider's levels. They change from day to day. `first` is the ride that Today suggests. */
+export function trainNow(library, { levels, minutes = 60, day, first }) {
+  const turn = Math.round(Date.parse(day + "T12:00:00Z") / 86400e3);
+  const mine = first && kindOf(first);
+  return MOODS.flatMap(([mood, kinds]) => {
+    if (kinds.includes(mine)) return [[mood, first]];
+    const kind = kinds[turn % kinds.length];
+    const rows = [];
+    for (const one of library) {
+      if (kindOf(one) !== kind || isTest(one)) continue;
+      const w = sized(one, { target: minutes });
+      if (kindOf(w) !== kind || w.ifVal > 1.05) continue;
+      rows.push([Math.abs(w.durationMin - minutes) / 10 + Math.abs(w.level - (levels[kind] ?? w.level)), w]);
+    }
+    rows.sort(([a], [b]) => a - b);
+    const near = rows.filter(([cost]) => cost <= rows[0][0] + 1).slice(0, 5);
+    return near.length ? [[mood, near[Math.floor(turn / kinds.length) % near.length][1]]] : [];
+  });
+}
+
 /** `levels` are the rider's own, and `level` is the one that they filter by. */
 export function searchLibrary(library, q, { duration, zones, levels, level } = {}) {
   // Score each alternative on its own scale and interleave by rank. Otherwise

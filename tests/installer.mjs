@@ -148,9 +148,9 @@ try {
   // Full screen has a way out inside Aero.
   if (!mac) {
     await w.evaluate(() => window.aero.screen("workout"));
-    await button("Close Aero").waitFor();
+    await button("Minimize").waitFor({ state: "detached" });
     await button("Leave full screen").click();
-    await button("Close Aero").waitFor({ state: "detached" });
+    await button("Minimize").waitFor();
   }
 
   // Not during a ride.

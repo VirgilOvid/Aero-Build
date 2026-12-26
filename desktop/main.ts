@@ -272,10 +272,17 @@ function place(win: BrowserWindow, media: boolean) {
 /** Also when the window manager made it so, which Electron doesn't hear of on Linux. */
 function isFull() {
   if (main.isFullScreen()) return true;
-  if (mac) return false;
+  if (mac || main.isMaximized()) return false;
   const inside = main.getContentBounds();
   const { bounds } = screen.getDisplayMatching(inside);
   return inside.width >= bounds.width && inside.height >= bounds.height;
+}
+function fullScreen() {
+  placementId++;
+  const leave = isFull();
+  // Only what Electron knows of can end.
+  if (leave && !main.isFullScreen()) main.setFullScreen(true);
+  main.setFullScreen(!leave);
 }
 let full = false; // As the page knows it.
 function snapshot() {
@@ -290,8 +297,10 @@ function snapshot() {
     },
     mediaFocus,
     mediaStatus,
-    // Full screen has no window buttons, so Aero shows its own.
+    // Without a title bar, Aero shows its own window buttons. A Mac needs them in full screen.
     full: (full = isFull()),
+    large: full || main.isMaximized(),
+    bare: full || !mac,
     vault: canSave(),
     open: hasPlayer(),
     playerKind: native ? "htpc" : player ? "web" : "",
@@ -731,6 +740,23 @@ function handlers() {
   ipc("ride", rideShown);
   ipc("displays", snapshot);
   // Not at once: the answer to the page comes first.
+  ipc("minimize", () => main.minimize());
+  /** From full screen or a maximized window to a smaller one, and from there to full screen. */
+  ipc("resize", () => {
+    if (main.isFullScreen() || !main.isMaximized()) return fullScreen();
+    placementId++;
+    main.unmaximize();
+    // The window starts as large as the screen, so there may be no smaller size to go back to.
+    const { workArea } = screen.getDisplayMatching(main.getBounds());
+    const { width, height } = main.getNormalBounds();
+    if (width < workArea.width * 0.95 || height < workArea.height * 0.95) return;
+    const size = { width: Math.round(workArea.width * 0.8), height: Math.round(workArea.height * 0.8) };
+    main.setBounds({
+      x: workArea.x + Math.round((workArea.width - size.width) / 2),
+      y: workArea.y + Math.round((workArea.height - size.height) / 2),
+      ...size,
+    });
+  });
   ipc("close", () => void setTimeout(() => main.close()));
   ipc("configure", (next) => {
     if (!["auto", "web", "htpc"].includes(next.player))
@@ -811,11 +837,7 @@ function handlers() {
     if (role === "media" && native) return placeNative(!native.fullscreen);
     const w = role === "media" ? player : main;
     if (w !== main) return w?.setFullScreen(!w.isFullScreen());
-    placementId++;
-    const leave = isFull();
-    // Only what Electron knows of can end.
-    if (leave && !main.isFullScreen()) main.setFullScreen(true);
-    main.setFullScreen(!leave);
+    fullScreen();
   });
   ipc("secrets", () => {
     if (!fs.existsSync(vault)) return {};
@@ -954,6 +976,8 @@ app
       show: false,
       autoHideMenuBar: true,
       title: "Aero Trainer",
+      // Aero has its own buttons for the window (Desk.jsx). A Mac keeps its own.
+      ...(mac ? {} : { titleBarStyle: "hidden" as const }),
       backgroundColor: "#090b10",
       icon: path.join(root, "icon.png"),
       webPreferences: {
@@ -1012,6 +1036,8 @@ app
     });
     main.on("enter-full-screen", changed);
     main.on("leave-full-screen", changed);
+    main.on("maximize", changed);
+    main.on("unmaximize", changed);
     let settling: NodeJS.Timeout;
     main.on("resize", () => {
       // The window hears of its new size before it has it.

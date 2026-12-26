@@ -1,7 +1,7 @@
 // What the desktop screens share: the menu, the page head, small menus that open
 // from a button, charts without an axis, and the names of workouts.
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Bluetooth, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, Minimize2, Sun, TrendingUp, Users, X, Zap } from "lucide-react";
+import { Bluetooth, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, Maximize2, Minimize2, Minus, Sun, TrendingUp, Users, X, Zap } from "lucide-react";
 import { useBack } from "./back.mjs";
 import { ZONES } from "./IntervalProfileChart";
 import { own } from "./own.mjs";
@@ -122,29 +122,38 @@ export function SideMenu({ active, onSelect, name, onSwitch, children }) {
   );
 }
 
-/** For full screen, where the window has no buttons of its own. main.tsx has them over every
- * page, and Quick settings has its own, as nothing else can be over it. */
+/** The window has no title bar, so Aero has its buttons. main.tsx has them over every page,
+ * and Quick settings has its own, as nothing else can be over it. A Mac only needs them in
+ * full screen. */
 export function WindowButtons() {
-  const [full, setFull] = useState(false);
+  const [{ bare, full, large }, setWindow] = useState({});
   useEffect(() => {
-    const show = (desktop) => setFull(desktop.full);
-    void window.aero.displays().then(show);
-    return window.aero.listen((sent) => sent.type === "desktop" && show(sent));
+    void window.aero.displays().then(setWindow);
+    return window.aero.listen((sent) => sent.type === "desktop" && setWindow(sent));
   }, []);
   // The pages leave room for them.
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-full", full);
-  }, [full]);
-  if (!full) return null;
+    document.documentElement.toggleAttribute("data-bare", !!bare);
+  }, [bare]);
+  if (!bare) return null;
+  const size = large ? "Leave full screen" : "Full screen";
   return (
-    <div className="desk window-buttons">
-      <button type="button" aria-label="Leave full screen" title="Leave full screen" onClick={() => window.aero.screen("workout")}>
-        <Minimize2 size={17} />
-      </button>
-      <button type="button" aria-label="Close Aero" title="Close Aero" onClick={() => window.aero.close()}>
-        <X size={19} />
-      </button>
-    </div>
+    <>
+      {!full && <div className="window-top" />}
+      <div className="desk window-buttons">
+        {!full && (
+          <button type="button" aria-label="Minimize" title="Minimize" onClick={() => window.aero.minimize()}>
+            <Minus size={18} />
+          </button>
+        )}
+        <button type="button" aria-label={size} title={size} onClick={() => window.aero.resize()}>
+          {large ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+        </button>
+        <button type="button" aria-label="Close Aero" title="Close Aero" onClick={() => window.aero.close()}>
+          <X size={19} />
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -320,7 +329,7 @@ function pageBehind(dialog) {
   const found = [];
   for (let node = dialog; node.parentElement && node !== document.body; node = node.parentElement)
     for (const other of node.parentElement.children)
-      if (other !== node && !other.inert && !other.matches("[role=status], .window-buttons")) found.push(other);
+      if (other !== node && !other.inert && !other.matches("[role=status], .window-buttons, .window-top")) found.push(other);
   return found;
 }
 
