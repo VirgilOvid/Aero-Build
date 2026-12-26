@@ -131,6 +131,7 @@ test("a plan takes its rides from the catalog in use, and all of them open", () 
       if (!w) continue;
       assert.match(w.id, /^aero-/);
       if (weekRole === "Taper") assert.ok(w.durationMin >= 30 && w.durationMin <= config.dayMinutes[dow], `${id} ${date}`);
+      else if (dow === 6) assert.ok(w.durationMin >= 90 && w.durationMin <= 120, `${id} ${date}`); // It builds up.
       else assert.equal(w.durationMin, config.dayMinutes[dow], `${id} ${date}`);
       assert.deepEqual(findWorkout(both, plan.planMap[date]).intervals, w.intervals);
     }

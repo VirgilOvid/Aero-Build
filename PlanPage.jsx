@@ -7,7 +7,7 @@ import { useBack } from "./back.mjs";
 import { android } from "./platform.mjs";
 import { Head, inShort, Shape, shortDay, title } from "./Desk.jsx";
 import { Group, Row } from "./Menu.jsx";
-import { dayNames, PHASES, ReplaceField, shortDate, span, weekLabel } from "./PlanFields.jsx";
+import { dayNames, PHASES, ReplaceField, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
 import PlanSetup, { STEPS } from "./PlanSetup.jsx";
 import { addDaysStr, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
 import { spanOf } from "./timeoff.mjs";
@@ -165,14 +165,13 @@ function Edit({ desk, plan, meta, plans, calendar, today, profile, importedFtp, 
       </Steps>
     );
   const goal = DISCIPLINES.find((d) => d.id === plan.disciplineId)?.name;
-  const { weeklyHours } = preview.shape;
   const notes = [
     [
       goal,
       plan.lengthMode === "event" && plan.eventDate ? "Event " + shortDate(plan.eventDate) : plan.totalWeeks + " weeks",
       plan.startDate > today && "Starts " + shortDate(plan.startDate),
     ].filter(Boolean).join(" • "),
-    plan.days.length ? `${dayNames(plan.days)} • ${span(weeklyHours * 60)} a week` : "",
+    plan.days.length ? `${dayNames(plan.days)} • ${weekTime(preview)}` : "",
     `FTP ${plan.ftp} W`,
   ];
   const save = (

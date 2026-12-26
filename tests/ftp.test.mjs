@@ -3,7 +3,9 @@ import test from "node:test";
 import { adaptPlan, applyChanges } from "../adapt.mjs";
 import { BUILTIN } from "../builtin.mjs";
 import { doubtTest, ftpAdvice, learnRatio, rampRatio } from "../ftp.mjs";
-import { addDaysStr, calculateRampTestResult, createRampTestWorkout, daysBetween, defaultProgressionLevels, endRamp, generateTrainingPlan, riderLevels } from "../planner.mjs";
+import { FOCUSED } from "../focused.mjs";
+import { kindOf } from "../levels.mjs";
+import { addDaysStr, calculateRampTestResult, createRampTestWorkout, daysBetween, defaultProgressionLevels, endRamp, evaluatePostRideAdaptation, generateTrainingPlan, riderLevels } from "../planner.mjs";
 import { readRide, readSettings } from "../shared/checks.ts";
 import { findWorkout, fitWorkout, workout } from "../training.mjs";
 
@@ -34,8 +36,21 @@ test("rides that shouldn't be possible ask for a higher FTP", () => {
   assert.equal(advice([ride(1, strong)]), null, "one ride is not enough");
   assert.equal(advice([ride(1, { level: 5.6 }), ride(4, { level: 5.6 })]), null, "possible at a right FTP");
   assert.equal(advice([ride(1, { ...strong, uncorroboratedHard: true }), ride(4, strong)]), null, "at the limit");
+  assert.equal(advice([ride(1, { ...strong, kind: "vo2", rpe: 10 }), ride(4, { ...strong, kind: "vo2", rpe: 10 })]), null, "all out, but finished");
   assert.equal(advice([ride(1, strong), ride(4, strong)], { experience: "experienced" }), null);
   assert.equal(advice([ride(1, { level: 8, kind: "endurance" }), ride(2, { level: 8, kind: "endurance" })]), null, "long easy rides");
+});
+
+test("VO₂ max rides that were done to the end don't lower the FTP, however hard they felt", () => {
+  const w = FOCUSED.map(workout).find((item) => kindOf(item) === "vo2" && Math.abs(item.level - usual.vo2) < 0.2);
+  const rides = (more) =>
+    [1, 4, 7].map((ago) => {
+      const log = ride(ago, { kind: "vo2", rpe: 10, seconds: w.durationSec, minIntensityPct: 100, ergBailoutCount: 0, ...more });
+      const { uncorroboratedHard, ridden } = evaluatePostRideAdaptation(log, w, { ...profile, progressionLevels: usual, levelsFtp: 250 });
+      return { ...log, uncorroboratedHard, level: ridden };
+    });
+  assert.equal(advice(rides()), null);
+  assert.deepEqual(advice(rides({ minIntensityPct: 80 })), { ftp: 240, up: false }, "with less power");
 });
 
 test("rides count for their own FTP only, for four weeks, and not after the rider kept it", () => {

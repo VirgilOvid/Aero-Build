@@ -84,6 +84,7 @@ export function adaptPlan({ plans, planMeta, library, levels, experience = "inte
         aim: () => goal,
         recent,
         last,
+        levels,
         experience: MOST_WORK[experience] ? experience : "intermediate",
         only: true,
       });

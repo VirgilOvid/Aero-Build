@@ -43,6 +43,9 @@ export const span = (minutes) =>
   minutes < 60
     ? minutes + " min"
     : Math.floor(minutes / 60) + " h" + (minutes % 60 ? " " + String(minutes % 60).padStart(2, "0") : "");
+/** The time of a week, which the long rides can still build up to. */
+export const weekTime = ({ shape, growth }) =>
+  `${growth.minutes < Math.round(shape.weeklyHours * 60) ? "Up to " : ""}${span(Math.round(shape.weeklyHours * 60))} a week`;
 export const dayNames = (days) => fromMonday(days).map((day) => DAY_NAMES[day]).join(", ");
 export const weekLabel = (week) => (week.weekRole === "Deload" ? "Easy week" : week.phase);
 

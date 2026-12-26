@@ -45,6 +45,13 @@ export function recentMinutes(logs, activities, today) {
   return seconds.reduce((sum, n) => sum + n, 0) / 60 / 4;
 }
 
+/** The minutes of the longest ride in the last four weeks. */
+export function longestRide(logs, activities, today) {
+  const recent = (day) => day > addDaysStr(today, -28) && day <= today;
+  const rides = [...logs.filter((log) => recent(log.dateLabel)), ...activities.filter((a) => isRide(a) && recent(a.day))];
+  return Math.round(Math.max(0, ...rides.map((ride) => ride.seconds || 0)) / 60);
+}
+
 /** Whether both are the same ride: one that Aero uploaded, or that a second device saw. */
 export function sameRide(log, activity) {
   if (log.id === outsideId(activity)) return true;

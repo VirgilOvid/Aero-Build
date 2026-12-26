@@ -62,6 +62,7 @@ function fitTo(hard, limit, library, experience) {
     recent: {},
     last: {},
     experience: rider,
+    levels: { [kind]: hard.level },
     only: true,
   });
   return found && found.level <= hard.level + 0.3 && found.level >= hard.level - 1 ? fitWorkout(found, limit) : null;

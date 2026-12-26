@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { levelAfter, levelOf } from "../levels.mjs";
-import { asPlanned, candidates, dayShows, daysRidden, findIntervals, isDone, isSecret, nameOf, outsideId, recentMinutes, sameRide, toSamples } from "../outside.mjs";
+import { asPlanned, candidates, dayShows, daysRidden, findIntervals, isDone, isSecret, longestRide, nameOf, outsideId, recentMinutes, sameRide, toSamples } from "../outside.mjs";
 import { digest } from "../progress.mjs";
 import { reviewRide } from "../review.mjs";
 import { readRide } from "../shared/checks.ts";
@@ -201,4 +201,8 @@ test("the time of the last four weeks, when all of it is known", () => {
   assert.equal(recentMinutes([], [], today), null);
   assert.equal(recentMinutes(logs, [activity({ day: "2026-12-12", source: "STRAVA", type: undefined, seconds: null })], today), null, "Strava keeps the time to itself");
   assert.equal(recentMinutes(logs.slice(0, 1), [], today), 0);
+  // The longest of them. A motor makes a long ride easier.
+  assert.equal(longestRide(logs, others, today), 120);
+  assert.equal(longestRide(logs, [activity({ day: "2026-12-10", seconds: 14400, type: "EBikeRide" })], today), 60);
+  assert.equal(longestRide([], [], today), 0);
 });

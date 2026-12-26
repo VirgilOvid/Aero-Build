@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BUILTIN } from "../builtin.mjs";
+import { FOCUSED } from "../focused.mjs";
+import { kindOf } from "../levels.mjs";
 import { addDaysStr, createRampTestWorkout, daysBetween, evaluateReadiness, generateTrainingPlan } from "../planner.mjs";
 import { moveHard, recoverySigns, undoMove } from "../recovery.mjs";
 import { easyRide } from "../timeoff.mjs";
-import { findWorkout, workout } from "../training.mjs";
+import { findWorkout, shortest, workout } from "../training.mjs";
 
 const today = "2027-03-01";
 /** Mornings with these values around a normal one: 60 ms, 50 bpm and 7.5 hours. */
@@ -92,6 +94,18 @@ test("a hard ride moves within its week, and every day keeps its length", () => 
     }
   }
   assert.ok(moved / all > 0.5, `${moved} of ${all}`);
+});
+
+test("a very hard ride is as hard on a shorter day", () => {
+  const all = FOCUSED.map(workout);
+  const hard = all.find((w) => kindOf(w) === "threshold" && w.level >= 7.4 && w.level < 8 && shortest(w) > 65);
+  assert.ok(hard, "a ride that needs more than 65 minutes");
+  const day = (n) => addDaysStr(today, n);
+  const easy = all.find((w) => kindOf(w) === "endurance");
+  const ids = { [day(0)]: `${hard.id}@90`, [day(3)]: `${easy.id}@65` };
+  const dayMeta = Object.fromEntries(Object.entries(ids).map(([d, id], i) => [d, { id, week: 1, phase: "Build", weekRole: "Build", slot: i ? "Endurance" : "Key THRESHOLD" }]));
+  const moved = moveHard({ plans: ids, planMeta: { dayMeta }, library: all, today, easy: findWorkout(all, `${easy.id}@90`) });
+  assert.ok(Math.abs(moved.moves[0].workout.level - hard.level) <= 0.4, `${hard.level} → ${moved.moves[0].workout.level}`);
 });
 
 test("when the week has no room, the hard ride doesn't move", () => {
