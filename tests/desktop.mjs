@@ -1585,7 +1585,22 @@ try {
     "Only the simulated quota, power loss and upload errors are expected",
   );
   assert.deepEqual(errors, []);
-  await app.close();
+  // Closing Aero's window closes Plex too, and the app ends without an error.
+  await w.evaluate(() => window.aero.open());
+  for (let i = 0; i < 50 && (await w.evaluate(() => window.aero.displays())).mediaStatus !== "Plex open"; i++)
+    await w.waitForTimeout(100);
+  assert.equal((await w.evaluate(() => window.aero.displays())).mediaStatus, "Plex open");
+  await app.evaluate(() => {
+    // Otherwise Electron shows a dialog and waits.
+    process.on("uncaughtException", (error) => {
+      console.error(error);
+      process.exit(9);
+    });
+  });
+  const ended = new Promise((done) => app.process().once("exit", done));
+  await w.evaluate(() => window.aero.close());
+  assert.equal(await Promise.race([ended, new Promise((done) => setTimeout(done, 20000, "still open"))]), 0);
+  console.log("Closing with Plex open passed");
 } catch (error) {
   // First, as Aero doesn't close during a ride.
   console.error(error);

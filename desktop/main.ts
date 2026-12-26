@@ -112,15 +112,16 @@ let updates: Updater | undefined;
 const send = (data: object) => {
   if (main && !main.isDestroyed()) main.webContents.send("aero:event", data);
 };
+const inFront = () => (main && !main.isDestroyed() && main.isFocused()) || player?.isFocused();
 const pads = new Pads((key) => {
   diagnostic.log("controller", { action: key });
   send({ type: "button", key });
   const event = padEvent(key, config, layout(), riding, settings);
   if (event.type === "action") route(event.action);
-  else if (settings || main?.isFocused() || player?.isFocused()) send(event);
+  else if (settings || inFront()) send(event);
 }, config.padCombo.split("+"), (key, again) => {
   const event = padEvent(key, config, layout(), riding, settings);
-  if (event.type === "navigate" && (settings || main?.isFocused() || player?.isFocused())) send({ ...event, again });
+  if (event.type === "navigate" && (settings || inFront())) send({ ...event, again });
 });
 function toggle() {
   if (settings) return;
@@ -310,7 +311,8 @@ function snapshot() {
   };
 }
 function changed() {
-  send({ type: "desktop", ...snapshot() });
+  // Plex closes after the main window, which then can't be asked anymore.
+  if (main && !main.isDestroyed()) send({ type: "desktop", ...snapshot() });
 }
 let moveId = 0;
 function rearrange(topologyChange = false) {
