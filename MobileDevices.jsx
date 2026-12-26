@@ -216,7 +216,7 @@ function Sensors({ hw, imperial }) {
               <RefreshCw size={22} className="menu-icon animate-spin" />
               <span className="menu-text" role="status">
                 <span className="menu-label">Scanning…</span>
-                {none && <span className="menu-note">Pedal, or put on the strap</span>}
+                {none && <span className="menu-note">Pedal, or put on the heart rate strap</span>}
               </span>
               <button type="button" className="menu-action" onClick={() => hw.listen(false)}>
                 Stop
@@ -293,7 +293,7 @@ function TrainerControl({ hw }) {
       {r.mode === "erg" && meterRoles.includes(r.watts) && (
         <Row
           label="Use PowerMatch"
-          note="Holds the target on the power meter"
+          note="Holds the target, using the power meter"
           disabled={!!busy}
           onClick={() => route({ mode: "match" })}
         />
@@ -350,7 +350,7 @@ function Sources({ hw, imperial }) {
             label={readings[metric]}
             note={
               off
-                ? "No power or TSS"
+                ? "The ride gets no power or TSS"
                 : s[metric] == null
                   ? "No signal"
                   : read(metric, s[metric], imperial) +
@@ -407,7 +407,7 @@ function Controller({ hw }) {
         <Row
           icon={Gamepad2}
           label={name || "None connected"}
-          note={s.inputError || (name ? "Buttons" : "Zwift: scan • Others: pair in Android")}
+          note={s.inputError || (name ? "Buttons" : "Scan for Zwift controllers. Pair others in Android.")}
           onClick={() => setOpen(true)}
         />
       </Group>

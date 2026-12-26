@@ -65,10 +65,10 @@ def validate(text):
         obj = json.loads(clean)
     except (TypeError, ValueError) as e:
         raise ValueError(
-            "The model didn’t return JSON. Try a model with structured output."
+            "The AI’s answer didn’t work. Try another model."
         ) from e
     if not isinstance(obj, dict):
-        raise ValueError("The model didn’t return a filter object.")  # noqa: TRY004 - invalid response content
+        raise ValueError("The AI’s answer didn’t work. Try again.")  # noqa: TRY004 - invalid response content
     out = {}
     # Keep usable fields even when a compatible server sends one invalid field.
     for k, high in {"minutes": 720, "zone": 7, "maxTss": 19200, "maxIf": 4}.items():
@@ -94,7 +94,7 @@ def validate(text):
             out[k] = obj[k]
     if not out:
         raise ValueError(
-            "No usable filters in the model reply. Try a time or workout type."
+            "The AI didn’t understand. Name a time or type of workout."
         )
     return out
 
@@ -110,11 +110,11 @@ async def request(session, url, headers, payload=None):
         if not 200 <= res.status < 300:
             report("provider", status="failed", code=res.status)
             msg = {
-                400: "Check the API key and model’s structured output support",
-                401: "Key rejected. Check the selected provider",
+                400: "Check the API key, or try another model",
+                401: "Key not accepted. Check the service",
                 403: "This key doesn’t have model access",
-                404: "Model or endpoint unavailable. Check the model ID",
-                429: "Quota or rate limit reached. Try later",
+                404: "Model not found. Check its name",
+                429: "Usage limit reached. Try later",
                 503: "Model busy. Try later",
             }.get(res.status, "Provider unavailable")
             raise ValueError(f"{msg} (HTTP {res.status})")
@@ -122,7 +122,7 @@ async def request(session, url, headers, payload=None):
             return await res.json(content_type=None)
         except ValueError as e:
             raise ValueError(
-                "The endpoint returned a non-JSON reply. Check the API base URL."
+                "The server’s answer didn’t work. Check the server address."
             ) from e
 
 
@@ -139,7 +139,7 @@ def compatible_endpoint(value):
             or (p.scheme == "http" and p.hostname in ["127.0.0.1", "localhost", "::1"])
         )
     ):
-        raise ValueError("Use an HTTPS API base URL or a loopback HTTP server.")
+        raise ValueError("The server address must start with https://")
     return value.rstrip("/") + "/chat/completions"
 
 
@@ -256,7 +256,7 @@ async def coach(body):
                     raise
                 if data.get("promptFeedback", {}).get("blockReason"):
                     raise ValueError(
-                        "Gemini blocked the check-in. Local matching is still available."
+                        "Gemini blocked the note. Aero still suggests workouts."
                     )
                 parts = data["candidates"][0]["content"]["parts"]
                 text = "".join(
@@ -306,16 +306,16 @@ async def coach(body):
                 raise ValueError("Unknown AI provider")
             if not text:
                 raise ValueError(
-                    "The model sent no usable text. Check the selected model."
+                    "The AI didn’t answer. Try another model."
                 )
             return {"model": model, **validate(text)}
     except TimeoutError as e:
         raise ValueError(f"{provider} did not respond in time") from e
     except ClientError as e:
         raise ValueError(
-            f"Could not reach {provider}. Check the connection and endpoint."
+            f"Could not reach {provider}. Check the connection."
         ) from e
     except (KeyError, IndexError, TypeError, AttributeError) as e:
         raise ValueError(
-            "Model response was empty or blocked. Check provider settings."
+            "The AI didn’t answer. Try another model."
         ) from e

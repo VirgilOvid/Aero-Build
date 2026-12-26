@@ -143,8 +143,7 @@ export default function Welcome({
             body: (
               <Points
                 items={[
-                  "Rides, plan and profile",
-                  "The same on every device",
+                  "Same rides, plan and profile on every device",
                 ]}
               />
             ),
@@ -174,9 +173,8 @@ export default function Welcome({
             body: (
               <Points
                 items={[
-                  "Rider profile",
-                  "Fitness, sleep and HRV",
-                  "Ride uploads",
+                  "Loads profile, fitness and sleep",
+                  "Uploads rides",
                 ]}
               />
             ),
@@ -225,7 +223,7 @@ export default function Welcome({
         <div className="menu-rows">
           <Field
             label="FTP"
-            note={rider.ftp && rider.ftp === importedFtp ? "From Intervals.icu" : "Best hour, or an estimate"}
+            note={rider.ftp && rider.ftp === importedFtp ? "From Intervals.icu" : "Most power for an hour. A guess is fine."}
             unit="W"
             min={50}
             max={600}
@@ -275,8 +273,8 @@ export default function Welcome({
             body: (
               <Points
                 items={[
-                  "Workouts from a note",
-                  "Google, OpenAI or Anthropic key",
+                  "Suggests a workout from a short note",
+                  "Needs a Google, OpenAI or Anthropic key",
                 ]}
               />
             ),
@@ -290,7 +288,7 @@ export default function Welcome({
         <div className="sp-beside">
           <Hero ghost={ALL_PARTS} />
           <Points
-            items={["A ship, built and flown by rides", "Same training"]}
+            items={["Every ride builds and flies a ship", "Training stays the same"]}
           />
         </div>
       ),
@@ -305,13 +303,13 @@ export default function Welcome({
           body: (
             <Points
               items={[
-                "Harder every minute",
-                "Stop at the limit",
+                "Gets harder every minute",
+                "Ends when it’s too hard",
                 "About 20 min",
               ]}
             />
           ),
-          status: `Until then: ${profile.ftp} W`,
+          status: `FTP until then: ${profile.ftp} W`,
           main: { label: trainer ? "Start ramp test" : "Connect a trainer", run: () => onDone(true) },
           other: { label: "Later", run: () => onDone(false) },
         }

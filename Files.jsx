@@ -44,7 +44,7 @@ export function FileSheet({ notify }) {
           <Row icon={FolderDown} label={busy ? "Saving…" : "Save"} disabled={busy} onClick={save} />
         </div>
         {name.endsWith(".gz") && (
-          <p className="menu-status">Not encrypted, so keep it private. No API keys inside.</p>
+          <p className="menu-status">Not encrypted. Keep it private.</p>
         )}
       </Sheet>
     )
@@ -131,7 +131,7 @@ export function BackupSection({ notify, onRestore, elsewhere }) {
       <Group title="Backup">
         <Row
           label="Back up"
-          note={!elsewhere && !window.aero.sync.status()?.last && "Rides are only on this device"}
+          note={!elsewhere && !window.aero.sync.status()?.last && "Rides are only saved on this device"}
           disabled={!!task}
           onClick={backUp}
         />

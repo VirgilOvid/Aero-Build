@@ -86,7 +86,7 @@ export function useRide({
     };
     s.file = s.file
       .then(() => recordings("put", "pending", record))
-      .catch((e) => showToast("Recovery save failed • " + e.message));
+      .catch((e) => showToast("Could not save the ride so far • " + e.message));
     return s.file;
   }
   function release(manualOnly = true) {
@@ -119,8 +119,8 @@ export function useRide({
         if (state.releaseUnconfirmed) throw Error("Release not confirmed");
       })
       .catch(() => {
-        setFault("Release not confirmed. Check trainer resistance.");
-        showToast("Stop not confirmed • check trainer resistance");
+        setFault("The trainer may still be resisting. Check it.");
+        showToast("The trainer may still be resisting. Check it.");
       });
     s.stopping = Promise.all([s.command, checkpoint()]).finally(() => {
       s.stopping = null;
@@ -173,7 +173,7 @@ export function useRide({
       if (!s.running || gen !== s.generation) return;
       try {
         const gap = Date.now() - lastClock;
-        if (gap > 2900 || gap < 0) throw Error("Workout clock interrupted");
+        if (gap > 2900 || gap < 0) throw Error("The ride was interrupted");
         lastClock = Date.now();
         // The first command starts this second. Each subsequent heartbeat
         // records the previous second and sets the target for the next one.
@@ -189,9 +189,9 @@ export function useRide({
         if (!s.running || gen !== s.generation) return;
         s.latest.hw.update(data);
         if (data[requiredMetric(data.route)] == null || !data.owner)
-          throw Error("Selected ride signal unavailable");
+          throw Error("Sensor signal lost");
         if (Date.now() - lastClock > 2700)
-          throw Error("Trainer response delayed");
+          throw Error("Trainer not responding");
         const previous = applied;
         applied = { desired, intensityPct, command: data.target, phase: data.matchPhase, pair: data.matchPair };
         if (first) {
@@ -200,7 +200,7 @@ export function useRide({
         } else {
           const now = Date.now();
           if (samples.length && now <= samples.at(-1)[0])
-            throw Error("System clock changed");
+            throw Error("The clock was changed");
           s.minIntensityPct = Math.min(s.minIntensityPct, intensityPct);
           const watts = recordedPower(data);
           samples.push([

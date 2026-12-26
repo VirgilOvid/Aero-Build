@@ -125,7 +125,7 @@ test("upload sends the ride as a TCX file", async () => {
   assert.deepEqual(file, { type: "base64File", key: "file", fileName: "aero.tcx", contentType: "application/xml" });
   assert.equal(Buffer.from(value, "base64").toString(), ride.tcx);
   assert.deepEqual(await client(200).call("upload", ride), { duplicate: true });
-  await assert.rejects(client(500).call("upload", ride), /HTTP 500.*remains local/);
+  await assert.rejects(client(500).call("upload", ride), /HTTP 500.*stays on this device/);
 });
 
 test("failures explain themselves and never repeat the key", async () => {
@@ -138,7 +138,7 @@ test("failures explain themselves and never repeat the key", async () => {
   assert.match(await say(302), /^Athlete • Provider returned HTTP 302/);
   assert.match(await say("<html>"), /^Athlete • Unexpected answer/);
   assert.match(await say(native("UnknownHostException")), /^Athlete • Could not reach Intervals\.icu/);
-  assert.match(await say(native("SocketTimeoutException")), /^Connection timed out/);
+  assert.match(await say(native("SocketTimeoutException")), /^Timed out/);
   assert.doesNotMatch(await say(native("SSLException")), /sample/);
 });
 

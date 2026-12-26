@@ -45,7 +45,7 @@ export default function PlanChange({ desk, change, levels, onApply, onKeep, onCl
   const { ask, note } = planQuestion(change);
   const body = (
     <>
-      <p className={desk ? "sub" : "change-note"}>{note}. Other rides stay.</p>
+      <p className={desk ? "sub" : "change-note"}>{note}</p>
       <Changes change={change} levels={levels} />
     </>
   );

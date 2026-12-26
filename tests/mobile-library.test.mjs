@@ -49,7 +49,7 @@ describe("workout files read like catalog.py", () => {
     const big = { name: "Big.zwo", text: ZWO + " ".repeat(500000) };
     assert.deepEqual((await call({ files: [big] })).skipped, ["Big.zwo"]);
     const files = Array(51).fill({ name: "a.zwo", text: ZWO });
-    await assert.rejects(call({ files }), /up to 50 files/);
+    await assert.rejects(call({ files }), /50 files at most/);
   });
 });
 

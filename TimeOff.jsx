@@ -16,7 +16,7 @@ export function effects({ weeks, dropped, eased, easyDays, easier, ends, eventDa
   const lines = [
     weeks > 0 && `New end: ${shortDay(ends)}, ${weeks === 1 ? "a week" : weeks + " weeks"} later`,
     dropped > 0 && `${rides(dropped)} skipped${eventDate ? ", same event date" : ""}`,
-    eased > 0 && `First ${easyDays} days back: easy rides`,
+    eased > 0 && `Easy rides for the first ${easyDays} days`,
     easier > 0 && `${easier === 1 ? "1 hard ride" : easier + " hard rides"} eased`,
   ].filter(Boolean);
   return lines.length ? lines : ["No rides change"];
@@ -49,7 +49,7 @@ export default function TimeOff({ desk, away, current, first, today, plan, onApp
     () => (error ? null : comeBack({ ...plan, today, from, to, ill, instead: away ? away.instead : !!current })),
     [plan, today, from, to, ill, error],
   );
-  const label = away ? "Ease back in?" : "Pause plan";
+  const label = away ? "Adjust plan after the break?" : "Pause plan";
   const body = (
     <>
       {away && <p className={desk ? "sub" : "change-note"}>{daysBetween(away.from, away.to) + 1} days off</p>}

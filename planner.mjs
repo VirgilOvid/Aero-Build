@@ -169,7 +169,7 @@ export function createRampTestWorkout(estimatedFtp = 200) {
       level: 5.0,
       tags: ["Aero", "Ramp Test", "FTP"],
       description:
-        "Harder every minute, to the limit. Then Done.",
+        "Gets harder every minute. Press Done when it’s too hard.",
       intervals: steps,
     }),
     isRampTest: true,
@@ -345,7 +345,7 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
   if (typeof loadState.loadRatio === "number" && loadState.loadRatio > 1.25) {
     const delta = (loadState.loadRatio - 1.25) * 3.5;
     risk += delta;
-    brief.push("High recent load");
+    brief.push("Hard training lately");
   }
   if (typeof loadState.tsb === "number" && loadState.tsb <= -15) {
     risk += 0.9;
@@ -378,7 +378,7 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
   );
   if (illnessTag) {
     risk += 1.6;
-    brief.push("Recent illness or poor sleep");
+    brief.push("Sick or slept badly lately");
   }
   if (tiredFlag) {
     risk += 1.1;

@@ -234,7 +234,7 @@ export function InputPanel({ hw }) {
         .filter((name) => name !== action && cfg[ctx + "Keys"][name] && !next[ctx + "Keys"][name])
         .map((name) => contextInfo[ctx][0] + ": " + contextInfo[ctx][1][name]),
     );
-    info(cleared.length ? `${keyLabel(key)} moved here. Now without a key: ${cleared.join(", ")}` : "");
+    info(cleared.length ? `${keyLabel(key)} moved here. No key now: ${cleared.join(", ")}` : "");
     configure(next);
   }
   return (
@@ -346,14 +346,13 @@ export function Diagnostics({ hw }) {
     <>
       <div className="menu-rows">
         <Switch
-          label="Keep troubleshooting events"
-          note="On this computer. No readings, keys or notes."
+          label="Keep a troubleshooting log"
+          note="Stays on this computer. No ride data or keys."
           checked={on}
           onChange={(diagnostics) => hw.configure({ diagnostics })}
         />
         <Row
-          label="Save a troubleshooting file"
-          note="Aero sends nothing"
+          label="Save the log"
           onClick={async () => {
             try {
               if (await window.aero.diagnostics("export")) setFeedback("File saved");
@@ -363,11 +362,11 @@ export function Diagnostics({ hw }) {
           }}
         />
         <Row
-          label="Clear the events"
+          label="Clear the log"
           onClick={async () => {
-            if (!(await ask("Clear saved diagnostic events?", "Clear"))) return;
+            if (!(await ask("Clear the log?", "Clear"))) return;
             await window.aero.diagnostics("clear");
-            setFeedback("Events cleared");
+            setFeedback("Log cleared");
           }}
         />
       </div>

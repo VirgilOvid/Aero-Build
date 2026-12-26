@@ -380,12 +380,12 @@ async def connect_play(client, kind, controllers, zwift_kind=""):
                 dispatch_plain(data)
         except (ValueError, InvalidTag, StopIteration, IndexError):
             controllers.error = (
-                "Unrecognized Zwift controller message. Check controller firmware."
+                "Can’t read the Zwift controller. Update it in the Zwift app."
             )
 
     async_ch, rx_ch, tx_ch = _find_zwift_chars(client)
     if not rx_ch or not (async_ch or tx_ch):
-        raise ValueError("Missing Zwift controller GATT characteristics")
+        raise ValueError("This Zwift controller doesn’t work with Aero")
     if async_ch:
         await client.start_notify(async_ch, message)
     if tx_ch and tx_ch != async_ch:

@@ -154,7 +154,7 @@ def change_files(body):
     rows = record({"id": "custom", "action": "get"}) or {}
     files = body.get("files", [])
     if len(files) > 50:
-        raise ValueError("Choose up to 50 files at once")
+        raise ValueError("50 files at most")
     skipped = []
     added = 0
     for item in files:

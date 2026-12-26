@@ -181,7 +181,7 @@ function Sensors({ hw, imperial, finding, stop }) {
           {!rows.length && (
             <p className="sub">
               {s.scanning || busy
-                ? "Pedal, or put on the strap"
+                ? "Pedal, or put on the heart rate strap"
                 : "Nothing found. Close other cycling apps."}
             </p>
           )}
@@ -244,7 +244,7 @@ function Sensors({ hw, imperial, finding, stop }) {
                       )}
                       <Item
                         label="Disconnect"
-                        note="Aero forgets it"
+                        note="Removes it from Aero"
                         onClick={() => {
                           close();
                           hw.connect(kind, "");

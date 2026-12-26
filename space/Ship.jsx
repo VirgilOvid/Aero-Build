@@ -326,8 +326,8 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip }) {
               {level > 0 && <span>{why === "built" ? "Built" : `Level ${level} of ${LEVELS.length}`}</span>}
             </div>
             <p>{perk(part, level || 1, level && (why === "" || why === "short") ? level + 1 : 0, state.beyond)}</p>
-            {why === "built" && <p className="sp-lock">Upgrades: after the last part</p>}
-            {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name}, the best</p>}
+            {why === "built" && <p className="sp-lock">Upgrades start when every part is built</p>}
+            {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name} is the highest level</p>}
             {why === "locked" && <p className="sp-lock">After the {SHIPS[at - 1].name}</p>}
             {(why === "" || why === "short") && (
               <>
@@ -581,12 +581,12 @@ function Stores({ state, week, book, logs, workoutOf, onGuide }) {
       {store(
         "fuel",
         "Fuel",
-        "Zones 1 and 2",
+        "From easy riding",
         state.next && state.progress,
         state.next ? `${Math.floor(state.progress * 100)}% to ${the(state.next)}` : "for outposts",
       )}
-      {store("alloy", "Alloy", "Zone 3 and up", goal ? state.has.alloy / goal.cost.alloy : 1, goal && "of " + count(goal.cost.alloy))}
-      {store("crystal", "Crystal", "Finished workouts", goal ? state.has.crystal / goal.cost.crystal : 1, goal && "of " + count(goal.cost.crystal))}
+      {store("alloy", "Alloy", "From harder riding", goal ? state.has.alloy / goal.cost.alloy : 1, goal && "of " + count(goal.cost.alloy))}
+      {store("crystal", "Crystal", "From finished workouts", goal ? state.has.crystal / goal.cost.crystal : 1, goal && "of " + count(goal.cost.crystal))}
       {goal && <p className="sp-note">Next {goal.level ? "upgrade" : "part"}: {goal.ship.parts[goal.p]}</p>}
       <Week week={week} />
       {last && (
@@ -628,7 +628,7 @@ export function Week({ week }) {
         </span>
       </div>
       <Blocks part={week.done / week.goal} of={week.goal} tone="week" />
-      <p>{week.full ? "Bonus paid" : week.byPlan ? "Bonus: all planned rides" : "Bonus: 3 workouts"}</p>
+      <p>{week.full ? "Bonus earned" : week.byPlan ? "Finish all planned rides for a bonus" : "Finish 3 workouts for a bonus"}</p>
     </section>
   );
 }
@@ -866,11 +866,11 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
     </div>
   );
   return (
-    <div className="space sp-banked" role="dialog" aria-modal="true" aria-label="Ride banked">
+    <div className="space sp-banked" role="dialog" aria-modal="true" aria-label="Ride saved">
       <div className="sp-banked-body">
         <div className="sp-banked-top">
           <div className="sp-line">
-            <h1>Ride banked</h1>
+            <h1>Ride saved</h1>
             <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
               <X size={22} />
             </button>
@@ -925,14 +925,14 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
                 </div>
               ),
           )}
-          {row("fuel", "Fuel", "Zones 1 and 2")}
-          {row("alloy", "Alloy", "Zone 3 and up")}
+          {row("fuel", "Fuel", "From easy riding")}
+          {row("alloy", "Alloy", "From harder riding")}
           {row(
             "crystal",
             "Crystal",
             ride.crystal
               ? week.byPlan ? "Planned ride finished" : "Workout finished"
-              : week.full ? "This week is full" : "Finished workouts",
+              : week.full ? "The week is already complete" : "From finished workouts",
           )}
           {bonus && extra(<Art name="cheering" />, bonus.easy ? "Easy week done" : "Full week", bonus)}
           {crate && extra(<Art name="crate" />, "Supply crate", crate)}
@@ -945,7 +945,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
           )}
           {!!beyond?.choice.length && (
             <div className="sp-extra">
-              <h2>Next star: choose on Trip</h2>
+              <h2>Choose the next star on Trip</h2>
             </div>
           )}
           {expedition.on && !expedition.earned && ride.crystal > 0 && (

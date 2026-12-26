@@ -29,9 +29,9 @@ export function Hero({ ship = "plane", built = 0, levels, ghost, ahead = "moon",
 export const ALL_PARTS = (1 << PARTS.length) - 1;
 
 const PAYS = [
-  ["fuel", "Fuel", "Zones 1 and 2 • Flight"],
-  ["alloy", "Alloy", "Zone 3 and up • Parts and upgrades"],
-  ["crystal", "Crystal", "Finished workouts • Parts"],
+  ["fuel", "Fuel", "From easy riding. Flies the ship."],
+  ["alloy", "Alloy", "From harder riding. Builds and upgrades parts."],
+  ["crystal", "Crystal", "From finished workouts. Builds parts."],
 ];
 
 /** `onDone` hears whether to go to the ship. */
@@ -50,12 +50,12 @@ export default function Guide({ space, week, onDone }) {
       body: (
         <div className="sp-beside">
           <Hero ghost={ALL_PARTS} />
-          <p>Built by rides • Bound for Alpha Centauri</p>
+          <p>Every ride builds the ship and flies it to the stars.</p>
         </div>
       ),
     },
     {
-      title: "Every ride pays",
+      title: "What rides earn",
       body: (
         <ul className="sp-pays">
           {PAYS.map(([name, title, note]) => (
@@ -74,7 +74,7 @@ export default function Guide({ space, week, onDone }) {
       title: "Full weeks",
       body: (
         <>
-          <Points items={["A bonus and a new find", "Easy weeks count the same", "Rest days fly too"]} />
+          <Points items={["Finish the week’s rides for a bonus", "Easy weeks count the same", "The ship flies on rest days too"]} />
           <Week week={week} />
         </>
       ),
@@ -93,8 +93,8 @@ export default function Guide({ space, week, onDone }) {
           </div>
           <Points
             items={[
-              flown ? "Latest rides on board" : "Launch: first ride",
-              android && "Devices: now at the top",
+              flown ? "The latest rides already count" : "The first ride launches the ship",
+              android && "Devices moved to the top",
             ].filter(Boolean)}
           />
         </div>

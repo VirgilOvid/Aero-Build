@@ -81,13 +81,13 @@ export function RideOptions({ profile, setProfile, route }) {
       {error && <p role="alert" className="menu-status">{error}</p>}
       <Switch
         label={android ? "Auto-start" : "Start by pedaling"}
-        note="After 10 s of riding"
+        note="After 10 s of pedaling"
         checked={profile.autoStart}
         onChange={(on) => patch({ autoStart: on })}
       />
       <Switch
         label={android ? "Auto-resume" : "Resume by pedaling"}
-        note="After 5 s of riding"
+        note="After 5 s of pedaling"
         checked={profile.autoResume}
         onChange={(on) => patch({ autoResume: on })}
       />

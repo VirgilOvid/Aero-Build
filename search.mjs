@@ -884,19 +884,19 @@ export function recommend(
       ["too_hard", "illness", "sleep"].includes(l.failureCauseCode),
   )?.failureCauseCode;
   const reason = prefs.tired
-    ? "Fatigue or poor sleep reported."
+    ? "Tired today."
     : said
       ? said === "too_hard"
         ? "The last workout was too hard."
-        : "Illness or poor sleep noted after a ride."
+        : "Sick or slept badly lately."
       : load.shortSleep
-        ? "Last night’s sleep was short."
+        ? "Short sleep last night."
         : load.lowHrv
-          ? "Heart rate variability is low."
+          ? "HRV is low today."
           : load.highRhr
-            ? "Resting heart rate is high."
+            ? "Resting heart rate is high today."
             : load.tsb != null && load.tsb <= -15
-              ? "Recent load is above baseline."
+              ? "Training has been hard lately."
               : recent
                 ? "Hard ride in the last 36 hours."
                 : "";

@@ -260,12 +260,12 @@ export async function connectPlay(
     queue = queue
       .then(() => message(data))
       .catch(() => {
-        controllers.error = "Unrecognized Zwift controller message. Check controller firmware.";
+        controllers.error = "Can’t read the Zwift controller. Update it in the Zwift app.";
       });
   };
 
   const { notify, rx, tx } = findCharacteristics(link);
-  if (!rx || !(notify || tx)) throw new Refusal("Missing Zwift controller GATT characteristics");
+  if (!rx || !(notify || tx)) throw new Refusal("This Zwift controller doesn’t work with Aero");
   if (notify) await link.notify(notify.uuid, listener);
   if (tx && tx !== notify) await link.notify(tx.uuid, listener);
 

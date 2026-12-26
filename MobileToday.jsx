@@ -200,7 +200,7 @@ export default function MobileToday({
         )}
         {away && (
           <div className="menu-rows">
-            <Row label="Ease back in?" note={away} />
+            <Row label="Adjust plan after the break?" note={away} />
             <div className="menu-row">
               <button type="button" className="menu-action" onClick={onShowAway}>
                 Show
