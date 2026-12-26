@@ -673,6 +673,10 @@ function AeroTrainerApp({ notice, onRestore }) {
     if (provider.restored && intervalsApiKey && !activeWorkoutSession)
       void sync(false);
   }, [provider.restored]);
+  // Connected on another device.
+  useEffect(() => {
+    if (provider.shared && intervalsApiKey && !activeWorkoutSession) void sync(false);
+  }, [provider.shared]);
   // Turned on again in Settings, with the key that was kept.
   useEffect(() => {
     if (intervalsOn && intervalsApiKey && provider.saved) void sync(false);
@@ -718,6 +722,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     ]);
     if (req !== syncRequest.current) return;
     syncRequest.current = null;
+    if (daily.status === "fulfilled" || past.status === "fulfilled") account.loginWorks(intervalsApiKey);
     if (daily.status === "fulfilled") {
       setWellness({ ...daily.value, day });
       setSwap(false);

@@ -25,7 +25,7 @@ Aero as an Android app. It runs the React UI in a Capacitor app, with a TypeScri
 - **Behind other apps** a ride goes on, with a notification. If the ride screen freezes, a native guard releases the trainer after 8 seconds of silence.
 - **Export and share:** FIT, TCX and CSV files, through the share sheet or to a folder you choose.
 - **Backup and restore** in Settings: one compressed file, without API keys. A restore adds only the rides and workouts this phone doesn't have. Google cloud backup is off. Phone-to-phone transfer is on.
-- **Aero account:** optional. Your rides, plan, profile and imported workouts on every phone and computer that is signed in. See [Account sync](../docs/account-sync.md).
+- **Aero account:** optional. Your rides, plan, profile, imported workouts and the Intervals.icu login on every phone and computer that is signed in. See [Account sync](../docs/account-sync.md).
 - **Sync with your computer:** rides and imported workouts, both ways, over your home network. In Aero on the computer, turn on **Phone sync** in Settings and choose **Pair a phone**. On the phone, open **Computer** in Settings. After that, **Sync now** copies what the other side misses, and removes what you deleted on either side.
 - **Coach providers:** Gemini, OpenAI, Anthropic, Ollama and OpenAI-compatible servers, with the same requests and checks as the desktop. A server needs https with a publicly trusted certificate. Plain http works only for a server on the phone itself. Android 17 asks for Nearby devices before the app can reach a server on your home network.
 - **Saved API keys,** encrypted with a key in the Android Keystore and left out of backups.

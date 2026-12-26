@@ -38,6 +38,10 @@ export function createAccount({ call, now = Date.now }) {
   let paused = false;
   /** Rides that can't be read. Not asked for again until Aero starts again. */
   const unreadable = new Set();
+  /** Where this device keeps the login to Intervals.icu (Providers.jsx). */
+  let vault = null;
+  let taken = ""; // The login that Intervals.icu took last.
+  let missed = false; // The vault wasn't open yet.
 
   function update(news) {
     info = { ...info, ...news };
@@ -121,13 +125,53 @@ export function createAccount({ call, now = Date.now }) {
     };
   }
 
+  const login = () => setting("account")?.login ?? { version: 0 };
+  /** The rider connects Intervals.icu once, for all devices. Only a login that works goes to
+   * the account, so that a wrong one can't replace it on the others. */
+  async function shareLogin(stopped) {
+    const mine = vault?.read();
+    missed = mine === undefined;
+    if (missed) return;
+    const { version, edited, gone = false, other } = login();
+    const works = mine === taken;
+    // A vault that was lost doesn't mean that the rider disconnected it.
+    const changed = edited && gone === !mine;
+    if (changed && mine && !works) return;
+    const { version: latest, login: theirs } = await ask("login", {
+      service: "intervals",
+      since: mine || changed ? version : 0,
+      ...(changed
+        ? { login: mine || null, age: Math.max(0, now() - edited) }
+        : mine && works && !version && !other && { login: mine }),
+    });
+    const same = () => vault?.read() === mine && login().edited === edited;
+    if (stopped()) throw new Stopped();
+    if (latest === undefined || !same()) return;
+    // First, because a version without its login would never be asked for again.
+    const next = typeof theirs === "string" ? theirs : "";
+    if (latest && theirs !== undefined && next !== mine) await vault.write(next);
+    if (stopped()) throw new Stopped();
+    put({
+      account: { ...setting("account"), login: { version: latest, ...(!latest && other && { other }) } },
+    });
+  }
+
   let session = 0;
   async function run() {
     const mine = session;
     const stopped = () => paused || mine !== session;
     update({ busy: true, rides: 0 });
     try {
-      await syncAccount(device(stopped));
+      // Before the rides, which can take long on a new device.
+      let failed = null;
+      await shareLogin(stopped).catch((e) => {
+        if (e instanceof Stopped) throw e;
+        failed = e;
+      });
+      await syncAccount(device(stopped)).catch((e) => {
+        throw e instanceof Stopped ? e : (failed ?? e);
+      });
+      if (failed) throw failed;
       if (!stopped()) {
         put({ account: { ...setting("account"), last: now() } });
         update({ problem: "", last: now() });
@@ -176,7 +220,11 @@ export function createAccount({ call, now = Date.now }) {
       last: setting("account")?.last ?? null,
     });
   }
-  const begin = (email, id) => put({ account: { email, id, on: true, edited: {}, last: null } });
+  function begin(email, id) {
+    const other = !!setting("account") && setting("account").email !== email;
+    const login = { version: 0, other };
+    put({ account: { email, id, on: true, edited: {}, last: null, ...(other && { login }) } });
+  }
 
   const name = (email) => email.trim().toLowerCase();
   /** `way` is "in", "new", or "forgot" for a new password. */
@@ -232,6 +280,29 @@ export function createAccount({ call, now = Date.now }) {
     },
     sync,
     later,
+    /** `read` returns the login to Intervals.icu, "" without one, or undefined if it isn't
+     * known or the rider is typing. `write` saves the one of the account. */
+    keepLogin(place) {
+      vault = place;
+      return () => {
+        vault = null;
+      };
+    },
+    loginKnown() {
+      if (missed) later();
+    },
+    /** The rider connected or disconnected Intervals.icu here. */
+    loginChanged(gone) {
+      if (!setting("account")?.on) return;
+      put({ account: { ...setting("account"), login: { ...login(), edited: now(), gone } } });
+      later();
+    },
+    /** Intervals.icu took this login. */
+    loginWorks(which) {
+      if (taken === which) return;
+      taken = which;
+      if (info.on && (login().edited || !login().version)) later();
+    },
     /** During a ride nothing syncs. */
     pause(on) {
       if (on === paused) return;

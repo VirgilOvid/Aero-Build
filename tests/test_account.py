@@ -69,6 +69,25 @@ class AccountTest(unittest.IsolatedAsyncioTestCase):
         file.write_text("{damaged")
         self.assertIsNone(Account(self.base).saved)
 
+    async def test_login_goes_as_it_is_and_an_old_server_has_none(self):
+        await self.sign_in()
+        self.reply = lambda req: web.json_response({"version": 2, "login": "theirs"})
+        ask = {"action": "login", "service": "intervals", "since": 1}
+        self.assertEqual(await self.account.command(ask), {"version": 2, "login": "theirs"})
+        await self.account.command({**ask, "login": None, "age": 5})
+        sent = [(path, json.loads(body)) for _, path, _, body in self.requests[1:]]
+        self.assertEqual(
+            sent,
+            [
+                ("/v1/logins/intervals", {"since": 1}),
+                ("/v1/logins/intervals", {"since": 1, "login": None, "age": 5}),
+            ],
+        )
+        self.reply = lambda req: web.json_response({"error": "Update Aero"}, status=404)
+        self.assertEqual(await self.account.command({**ask, "login": "mine"}), {})
+        for file in self.base.iterdir():
+            self.assertNotIn(b"theirs", file.read_bytes())
+
     async def test_what_is_known_stays_only_for_the_same_account(self):
         async def known():
             state = (await self.account.command({"action": "local"}))["state"]

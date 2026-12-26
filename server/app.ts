@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { changePassword, close, known, overview, recover, sendCode, signIn, signOut, signUp } from "./accounts.ts";
 import type { Database } from "./database.ts";
 import { createLimiter } from "./limiter.ts";
+import { SERVICE, shareLogin, type Seal } from "./logins.ts";
 import { type Mail, mails, type Send } from "./mail.ts";
 import { Refused } from "./refused.ts";
 import { loadRecording, RIDE, saveRecording, sync } from "./sync.ts";
@@ -11,6 +12,8 @@ import { loadRecording, RIDE, saveRecording, sync } from "./sync.ts";
 export type Options = {
   /** Without it, nobody can create an account or replace a forgotten password. */
   send?: Send | undefined;
+  /** Without it, logins to other services stay on each device. */
+  seal?: Seal | undefined;
   /** Bytes for each account. */
   quota?: number;
   log?: (message: string, error: unknown) => void;
@@ -47,7 +50,7 @@ async function json(req: IncomingMessage, most = 4096) {
 
 export function createApp(
   db: Database,
-  { send, quota = 100_000_000, log = logError, now = Date.now }: Options = {},
+  { send, seal, quota = 100_000_000, log = logError, now = Date.now }: Options = {},
 ) {
   const count = createLimiter(now);
 
@@ -106,7 +109,9 @@ export function createApp(
       count("password of " + who.account, 10);
       return close(db, who, await json(req));
     }
-    const [, folder, id = ""] = /^\/v1\/(recordings|devices)\/([\w-]+)$/.exec(pathname) ?? [];
+    const [, folder, id = ""] = /^\/v1\/(recordings|devices|logins)\/([\w-]+)$/.exec(pathname) ?? [];
+    if (folder === "logins" && req.method === "POST" && SERVICE.test(id) && seal)
+      return shareLogin(db, seal, who.account, id, await json(req), now());
     if (folder === "devices" && req.method === "DELETE")
       return signOut(db, who, id === "this" ? who.device : id);
     if (folder === "recordings" && RIDE.test(id)) {

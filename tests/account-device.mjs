@@ -100,6 +100,9 @@ const account = createAccount({
     return api("account", body);
   },
 });
+/** The login to Intervals.icu in this device's vault. As in Providers.jsx. */
+let login = "";
+account.keepLogin({ read: () => login, write: async (theirs) => void (login = theirs) });
 const rows = async () => (await api("import-files")).rows;
 
 const commands = {
@@ -112,6 +115,18 @@ const commands = {
   remove: ({ id }) => account.remove(id),
   password: ({ current, password }) => account.changePassword(current, password),
   sync: () => account.sync(),
+  login: () => login,
+  /** `works` if Intervals.icu takes it. */
+  connect: ({ login: mine, works = true }) => {
+    if (login !== mine) account.loginChanged(!mine);
+    login = mine;
+    if (works) account.loginWorks(mine);
+  },
+  /** It was here before, or the vault lost it: nothing that the rider did. */
+  vault: ({ login: mine }) => {
+    login = mine;
+    if (mine) account.loginWorks(mine);
+  },
   pause: ({ on }) => account.pause(on),
   other: ({ email }) => account.other(email),
   info: () => account.info(),

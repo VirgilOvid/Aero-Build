@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { account } from "./account.mjs";
 import { api } from "./services.mjs";
 
 /** "Local" means that no provider is set up. */
@@ -24,6 +25,28 @@ export function useProviders(notify) {
   const [listed, setListed] = useState({});
   const [testing, setTesting] = useState(false);
   const probe = useRef(null);
+  /** The key for Intervals.icu that is in use, or undefined until the vault is open. */
+  const intervals = useRef(undefined);
+  /** The same if it came from the rider's account, where another device connected it. */
+  const [shared, setShared] = useState("");
+  const latest = useRef({});
+  latest.current = { data, saved };
+  useEffect(
+    () =>
+      account.keepLogin({
+        read: () => (latest.current.data.intervals.trim() === intervals.current ? intervals.current : undefined),
+        async write(key) {
+          const { data, saved } = latest.current;
+          const next = { ...(saved ?? initial), intervals: key };
+          intervals.current = key;
+          // Another key can be half typed.
+          update(data === saved || data === initial ? next : (old) => ({ ...old, intervals: key }));
+          setShared(key);
+          if (await window.aero.save(next)) setSaved(next);
+        },
+      }),
+    [],
+  );
   function set(next) {
     edited.current = true;
     if (sign(next.provider, next.providers[next.provider]) !== sign(provider, settings)) {
@@ -37,6 +60,8 @@ export function useProviders(notify) {
     window.aero
       ?.secrets()
       .then((d) => {
+        intervals.current ??= (d.intervals ?? "").trim();
+        account.loginKnown();
         if (d.providers && !edited.current) {
           update(d);
           setSaved(d);
@@ -127,6 +152,13 @@ export function useProviders(notify) {
   async function keep(next = data) {
     if (next === saved || next === initial) return;
     if (next !== data) set(next);
+    const key = next.intervals.trim();
+    const changed = key !== (intervals.current ?? "");
+    intervals.current = key;
+    if (changed) {
+      setShared("");
+      account.loginChanged(!key);
+    }
     try {
       if (await window.aero.save(next)) setSaved(next);
       else if (next.intervals || Object.values(next.providers).some((s) => s.key))
@@ -140,6 +172,7 @@ export function useProviders(notify) {
     keep,
     restored,
     saved: data === saved,
+    shared,
     set,
     provider,
     settings,
