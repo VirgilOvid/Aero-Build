@@ -39,7 +39,7 @@ export default function Welcome({
   // The account knows the rider already. Decided once, so that no step comes or goes.
   const [met, setMet] = useState(false);
   const key = p.data.intervals?.trim();
-  const icu = !!key && linked === key;
+  const icu = !!key && (linked === key || p.shared === key);
   const inSpace = profile.useSpace === true;
   const coach = p.works || (p.ready && known === p.door);
 
@@ -144,6 +144,7 @@ export default function Welcome({
               <Points
                 items={[
                   "Same rides, plan and profile on every device",
+                  "One Intervals.icu login for all of them",
                 ]}
               />
             ),

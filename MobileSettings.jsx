@@ -14,6 +14,7 @@ import { SpaceSwitch } from "./space/on.jsx";
  * and keeps the key. Keys are saved when the sheet closes. */
 export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, onClose }) {
   const { data } = p;
+  const own = useAccount();
   const includeProfile = data.includeProfile !== false;
   const key = data.intervals?.trim();
   return (
@@ -49,7 +50,14 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
               disabled={syncing}
               onChange={(value) => p.set({ ...data, includeProfile: value })}
             />
-            {key && <Row label="Disconnect" tone="danger" onClick={() => p.keep({ ...data, intervals: "" })} />}
+            {key && (
+              <Row
+                label="Disconnect"
+                note={own.on && "On every device"}
+                tone="danger"
+                onClick={() => p.keep({ ...data, intervals: "" })}
+              />
+            )}
           </>
         )}
       </div>

@@ -173,6 +173,11 @@ class Account:
         elif action == "sync":
             sent = {"since": body["since"], "changes": body["changes"]}
             return json.loads(await self.request("POST", "/v1/sync", sent))
+        elif action == "login":
+            sent = {k: body[k] for k in ("since", "login", "age") if k in body}
+            answer = await self.request("POST", "/v1/logins/" + body["service"], sent, missing=True)
+            # Without an answer this server can't keep it, so it stays on the computer.
+            return json.loads(answer) if answer else {}
         elif action == "send":
             await self.send(body["id"])
         elif action == "add":

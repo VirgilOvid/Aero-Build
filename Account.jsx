@@ -226,7 +226,7 @@ function useAccountPage() {
       ...sign,
       status:
         sign.status ||
-        (sign.back ? "" : info.again ? "Sign in again to sync." : "Syncs rides, plan and profile"),
+        (sign.back ? "" : info.again ? "Sign in again to sync." : "Syncs rides, plan, profile and Intervals.icu"),
     };
   if (page === "password") {
     const save = () => run(() => account.changePassword(current, password), "Password changed");

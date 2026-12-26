@@ -38,7 +38,9 @@ another rider's account takes them over, Aero asks.
 | `workout` | imported workout | The whole workout |
 | `ride` | finished ride | The summary. Its recording is a separate file |
 
-These stay on the device: API keys, paired sensors and trainer, sound and pedal
+The login to Intervals.icu, its API key, syncs too, but apart from the items. See below.
+
+These stay on the device: the keys for the AI coach, paired sensors and trainer, sound and pedal
 settings, which services are on, the unfinished ride, and the downloaded library.
 
 ## Tables
@@ -47,6 +49,7 @@ settings, which services are on, the unfinished ride, and the downloaded library
 - `devices`: every phone or computer that is signed in, each with a key of its own
 - `items`: everything in the table above, with a version and the time of the change
 - `recordings`: the seconds of each ride, compressed
+- `logins`: the login to Intervals.icu, encrypted
 
 A new kind of item needs no change to the database or the server. An older app keeps
 what it doesn't know, and doesn't show it.
@@ -69,6 +72,23 @@ what it doesn't know, and doesn't show it.
    chose stay.
 8. **A ride shows up only together with its recording.**
 
+## The login to Intervals.icu
+
+Whoever has the key can read and change everything that the rider has on Intervals.icu. So it
+isn't one of the items, which the database has as they are, and which older apps keep without
+knowing them.
+
+- The server encrypts it (AES-256-GCM) with `LOGIN_SECRET`, which isn't in the database. A copy
+  of the database or a backup opens nothing. Whoever runs the server can still read it.
+- On a device it's only in the vault: `credentials.bin` on the desktop, the Keystore on Android.
+  The settings only have its version.
+- Only a login that Intervals.icu took goes to the account. A typo stays where it is.
+- Disconnecting counts for every device. A device that lost its vault gets the login again.
+- After somebody else's account was on a device, its login doesn't go to the new one until the
+  rider connects it again.
+- **Use Intervals.icu** and **Upload rides** stay a choice for each device.
+- Without `LOGIN_SECRET`, or on an older server, each device keeps its own login as before.
+
 ## API
 
 All but the first four need `Authorization: Bearer <key>`. Errors are `{"error": "…"}` with
@@ -85,6 +105,7 @@ a text for the rider.
 | `PUT /v1/account/password` | Change the password: `current`, `password`. Signs out the other devices |
 | `POST /v1/account/delete` | Delete the account and all its data: `password` |
 | `POST /v1/sync` | Send changes and get what is new |
+| `POST /v1/logins/intervals` | The login: `since`, and with a change `login` and `age` → `version`, and `login` if it's news |
 | `PUT`, `GET /v1/recordings/{ride}` | A ride's recording |
 
 Passwords are stored as scrypt hashes and keys as SHA-256 hashes. After too many tries,
@@ -103,6 +124,7 @@ The apps use the address in `account.mjs`. For a server of your own, build them 
 | `DATABASE_URL` | The PostgreSQL database. Its tables are created on start |
 | `RESEND_API_KEY` | For the emails, from [Resend](https://resend.com). Without it, nobody can create an account |
 | `MAIL_FROM` | The sender, such as `Aero <aero@example.com>`. Its domain has to be verified at Resend |
+| `LOGIN_SECRET` | Encrypts the logins to Intervals.icu. 32 random characters or more, such as from `openssl rand -hex 32`. With another one, the devices fill them in again |
 | `QUOTA_MB` | Space for each account. 100 if not set, which is thousands of hours of rides |
 
 ```sh

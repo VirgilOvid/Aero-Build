@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { createApp, type Options } from "../app.ts";
 import { connect, migrate } from "../database.ts";
+import { createSeal } from "../logins.ts";
 import type { Mail } from "../mail.ts";
 import {
   newState,
@@ -19,6 +20,7 @@ import {
 const ADMIN = process.env.TEST_DATABASE_URL ?? "postgres://postgres@127.0.0.1:5432/postgres";
 /** The real time, which the tests move. */
 export const TIME = { now: 1.8e12 };
+export const SECRET = "the secret of these tests, 32 or more";
 export const PASSWORD = "correct horse battery";
 
 export async function start(options: Options = {}) {
@@ -36,6 +38,7 @@ export async function start(options: Options = {}) {
   const sent: Mail[] = [];
   const server = createApp(db, {
     send: async (mail) => void sent.push(mail),
+    seal: createSeal(SECRET),
     log: (_, e) => errors.push(e),
     now: () => TIME.now,
     ...options,

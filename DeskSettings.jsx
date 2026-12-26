@@ -1,5 +1,6 @@
 // The desktop's profile and settings, one group at a time. Changes save by themselves.
 import React, { useEffect, useState } from "react";
+import { useAccount } from "./account.mjs";
 import { AccountPanel } from "./Account.jsx";
 import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
@@ -110,6 +111,7 @@ function Rides({ profile, setProfile, route, fitDir, notify }) {
 
 function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, sync, syncing, syncMessage, fitness }) {
   const { provider, data, settings } = p;
+  const own = useAccount();
   const includeProfile = data.includeProfile !== false;
   const key = data.intervals?.trim();
   // Keys are saved when the rider leaves the field, and never while they type.
@@ -150,7 +152,14 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
                 sync(includeProfile);
               }}
             />
-            {key && <Row label="Disconnect" tone="danger" onClick={() => p.keep({ ...data, intervals: "" })} />}
+            {key && (
+              <Row
+                label="Disconnect"
+                note={own.on && "On every device"}
+                tone="danger"
+                onClick={() => p.keep({ ...data, intervals: "" })}
+              />
+            )}
           </>
         )}
       </Group>

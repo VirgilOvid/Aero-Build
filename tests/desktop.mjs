@@ -32,6 +32,7 @@ await app.context().route("**/api/account", (route) => {
   const { action, email, server, ...sent } = route.request().postDataJSON();
   account.asked.push(action);
   account.sent = sent;
+  if (action === "login") account.logins?.push({ action, ...sent });
   if (action === "sign-in" || action === "recover") Object.assign(account, { email, server });
   if (action === "sign-out") account.email = null;
   const answers = {
@@ -40,6 +41,7 @@ await app.context().route("**/api/account", (route) => {
     recover: { email, account: "A" },
     local: { rides: {}, workouts: {}, state: null },
     sync: { version: 0, changes: [], more: false, refused: [] },
+    login: account.login,
     overview: {
       devices: [
         { id: "1", name: "Desk", platform: "desktop", seen: Date.now(), here: true },
@@ -722,6 +724,50 @@ try {
   await updateProfile.check();
   await refresh();
   await waitText("FTP on Intervals.icu: 235 W");
+  // The login goes to the rider's account, and comes from there when another device changed it.
+  await settings("Account and sync");
+  await panel.getByLabel("Email").fill("ada@example.com");
+  await panel.getByLabel("Password").fill("correct horse battery");
+  account.logins = [];
+  account.login = { version: 1 };
+  await panel.getByRole("button", { name: "Sign in", exact: true }).click();
+  await panel.getByText("Synced just now").waitFor();
+  assert.deepEqual(account.logins.at(-1), { action: "login", service: "intervals", since: 0, login: "fixture-icu" });
+  for (const [version, login] of [[2, "from-the-phone"], [3, null], [4, "fixture-icu"]]) {
+    account.login = { version, login };
+    const loaded = login && w.waitForRequest((r) => r.url().endsWith("/api/wellness") && r.postDataJSON().key === login);
+    await panel.getByRole("button", { name: "Sync now" }).click();
+    await loaded;
+    await settings("Connections");
+    await w.waitForFunction((key) => document.querySelector('.stack input[type="password"]').value === key, login ?? "");
+    assert.equal(await icu.getByRole("button", { name: /^Disconnect On every device$/ }).count(), login ? 1 : 0);
+    if (login) await waitText("Fitness 40 · Fatigue 61");
+    if (version === 2) await shot("connections-shared");
+    await settings("Account and sync");
+    await panel.getByText("Synced just now").waitFor();
+  }
+  // Disconnected here: the account hears it, and the other devices too.
+  await settings("Connections");
+  await icu.getByRole("button", { name: /^Disconnect/ }).click();
+  await settings("Account and sync");
+  account.login = { version: 5, login: null };
+  await panel.getByRole("button", { name: "Sync now" }).click();
+  await panel.getByText("Synced just now").waitFor();
+  const { age, ...told } = account.logins.at(-1);
+  assert.deepEqual(told, { action: "login", service: "intervals", since: 4, login: null });
+  assert.ok(age >= 0 && age < 60000);
+  // The same login once more.
+  account.login = { version: 6, login: "fixture-icu" };
+  const reloaded = w.waitForRequest((r) => r.url().endsWith("/api/wellness"));
+  await panel.getByRole("button", { name: "Sync now" }).click();
+  assert.equal((await reloaded).postDataJSON().key, "fixture-icu");
+  await panel.getByText("Synced just now").waitFor();
+  await panel.getByRole("button", { name: /^Sign out Rides/ }).click();
+  await panel.getByText("I have one").waitFor();
+  delete account.login;
+  await settings("Connections");
+  await refresh();
+  await waitText("FTP on Intervals.icu: 235 W");
   await open("calendar");
   await click("Rides");
   await waitText("Fitness 40 · Fatigue 61");
@@ -813,7 +859,7 @@ try {
   await b(/^Import from Intervals\.icu/).click();
   await w.waitForFunction(() => !document.body.innerText.includes("Importing…"));
   await waitText("FTP on Intervals.icu: 235 W");
-  assert.equal(athleteCalls, 2);
+  assert.equal(athleteCalls, 3);
   await holds("FTP", "200");
   await b(/^Use 235 W/).click();
   await holds("FTP", "235");
