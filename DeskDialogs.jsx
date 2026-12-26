@@ -4,23 +4,23 @@ import { Dialog, longDay, Numbers, onDay, shortDay, title } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { doubtReason } from "./ftp.mjs";
 import { DateRow, Row, Switch } from "./Menu.jsx";
-import { causeQuestion, causeText, freeDay } from "./MobileDialogs.jsx";
+import { causeQuestion, causeText } from "./MobileDialogs.jsx";
 import { RideReview, useRecording } from "./RideReview.jsx";
 import { feltText } from "./StartSurvey.jsx";
 import { EFFORTS, effortText } from "./levels.mjs";
-import { addDaysStr } from "./planner.mjs";
+import { daysToPick, freeDay } from "./planner.mjs";
 import { findWorkout, rideKcal } from "./training.mjs";
 
 /** `from` is the day that a planned ride moves away from. */
 export function ScheduleDialog({ workout, from, today, plans, library, onAdd, onClose }) {
-  const [day, setDay] = useState(() => freeDay(plans, today));
+  const [day, setDay] = useState(() => freeDay(plans, today, from));
   const other = findWorkout(library, plans[day]);
   const replaces = other && day !== from && other.id !== workout.id;
   return (
     <Dialog label={from ? "Move ride" : "Schedule workout"} onClose={onClose}>
       <p className="sub">{[title(workout), workout.brief].filter(Boolean).join(" · ")}</p>
       <div className="week-picks" role="group" aria-label="Day" data-pad-grid>
-        {Array.from({ length: 7 }, (_, i) => addDaysStr(today, i)).map((key) => {
+        {daysToPick(today, from).map((key) => {
           const planned = findWorkout(library, plans[key]);
           return (
             <button

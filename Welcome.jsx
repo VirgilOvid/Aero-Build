@@ -93,8 +93,9 @@ export default function Welcome({
     setProfile((old) => ({ ...old, ...Object.fromEntries(given) }));
     go(step + 1);
   }
+  const guess = guessFtp(profile.weightKg, profile.experience);
   function keepFtp(test) {
-    const ftp = rider.ftp ?? guessFtp(profile.weightKg, profile.experience);
+    const ftp = rider.ftp ?? guess;
     setProfile((old) => ({ ...old, ftp, saved: !test }));
     go(step + 1);
   }
@@ -224,7 +225,7 @@ export default function Welcome({
         <div className="menu-rows">
           <Field
             label="FTP"
-            note={rider.ftp && rider.ftp === importedFtp ? "From Intervals.icu" : "Most power for an hour. A guess is fine."}
+            note={rider.ftp && rider.ftp === importedFtp ? "From Intervals.icu" : "Functional threshold power: the most you can hold for an hour"}
             unit="W"
             min={50}
             max={600}
@@ -239,7 +240,8 @@ export default function Welcome({
         </div>
       ),
       main: { label: "Continue", run: () => keepFtp(false), disabled: rider.ftp == null },
-      other: { label: "Take a ramp test", run: () => keepFtp(true) },
+      status: rider.ftp == null && `Don’t know it? Aero starts with ${guess} W, and a ramp test measures it.`,
+      other: rider.ftp == null && { label: "I don’t know it", run: () => keepFtp(true) },
     },
     coach
       ? {
