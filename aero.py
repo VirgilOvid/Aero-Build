@@ -273,9 +273,11 @@ async def api(req):
             else:
                 await trainer.calibration.stop()
         elif op == "route":
-            # A remembered sensor that connects by itself waits for the rider's choice.
+            # A remembered sensor that connects by itself waits for the rider's choice. An
+            # ANT+ stick that is opening can't be stopped, so the choice waits for it.
             if not trainer.owner:
                 await trainer.foreground()
+                await trainer.set_up()
             trainer.configure(body)
         elif op == "control":
             frame = await trainer.control(

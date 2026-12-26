@@ -72,6 +72,8 @@ def scan_failure(e):
 # Holding an assignment while the rider prepares is independent of live sample
 # expiry and of the active trainer's dead-man timer.
 SETUP_WINDOW = 20 * 60
+# Opening an ANT+ stick takes a second or two. The rider's settings wait this long for it.
+SETUP_WAIT = 10
 # The rider's scan goes on for this long, or until they stop it.
 LIVE_SCAN = 120
 # Its results stay on the list a while longer.
@@ -132,6 +134,7 @@ class Trainer:
         self.calibration = Calibration(self)
         self.alert = ""
         self.release_unconfirmed = False
+        self.next_release = 0
         self.errors = {}
         self.wanted = {}
         self.features = {}
@@ -205,6 +208,12 @@ class Trainer:
                 if not task.cancelling():
                     task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
+
+    async def set_up(self):
+        """Waits while a sensor connects, but not forever."""
+        with suppress(TimeoutError):
+            async with asyncio.timeout(SETUP_WAIT), self.setup_lock:
+                pass
 
     async def listen(self, on):
         """The rider's Bluetooth scan. Results show up in the status as it goes on."""
@@ -1003,6 +1012,28 @@ class Trainer:
             else:
                 self.reset_match()
 
+    async def release_again(self):
+        """A trainer that was lost may still hold its last target when it is back. No ride
+        owns it any more, so nothing else would let go of it."""
+        now = time.monotonic()
+        if self.owner or self.lock.locked() or now < self.next_release:
+            return
+        self.next_release = now + 10
+        async with self.lock:
+            report("command", action="stop", mode=self.route["mode"])
+            try:
+                client = self.clients["trainer"]
+                if isinstance(client, AntLink):
+                    await client.send("resistance", 0)
+                else:
+                    # A new connection has to ask for control first.
+                    await self.command(0)
+                    await self.command(8, b"\x01")
+            except Exception as error:  # noqa: BLE001 - it tries again, and the warning stays
+                report("control-error", mode=self.route["mode"], reason=type(error).__name__)
+                return
+            self.release_unconfirmed = False
+
     def power_frame(self, state, now):
         start = self.frame_start
         self.frame_start = now
@@ -1224,6 +1255,8 @@ class Trainer:
                 if self.waiting_since.pop(kind, None) is not None:
                     report("sensor-attach", role=kind, status="ready")
                     self.errors.pop(kind, None)
+                if kind == "trainer" and self.release_unconfirmed:
+                    await self.release_again()
                 continue
             if self.wanted.get(kind) != address:
                 continue

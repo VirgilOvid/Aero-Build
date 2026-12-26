@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { ChevronDown, Gamepad2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
 import Calibration, { calibrates } from "./Calibration.jsx";
 import { Head, Item, Popover } from "./Desk.jsx";
-import { modes, notes, readiness, roleNames, signalLabel, sourceChoices, telemetry } from "./Devices.jsx";
+import { modes, NOT_CONTROLLED, notControlled, notes, readiness, roleNames, signalLabel, sourceChoices, telemetry } from "./Devices.jsx";
 import { Choice, Field } from "./Menu.jsx";
 import { availableMeter, meterRoles } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
@@ -271,7 +271,7 @@ function TrainerControl({ hw }) {
     <section>
       <div className="line">
         <h2 className="grow">Trainer control</h2>
-        <small className={issue ? "warn" : "ok"}>{issue || "Ready to ride"}</small>
+        <small className={issue || notControlled(s) ? "warn" : "ok"}>{issue || (notControlled(s) ? NOT_CONTROLLED : "Ready to ride")}</small>
       </div>
       <div className="menu-rows">
         <Choice
@@ -282,6 +282,16 @@ function TrainerControl({ hw }) {
           disabled={!!busy}
           onChange={(mode) => route({ mode, level: 0 })}
         />
+        {notControlled(s) && (
+          <div className="menu-row">
+            <span className="menu-text">
+              <span className="menu-label">Let Aero hold the target power</span>
+            </span>
+            <button type="button" className="btn" disabled={!!busy} onClick={() => route({ mode: "erg", level: 0 })}>
+              Use ERG
+            </button>
+          </div>
+        )}
         {r.mode === "erg" && meterRoles.includes(r.watts) && (
           <div className="menu-row">
             <span className="menu-text">

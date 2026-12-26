@@ -130,6 +130,27 @@ describe("sources and control (as test_integration.Sources)", () => {
     );
   });
 
+  test("a trainer that comes back is released again", async () => {
+    const t = sources();
+    t.wanted = { trainer: "trainer" };
+    await t.control("ride", 300, { start: true });
+    t.clients.trainer.write = async () => {
+      throw Error("gone");
+    };
+    await assert.rejects(t.control("ride", null));
+    assert.equal(t.releaseUnconfirmed, true);
+    // It reconnected by itself, and may still hold 300 W.
+    const back = (t.clients.trainer = new Fixture("trainer", t));
+    await t.maintain();
+    assert.deepEqual(back.frames, [[0], [8, 1]]);
+    assert.equal(t.releaseUnconfirmed, false);
+    await t.maintain();
+    assert.equal(back.frames.length, 2);
+    // A ride that has started again keeps its trainer.
+    Object.assign(t, { releaseUnconfirmed: true, owner: "ride", nextRelease: 0 });
+    await t.maintain();
+    assert.equal(back.frames.length, 2);
+  });
   test("PowerMatch requires both streams and releases on a lost meter", async () => {
     const t = sources();
     t.configure({ mode: "match" });

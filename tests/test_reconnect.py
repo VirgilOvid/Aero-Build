@@ -239,6 +239,67 @@ class RadioTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res.status, 200)
         self.assertEqual((t.route["mode"], t.route["watts"]), ("match", "power"))
 
+    async def test_the_saved_mode_waits_for_an_ant_stick_that_is_opening(self):
+        t = Trainer()
+        opening = asyncio.Event()
+
+        async def open_stick():
+            async with t.setup_lock:
+                opening.set()
+                await asyncio.sleep(0.2)
+
+        job = asyncio.create_task(open_stick())  # Not a child that foreground() can stop
+        await opening.wait()
+        route = {"mode": "free", "wheel": 2200}
+        req = MagicMock(method="POST", match_info={"op": "route"}, json=AsyncMock(return_value=route))
+        with patch("aero.trainer", t):
+            res = await api(req)
+        await job
+        self.assertEqual(res.status, 200)
+        self.assertEqual((t.route["mode"], t.route["wheel"]), ("free", 2200))
+        # One that never opens doesn't hold up the rider for good.
+        async with t.setup_lock:
+            with patch("aero.trainer", t), patch("trainer.SETUP_WAIT", 0.05):
+                res = await api(req)
+        self.assertEqual(res.status, 400)
+
+    async def test_a_trainer_that_comes_back_is_released_again(self):
+        t = Trainer()
+        sent = []
+
+        def bike():
+            link = SimpleNamespace(address="kickr", is_connected=True)
+
+            async def write(char, data, response):
+                if not link.is_connected:
+                    raise OSError("gone")
+                sent.append(bytes(data))
+                t.response(None, bytes([128, data[0], 1]))
+
+            link.write_gatt_char = write
+            return link
+
+        t.wanted["trainer"] = "kickr"
+        first = t.clients["trainer"] = bike()
+        t.store("trainer", {"watts": 200, "rpm": 90})
+        await t.control("ride", 300, start=True)
+        first.is_connected = False
+        with self.assertRaises(OSError):
+            await t.control("ride", None)
+        self.assertTrue(t.release_unconfirmed)
+        # It reconnected by itself, and may still hold 300 W.
+        t.clients["trainer"] = bike()
+        sent.clear()
+        await t.maintain_links()
+        self.assertEqual(sent, [b"\x00", b"\x08\x01"])
+        self.assertFalse(t.release_unconfirmed)
+        await t.maintain_links()
+        self.assertEqual(len(sent), 2)
+        # A ride that has started again keeps its trainer.
+        t.release_unconfirmed, t.owner, t.next_release = True, "ride", 0
+        await t.maintain_links()
+        self.assertEqual(len(sent), 2)
+
     async def test_sleeping_ble_sensor_does_not_occupy_workout_lock(self):
         t = Trainer()
         t.wanted["power"] = "meter"

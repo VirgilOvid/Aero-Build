@@ -61,6 +61,8 @@ const empty = {
   },
   features: {},
 };
+/** What the service answers while a sensor connects. */
+const BUSY = "Pause before changing sources";
 function saved(key, fallback) {
   try {
     return JSON.parse(own.getItem("aero:" + key)) || fallback;
@@ -89,8 +91,10 @@ export function useHardware(notify, active) {
   });
   const [lastKey, setLastKey] = useState("");
   const [message, setMessage] = useState("");
-  const ready = useRef(false),
-    serial = useRef(0);
+  const serial = useRef(0);
+  /** The mode and the sources from the last time, until the service has them. */
+  const unsent = useRef(undefined),
+    sending = useRef(false);
   const update = useCallback((value) => {
     serial.current++;
     setState(value);
@@ -110,19 +114,31 @@ export function useHardware(notify, active) {
       throw e;
     }
   }, []);
-  useEffect(() => {
-    if (!ready.current) {
-      ready.current = true;
-      const prev = saved("route", null);
-      if (prev)
-        api("route", prev)
-          .then(update)
-          .catch((e) => setError(e.message));
+  const restore = useCallback(async () => {
+    if (unsent.current === undefined) unsent.current = saved("route", null);
+    if (!unsent.current || sending.current) return;
+    sending.current = true;
+    const sent = unsent.current;
+    try {
+      const data = await api("route", sent);
+      if (unsent.current === sent) unsent.current = null;
+      update(data);
+      setError((old) => (old.includes(BUSY) ? "" : old));
+    } catch (e) {
+      // While a sensor connects, it's only too early. Without another try, the trainer
+      // would stay in ERG mode, whatever the rider chose.
+      if (!e.message.includes(BUSY)) unsent.current = null;
+      setError(e.message);
+    } finally {
+      sending.current = false;
     }
+  }, [update]);
+  useEffect(() => {
     let stop = false,
       t;
     async function poll() {
       let live = active;
+      void restore();
       try {
         const { scanning, connecting } = await refresh();
         live ||= scanning || connecting.length > 0;
@@ -134,7 +150,7 @@ export function useHardware(notify, active) {
       stop = true;
       clearTimeout(t);
     };
-  }, [refresh, active, update]);
+  }, [refresh, active, restore]);
   useEffect(() => {
     if (!window.aero) return;
     window.aero.displays().then(setDesktop);
@@ -223,7 +239,8 @@ export function useHardware(notify, active) {
   }
   function route(patch) {
     return work("Updating sources", async () => {
-      const data = await api("route", patch);
+      const data = await api("route", { ...unsent.current, ...patch });
+      unsent.current = null;
       remember("route", data.route);
       update(data);
     });
@@ -292,6 +309,11 @@ export function signalLabel(s, selected, metric) {
   return roleNames[selected] + " not connected";
 }
 
+/** Aero could control this trainer, and Free ride doesn't. A rider may have chosen it once
+ * without a trainer, and it stays. */
+export const notControlled = (s) => s.route.mode === "free" && !!s.devices.trainer && s.features?.erg !== false;
+export const NOT_CONTROLLED = "Free ride: the trainer isn’t controlled";
+
 export function readiness(s) {
   const { mode } = s.route;
   if (
@@ -308,13 +330,18 @@ export function readiness(s) {
       : "Trainer didn’t connect. Scan again.";
   if (mode !== "free" && !s.devices.trainer && s.wanted?.trainer)
     return "Waiting for " + (s.names?.trainer || "the trainer");
+  const sensor = [...meterRoles, "cadence", "speed", "combined"].some((role) => s.devices[role]);
   if (mode !== "free" && !s.devices.trainer)
-    return "Connect a trainer or choose Free ride";
+    return sensor ? "Connect a trainer or choose Free ride" : "Connect a trainer, or a sensor for Free ride";
   if (mode !== "free" && !s.raw.trainer)
     return "Pedal to wake the trainer";
   if (mode !== "free" && s.features[mode === "match" ? "erg" : mode] === false)
     return "This trainer can’t do " + modes[mode];
+  if (mode === "free" && !s.devices.trainer && !sensor && !s.wanted?.[s.route.watts])
+    return "Connect a sensor for power, cadence or speed";
   const metric = requiredMetric(s.route);
+  if (metric === "watts" && s.watts == null && !s.devices[s.route.watts] && !s.wanted?.[s.route.watts])
+    return "Choose another source for power";
   if (metric !== "watts")
     return s[metric] == null
       ? "Waiting for " + telemetry[metric].toLowerCase()
