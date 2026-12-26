@@ -154,7 +154,7 @@ public class WelcomeTest {
                 app.tap(next);
                 app.waitFor(TITLE, "\"All set\"");
                 app.tap(next);
-                for (String title : new String[] { "The ship", "Every ride pays", "Full weeks" }) {
+                for (String title : new String[] { "The ship", "What rides earn", "Full weeks" }) {
                     fits(app, title);
                     app.tap(next);
                 }
