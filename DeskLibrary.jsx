@@ -12,6 +12,7 @@ import { workoutKcal } from "./training.mjs";
 
 const any = (text) => (text === "Off" ? "Any" : text);
 const SORTS = [
+  ["level", "Lowest level"],
   ["recommended", "Best match"],
   ["shortest", "Shortest"],
   ["tss", "Highest TSS"],
@@ -255,7 +256,7 @@ export default function DeskLibrary({
             ))}
           </Popover>
           <RangeChip id="level" label="Level" ranges={f.ranges} setRanges={f.setRanges} />
-          <Popover label="More" className={filterClass(f.favorites || f.matches || f.source || f.ranges.tss || f.sort !== "recommended")}>
+          <Popover label="More" className={filterClass(f.favorites || f.matches || f.source || f.ranges.tss || f.sortSet)}>
             {(shut) => (
               <>
                 <button type="button" className="item" aria-pressed={f.favorites} onClick={() => f.setFavorites(!f.favorites)}>

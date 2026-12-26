@@ -20,6 +20,13 @@ export function byLevel(list, levels) {
   return [...place].sort(([, a], [, b]) => (a === b ? 0 : a - b)).map(([w]) => w);
 }
 
+/** From the lowest level to the highest. Rides of just the chosen length go before those that
+ * are only near it, and the tests of a trainer go last. */
+export function lowestFirst(list, minutes = null) {
+  const group = (w) => (w.isTrainerTest ? 2 : +(minutes != null && w.durationMin !== minutes));
+  return [...list].sort((a, b) => group(a) - group(b) || a.level - b.level);
+}
+
 /** Each kind of hard ride from level 1 to level 10: the minutes at work, the minutes
  * of an interval, and its power in % of FTP. `floor` is the power that counts as work,
  * `core` the power that most of the work should have,

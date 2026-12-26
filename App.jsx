@@ -30,7 +30,7 @@ import PlanChange, { planQuestion } from "./PlanChange.jsx";
 import TimeOff from "./TimeOff.jsx";
 import { adaptPlan, applyChanges, countOn } from "./adapt.mjs";
 import { doubtTest, ftpAdvice, ftpReason, learnRatio, rampRatio } from "./ftp.mjs";
-import { byLevel, kindOf, levelsLost, shortfall, USUAL_EFFORT } from "./levels.mjs";
+import { byLevel, kindOf, lowestFirst, levelsLost, shortfall, USUAL_EFFORT } from "./levels.mjs";
 import { moveHard, recoverySigns, undoMove, USUAL_DAYS } from "./recovery.mjs";
 import { daysRidden, dayShows, isDone, nameOf, sameRide } from "./outside.mjs";
 import { daysAway, keepGoing, replacePlan, takeTimeOff, withoutTimeOff } from "./timeoff.mjs";
@@ -245,7 +245,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     setActiveTab("library");
     window.scrollTo(0, 0);
   }
-  const [libSort, setLibSort] = useState("recommended");
+  const [libSort, setLibSort] = useState(""); // "" is by itself: see sortedBy
   useBack(!!alternativeView && activeTab === "library", () => setAlternativeView(null));
   const [scheduleModalWorkout, setScheduleModalWorkout] = useState(null);
   const [moveFrom, setMoveFrom] = useState(""); // The day of a planned ride that moves.
@@ -848,6 +848,9 @@ function AeroTrainerApp({ notice, onRestore }) {
         : libraryRides,
     [libQuery, libZones, ranges.minutes, ranges.level, libraryRides],
   );
+  // A search and the suggestions have their best first. Everything else goes up in level.
+  const usualSort = libQuery || onlyMatches ? "recommended" : "level";
+  const sortedBy = libSort || usualSort;
   const filteredLibrary = useMemo(() => {
     if (alternativeView)
       return alternativesFor(WORKOUT_LIBRARY, alternativeView.anchor, alternativeView.kind);
@@ -861,18 +864,19 @@ function AeroTrainerApp({ notice, onRestore }) {
       onlyMatches ? fromSource.filter((w) => rankOf(w) != null).map(suggested) : fromSource,
       { favorites, onlyFavorites: libFavOnly, ranges: metrics, copyOf },
     );
-    if (libSort === "shortest")
+    if (sortedBy === "level") list = lowestFirst(list, minutes?.target);
+    if (sortedBy === "shortest")
       list = [...list].sort((a, b) => a.durationMin - b.durationMin);
-    if (libSort === "tss") list = [...list].sort((a, b) => b.tss - a.tss);
-    if (libSort === "if") list = [...list].sort((a, b) => b.ifVal - a.ifVal);
-    if (libSort === "recommended" && onlyMatches && !libQuery && !libZones.length && !minutes)
+    if (sortedBy === "tss") list = [...list].sort((a, b) => b.tss - a.tss);
+    if (sortedBy === "if") list = [...list].sort((a, b) => b.ifVal - a.ifVal);
+    if (sortedBy === "recommended" && onlyMatches && !libQuery && !libZones.length && !minutes)
       list.sort(
         (a, b) =>
           Number(b.id === primaryWorkout?.id) -
             Number(a.id === primaryWorkout?.id) ||
           (rankOf(a) ?? Infinity) - (rankOf(b) ?? Infinity),
       );
-    if (libSort === "recommended" && !fullCatalog && !onlyMatches && !libQuery && !ranges.level) list = byLevel(list, levels);
+    if (sortedBy === "recommended" && !fullCatalog && !onlyMatches && !libQuery && !ranges.level) list = byLevel(list, levels);
     return list;
   }, [
     searchResults,
@@ -883,7 +887,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     libFavOnly,
     favorites,
     ranges,
-    libSort,
+    sortedBy,
     source,
     primaryWorkout,
     coachRec,
@@ -900,7 +904,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     setLibFavOnly(false);
     setSource("");
     setOnlyMatches(matches);
-    setLibSort("recommended");
+    setLibSort("");
   }
   const trainingStatus =
     loadState.tsb <= -15
@@ -1179,7 +1183,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const filterCount =
     Object.keys(ranges).length +
     libZones.length +
-    [source, libFavOnly, onlyMatches, libSort !== "recommended"].filter(Boolean).length;
+    [source, libFavOnly, onlyMatches, libSort].filter(Boolean).length;
 
   /** Another ride for today. A plan keeps it, and what it had can come back. */
   function rideToday(workout) {
@@ -1677,7 +1681,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               filters={{
                 ranges, setRanges,
                 zones: libZones, setZones: setLibZones,
-                sort: libSort, setSort: setLibSort,
+                sort: sortedBy, sortSet: !!libSort, setSort: (sort) => setLibSort(sort === usualSort ? "" : sort),
                 source, setSource,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,
@@ -1906,7 +1910,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               filters={{
                 ranges, setRanges,
                 zones: libZones, setZones: setLibZones,
-                sort: libSort, setSort: setLibSort,
+                sort: sortedBy, sortSet: !!libSort, setSort: (sort) => setLibSort(sort === usualSort ? "" : sort),
                 source, setSource,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,

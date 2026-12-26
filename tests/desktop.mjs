@@ -368,6 +368,18 @@ try {
   await open("library");
   const menu = (name) => w.getByRole("button", { name }).first();
   const shut = () => w.keyboard.press("Escape");
+  // From the lowest level to the highest. Only a search has its best matches first.
+  const cardLevels = async () => [...(await body()).matchAll(/Level ([\d.]+)/g)].map(([, level]) => +level);
+  const climbs = (levels) => levels.every((level, i) => !i || level >= levels[i - 1]);
+  assert.equal((await cardLevels()).length, 24);
+  assert.ok(climbs(await cardLevels()));
+  const sort = async () => {
+    await click("More");
+    const by = await w.getByLabel("Sort by").inputValue();
+    await shut();
+    return by;
+  };
+  assert.equal(await sort(), "level");
   await click("More");
   // Escape closes the open list of a menu, and leaves the panel around it open.
   await w.getByLabel("Source").click();
@@ -426,6 +438,11 @@ try {
     .fill("45 min threshold or longer Sweet Spot");
   await waitText("Longer first");
   await shot("library");
+  assert.equal(await sort(), "recommended");
+  await click("More");
+  await w.getByLabel("Sort by").selectOption("level");
+  await shut();
+  assert.ok(climbs(await cardLevels()));
   await click("Clear filters");
   await click("Length");
   await changeRange(duration, 105);
