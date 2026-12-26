@@ -81,7 +81,7 @@ public class DevicePlugin extends Plugin implements RideService.Ride {
                 running = false;
                 RideService.hide(getContext());
             }
-            getActivity().setPictureInPictureParams(window());
+            shape();
             // Asked once. Without it a ride still continues in the background, unseen.
             if (active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 getPermissionState("notifications") == PermissionState.PROMPT)
@@ -99,11 +99,12 @@ public class DevicePlugin extends Plugin implements RideService.Ride {
     @PluginMethod
     public void status(PluginCall call) {
         main.post(() -> {
-            if (riding) {
+            // The page's last messages can come after closed().
+            if (riding && !closed) {
                 boolean before = running;
                 running = call.getBoolean("running", false);
                 RideService.show(getContext(), call.getString("title"), call.getString("text"), running);
-                if (running != before) getActivity().setPictureInPictureParams(window());
+                if (running != before) shape();
                 tick();
             }
             call.resolve();
@@ -117,6 +118,15 @@ public class DevicePlugin extends Plugin implements RideService.Ride {
             if (shrink()) call.resolve();
             else call.reject("Allow picture-in-picture for Aero in Android's settings");
         });
+    }
+
+    /** Android refuses this once it has removed the screen, which can be before the app hears of it. */
+    private void shape() {
+        try {
+            getActivity().setPictureInPictureParams(window());
+        } catch (IllegalStateException e) {
+            // The app is closing.
+        }
     }
 
     private boolean shrink() {
