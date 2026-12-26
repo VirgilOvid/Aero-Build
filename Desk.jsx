@@ -122,17 +122,31 @@ export function SideMenu({ active, onSelect, name, onSwitch, children }) {
   );
 }
 
-/** For full screen, where the window has no buttons of its own. */
-export const WindowButtons = () => (
-  <div className="window-buttons">
-    <button type="button" aria-label="Leave full screen" title="Leave full screen" onClick={() => window.aero.screen("workout")}>
-      <Minimize2 size={17} />
-    </button>
-    <button type="button" aria-label="Close Aero" title="Close Aero" onClick={() => window.aero.close()}>
-      <X size={19} />
-    </button>
-  </div>
-);
+/** For full screen, where the window has no buttons of its own. main.tsx has them over every
+ * page, and Quick settings has its own, as nothing else can be over it. */
+export function WindowButtons() {
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const show = (desktop) => setFull(desktop.full);
+    void window.aero.displays().then(show);
+    return window.aero.listen((sent) => sent.type === "desktop" && show(sent));
+  }, []);
+  // The pages leave room for them.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-full", full);
+  }, [full]);
+  if (!full) return null;
+  return (
+    <div className="desk window-buttons">
+      <button type="button" aria-label="Leave full screen" title="Leave full screen" onClick={() => window.aero.screen("workout")}>
+        <Minimize2 size={17} />
+      </button>
+      <button type="button" aria-label="Close Aero" title="Close Aero" onClick={() => window.aero.close()}>
+        <X size={19} />
+      </button>
+    </div>
+  );
+}
 
 export const Head = ({ title, children }) => (
   <header className="head">
@@ -300,12 +314,13 @@ export const Numbers = ({ rows, large }) => (
   </p>
 );
 
-/** Everything next to a dialog and its parents, but no message (its Undo still works). */
+/** Everything next to a dialog and its parents, but no message (its Undo still works), and
+ * not the window's own buttons. */
 function pageBehind(dialog) {
   const found = [];
   for (let node = dialog; node.parentElement && node !== document.body; node = node.parentElement)
     for (const other of node.parentElement.children)
-      if (other !== node && !other.inert && !other.matches("[role=status]")) found.push(other);
+      if (other !== node && !other.inert && !other.matches("[role=status], .window-buttons")) found.push(other);
   return found;
 }
 

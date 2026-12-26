@@ -32,7 +32,60 @@ public class BackgroundTest {
     }
 
     @Test
+    public void aRideShrinksOverOtherApps() throws Exception {
+        String small = "document.documentElement.hasAttribute('data-mini')";
+        String load = "document.querySelector('[aria-label^=\"Reset intensity\"]').textContent";
+        try (AppScreen app = new AppScreen()) {
+            app.simulateTrainer();
+            app.startRide();
+            AppScreen.shell("input keyevent KEYCODE_HOME");
+            app.waitFor(small, "true");
+            assertEquals("\"visible\"", app.run("document.visibilityState"));
+            app.waitFor("innerWidth < 400", "true");
+            assertEquals("nothing is cut off", "\"\"", app.run("""
+                [...document.querySelectorAll('.ride-mini, .ride-mini *')].filter((e) => {
+                  const r = e.getBoundingClientRect();
+                  return e.scrollWidth > e.clientWidth + 1 && e.clientWidth || r.left < -1 || r.top < -1 ||
+                    r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+                }).map((e) => e.textContent).join() + (document.elementFromPoint(9, 9).closest('.ride-mini') ? '' : ' covered')"""));
+            app.picture("Mini window");
+            int before = Integer.parseInt(app.run(TIME_LEFT));
+            SystemClock.sleep(6000);
+            int ridden = before - Integer.parseInt(app.run(TIME_LEFT));
+            assertTrue("rode " + ridden + " seconds", ridden >= 5 && ridden <= 8);
+
+            for (String[] press : new String[][] { { "up", load, "\"105%\"" }, { "down", load, "\"100%\"" },
+                { "pause", PLAY, "\"Resume\"" }, { "resume", PLAY, "\"Pause\"" } }) {
+                RideService.press(InstrumentationRegistry.getInstrumentation().getTargetContext(), press[0]).send();
+                app.waitFor(press[1], press[2]);
+                // It goes on when the trainer is released.
+                app.waitFor("document.querySelector('.ride-play').disabled", "false");
+            }
+            AppScreen.shell("am start -n app.aero.trainer/.MainActivity");
+            app.waitFor(small, "false");
+            app.waitFor("innerHeight > 500", "true");
+            assertEquals("\"Pause\"", app.run(PLAY));
+            assertEquals("\"\"", app.run(ScreensTest.CUT_OFF));
+
+            app.run("document.querySelector('[aria-label=\"Mini window\"]').click()");
+            app.waitFor(small, "true");
+            AppScreen.shell("am start -n app.aero.trainer/.MainActivity");
+            app.waitFor(small, "false");
+        }
+    }
+
+    /** Without the small window, which a rider can turn off in Android's settings. */
+    @Test
     public void aRideGoesOnBehindOtherApps() throws Exception {
+        AppScreen.shell("cmd appops set app.aero.trainer PICTURE_IN_PICTURE ignore");
+        try {
+            goesOnUnseen();
+        } finally {
+            AppScreen.shell("cmd appops set app.aero.trainer PICTURE_IN_PICTURE allow");
+        }
+    }
+
+    private void goesOnUnseen() throws Exception {
         try (AppScreen app = new AppScreen()) {
             app.simulateTrainer();
             app.startRide();

@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import { title, useRemembered } from "./Desk.jsx";
 import DeskRide from "./DeskRide.jsx";
+import MiniRide from "./MiniRide.jsx";
 import { useBars } from "./rideBars.mjs";
 import { endRamp } from "./planner.mjs";
 import { partsOf, stepAt, targetPower } from "./training.mjs";
@@ -37,6 +38,7 @@ export default function WorkoutHUD({
     resume?.intervals || workout.intervals,
   );
   const [wide, setWide] = useRemembered("rideWide", false); // Desktop: keep 16:9
+  const [mini, setMini] = useState(false);
   const [showRemainingTotal, setShowRemainingTotal] = useState(true);
   const [elapsedSec, setElapsedSec] = useState(resume?.elapsedSec || 0);
   const [intensityPct, setIntensityPct] = useState(initialScale || 100);
@@ -101,22 +103,23 @@ export default function WorkoutHUD({
     };
   }, []);
 
-  // Android's notification, for a rider who has another app on screen.
+  // Android's notification and small window, for a rider who has another app on screen. They
+  // offer to go on when the trainer is released, as it can't start before.
   useEffect(() => {
     if (!android || !(isPlaying || ride.hasPoints)) return;
     window.aero.rideStatus({
-      running: isPlaying,
+      running: isPlaying || ride.releasing,
       title: title(workout) + " • " + formatTime(totalSec - elapsedSec) + " left",
       text: isPlaying
         ? `${currentWatts ?? "–"} W • Target ${targetWatts} W • ${formatTime(partLeft)} ${parts[at].name || ""}`
-        : fault || "Paused. Trainer released.",
+        : fault || (ride.releasing ? "Releasing trainer…" : "Paused. Trainer released."),
     });
-  }, [isPlaying, elapsedSec, targetWatts, fault]);
+  }, [isPlaying, ride.releasing, elapsedSec, targetWatts, fault]);
   useEffect(() => {
     if (!android) return;
-    const pause = () => command.current("pause");
-    window.addEventListener("aero:pause", pause);
-    return () => window.removeEventListener("aero:pause", pause);
+    const press = ({ action }) => command.current(action);
+    window.addEventListener("aero:act", press);
+    return () => window.removeEventListener("aero:act", press);
   }, []);
 
   // Audio countdown beeps for final 3 seconds of each interval
@@ -151,10 +154,23 @@ export default function WorkoutHUD({
     );
   }, [currentIdx]);
 
+  // Quick settings need the whole window.
+  useEffect(() => {
+    if (ride.quick) setMini(false);
+  }, [ride.quick]);
   // The last step of a ramp test ends with "Done", so that one stays in reach.
   const [bars, wakeBars] = useBars(isPlaying && !rampOver && !ride.quick);
   function dispatchAction(action) {
     wakeBars();
+    if (action === "mini") {
+      if (android) {
+        window.aero.mini().catch((e) => showToast(e.message));
+        return;
+      }
+      ride.close();
+      setMini(!mini);
+      return;
+    }
     if (action === "settings") {
       if (ride.quick) ride.close();
       else ride.settings();
@@ -162,6 +178,11 @@ export default function WorkoutHUD({
     }
     if (action === "pause") {
       ride.release();
+      return;
+    }
+    if (action === "resume") {
+      ride.close();
+      if (!isPlaying) ride.toggle();
       return;
     }
     if (ride.quick) return;
@@ -258,25 +279,29 @@ export default function WorkoutHUD({
     </>
   );
   const Screen = android ? MobileRide : DeskRide;
+  const shown = {
+    ...{ workout, intervals, currentIdx, currentBlock, partLeft },
+    part: { ...parts[at], at: at + 1, of: parts.length, next: parts[at + 1] },
+    ...{ elapsedSec, totalSec, targetWatts, intensityPct, ftp, ride, hw, profile },
+    watts: currentWatts,
+    zone: activeZone,
+    lock: { zone: lockZone, pos: lockPos, color: lockColor, diff: diffW, text: lockText },
+    message: prompt,
+    inRamp: !!rampOver,
+    unpaired: unpaired && !isPlaying,
+    act: dispatchAction,
+  };
   return (
     <>
       <Screen
-        {...{ workout, intervals, currentIdx, currentBlock, partLeft }}
-        part={{ ...parts[at], at: at + 1, of: parts.length, next: parts[at + 1] }}
-        {...{ elapsedSec, totalSec, targetWatts, intensityPct, ftp, ride, hw, profile }}
+        {...shown}
         remaining={showRemainingTotal}
         onToggleTotal={() => setShowRemainingTotal((v) => !v)}
-        watts={currentWatts}
-        zone={activeZone}
-        lock={{ zone: lockZone, pos: lockPos, color: lockColor, diff: diffW, text: lockText }}
         hold={{ progress: holdProgress, start: startHoldEnd, cancel: cancelHoldEnd }}
-        message={prompt}
-        inRamp={!!rampOver}
-        unpaired={unpaired && !isPlaying}
-        act={dispatchAction}
         wide={wide}
         bars={bars}
       />
+      {mini && !ride.quick && <MiniRide {...shown} onClose={() => setMini(false)} />}
       {overlays}
     </>
   );

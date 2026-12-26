@@ -20,6 +20,7 @@ export interface Device {
   ready(): Promise<void>;
   ride(options: { active: boolean }): Promise<void>;
   haptic(options: { kind: "tap" | "confirm" }): Promise<void>;
+  mini(): Promise<void>;
   status(options: RideStatus): Promise<void>;
   /** An ANT+ trainer comes with the message that releases it, in Base64. */
   hold(options: { address: string; message?: string }): Promise<void>;
@@ -69,6 +70,7 @@ export function installBridge(
     },
     ready: () => device?.ready() ?? done(),
     haptic: (kind: "tap" | "confirm") => device?.haptic({ kind }) ?? done(),
+    mini: () => device?.mini() ?? done(),
     rideStatus: (status: RideStatus) => device?.status(status) ?? done(),
     uiError: done,
     recordShortcut: done,

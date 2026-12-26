@@ -260,30 +260,49 @@
 }
 
 /* The menu on the left */
-.desk[data-full] main {
-  padding-top: 48px;
+[data-full] .desk.app main {
+  padding-top: max(72px, 24px + var(--air, 0px));
 }
+[data-full] .ride-frame > header {
+  margin-right: 96px;
+}
+/* In line with the top bar of a ride, and gone with it. */
 .window-buttons {
   position: fixed;
-  top: 0;
-  right: 0;
-  z-index: 40;
+  top: 20px;
+  right: 32px;
+  z-index: 90;
   display: flex;
+  gap: 8px;
+  transition: opacity 250ms;
+}
+.ride-desk:has([data-bars="rest"]) ~ .window-buttons {
+  opacity: 0;
+  pointer-events: none;
 }
 .window-buttons button {
   display: grid;
   place-items: center;
-  width: 48px;
+  width: 38px;
   height: 38px;
-  color: var(--soft);
+  border-radius: 9px;
+  background: var(--key);
 }
 .window-buttons button:hover {
-  background: #262b32;
-  color: var(--text);
+  background: var(--key-on);
 }
 .window-buttons button:last-child:hover {
   background: #be123c;
   color: #fff;
+}
+/* The corner of the screen closes too. */
+.window-buttons button:last-child::after {
+  position: absolute;
+  top: -20px;
+  right: -32px;
+  width: 70px;
+  height: 58px;
+  content: "";
 }
 .desk .side {
   position: sticky;
@@ -1419,6 +1438,9 @@
 }
 .ride-box:is(.power, .time) {
   --size: clamp(52px, min(7.6cqw, 15vh), 144px);
+}
+.ride-box.time {
+  --size: clamp(46px, min(6.6cqw, 15vh), 124px);
 }
 .ride-box.target {
   --size: clamp(76px, min(11cqw, 21vh), 210px);

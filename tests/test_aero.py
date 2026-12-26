@@ -277,7 +277,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
         past = [
-            {"id": "2026-12-14", "hrv": 64, "comments": "private"},
+            {"id": "2026-12-14", "hrv": 64, "ctl": 51.5, "ctlLoad": 80, "comments": "private"},
             {"id": "2026-12-15", "hrv": 60},
         ]
         with patch("aero.fetch", AsyncMock(side_effect=[{"hrv": 60}, past])) as call:
@@ -290,6 +290,9 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
                     "hrv": 64,
                     "restingHR": None,
                     "sleepSecs": None,
+                    "ctl": 51.5,
+                    "atl": None,
+                    "load": 80,
                 }
             ],
         )

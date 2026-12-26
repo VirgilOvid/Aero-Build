@@ -56,7 +56,7 @@ test("wellness of the days before, for what is normal", async () => {
   const sent = [];
   const answers = [
     { status: 200, data: { hrv: 60 } },
-    { status: 200, data: [{ id: "2026-12-13", hrv: 64, restingHR: 50, sleepSecs: 27000, comments: "private" }, { id: "2026-12-14" }, { id: "2026-12-15", hrv: 60 }] },
+    { status: 200, data: [{ id: "2026-12-13", hrv: 64, restingHR: 50, sleepSecs: 27000, ctl: 51.5, atl: 60, ctlLoad: 80, comments: "private" }, { id: "2026-12-14" }, { id: "2026-12-15", hrv: 60 }] },
     { status: 200, data: { hrv: 60 } },
     { status: 500, data: "" },
     { status: 200, data: { hrv: 60 } },
@@ -66,8 +66,8 @@ test("wellness of the days before, for what is normal", async () => {
   const { past, hrv } = await call("wellness", body);
   assert.equal(hrv, 60);
   assert.deepEqual(past, [
-    { day: "2026-12-13", hrv: 64, restingHR: 50, sleepSecs: 27000 },
-    { day: "2026-12-14", hrv: null, restingHR: null, sleepSecs: null },
+    { day: "2026-12-13", hrv: 64, restingHR: 50, sleepSecs: 27000, ctl: 51.5, atl: 60, load: 80 },
+    { day: "2026-12-14", hrv: null, restingHR: null, sleepSecs: null, ctl: null, atl: null, load: null },
   ]);
   assert.equal(sent[1], ICU + "/wellness?oldest=2026-10-16&newest=2026-12-15");
   assert.deepEqual((await call("wellness", body)).past, [], "today counts without it");

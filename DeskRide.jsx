@@ -2,7 +2,7 @@
 // it, and the workout below. The two bars rest while riding (rideBars.mjs).
 // WorkoutHUD.jsx keeps all ride state.
 import React from "react";
-import { Bluetooth, Check, FastForward, Pause, Play, Settings2 } from "lucide-react";
+import { Bluetooth, Check, FastForward, PictureInPicture2, Pause, Play, Settings2 } from "lucide-react";
 import { title } from "./Desk.jsx";
 import { modes } from "./Devices";
 import { formatTime, IntervalProfileChart } from "./IntervalProfileChart";
@@ -86,6 +86,11 @@ export default function DeskRide({
               onClick={() => window.aero.toggle()}
             >
               {controlLabel(desktop.mediaFocus)}
+            </button>
+          )}
+          {window.aero && (
+            <button type="button" className="btn" title="Small window over other apps" onClick={() => act("mini")}>
+              <PictureInPicture2 size={17} /> Mini
             </button>
           )}
           <button type="button" className="btn" onClick={ride.settings}>

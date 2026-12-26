@@ -131,7 +131,8 @@ export class HTPC {
       return false;
     return this.write({ action });
   }
-  async place(dest: Electron.Display, fullscreen: boolean) {
+  /** On `dest`, or in `area`, a part of it. */
+  async place(dest: Electron.Display, fullscreen: boolean, area?: Electron.Rectangle) {
     if (!this.pid || this.closing) return false;
     const id = ++this.token;
     const stale = () => id !== this.token || this.closing;
@@ -140,7 +141,7 @@ export class HTPC {
     const scale = screen.getAllDisplays().length === 1 ? 0.7 : 1;
     const width = Math.round(rect.width * scale),
       height = Math.round(rect.height * scale);
-    let bounds = {
+    let bounds = area ?? {
       x: Math.round(rect.x + (rect.width - width) / 2),
       y: Math.round(rect.y + (rect.height - height) / 2),
       width,

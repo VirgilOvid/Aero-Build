@@ -268,7 +268,8 @@ export function addDaysStr(isoDate, deltaDays) {
   return dayKey(0, d.getTime());
 }
 
-export function computeLocalLoadState(logs = [], activities = [], todayStr = dayKey(), wellness = null) {
+/** The load of each day, from Aero's rides and the activities that only another app has. */
+export function loadByDay(logs, activities) {
   const tssByDay = new Map();
   for (const l of logs) {
     if (!l.dateLabel || l.tss == null) continue;
@@ -284,10 +285,15 @@ export function computeLocalLoadState(logs = [], activities = [], todayStr = day
       tssByDay.set(a.day, (tssByDay.get(a.day) || 0) + Number(a.tss));
     }
   }
+  return tssByDay;
+}
 
-  // Normalized EWMA (alpha = 1 - exp(-1/tau)) so steady-state ATL / CTL == 1.0
-  const aCtl = 1 - Math.exp(-1 / 42);
-  const aAtl = 1 - Math.exp(-1 / 7);
+// Normalized EWMA (alpha = 1 - exp(-1/tau)) so steady-state ATL / CTL == 1.0
+export const aCtl = 1 - Math.exp(-1 / 42);
+export const aAtl = 1 - Math.exp(-1 / 7);
+
+export function computeLocalLoadState(logs = [], activities = [], todayStr = dayKey(), wellness = null) {
+  const tssByDay = loadByDay(logs, activities);
   let ctl = 0;
   let atl = 0;
   let ctl7Ago = 0;

@@ -190,6 +190,9 @@ export function createIntervals(http: Http) {
             hrv: row.hrv ?? null,
             restingHR: row.restingHR ?? null,
             sleepSecs: row.sleepSecs ?? null,
+            ctl: row.ctl ?? null,
+            atl: row.atl ?? null,
+            load: row.ctlLoad ?? null,
           })),
       };
     }

@@ -1,0 +1,137 @@
+/* The small window of a ride (MiniRide.jsx). Everything grows with the window. */
+.desk.mini {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 0;
+  padding: 5vh 2vw 6vh;
+  gap: 6vh;
+  overflow: hidden;
+  background: #0b0d10;
+  cursor: grab;
+  user-select: none;
+}
+.desk.mini[data-bars="rest"] {
+  cursor: none;
+}
+.mini > p {
+  overflow: hidden;
+  color: var(--warn);
+  font-size: min(12vh, 2.2vw);
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-boxes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1.5fr 1.8fr 1.5fr 1fr;
+  min-height: 0;
+  container-type: size;
+}
+/* The labels in one row, and the numbers on one line below. */
+.mini-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  color: var(--soft);
+  text-align: center;
+  --size: min(50cqh, 6cqw);
+}
+.mini-box:is(.power, .time) {
+  --size: min(64cqh, 7.6cqw);
+}
+.mini-box.target {
+  --size: min(76cqh, 9.4cqw);
+}
+.mini-box span {
+  overflow: hidden;
+  font-size: max(11px, min(18cqh, 2.1cqw));
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The unit hangs at the side, so the number itself is in the middle. */
+.mini-box b {
+  color: var(--text);
+  font-size: var(--size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.mini-box b.long {
+  font-size: calc(var(--size) * 0.74);
+  line-height: 1.28;
+}
+.mini-box b i {
+  display: inline-block;
+  width: 0;
+  margin: 0 -0.3em 0 0.3em;
+  color: var(--soft);
+  font-size: max(11px, min(15cqh, 1.8cqw));
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.mini-foot {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1.6vw;
+  height: 27vh;
+  color: var(--soft);
+  font-size: max(12px, min(15vh, 2.2vw));
+  font-variant-numeric: tabular-nums;
+}
+.mini-plot {
+  position: relative;
+  flex: 1;
+  height: 100%;
+}
+.mini-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mini-plot i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px #0b0d10;
+}
+.mini-keys {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 0.8vw;
+  background: #0b0d10;
+  transition: opacity 250ms;
+}
+.mini[data-bars="rest"] .mini-keys {
+  opacity: 0;
+  pointer-events: none;
+}
+.desk .mini-keys .btn {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: inherit;
+}
+.desk .mini-keys .go {
+  flex: 3;
+}
+.mini-keys svg {
+  width: 1.2em;
+  height: 1.2em;
+}

@@ -1,7 +1,7 @@
 {
   "name": "aero-trainer",
   "private": true,
-  "version": "0.4.13",
+  "version": "0.4.14",
   "type": "module",
   "scripts": {
     "build": "vite build && tsc -p desktop && node build-shell.mjs",

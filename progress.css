@@ -4,8 +4,14 @@
   --quiet: #94a3b8;
   --hair: #ffffff14;
   --mark: #34d399;
+  --easy: #3b82f6;
+  --moderate: #d98309;
+  --hard: #dc2626;
+  --gap: 16px;
+  --pad: 16px;
+  --head: 50px;
   display: grid;
-  gap: 20px;
+  gap: var(--gap);
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
@@ -15,7 +21,16 @@
   --quiet: var(--soft);
   --hair: var(--line);
   --mark: var(--go);
+  --gap: 22px;
+  --pad: 22px;
+  --head: 38px;
+  gap: var(--gap);
   max-width: none;
+}
+html[data-space] .progress {
+  --easy: #609af6;
+  --moderate: #e8776f;
+  --hard: #c9241b;
 }
 html[data-android][data-space] .progress {
   --ground: var(--card);
@@ -31,35 +46,42 @@ html[data-android][data-space] .progress {
     justify-self: start;
   }
 }
-.progress-parts,
-.progress-parts > div {
+/* Two parts side by side are as high as each other, and so are their rows. */
+.progress-pair,
+.progress-both {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 16px;
+  gap: var(--gap);
+}
+.progress-pair:empty {
+  display: none;
 }
 @media (min-width: 800px) {
   .progress {
     max-width: 1200px;
   }
-  .progress-parts {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .progress-pair,
+  .progress-both {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
   }
-}
-.desk .progress-parts,
-.desk .progress-parts > div {
-  gap: 22px;
+  /* The list starts below the edge of the part on the right. */
+  .progress-both {
+    gap: calc(var(--gap) + 2 * var(--pad));
+  }
+  .progress-part header {
+    min-height: var(--head);
+  }
 }
 .progress-part {
   min-width: 0;
-  padding: 18px 16px 14px;
+  padding: 16px var(--pad) 14px;
   border-radius: 24px;
   background: var(--ground);
 }
 .desk .progress-part {
   gap: 0;
   align-content: start;
-  padding: 20px 22px 16px;
+  padding: 12px var(--pad) 16px;
   border-radius: 14px;
 }
 html[data-android][data-space] .progress-part {
@@ -73,14 +95,55 @@ html[data-android][data-space] .progress-part {
 .desk .progress-part h2 {
   font-size: 17px;
 }
-.progress-now {
+.progress-part header {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.progress-split i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+}
+.progress .part-0 {
+  background: var(--easy);
+}
+.progress .part-1 {
+  background: var(--moderate);
+}
+.progress .part-2 {
+  background: var(--hard);
+}
+.progress .part-now {
+  background: var(--mark);
+}
+.progress .part-ever {
+  background: var(--quiet);
+}
+/* The value at the left edge, and what it means at the right one. */
+.progress-now {
+  display: flex;
   align-items: baseline;
-  gap: 0 14px;
-  margin: 4px 0 6px;
+  gap: 12px;
+  margin-bottom: 6px;
   color: var(--quiet);
   font-size: 15px;
+}
+/* As high without a value. */
+.progress-now::before {
+  width: 0;
+  margin-right: -12px;
+  content: "\200b";
+  font-size: 32px;
+  line-height: 1.2;
+}
+.progress-now > span + span {
+  margin-left: auto;
+  text-align: right;
 }
 .progress-now b {
   color: #f3f5f7;
@@ -88,6 +151,27 @@ html[data-android][data-space] .progress-part {
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
+}
+.progress-now.progress-split {
+  --between: 20px;
+  column-gap: var(--between);
+  white-space: nowrap;
+}
+.progress-now.progress-split::before {
+  margin-right: calc(-1 * var(--between));
+}
+@media (max-width: 400px) {
+  .progress-now.progress-split {
+    --between: 10px;
+    font-size: 14px;
+  }
+}
+.progress-now.progress-split > span + span {
+  margin-left: 0;
+}
+.progress-now.progress-split b {
+  font-size: inherit;
+  letter-spacing: 0;
 }
 .progress-soft {
   margin: 6px 0 4px;
@@ -110,16 +194,16 @@ html[data-android][data-space] .progress-part {
 }
 .progress-part li b {
   flex: none;
-  min-width: 30px;
+  min-width: 40px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: right;
 }
 .progress-part li small {
   flex: none;
-  width: 60px;
+  width: 64px;
   color: var(--quiet);
-  font-size: 14px;
+  font-size: inherit;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -171,6 +255,7 @@ html[data-android][data-space] .progress-part {
 }
 .chart svg {
   display: block;
+  overflow: visible;
 }
 .chart text {
   fill: var(--quiet);
@@ -182,6 +267,22 @@ html[data-android][data-space] .progress-part {
 }
 .chart-cross {
   stroke: var(--quiet);
+}
+.chart-zero {
+  stroke: var(--quiet);
+  stroke-opacity: 0.6;
+}
+.chart-part-0 {
+  fill: var(--mark);
+}
+[aria-label="Hours by intensity"] .chart-part-0 {
+  fill: var(--easy);
+}
+.chart-part-1 {
+  fill: var(--moderate);
+}
+.chart-part-2 {
+  fill: var(--hard);
 }
 .chart-line {
   fill: none;
@@ -198,6 +299,12 @@ html[data-android][data-space] .progress-part {
   fill: var(--mark);
   stroke: var(--ground);
   stroke-width: 2;
+}
+.chart-line.chart-before {
+  stroke: var(--quiet);
+}
+.chart-mark.chart-before {
+  fill: var(--quiet);
 }
 .chart-tip {
   position: absolute;

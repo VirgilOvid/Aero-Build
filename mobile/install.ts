@@ -107,6 +107,9 @@ every(5000, () => void trainer.maintain());
 const scope = globalThis as unknown as Record<string, unknown>;
 scope.__aeroService = service;
 if (android) trainer.ant = new UsbAntRadio(usbPort(registerPlugin<AntUsb>("AntUsb")));
+window.addEventListener("aero:mini", (event) =>
+  document.documentElement.toggleAttribute("data-mini", (event as Event & { on: boolean }).on),
+);
 installBridge(scope, android ? registerPlugin<KeyVault>("KeyVault") : null, device, pads);
 Object.assign(
   scope.aero as object,

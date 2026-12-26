@@ -186,7 +186,7 @@ final class AppScreen implements AutoCloseable {
             if (expected.equals(value)) return;
             SystemClock.sleep(500);
         }
-        assertEquals(script, expected, value);
+        assertEquals(script + " on " + run("document.body.innerText.slice(0, 300)"), expected, value);
     }
 
     /** Wait for a promise. A rejection becomes its message, so a failed test says why. */

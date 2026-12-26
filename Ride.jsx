@@ -8,6 +8,7 @@ import { cancel, later } from "./clock.mjs";
 import { Choice, Group, Switch } from "./Menu.jsx";
 import MobileDevices, { ControllerButtons } from "./MobileDevices.jsx";
 import { android } from "./platform.mjs";
+import { WindowButtons } from "./Desk.jsx";
 import { usePadNavigation } from "./usePadNavigation";
 import { api, recordings } from "./services.mjs";
 import { InputPanel, MediaPanel } from "./DeskControls.jsx";
@@ -353,7 +354,7 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
             <Settings2 size={20} className="text-emerald-300" />
             <b>Quick settings</b>
             <span className="text-xs text-amber-300">
-              {ride.releasing ? "Releasing trainer…" : "Workout paused"}
+              {(!android && hw.message) || (ride.releasing ? "Releasing trainer…" : "Workout paused")}
             </span>
           </div>
           <button
@@ -430,6 +431,7 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
           </button>
         </div>
       </div>
+      {!android && window.aero && <WindowButtons />}
     </dialog>
   );
 }

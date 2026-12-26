@@ -22,8 +22,9 @@ export function heardBy(resting) {
   };
 }
 
-/** "still" in their place, "over" the workout for a moment, or at "rest". */
-export function useBars(riding) {
+/** "still" in their place, "over" the workout for a moment, or at "rest". `view` is the
+ * window that they are in. */
+export function useBars(riding, view = window) {
   const [awake, setAwake] = useState(true);
   const timer = useRef(0);
   const resting = useRef(false);
@@ -45,13 +46,13 @@ export function useBars(riding) {
       if (e.type !== "pointermove" || e.movementX || e.movementY) wake();
     };
     wake();
-    for (const kind of INPUT) window.addEventListener(kind, heard, { capture: true, passive: true });
-    window.addEventListener("click", clicked, true);
+    for (const kind of INPUT) view.addEventListener(kind, heard, { capture: true, passive: true });
+    view.addEventListener("click", clicked, true);
     return () => {
-      window.removeEventListener("click", clicked, true);
+      view.removeEventListener("click", clicked, true);
       clearTimeout(timer.current);
-      for (const kind of INPUT) window.removeEventListener(kind, heard, { capture: true });
+      for (const kind of INPUT) view.removeEventListener(kind, heard, { capture: true });
     };
-  }, [riding, wake]);
+  }, [riding, wake, view]);
   return [!riding ? "still" : awake ? "over" : "rest", wake];
 }

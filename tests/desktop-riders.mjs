@@ -186,6 +186,10 @@ try {
   await w.locator(".side .rider", { hasText: "Ann" }).waitFor();
   assert.deepEqual(errors, []);
   console.log("Several riders passed");
-} finally {
   await app.close().catch(() => {});
+} catch (error) {
+  // First, as Aero doesn't close during a ride.
+  console.error(error);
+  app.process().kill("SIGKILL");
+  process.exitCode = 1;
 }

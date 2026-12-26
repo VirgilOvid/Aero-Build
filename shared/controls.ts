@@ -124,6 +124,7 @@ export const workoutKeys: Record<string, string> = {
   more: "Equal",
   reset: "Digit0",
   previous: "BracketLeft",
+  mini: "KeyM",
   back: "",
 };
 export const mediaKeys: Record<string, string> = {

@@ -1,23 +1,39 @@
-// What the rides say about a rider over time: FTP, levels, best powers, and the heart rate
-// at the same power. digest() reads the seconds of a ride once, and useDigests.js keeps
+// What the rides say about a rider over time: fitness, load, time in the zones, FTP, levels,
+// best powers, and the heart rate at the same power. digest() reads the seconds of a ride once, and useDigests.js keeps
 // that small summary on the device.
 import { riddenLevel } from "./levels.mjs";
-import { addDaysStr, defaultProgressionLevels, KINDS, recountLevels, riderLevels } from "./planner.mjs";
+import { aAtl, aCtl, addDaysStr, daysBetween, defaultProgressionLevels, KINDS, loadByDay, recountLevels, riderLevels } from "./planner.mjs";
 
 /** Another number here reads every ride again. */
-export const DIGEST = 1;
+export const DIGEST = 2;
 export const SPANS = [
   ["season", "3 months", 91],
   ["year", "1 year", 365],
   ["all", "All", 0],
 ];
+/** The times of the power curve. Those with `true` are in the list below it, too. */
 export const BESTS = [
-  [5, "5 s"],
-  [60, "1 min"],
-  [300, "5 min"],
-  [1200, "20 min"],
-  [3600, "60 min"],
+  [1, "1 s"],
+  [5, "5 s", true],
+  [10, "10 s"],
+  [15, "15 s"],
+  [30, "30 s"],
+  [60, "1 min", true],
+  [120, "2 min"],
+  [180, "3 min"],
+  [300, "5 min", true],
+  [480, "8 min"],
+  [720, "12 min"],
+  [1200, "20 min", true],
+  [1800, "30 min"],
+  [3600, "60 min", true],
+  [5400, "90 min"],
+  [7200, "2 h"],
 ];
+/** The top of each power zone but the last, in % of FTP, as ZONES in IntervalProfileChart.jsx. */
+export const ZONE_TOPS = [55, 75, 90, 105, 120, 150];
+/** The same for the heart rate, in % of the highest one. */
+export const PULSE_TOPS = [60, 70, 80, 90];
 /** More than anyone holds, so it is a sensor's mistake. */
 const MOST_WATTS = 2500;
 
@@ -76,14 +92,40 @@ function steadyPulse(pieces) {
   return [...found].map(([watts, [minutes, sum]]) => [watts, minutes, +(sum / minutes).toFixed(1)]);
 }
 
+/** The seconds in each power zone, with the FTP of that day. */
+function zoneSeconds(samples, ftp) {
+  const tops = ZONE_TOPS.map((pct) => Math.round((ftp * pct) / 100));
+  const zones = Array(tops.length + 1).fill(0);
+  for (const [, watts] of samples) {
+    const at = tops.findIndex((top) => watts <= top);
+    zones[at < 0 ? tops.length : at]++;
+  }
+  return zones;
+}
+/** The seconds at each heart rate, as [bpm, seconds] in steps of 5: the zones can change. */
+function pulseSeconds(samples) {
+  const found = new Map();
+  for (const [, , bpm] of samples)
+    if (bpm > 40 && bpm < 240) found.set(Math.floor(bpm / 5) * 5, (found.get(Math.floor(bpm / 5) * 5) ?? 0) + 1);
+  return [...found].sort(([a], [b]) => a - b);
+}
+
 /** Everything that this page needs from the seconds of a ride. */
 export function digest({ log, workout, samples }) {
-  const known = !workout?.isTrainerTest && samples?.length && samples.every((row) => Number.isFinite(row[1]));
-  if (!known) return { v: DIGEST };
+  if (workout?.isTrainerTest || !samples?.length) return { v: DIGEST };
+  const beats = pulseSeconds(samples);
+  if (!samples.every((row) => Number.isFinite(row[1]))) return { v: DIGEST, beats };
   const pieces = parts(samples.map((row) => (row[1] >= 0 && row[1] <= MOST_WATTS ? row : [row[0], 0, row[2]])));
   const did = log.level ?? (workout?.intervals?.length && !workout.isRampTest ? riddenLevel(log, workout, samples) : null);
   // Outside, the heart also follows the wind and the weather.
-  return { v: DIGEST, best: bestPowers(pieces), pulse: log.outside ? [] : steadyPulse(pieces), ...(Number.isFinite(did) && { did }) };
+  return {
+    v: DIGEST,
+    beats,
+    zones: log.ftp > 0 ? zoneSeconds(samples, log.ftp) : undefined,
+    best: bestPowers(pieces),
+    pulse: log.outside ? [] : steadyPulse(pieces),
+    ...(Number.isFinite(did) && { did }),
+  };
 }
 
 /** The first day of a span, or "" for all. */
@@ -91,6 +133,77 @@ export const firstDay = (span, today) => {
   const days = SPANS.find(([id]) => id === span)[2];
   return days ? addDaysStr(today, -days) : "";
 };
+
+/** Fitness and fatigue need this many days before their difference says something. */
+export const FORM_AFTER = 42;
+
+/** Each day from `from` on, as { day, load, fitness, form }. `known` are the days of
+ * Intervals.icu, with activities that Aero doesn't know. Without them, Aero counts its own.
+ * `form` is null while there are too few days. */
+export function fitnessDays(logs, activities, known, from, today) {
+  const loads = loadByDay(logs, activities);
+  const theirs = new Map((known ?? []).filter(({ ctl, atl }) => ctl != null && atl != null).map((row) => [row.day, row]));
+  const first = [...loads.keys()].filter((day) => day <= today).sort()[0];
+  const start = first < from || !theirs.size ? first : from;
+  if (!start) return [];
+  const days = [];
+  let [ctl, atl] = [0, 0];
+  for (let day = start; day <= today; day = addDaysStr(day, 1)) {
+    const row = theirs.get(day);
+    const load = row?.load ?? loads.get(day) ?? 0;
+    // A day that isn't there yet goes on from the one before.
+    ctl = row ? row.ctl : ctl + (load - ctl) * aCtl;
+    atl = row ? row.atl : atl + (load - atl) * aAtl;
+    if (day >= from)
+      days.push({ day, load, fitness: ctl, form: row || daysBetween(start, day) >= FORM_AFTER ? ctl - atl : null });
+  }
+  return days;
+}
+
+/** What the form means, against the fitness. */
+export function formName({ form, fitness }) {
+  const share = form / Math.max(fitness, 15);
+  if (share > 0.2) return "Very fresh";
+  if (share > 0.05) return "Fresh";
+  if (share >= -0.1) return "Balanced";
+  return share >= -0.3 ? "Building" : "Overloaded";
+}
+
+const monday = (day) => addDaysStr(day, -((new Date(day + "T12:00:00").getDay() + 6) % 7));
+/** The weeks, months or years of a span, as { day, end }. The first one is whole, unless
+ * nothing was before it. */
+export function periods(from, today, first) {
+  const long = daysBetween(from, today);
+  const [start, next] =
+    long <= 100
+      ? [monday, (day) => addDaysStr(day, 7)]
+      : long <= 800
+        ? [(day) => day.slice(0, 7) + "-01", (day) => addDaysStr(day, 32).slice(0, 7) + "-01"]
+        : [(day) => day.slice(0, 4) + "-01-01", (day) => +day.slice(0, 4) + 1 + "-01-01"];
+  const found = [];
+  let day = start(from);
+  if (day < from && from > first) day = next(day);
+  for (; day <= today; day = next(day)) found.push({ day, end: addDaysStr(next(day), -1) });
+  return found;
+}
+
+/** The seconds in the zones, easy, moderate and hard: up to 75% of FTP, up to 105%, above. */
+export const split = (zones) => [zones[0] + zones[1], zones[2] + zones[3], zones[4] + zones[5] + zones[6]];
+const add = (rows, size) => Array.from({ length: size }, (_, i) => rows.reduce((sum, row) => sum + row[i], 0));
+/** The seconds in each power zone since `from`. */
+export const zonesSince = (rides, from, to = "9999") =>
+  add(rides.filter(({ log, digest }) => digest?.zones && log.dateLabel >= from && log.dateLabel <= to).map(({ digest }) => digest.zones), 7);
+/** The same for the heart rate. */
+export function pulseZonesSince(rides, from, maxHr) {
+  const zones = Array(PULSE_TOPS.length + 1).fill(0);
+  for (const { log, digest } of rides)
+    if (log.dateLabel >= from)
+      for (const [bpm, seconds] of digest?.beats ?? []) {
+        const at = PULSE_TOPS.findIndex((pct) => bpm + 2.5 < (maxHr * pct) / 100);
+        zones[at < 0 ? PULSE_TOPS.length : at] += seconds;
+      }
+  return zones;
+}
 
 /** When the FTP changed, as { day, value }. The first is the one at `from`. */
 export function ftpSteps(rides, ftp, from, today) {
@@ -106,16 +219,16 @@ export function ftpSteps(rides, ftp, from, today) {
   return before ? [{ ...before, day: from }, ...steps.filter(({ day }) => day > from)] : steps;
 }
 
-/** The best power for each time, since `from` and ever: { name, now, ever }, both as
- * { watts, day }. */
+/** The best power for each time, since `from` and ever: { seconds, name, listed, now, ever },
+ * the last two as { watts, day }. */
 export function bestsSince(rides, from) {
-  return BESTS.map(([, name], i) => {
+  return BESTS.map(([seconds, name, listed], i) => {
     const best = (list) =>
       list.reduce((top, { log, digest }) => {
         const watts = digest?.best?.[i];
         return watts > (top?.watts ?? 0) ? { watts, day: log.dateLabel } : top;
       }, null);
-    return { name, now: best(rides.filter(({ log }) => log.dateLabel >= from)), ever: best(rides) };
+    return { seconds, name, listed: !!listed, now: best(rides.filter(({ log }) => log.dateLabel >= from)), ever: best(rides) };
   }).filter(({ ever }) => ever);
 }
 

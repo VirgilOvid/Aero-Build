@@ -2,7 +2,7 @@
 // styles.css, so turning the phone never restarts anything. WorkoutHUD.jsx
 // keeps all ride state and the desktop layout.
 import React from "react";
-import { Bluetooth, Check, FastForward, Heart, Minus, Pause, Play, Plus, Settings2 } from "lucide-react";
+import { Bluetooth, Check, FastForward, Heart, Minus, Pause, PictureInPicture2, Play, Plus, Settings2 } from "lucide-react";
 import { modes } from "./Devices";
 import { formatTime, IntervalProfileChart } from "./IntervalProfileChart";
 import { title } from "./Desk.jsx";
@@ -71,6 +71,26 @@ export default function MobileRide({
     act(action);
   };
   const nextSoon = ride.isPlaying && partLeft <= 10;
+  // The ride over other apps, where Android adds its own buttons (DevicePlugin.java).
+  const mini = (
+    <section className="ride-mini">
+      {!ride.isPlaying && message && <p>{message}</p>}
+      <div>
+        <span>Power</span>
+        <span>Target</span>
+        <span>{nextSoon && part.next ? wattsOf(part.next, ftp, intensityPct) : `Step ${part.at}/${part.of}`}</span>
+        <b style={{ color: ride.isPlaying && watts != null ? lock.color : undefined }}>{watts ?? "–"}</b>
+        <b className={targetWatts > 999 ? "long" : undefined}>{targetWatts}</b>
+        <b className={partLeft >= 3600 ? "long" : undefined}>{formatTime(partLeft)}</b>
+      </div>
+      <footer>
+        <span>{state.hr ?? "–"} bpm</span>
+        <span>{state.rpm ?? "–"} rpm</span>
+        <span>{formatTime(totalSec - elapsedSec)}</span>
+      </footer>
+      <i style={{ width: (100 * elapsedSec) / totalSec + "%" }} />
+    </section>
+  );
   return (
     <div className="ride tabular" data-bars={bars} onContextMenu={(e) => e.preventDefault()}>
       <header className="ride-head">
@@ -87,6 +107,9 @@ export default function MobileRide({
           </p>
         </div>
         <Earning samples={ride.samples} ftp={ftp} workout={workout} />
+        <button className="icon-button" aria-label="Mini window" onClick={press("mini")}>
+          <PictureInPicture2 size={22} />
+        </button>
         <button className="icon-button" aria-label="Quick settings" onClick={ride.settings}>
           <Settings2 size={24} />
         </button>
@@ -225,6 +248,7 @@ export default function MobileRide({
           <span className="relative">Hold to end</span>
         </button>
       </section>
+      {mini}
     </div>
   );
 }

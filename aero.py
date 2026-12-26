@@ -401,6 +401,9 @@ async def api(req):
                                 "hrv": row.get("hrv"),
                                 "restingHR": row.get("restingHR"),
                                 "sleepSecs": row.get("sleepSecs"),
+                                "ctl": row.get("ctl"),
+                                "atl": row.get("atl"),
+                                "load": row.get("ctlLoad"),
                             }
                             for row in (past if isinstance(past, list) else [])
                             if row.get("id") and row["id"] != str(day)

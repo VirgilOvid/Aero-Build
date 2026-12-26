@@ -1,9 +1,13 @@
 package app.aero.trainer;
 
+import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
+import android.util.Rational;
 import android.view.HapticFeedbackConstants;
 import android.view.Window;
 import android.view.WindowManager;
@@ -18,6 +22,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.Arrays;
+import java.util.Collections;
 
 /** The parts of Android that the screens need and a web page can't reach. */
 @CapacitorPlugin(
@@ -75,6 +81,7 @@ public class DevicePlugin extends Plugin implements RideService.Ride {
                 running = false;
                 RideService.hide(getContext());
             }
+            getActivity().setPictureInPictureParams(window());
             // Asked once. Without it a ride still continues in the background, unseen.
             if (active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 getPermissionState("notifications") == PermissionState.PROMPT)
@@ -93,12 +100,59 @@ public class DevicePlugin extends Plugin implements RideService.Ride {
     public void status(PluginCall call) {
         main.post(() -> {
             if (riding) {
+                boolean before = running;
                 running = call.getBoolean("running", false);
                 RideService.show(getContext(), call.getString("title"), call.getString("text"), running);
+                if (running != before) getActivity().setPictureInPictureParams(window());
                 tick();
             }
             call.resolve();
         });
+    }
+
+    /** The ride as a small window over other apps (.ride-mini in styles.css). */
+    @PluginMethod
+    public void mini(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (shrink()) call.resolve();
+            else call.reject("Allow picture-in-picture for Aero in Android's settings");
+        });
+    }
+
+    private boolean shrink() {
+        try {
+            return getActivity().enterPictureInPictureMode(window());
+        } catch (IllegalStateException e) {
+            return false;
+        }
+    }
+
+    /** From Android 12 on, a running ride shrinks by itself when the rider leaves (window). */
+    void leaving() {
+        if (running && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) shrink();
+    }
+
+    void small(boolean on) {
+        getBridge().triggerWindowJSEvent("aero:mini", "{ \"on\": " + on + " }");
+    }
+
+    private PictureInPictureParams window() {
+        PictureInPictureParams.Builder window = new PictureInPictureParams.Builder()
+            .setAspectRatio(new Rational(16, 9))
+            .setActions(riding
+                ? Arrays.asList(
+                    button("down", "5% easier", R.drawable.ic_minus),
+                    running ? button("pause", RideService.PAUSE_LABEL, R.drawable.ic_pause) : button("resume", "Ride", R.drawable.ic_play),
+                    button("up", "5% harder", R.drawable.ic_plus))
+                : Collections.emptyList());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            window.setAutoEnterEnabled(running).setSeamlessResizeEnabled(false);
+        return window.build();
+    }
+
+    private RemoteAction button(String action, String label, int icon) {
+        return new RemoteAction(Icon.createWithResource(getContext(), icon), label, label,
+            RideService.press(getContext(), action));
     }
 
     @PluginMethod
@@ -145,8 +199,8 @@ public class DevicePlugin extends Plugin implements RideService.Ride {
     }
 
     @Override
-    public void pause() {
-        getBridge().triggerWindowJSEvent("aero:pause");
+    public void act(String action) {
+        getBridge().triggerWindowJSEvent("aero:act", "{ \"action\": \"" + action + "\" }");
     }
 
     /** The web app is gone, so nothing else will release the trainer. */

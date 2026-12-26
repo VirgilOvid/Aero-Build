@@ -9,7 +9,7 @@ import React, {
 import { version } from "./package.json";
 import { usePadNavigation } from "./usePadNavigation";
 import { ask, leaveUnsaved, Question, unsaved } from "./Ask.jsx";
-import { onDay, SideMenu, title, useRemembered, WindowButtons } from "./Desk.jsx";
+import { onDay, SideMenu, title, useRemembered } from "./Desk.jsx";
 import DeskCalendar, { weekOf } from "./DeskCalendar.jsx";
 import DeskDevices from "./DeskDevices.jsx";
 import { RideCompleteDialog, ScheduleDialog } from "./DeskDialogs.jsx";
@@ -1575,6 +1575,8 @@ function AeroTrainerApp({ notice, onRestore }) {
       levels={levels}
       lost={lost}
       today={today}
+      elsewhere={elsewhere}
+      intervalsKey={intervalsApiKey}
     />
   );
   const bankedScreen = banked && (
@@ -1614,8 +1616,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         .join(" · ");
     const byItself = update.automatic && hw.desktop.config.autoUpdate !== false;
     return (
-      <div className="desk app" data-full={hw.desktop.full || undefined}>
-        {hw.desktop.full && <WindowButtons />}
+      <div className="desk app">
         <SideMenu
           active={activeTab}
           name={profile.name}

@@ -65,7 +65,7 @@ export default function MobileProfile({
           </p>
         )}
         <Group>
-          <Row icon={TrendingUp} label="Progress" note="FTP, levels, best powers" onClick={onProgress} />
+          <Row icon={TrendingUp} label="Progress" note="Fitness, zones, FTP" onClick={onProgress} />
         </Group>
         <Group title="Rider">
           <Field label="Name" type="text" value={profile.name} disabled={syncing} onChange={(name) => change({ name })} />

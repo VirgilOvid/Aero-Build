@@ -20,13 +20,13 @@ public class RideService extends Service {
 
     /** What the service needs from the running app. */
     interface Ride {
-        void pause();
+        void act(String action);
         void closed();
     }
 
     static Ride ride;
     private static final String CHANNEL = "ride";
-    private static final String PAUSE = "app.aero.trainer.PAUSE";
+    private static final String ACT = "app.aero.trainer.act.";
     private static final int ID = 1;
     private static final String WARNINGS = "warnings";
     static final int WARNING = 2;
@@ -63,6 +63,12 @@ public class RideService extends Service {
             .build());
     }
 
+    /** A button outside the app, for an action of the ride screen. */
+    static PendingIntent press(Context context, String action) {
+        return PendingIntent.getService(context, 1,
+            new Intent(context, RideService.class).setAction(ACT + action), PendingIntent.FLAG_IMMUTABLE);
+    }
+
     private static PendingIntent open(Context context) {
         return PendingIntent.getActivity(context, 0,
             new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
@@ -80,8 +86,9 @@ public class RideService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
-        if (PAUSE.equals(intent.getAction())) {
-            if (ride != null) ride.pause();
+        String action = intent.getAction();
+        if (action != null) {
+            if (ride != null) ride.act(action.substring(ACT.length()));
             return START_NOT_STICKY;
         }
         boolean running = intent.getBooleanExtra("running", false);
@@ -113,8 +120,7 @@ public class RideService extends Service {
             .setShowWhen(false)
             .setOngoing(true);
         if (running)
-            builder.addAction(new Notification.Action.Builder(null, PAUSE_LABEL, PendingIntent.getService(this, 1,
-                new Intent(this, RideService.class).setAction(PAUSE), PendingIntent.FLAG_IMMUTABLE)).build());
+            builder.addAction(new Notification.Action.Builder(null, PAUSE_LABEL, press(this, "pause")).build());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return builder.build();

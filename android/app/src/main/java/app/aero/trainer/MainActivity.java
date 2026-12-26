@@ -1,5 +1,6 @@
 package app.aero.trainer;
 
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -27,5 +28,21 @@ public class MainActivity extends BridgeActivity {
         // Until the first screen is drawn, but never forever if the web app fails.
         long limit = SystemClock.uptimeMillis() + 5000;
         splash.setKeepOnScreenCondition(() -> !ready && SystemClock.uptimeMillis() < limit);
+    }
+
+    private DevicePlugin device() {
+        return (DevicePlugin) getBridge().getPlugin("AeroDevice").getInstance();
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        device().leaving();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean small, Configuration config) {
+        super.onPictureInPictureModeChanged(small, config);
+        device().small(small);
     }
 }

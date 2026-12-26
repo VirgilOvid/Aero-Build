@@ -336,6 +336,7 @@ export const commands = {
   more: "+1% target",
   reset: "Reset intensity",
   previous: "Previous interval",
+  ...(!android && { mini: "Mini window" }),
   settings: "Quick settings",
   pause: "Pause workout",
   switch: "Switch focus",

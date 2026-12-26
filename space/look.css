@@ -863,6 +863,9 @@ html[data-android]:where([data-space]) .ride-lock {
   border-radius: 0;
   background: var(--key);
 }
+html[data-android]:where([data-space]) .ride-mini > i {
+  background: var(--blue);
+}
 html[data-android]:where([data-space]) .ride-lock-zone {
   background: var(--blue);
 }

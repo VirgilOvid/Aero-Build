@@ -145,6 +145,14 @@ try {
   assert.match((await w.evaluate(() => window.aero.updates())).error, /damaged.*Nothing changed/);
   served = bytes;
 
+  // Full screen has a way out inside Aero.
+  if (!mac) {
+    await w.evaluate(() => window.aero.screen("workout"));
+    await button("Close Aero").waitFor();
+    await button("Leave full screen").click();
+    await button("Close Aero").waitFor({ state: "detached" });
+  }
+
   // Not during a ride.
   await w.evaluate(() => window.aero.ride(true, false));
   await button(offer).click();
@@ -177,8 +185,9 @@ try {
   w.setDefaultTimeout(pause);
   await button("Restart to update").waitFor();
   const old = fs.statSync(exe).ctimeMs;
-  if (mac) await w.evaluate(() => window.aero.screen("workout"));
-  await app.close();
+  await w.evaluate(() => window.aero.screen("workout"));
+  if (mac) await app.close();
+  else await Promise.all([app.waitForEvent("close"), button("Close Aero").click()]);
   if (windows || mac) await until("the update", () => fs.existsSync(exe) && fs.statSync(exe).ctimeMs > old, 120);
   await delay(8000);
   assert.equal(fs.statSync(exe).ctimeMs > old, windows || mac);

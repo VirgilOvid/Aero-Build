@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestsSince, digest, firstDay, ftpSteps, levelChanges, pulseTrend } from "../progress.mjs";
-import { addDaysStr, defaultProgressionLevels, evaluatePostRideAdaptation, riderLevels } from "../planner.mjs";
+import {
+  BESTS,
+  bestsSince,
+  digest,
+  firstDay,
+  fitnessDays,
+  formName,
+  ftpSteps,
+  levelChanges,
+  periods,
+  pulseTrend,
+  pulseZonesSince,
+  split,
+  ZONE_TOPS,
+  zonesSince,
+} from "../progress.mjs";
+import { addDaysStr, computeLocalLoadState, defaultProgressionLevels, evaluatePostRideAdaptation, riderLevels } from "../planner.mjs";
 import { workout } from "../training.mjs";
 
 const TODAY = "2026-06-30";
@@ -16,14 +31,20 @@ function ride(blocks, log = {}) {
   return { samples, log: { avgWatts: 150, seconds: samples.length, ...log } };
 }
 const day = (ago) => addDaysStr(TODAY, -ago);
+const MINUTE = BESTS.findIndex(([seconds]) => seconds === 60);
 const easy = (watts, bpm) => digest(ride([[600, 100, 110], [2400, watts, bpm]]));
+
+/** The best powers of the times in the list. */
+const listed = (list) => list.filter((_, i) => BESTS[i][2]);
 
 test("best powers are the best unbroken seconds", () => {
   const { best } = digest(ride([[600, 100], [300, 250], [60, 300], [300, 100], [5, 700], [600, 100]]));
-  assert.deepEqual(best, [700, 300, 260, 150, 0], "5 s, 1 min, 5 min, 20 min, and no hour");
+  assert.deepEqual(listed(best), [700, 300, 260, 150, 0], "5 s, 1 min, 5 min, 20 min, and no hour");
+  assert.equal(best.length, BESTS.length);
+  assert.ok(best.every((watts, i) => !i || watts <= best[i - 1]), "a longer effort isn't harder");
   // The minute goes on after the pause, but the effort doesn't.
-  assert.equal(digest(ride([[40, 400], [40, 400, null, 60], [60, 100]])).best[1], 300);
-  assert.equal(digest(ride([[40, 400], [40, 400, null, 2], [60, 100]])).best[1], 400, "a gap of two seconds is no pause");
+  assert.equal(digest(ride([[40, 400], [40, 400, null, 60], [60, 100]])).best.at(MINUTE), 300);
+  assert.equal(digest(ride([[40, 400], [40, 400, null, 2], [60, 100]])).best.at(MINUTE), 400, "a gap of two seconds is no pause");
 });
 
 test("a sensor's mistake, a trainer test and a ride without power are no best", () => {
@@ -61,12 +82,14 @@ test("the FTP is a list of its changes", () => {
 
 test("the best powers of a time stand beside the best ever", () => {
   const rides = [
-    { log: { dateLabel: day(200) }, digest: { best: [900, 300, 260, 0, 0] } },
-    { log: { dateLabel: day(10) }, digest: { best: [800, 320, 250, 0, 0] } },
+    { log: { dateLabel: day(200) }, digest: { best: [950, 900, 0, 0, 0, 300, 0, 0, 260] } },
+    { log: { dateLabel: day(10) }, digest: { best: [850, 800, 0, 0, 0, 320, 0, 0, 250] } },
     { log: { dateLabel: day(5) }, digest: { v: 1 } },
     { log: { dateLabel: day(4) } },
   ];
-  const rows = bestsSince(rides, firstDay("season", TODAY));
+  const every = bestsSince(rides, firstDay("season", TODAY));
+  assert.deepEqual(every.map(({ seconds }) => seconds), [1, 5, 60, 300], "only times that a ride has");
+  const rows = every.filter((row) => row.listed);
   assert.deepEqual(rows.map((r) => [r.name, r.now.watts, r.ever.watts]), [["5 s", 800, 900], ["1 min", 320, 320], ["5 min", 250, 260]]);
   assert.equal(rows[0].ever.day, day(200));
   assert.equal(bestsSince(rides, day(3))[0].now, null, "none lately");
@@ -124,4 +147,77 @@ test("the levels show what the rides changed", () => {
   const higher = { ...profile, ftp: 231 };
   assert.equal(change(levelChanges(rides, higher, riderLevels(higher), 0, day(30))), -1);
   assert.deepEqual(levelChanges([], profile, levels, 0, ""), []);
+});
+
+test("the seconds of a ride go to the zones of its FTP", () => {
+  const { zones, beats } = digest(ride([[600, 100, 112], [300, 190, 158], [60, 260, 171], [10, 600, null]], { ftp: 200 }));
+  assert.deepEqual(zones, [600, 0, 0, 300, 0, 60, 10]);
+  assert.equal(ZONE_TOPS.length, zones.length - 1);
+  assert.deepEqual(split(zones), [600, 300, 70]);
+  assert.deepEqual(beats, [[110, 600], [155, 300], [170, 60]]);
+  assert.equal(digest(ride([[600, 100]])).zones, undefined, "no FTP, no zones");
+  // The top of a zone belongs to it, as in the list of the zones.
+  assert.deepEqual(digest(ride([[1, 110], [1, 111], [1, 150], [1, 151], [1, 300], [1, 301]], { ftp: 200 })).zones, [1, 2, 1, 0, 0, 1, 1]);
+  // Without power, the heart rate still counts.
+  const pulse = digest(ride([[600, null, 120]], { ftp: 200 }));
+  assert.deepEqual([pulse.beats, pulse.zones], [[[120, 600]], undefined]);
+});
+
+test("the zones add up over a time", () => {
+  const rides = [100, 40, 3].map((ago) => ({ log: { dateLabel: day(ago) }, digest: digest(ride([[600, 100, 112], [300, 190, 158]], { ftp: 200 })) }));
+  rides.push({ log: { dateLabel: day(2) }, digest: { v: 2 } }, { log: { dateLabel: day(1) } });
+  assert.deepEqual(zonesSince(rides, day(50)), [1200, 0, 0, 600, 0, 0, 0]);
+  assert.deepEqual(zonesSince(rides, day(50), day(30)), [600, 0, 0, 300, 0, 0, 0]);
+  assert.deepEqual(zonesSince([], ""), [0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(pulseZonesSince(rides, "", 190), [1800, 0, 0, 900, 0], "114, 133, 152 and 171 bpm");
+  assert.deepEqual(pulseZonesSince(rides, "", 170), [0, 1800, 0, 0, 900], "with another highest heart rate");
+});
+
+test("fitness follows the load, and form needs six weeks", () => {
+  const logs = Array.from({ length: 60 }, (_, i) => ({ dateLabel: day(59 - i), tss: 70 }));
+  const days = fitnessDays(logs, [], null, day(59), TODAY);
+  assert.equal(days.length, 60);
+  assert.ok(days.every(({ fitness }, i) => !i || fitness > days[i - 1].fitness), "it rises with the same load each day");
+  assert.deepEqual([days[41].form, days[42].form !== null], [null, true]);
+  // The same numbers as everywhere in Aero.
+  const now = computeLocalLoadState(logs, [], TODAY);
+  assert.deepEqual([Math.round(days.at(-1).fitness), Math.round(days.at(-1).form)], [now.ctl, now.tsb]);
+  // A shorter time starts with the fitness from before it.
+  const season = fitnessDays(logs, [], null, day(9), TODAY);
+  assert.equal(season.length, 10);
+  assert.equal(season.at(-1).fitness, days.at(-1).fitness);
+  assert.deepEqual(fitnessDays([], [], null, day(9), TODAY), []);
+});
+
+test("the days of Intervals.icu count before Aero's own", () => {
+  const logs = [{ dateLabel: day(3), tss: 50 }];
+  const run = { day: day(2), tss: 40, id: 1 };
+  const known = [
+    { day: day(3), ctl: 60, atl: 70, load: 90 },
+    { day: day(2), ctl: 61, atl: 66, load: null },
+    { day: day(1), ctl: null, atl: null, load: null },
+  ];
+  const days = fitnessDays(logs, [run], known, day(3), TODAY);
+  assert.deepEqual(days.map(({ load }) => load), [90, 40, 0, 0]);
+  assert.deepEqual(days.slice(0, 2).map(({ fitness, form }) => [fitness, form]), [[60, -10], [61, -5]]);
+  // The days that it doesn't have go on from there.
+  assert.ok(days[2].fitness < 61 && days[3].fitness < days[2].fitness && days[3].fitness > 57);
+  // Rides from before Aero's first one count too.
+  assert.equal(fitnessDays(logs, [], [{ day: day(20), ctl: 55, atl: 50, load: 0 }], day(20), TODAY)[0].fitness, 55);
+});
+
+test("the form has a name for its size against the fitness", () => {
+  const names = (fitness, ...forms) => forms.map((form) => formName({ form, fitness }));
+  assert.deepEqual(names(60, 15, 6, 0, -6, -12, -20), ["Very fresh", "Fresh", "Balanced", "Balanced", "Building", "Overloaded"]);
+  assert.deepEqual(names(2, 0.5, -1), ["Balanced", "Balanced"], "hardly any load isn't a state");
+});
+
+test("a time is in whole weeks, months or years", () => {
+  const weeks = periods(firstDay("season", TODAY), TODAY, day(400)); // 2026-03-31, a Tuesday
+  assert.deepEqual([weeks.length, weeks[0], weeks.at(-1)], [13, { day: "2026-04-06", end: "2026-04-12" }, { day: "2026-06-29", end: "2026-07-05" }]);
+  assert.equal(periods(day(20), TODAY, day(20))[0].day, "2026-06-08", "the first week of a new rider");
+  const months = periods(firstDay("year", TODAY), TODAY, day(900));
+  assert.deepEqual([months.length, months[0], months.at(-1)], [12, { day: "2025-07-01", end: "2025-07-31" }, { day: "2026-06-01", end: "2026-06-30" }]);
+  const years = periods("2023-02-01", TODAY, "2023-02-01");
+  assert.deepEqual(years.map(({ day, end }) => [day, end]), [2023, 2024, 2025, 2026].map((y) => [y + "-01-01", y + "-12-31"]));
 });

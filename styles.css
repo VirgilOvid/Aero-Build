@@ -535,6 +535,75 @@ html[data-android] .aero-quick > :last-child {
     transition: none;
   }
 }
+/* The ride in Android's picture-in-picture, as wide as 190 px. */
+.ride-mini {
+  display: none;
+}
+html[data-mini] .ride-mini {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  background: inherit;
+  text-align: center;
+}
+.ride-mini > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.1fr);
+  align-items: baseline;
+}
+.ride-mini :is(span, footer, p) {
+  color: #a1a7b8;
+  font-size: 5.6vw;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ride-mini p {
+  display: block;
+  overflow: hidden;
+  padding-inline: 3vw;
+  color: #fcd34d;
+  text-overflow: ellipsis;
+}
+.ride-mini b {
+  font-size: 10.5vw;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.ride-mini b:nth-of-type(2) {
+  font-size: 17vw;
+}
+.ride-mini b.long {
+  font-size: 7.6vw;
+}
+.ride-mini b.long:nth-of-type(2) {
+  font-size: 13.5vw;
+}
+.ride-mini > i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2.5vh;
+  background: #34d399;
+}
+html[data-mini] :is(.app-toast, dialog) {
+  display: none;
+}
+html[data-mini]:not(:has(.ride)) body > * {
+  display: none;
+}
+html[data-mini]:not(:has(.ride)) body::after {
+  content: "Ride done";
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10vw;
+  font-weight: 700;
+}
 .ride-head {
   grid-area: head;
   display: flex;
