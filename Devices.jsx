@@ -24,11 +24,11 @@ export const roleNames = {
   auto: "Automatic",
 };
 export const notes = {
-  erg: "Workout power",
-  match: "Workout power, by the power meter",
-  free: "No trainer control",
-  grade: "Fixed slope",
-  resistance: "Fixed resistance",
+  erg: "Trainer holds the target power",
+  match: "Trainer holds the target, using the power meter",
+  free: "Trainer not controlled",
+  grade: "Like a steady hill",
+  resistance: "Always the same resistance",
 };
 export const telemetry = {
   watts: "Power",
@@ -105,7 +105,7 @@ export function useHardware(notify, active) {
       if (n === serial.current)
         setState({
           ...empty,
-          alert: "Hardware service unavailable. Restart Aero to reconnect.",
+          alert: "Can’t reach the sensors. Restart Aero.",
         });
       throw e;
     }
@@ -284,10 +284,10 @@ export function signalLabel(s, selected, metric) {
   if (s.connecting?.includes(selected)) return "Connecting…";
   if (s.devices[selected])
     return metric === "watts"
-      ? "Connected · pedal for power"
-      : "Connected · no reading";
+      ? "Pedal to see power"
+      : "No data yet";
   if (s.manualRetry?.includes(selected)) return "Connection failed · Retry";
-  if (s.wanted?.[selected]) return "Assigned · offline";
+  if (s.wanted?.[selected]) return "Not found";
   if (s.errors?.[selected]) return "Connection failed";
   return roleNames[selected] + " not connected";
 }
@@ -299,21 +299,21 @@ export function readiness(s) {
       (k) => k === s.route.watts || (mode !== "free" && k === "trainer"),
     )
   )
-    return "Waiting for sensor setup";
+    return "Connecting sensors…";
   if (android && mode !== "free" && !s.devices.trainer && s.wanted.trainer)
     return "Waiting for " + s.names.trainer;
   if (mode !== "free" && !s.devices.trainer && s.errors?.trainer)
     return s.wanted?.trainer
-      ? "Trainer offline • Retry in Sensors"
-      : "Trainer connection failed • scan again";
+      ? "Trainer not found. Press Retry in Sensors."
+      : "Trainer didn’t connect. Scan again.";
   if (mode !== "free" && !s.devices.trainer && s.wanted?.trainer)
     return "Waiting for " + (s.names?.trainer || "the trainer");
   if (mode !== "free" && !s.devices.trainer)
     return "Connect a trainer or choose Free ride";
   if (mode !== "free" && !s.raw.trainer)
-    return "Trainer connected • pedal for data";
+    return "Pedal to wake the trainer";
   if (mode !== "free" && s.features[mode === "match" ? "erg" : mode] === false)
-    return "Trainer does not report support for " + modes[mode];
+    return "This trainer can’t do " + modes[mode];
   const metric = requiredMetric(s.route);
   if (metric !== "watts")
     return s[metric] == null

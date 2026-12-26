@@ -6,11 +6,11 @@ import { STARS } from "./stars.mjs";
 /** From left to right, as in the drawing (art/outposts.py), with what each one costs at
  * the first outpost: [fuel, alloy, crystal]. */
 export const BUILDINGS = [
-  { id: "pad", name: "Landing pad", short: "Pad", note: "Lights on, so the ship finds its way down.", price: [500, 100, 120] },
-  { id: "homes", name: "Homes", short: "Homes", note: "Warm, dry, and with a view of the star.", price: [700, 140, 160] },
-  { id: "garden", name: "Garden", short: "Garden", note: "The only green thing for light-years.", price: [800, 160, 200] },
-  { id: "power", name: "Power plant", short: "Power", note: "Keeps the lights on, day and night.", price: [900, 240, 250] },
-  { id: "dish", name: "Observatory", short: "Dish", note: "Looks for the next place to go.", price: [1000, 200, 300] },
+  { id: "pad", name: "Landing pad", short: "Pad", note: "Where the ship lands.", price: [500, 100, 120] },
+  { id: "homes", name: "Homes", short: "Homes", note: "Where the crew lives.", price: [700, 140, 160] },
+  { id: "garden", name: "Garden", short: "Garden", note: "Grows food for the crew.", price: [800, 160, 200] },
+  { id: "power", name: "Power plant", short: "Power", note: "Powers the outpost.", price: [900, 240, 250] },
+  { id: "dish", name: "Observatory", short: "Dish", note: "Looks for new stars.", price: [1000, 200, 300] },
 ];
 /** Each outpost costs this much more than the first one for every one before it. */
 const FARTHER = 0.05;

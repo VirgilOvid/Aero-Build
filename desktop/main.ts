@@ -112,15 +112,16 @@ let updates: Updater | undefined;
 const send = (data: object) => {
   if (main && !main.isDestroyed()) main.webContents.send("aero:event", data);
 };
+const inFront = () => (main && !main.isDestroyed() && main.isFocused()) || player?.isFocused();
 const pads = new Pads((key) => {
   diagnostic.log("controller", { action: key });
   send({ type: "button", key });
   const event = padEvent(key, config, layout(), riding, settings);
   if (event.type === "action") route(event.action);
-  else if (settings || main?.isFocused() || player?.isFocused()) send(event);
+  else if (settings || inFront()) send(event);
 }, config.padCombo.split("+"), (key, again) => {
   const event = padEvent(key, config, layout(), riding, settings);
-  if (event.type === "navigate" && (settings || main?.isFocused() || player?.isFocused())) send({ ...event, again });
+  if (event.type === "navigate" && (settings || inFront())) send({ ...event, again });
 });
 function toggle() {
   if (settings) return;
@@ -265,7 +266,7 @@ function place(win: BrowserWindow, media: boolean) {
     if (result === "unconfirmed")
       send({
         type: "notice",
-        text: "Display placement unconfirmed. Check Devices & Plex.",
+        text: "Check that each window is on the right screen.",
       });
   }).catch(() => diagnostic.log("placement", { status: "failed" }));
 }
@@ -310,7 +311,8 @@ function snapshot() {
   };
 }
 function changed() {
-  send({ type: "desktop", ...snapshot() });
+  // Plex closes after the main window, which then can't be asked anymore.
+  if (main && !main.isDestroyed()) send({ type: "desktop", ...snapshot() });
 }
 let moveId = 0;
 function rearrange(topologyChange = false) {
@@ -358,7 +360,7 @@ async function placeNative(
     result: ok ? "placed" : "unconfirmed",
   });
   if (!ok)
-    send({ type: "notice", text: "Check the Plex display in Devices & Plex." });
+    send({ type: "notice", text: "Check that Plex is on the right screen." });
   if (mini || screen.getAllDisplays().length < 2) return;
   main.focus();
   if (!config.fullscreen) return;
@@ -421,7 +423,7 @@ function openPlayer() {
     mediaStatus = "Secondary Plex screen disabled";
     send({
       type: "notice",
-      text: "Secondary Plex screen is off. Re-enable it in Settings or Quick settings.",
+      text: "The Plex screen is off. Turn it on in Settings.",
     });
     changed();
     return;
@@ -435,7 +437,7 @@ function openPlayer() {
   if (player || config.player === "web" || (!exe && config.player === "auto"))
     return openWeb();
   if (!exe) {
-    mediaStatus = "Plex HTPC was not found. Choose Plex Web or install HTPC.";
+    mediaStatus = "Plex HTPC isn’t installed. Install it or use Plex Web.";
     send({ type: "notice", text: mediaStatus });
     changed();
     return;
@@ -468,7 +470,7 @@ function openPlayer() {
       });
       setFocus(false);
       mediaStatus = failed
-        ? "HTPC couldn’t start. Close other Plex windows or select Plex Web."
+        ? "Plex HTPC didn’t start. Close other Plex windows or use Plex Web."
         : "Closed";
       if (failed) send({ type: "notice", text: mediaStatus });
       changed();
@@ -841,7 +843,7 @@ function handlers() {
   });
   ipc("secrets", () => {
     if (!fs.existsSync(vault)) return {};
-    if (!canSave()) throw Error("Unlock the OS keyring to load credentials");
+    if (!canSave()) throw Error("Unlock the system keyring to load the keys");
     return JSON.parse(safeStorage.decryptString(fs.readFileSync(vault)));
   });
   ipc("save", (data) => {
@@ -881,7 +883,7 @@ async function backend() {
     let ready = false,
       errors = "";
     const timer = setTimeout(
-      () => reject(Error("Local service did not start")),
+      () => reject(Error("Aero didn’t start completely. Restart it.")),
       30000,
     );
     proc.stderr!.on("data", (b) => {
@@ -895,7 +897,7 @@ async function backend() {
       else if (!quitting) {
         dialog.showErrorBox(
           "Aero",
-          "Hardware service stopped. Check trainer resistance. Restart Aero to reconnect.",
+          "Lost the trainer and sensors. Check the resistance, then restart Aero.",
         );
         riding = false;
         app.quit();

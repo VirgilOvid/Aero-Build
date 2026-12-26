@@ -17,7 +17,7 @@ function KeyPage({ name, label, note }) {
 export function IntervalsFields({ p }) {
   return (
     <>
-      <KeyPage name="Intervals" label="Open Intervals.icu" note="Developer settings" />
+      <KeyPage name="Intervals" label="Get the API key" note="Under Developer settings" />
       <TextField
         label="API key"
         type="password"

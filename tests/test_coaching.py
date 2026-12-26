@@ -106,7 +106,7 @@ class Providers(unittest.IsolatedAsyncioTestCase):
 
     async def test_errors_are_actionable_and_do_not_echo_provider_content(self):
         for data, reason in [
-            ({"candidates": []}, "empty"),
+            ({"candidates": []}, "didn’t answer"),
             ({"promptFeedback": {"blockReason": "secret text"}}, "blocked"),
             (TimeoutError(), "time"),
         ]:
@@ -124,7 +124,7 @@ class Providers(unittest.IsolatedAsyncioTestCase):
     async def test_http_error_code_only(self):
         session = MagicMock()
         session.request.return_value.__aenter__.return_value.status = 429
-        with self.assertRaisesRegex(ValueError, "Quota.*429"):
+        with self.assertRaisesRegex(ValueError, "Usage limit.*429"):
             await coaching.request(session, "https://test.invalid", {})
         self.assertEqual(session.request.call_args.kwargs["allow_redirects"], False)
 

@@ -202,7 +202,7 @@ export function createCatalog(store: Store, { parse = domParser }: { parse?: Par
   async function localFiles(body: Record<string, any>) {
     const rows: Record<string, Row> = (await store.get("library", "Local")) ?? {};
     const files: { name: string; text: string }[] = body.files ?? [];
-    if (files.length > 50) throw new Refusal("Choose up to 50 files at once");
+    if (files.length > 50) throw new Refusal("50 files at most");
     const skipped: string[] = [];
     let added = 0;
     for (const item of files) {

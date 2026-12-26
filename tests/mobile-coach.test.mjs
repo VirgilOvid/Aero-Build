@@ -76,14 +76,14 @@ test("replies are read as in Python", () => {
 
 test("a long blank reply does not stall the page", () => {
   const start = performance.now();
-  assert.throws(() => validate("{" + " ".repeat(500000) + "x"), /didn’t return JSON/);
+  assert.throws(() => validate("{" + " ".repeat(500000) + "x"), /answer didn’t work/);
   assert(performance.now() - start < 1000);
 });
 
 test("compatible endpoints match the Python service", () => {
   for (const [value, expected] of vectors.endpoints)
     if (expected === null)
-      assert.throws(() => compatibleEndpoint(value), /^Refusal: Use an HTTPS/, JSON.stringify(value));
+      assert.throws(() => compatibleEndpoint(value), /^Refusal: The server address must start/, JSON.stringify(value));
     else assert.equal(compatibleEndpoint(value), expected, JSON.stringify(value));
 });
 
@@ -148,7 +148,7 @@ test("a home server needs Android's permission, which other providers never ask 
     client(["timeout"], { network: network(false) }).coach(body),
     /^Refusal: Could not reach the home network\. Allow Nearby devices/,
   );
-  await assert.rejects(client([[401, ""]], { network: network(false) }).coach(body), /Key rejected/);
+  await assert.rejects(client([[401, ""]], { network: network(false) }).coach(body), /Key not accepted/);
   asked.length = 0;
   for (const provider of ["Gemini", "OpenAI", "Anthropic", "Ollama"])
     await client(["offline"], { network: network(false) })

@@ -43,7 +43,7 @@ export function useProviders(notify) {
           setRestored(true);
         }
       })
-      .catch(() => notify("Could not unlock saved credentials"));
+      .catch(() => notify("Could not open the saved keys"));
   }, [notify]);
   const provider = data.provider;
   const settings = data.providers[provider] || {};
@@ -130,7 +130,7 @@ export function useProviders(notify) {
     try {
       if (await window.aero.save(next)) setSaved(next);
       else if (next.intervals || Object.values(next.providers).some((s) => s.key))
-        notify("Keys last until Aero closes");
+        notify("Aero forgets the keys when it closes");
     } catch {
       notify("Could not save the keys");
     }

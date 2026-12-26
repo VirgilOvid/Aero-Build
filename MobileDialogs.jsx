@@ -142,7 +142,7 @@ export function RideCompleteSheet({
         {test && ramp?.sufficientData && (
           <Switch
             label={`Use ${ramp.calculatedFtp} W as FTP`}
-            note={doubtReason[ramp.doubt] ?? `${Math.round(ramp.ratio * 100)}% of ${ramp.mapWatts} W, best minute`}
+            note={doubtReason[ramp.doubt] ?? `${Math.round(ramp.ratio * 100)}% of the best minute, ${ramp.mapWatts} W`}
             checked={applyFtp}
             onChange={setApplyFtp}
           />

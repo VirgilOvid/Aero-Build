@@ -534,59 +534,61 @@
   font-size: 22px;
 }
 
-/* The map is as large as the window allows. */
-.desk .sp-next {
-  position: static;
-  height: 48px;
-  padding: 0 36px;
+/* The map is as large as the window allows, and the card is over it. */
+.desk .sp-trip {
+  min-height: 440px;
 }
-.desk .sp-sky {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  min-height: 380px;
-  container-type: size;
+.desk .sp-trip:not(:last-child) {
+  min-height: max(440px, calc(100vh - 230px));
 }
 .desk .sp-map {
-  zoom: min(100cqw / 1080px, 100cqh / 540px);
+  position: absolute;
+  inset: 0;
 }
-
-/* Below a voyage, the first trip has a size of its own. */
-.desk .sp-voyage ~ .sp-sky {
-  flex: none;
-  height: min(540px, 60vh);
+.desk .sp-map button > span {
+  font-size: 17px;
+  line-height: 20px;
 }
-.desk .sp-first {
-  width: 100%;
-  max-width: 1160px;
-  margin: 0 auto;
-  padding: 0 36px 12px;
+.desk .sp-over {
+  top: 20px;
+  left: 36px;
 }
-.desk .sp-voyage > .sp-card {
-  grid-column: 1;
-  margin: 0;
-}
-.desk .sp-choose > h2 {
+.desk .sp-over h2 {
   font-size: 24px;
+  line-height: 38px;
+}
+.desk .sp-levels {
+  position: absolute;
+  top: 20px;
+  right: 36px;
+}
+.desk .sp-levels button {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+.desk .sp-levels button:not([aria-pressed="true"]):hover {
+  background: var(--key-on);
+}
+.desk .sp-place {
+  position: absolute;
+  right: 36px;
+  bottom: 32px;
+  width: 344px;
+  min-height: 0;
+  gap: 14px;
+  padding: 22px;
+}
+.desk .sp-place h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.desk .sp-place .sp-num {
+  font-size: 34px;
   line-height: 30px;
 }
-.desk .sp-choose [role="radiogroup"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-.desk .sp-choose [role="radio"] {
-  grid-template: auto 1fr auto / 1fr;
-  gap: 12px;
-  padding: 20px;
-}
-.desk .sp-choose .sp-has {
-  grid-column: 1;
-}
-.desk .sp-choose .sp-main {
-  justify-self: start;
-  width: auto;
+.desk .sp-place .sp-main {
   height: 48px;
-  padding: 0 32px;
 }
 /* The buildings are beside the picture. */
 .desk .sp-base {
@@ -632,7 +634,7 @@
   max-width: 1160px;
   padding: 12px 36px 36px;
 }
-.desk .sp-page:not(.sp-badges, .sp-report, .sp-atlas, .sp-voyage) {
+.desk .sp-page:not(.sp-badges, .sp-report, .sp-atlas, .sp-bases) {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   grid-auto-flow: dense;

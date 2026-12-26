@@ -469,69 +469,150 @@
   margin-top: 12px;
 }
 
-/* The trip */
-.sp-next {
-  position: sticky;
-  top: calc(100px + var(--top));
-  z-index: 3;
-  justify-content: flex-start;
+/* The trip: the map, and a card for the place that is picked */
+.sp-trip {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.sp-next > :first-child {
-  margin-right: auto;
-  font-weight: 600;
-}
-.sp-sky {
-  display: contents;
+/* The outposts are below it, so they look out. */
+.sp-trip:not(:last-child) {
+  flex: none;
+  min-height: calc(100dvh - var(--bar) - var(--bottom) - var(--top) - 156px);
 }
 .sp-map {
   position: relative;
-  margin: 0 auto;
-  flex: none;
+  isolation: isolate;
+  flex: 1 0 260px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
 }
-.space:has(.sp-map) {
-  overflow-x: clip;
-  background: #000 url("./art/sky.png?no-inline") 50% 0 / 412px 504px;
+.sp-map:active {
+  cursor: grabbing;
+}
+/* Up and down, the finger scrolls the page if there's more on it. */
+.sp-trip:not(:last-child) .sp-map {
+  touch-action: pan-y;
+}
+.sp-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
 }
-@media (max-width: 411px) {
-  .sp-map {
-    align-self: center;
-    zoom: calc(100vw / 412px);
-  }
-}
-.sp-map polyline {
-  fill: none;
-  stroke-width: 3;
-}
-.sp-ahead-line {
-  stroke: #58585b;
-  stroke-dasharray: 3 7;
-}
-.sp-flown {
-  stroke: var(--red);
-}
-.sp-stop {
+.space .sp-map button {
   position: absolute;
-  translate: -50% -50%;
+  top: 0;
+  left: 0;
+  padding: 0;
+  background: none;
+  visibility: hidden;
 }
-.sp-later {
-  opacity: 0.6;
-}
-.sp-stop-name {
+.sp-map button > span {
   position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  font: 700 15px/18px Inter, sans-serif;
+  letter-spacing: -0.01em;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000;
   white-space: nowrap;
 }
-.sp-stop-name > * {
-  display: block;
+.sp-map small {
+  color: var(--soft);
+  font: 400 13px/16px "Public Sans", sans-serif;
+  letter-spacing: 0;
 }
-.sp-stop-name b {
+.sp-over {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  text-shadow: 0 0 6px #000;
+  pointer-events: none;
+}
+.space .sp-over h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.sp-levels {
+  display: flex;
+  gap: 2px;
+}
+.sp-levels button {
+  flex: 1;
+  height: 44px;
+  background: var(--key);
+  font-size: 14px;
+}
+.sp-levels [aria-pressed="true"] {
+  background: var(--blue);
+}
+/* As high as with a reward, so that the map keeps its size from place to place. */
+.space .sp-place {
+  align-content: start;
+  min-height: 160px;
+  margin: 0;
+}
+.space .sp-far {
+  min-height: 208px;
+}
+.sp-place-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.sp-place-top > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 128px;
+  height: 100px;
+}
+.sp-place-top .sp-num {
   color: #fff;
-  font: 700 17px/20px Inter, sans-serif;
-  letter-spacing: -0.01em;
+  font-size: 30px;
+  line-height: 28px;
 }
-.sp-stop-name span {
-  font-size: 13px;
-  line-height: 17px;
+.sp-place em {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  background: var(--blue);
+  font: 600 12px/16px Inter, sans-serif;
+}
+.sp-place .sp-has {
+  height: auto;
+  padding: 0;
+  justify-content: flex-start;
+}
+.sp-place .sp-has > :first-child {
+  margin-right: auto;
+  font-weight: 600;
+}
+.space .sp-place .sp-main {
+  height: 52px;
+}
+
+/* On its side, a phone has the card beside the map. */
+@media (orientation: landscape) {
+  html[data-android] .sp-trip {
+    display: grid;
+    grid-template: "map levels" auto "map place" 1fr / minmax(0, 1fr) 340px;
+    min-height: max(260px, calc(100dvh - var(--bottom) - var(--top) - 101px));
+  }
+  .sp-map {
+    grid-area: map;
+  }
+  .space .sp-place {
+    min-height: 0;
+  }
 }
 
 /* The voyages */
@@ -550,103 +631,9 @@ button.sp-eta span {
   gap: 2px;
   font-weight: 400;
 }
-.sp-voyage {
+.sp-bases {
   display: grid;
   gap: 16px;
-}
-.sp-voyage .sp-card {
-  margin-top: -12px;
-}
-.sp-way {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  margin: 0 -8px;
-}
-/* The ship flies along this line, from the end of one drawing to the start of the other. */
-.sp-line-ahead {
-  position: relative;
-  flex: 1;
-  height: 3px;
-  background:
-    linear-gradient(var(--red) 0 0) 0 / calc(var(--part) * 100%) no-repeat,
-    repeating-linear-gradient(90deg, #58585b 0 3px, transparent 3px 10px);
-}
-.sp-line-ahead .sp-art {
-  position: absolute;
-  top: 50%;
-  left: clamp(20px, var(--part) * 100%, 100% - 20px);
-  translate: -50% -50%;
-  rotate: 67.4deg;
-}
-.sp-voyage .sp-card .sp-line .sp-num {
-  font-size: 28px;
-  line-height: 24px;
-}
-.sp-voyage .sp-card .sp-has {
-  height: auto;
-  padding: 0;
-}
-.sp-voyage .sp-has > :first-child:not(.sp-amount) {
-  margin-right: auto;
-  font-weight: 600;
-}
-.sp-choose {
-  display: grid;
-  gap: 8px;
-}
-.sp-choose > h2 {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.sp-choose [role="radiogroup"] {
-  display: grid;
-  gap: 8px;
-  margin: 4px 0;
-}
-.sp-choose [role="radio"] {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 4px 16px;
-  height: auto;
-  padding: 12px;
-  border: 2px solid transparent;
-  background: var(--card);
-  text-align: left;
-  font-weight: 400;
-}
-.sp-choose [aria-checked="true"] {
-  border-color: var(--blue);
-}
-.sp-choose [role="radio"] > :not(.sp-has) > * {
-  display: block;
-}
-.sp-choose b {
-  font-size: 18px;
-  line-height: 24px;
-}
-.sp-choose strong {
-  font: 400 24px/24px "Jersey 10", monospace;
-}
-.sp-choose em {
-  margin-left: 8px;
-  padding: 2px 6px;
-  background: var(--blue);
-  font: 600 12px/16px Inter, sans-serif;
-  vertical-align: 3px;
-}
-.sp-choose b + strong + span {
-  margin-top: 4px;
-  color: var(--soft);
-  font: 400 14px/19px "Public Sans", sans-serif;
-}
-.sp-choose .sp-has {
-  grid-column: 2;
-  height: auto;
-  padding: 0;
-  justify-content: flex-start;
 }
 /* An outpost: the star, the ground before it, and the buildings on it. */
 .sp-base {
@@ -748,11 +735,6 @@ button.sp-eta span {
 .sp-reached small {
   color: var(--dim);
   font-size: 13px;
-}
-.space .sp-first {
-  padding: 8px 16px;
-  font-size: 20px;
-  font-weight: 700;
 }
 
 /* Stores and patches */

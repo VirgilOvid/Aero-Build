@@ -659,7 +659,7 @@ try {
     if (req.note === "30 minutes recovery")
       return r.fulfill({
         status: 400,
-        json: { error: "Quota or rate limit reached (HTTP 429)" },
+        json: { error: "Usage limit reached (HTTP 429)" },
       });
     await r.fulfill({
       json: { model: "test-model", focus: "sweet", minutes: 45 },
@@ -690,7 +690,7 @@ try {
   await survey.getByRole("button", { name: /Suggested/ }).waitFor();
   await shot("coach");
   await tell("30 minutes recovery");
-  await waitText("Quota or rate limit reached (HTTP 429)");
+  await waitText("Usage limit reached (HTTP 429)");
   await survey.getByRole("button", { name: /Suggested/ }).waitFor();
   await survey.getByRole("button", { name: "Close" }).click();
   await w.unroute("**/api/coach");
@@ -713,7 +713,7 @@ try {
   await updateProfile.uncheck();
   const refresh = () => icu.getByRole("button", { name: /^(Connect|Import now)/ }).click();
   await refresh();
-  await waitText("Wellness refreshed");
+  await waitText("Fitness and sleep updated");
   await waitText("Fitness 40 · Fatigue 61");
   await waitText("HRV 60 ms · Resting HR 52");
   await waitText("Sleep 7 h");
@@ -721,13 +721,13 @@ try {
   assert.equal(athleteCalls, 0);
   await updateProfile.check();
   await refresh();
-  await waitText("FTP unchanged • 235 W");
+  await waitText("FTP on Intervals.icu: 235 W");
   await open("calendar");
   await click("Rides");
   await waitText("Fitness 40 · Fatigue 61");
   await click("Month");
   await open("today");
-  await waitText("Recent load is above baseline");
+  await waitText("Training has been hard lately");
   await settings("Profile");
   await holds("Name", "Fixture Rider");
   await holds("FTP", "200");
@@ -812,7 +812,7 @@ try {
   // Importing the profile doesn't change the FTP by itself.
   await b(/^Import from Intervals\.icu/).click();
   await w.waitForFunction(() => !document.body.innerText.includes("Importing…"));
-  await waitText("FTP unchanged • 235 W");
+  await waitText("FTP on Intervals.icu: 235 W");
   assert.equal(athleteCalls, 2);
   await holds("FTP", "200");
   await b(/^Use 235 W/).click();
@@ -822,7 +822,7 @@ try {
   await holds("Resting heart rate", "52"); // Daily wellness fills the missing profile value.
   await settings("Connections");
   await icu.getByRole("button", { name: "Disconnect" }).click();
-  await w.getByText("Wellness refreshed").waitFor({ state: "hidden" });
+  await w.getByText("Fitness and sleep updated").waitFor({ state: "hidden" });
   assert.equal(await icu.getByLabel("API key").inputValue(), "");
   assert.doesNotMatch(await page(), FITNESS);
   assert.doesNotMatch(
@@ -1148,9 +1148,9 @@ try {
   await w.getByRole("button", { name: "Add a sensor" }).and(w.locator(":enabled")).waitFor();
   // B closes the small menu before Quick settings.
   await click("Options for Heart rate");
-  await waitText("Aero forgets it");
+  await waitText("Removes it from Aero");
   await navigate("b", true);
-  await w.getByText("Aero forgets it").waitFor({ state: "detached" });
+  await w.getByText("Removes it from Aero").waitFor({ state: "detached" });
   await w.getByRole("dialog", { name: "Quick settings" }).waitFor();
   await click("Choose sources");
   await w.getByLabel("Power source", {exact:true}).selectOption("powerB");
@@ -1247,10 +1247,10 @@ try {
   await waitText("Unfinished ride");
   await click("Save ride");
   await w.getByRole("dialog", { name: "Ride complete" }).getByRole("button", { name: "Save ride" }).click();
-  await w.getByRole("dialog", { name: "Ride banked" }).waitFor();
+  await w.getByRole("dialog", { name: "Ride saved" }).waitFor();
   await shot("space-banked");
   await click("Go to ship");
-  for (const title of ["The ship", "Every ride pays", "Full weeks"]) {
+  for (const title of ["The ship", "What rides earn", "Full weeks"]) {
     await guide.getByRole("heading", { name: title, exact: true }).waitFor();
     await shot("space-" + title.toLowerCase().replaceAll(" ", "-"));
     await guide.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1293,6 +1293,31 @@ try {
   await click("Build");
   await waitText("1 of 5 built");
   await shot("space-outpost");
+  // The next star is chosen on the map.
+  const map = w.locator(".sp-map"),
+    zoom = w.getByRole("group", { name: "Zoom" });
+  await w.getByRole("heading", { name: "Choose the next star" }).waitFor();
+  await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
+  await map.getByRole("button", { name: "Sirius" }).click();
+  await w.getByRole("heading", { name: "Sirius" }).waitFor();
+  // A star that's not offered can be read about.
+  await map.getByRole("button", { name: "Vega" }).click();
+  await w.getByRole("heading", { name: "Vega" }).waitFor();
+  assert.equal(await w.getByRole("button", { name: /^Fly to/ }).count(), 0);
+  await map.getByRole("button", { name: "Sirius" }).click();
+  // This red is only in the small pictures, so they were loaded.
+  await w.waitForFunction(() => {
+    const canvas = document.querySelector(".sp-map canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 92 && data[i + 2] === 82) return true;
+  });
+  await shot("space-trip");
+  await click("Fly to Sirius");
+  await waitText("12 weeks left");
+  assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["voyage-sirius"].at > 0));
+  await zoom.getByRole("button", { name: "Galaxy" }).click();
+  await map.getByRole("button", { name: "Home" }).click();
+  await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
   assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["base-centauri-pad"].paid.fuel === 500));
   // The ship is drawn in the paint that was bought. The service must allow reading its picture.
   await w.locator(".sp-tabs").getByRole("button", { name: "Ship", exact: true }).click();
@@ -1478,7 +1503,7 @@ try {
   assert.equal(attempts, 1);
   assert.notEqual(await levelsDay(), "2026-01-01");
   answer();
-  await waitText("Upload to Intervals.icu failed");
+  await waitText("Not uploaded yet. Try again in Calendar.");
   await waitText("Upload failed");
   assert.equal(await w.locator(".rides > li").count(), 2);
   await click("Upload 1 ride");
@@ -1492,7 +1517,7 @@ try {
   // The question is in the page, and a controller answers it. B is no.
   const question = w.getByRole("dialog", { name: /^Delete “.+” from .+\?$/ });
   await question.waitFor();
-  assert.match(await question.innerText(), /This can’t be undone\.[^]*The copy on Intervals\.icu stays/);
+  assert.match(await question.innerText(), /This can’t be undone\.[^]*It stays on Intervals\.icu/);
   await navigate("b");
   await question.waitFor({ state: "detached" });
   assert.match(await w.locator(":focus").getAttribute("aria-label"), /^Export or delete /);
@@ -1560,7 +1585,22 @@ try {
     "Only the simulated quota, power loss and upload errors are expected",
   );
   assert.deepEqual(errors, []);
-  await app.close();
+  // Closing Aero's window closes Plex too, and the app ends without an error.
+  await w.evaluate(() => window.aero.open());
+  for (let i = 0; i < 50 && (await w.evaluate(() => window.aero.displays())).mediaStatus !== "Plex open"; i++)
+    await w.waitForTimeout(100);
+  assert.equal((await w.evaluate(() => window.aero.displays())).mediaStatus, "Plex open");
+  await app.evaluate(() => {
+    // Otherwise Electron shows a dialog and waits.
+    process.on("uncaughtException", (error) => {
+      console.error(error);
+      process.exit(9);
+    });
+  });
+  const ended = new Promise((done) => app.process().once("exit", done));
+  await w.evaluate(() => window.aero.close());
+  assert.equal(await Promise.race([ended, new Promise((done) => setTimeout(done, 20000, "still open"))]), 0);
+  console.log("Closing with Plex open passed");
 } catch (error) {
   // First, as Aero doesn't close during a ride.
   console.error(error);

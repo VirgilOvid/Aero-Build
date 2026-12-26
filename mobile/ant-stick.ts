@@ -237,7 +237,7 @@ export class Stick {
     if (answer[1] === ID.ACKNOWLEDGED)
       throw new Refusal(`The ANT+ stick refused the FE-C command (code ${answer[2]})`);
     if (answer[2] === TX_FAILED)
-      throw new TransferError("FE-C transmission failed • check radio range");
+      throw new TransferError("Lost the trainer. Move it closer to the ANT+ stick.");
   }
 }
 
