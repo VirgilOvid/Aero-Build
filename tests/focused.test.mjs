@@ -127,10 +127,11 @@ test("a plan takes its rides from the catalog in use, and all of them open", () 
   for (const [i, { id }] of DISCIPLINES.entries()) {
     const config = { startDate: "2027-01-04", totalWeeks: 12, disciplineId: id, dayMinutes: { 2: 45 + 15 * (i % 4), 4: 60, 6: 120 }, ftp: 220 };
     const plan = generateTrainingPlan(config, both);
-    for (const { workout: w, date, dow } of plan.weeks.flatMap((week) => week.days)) {
+    for (const { workout: w, date, dow, weekRole } of plan.weeks.flatMap((week) => week.days.map((day) => ({ ...day, weekRole: week.weekRole })))) {
       if (!w) continue;
       assert.match(w.id, /^aero-/);
-      assert.equal(w.durationMin, config.dayMinutes[dow], `${id} ${date}`);
+      if (weekRole === "Taper") assert.ok(w.durationMin >= 30 && w.durationMin <= config.dayMinutes[dow], `${id} ${date}`);
+      else assert.equal(w.durationMin, config.dayMinutes[dow], `${id} ${date}`);
       assert.deepEqual(findWorkout(both, plan.planMap[date]).intervals, w.intervals);
     }
     // Back on the other catalog, it still opens, and a new plan has none of them.

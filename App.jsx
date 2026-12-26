@@ -32,7 +32,7 @@ import { adaptPlan, applyChanges, countOn } from "./adapt.mjs";
 import { doubtTest, ftpAdvice, ftpReason, learnRatio, rampRatio } from "./ftp.mjs";
 import { byLevel, kindOf, lowestFirst, levelsLost, shortfall, USUAL_EFFORT } from "./levels.mjs";
 import { moveHard, recoverySigns, undoMove, USUAL_DAYS } from "./recovery.mjs";
-import { daysRidden, dayShows, isDone, nameOf, sameRide } from "./outside.mjs";
+import { daysRidden, dayShows, isDone, nameOf, recentMinutes, sameRide } from "./outside.mjs";
 import { daysAway, keepGoing, replacePlan, takeTimeOff, withoutTimeOff } from "./timeoff.mjs";
 import Guide from "./space/Guide.jsx";
 import { useSpaceOn } from "./space/on.jsx";
@@ -1575,6 +1575,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       onApplyPlan={applyGeneratedPlan}
       activePlanMeta={planMeta}
       lost={lost}
+      recent={recentMinutes(logs, elsewhere, today)}
       timeOff={timeOff}
       onTimeOff={() => setShowTimeOff(true)}
     />

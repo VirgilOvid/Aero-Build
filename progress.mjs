@@ -2,7 +2,7 @@
 // best powers, and the heart rate at the same power. digest() reads the seconds of a ride once, and useDigests.js keeps
 // that small summary on the device.
 import { riddenLevel } from "./levels.mjs";
-import { aAtl, aCtl, addDaysStr, daysBetween, defaultProgressionLevels, KINDS, loadByDay, recountLevels, riderLevels } from "./planner.mjs";
+import { aAtl, aCtl, addDaysStr, daysBetween, defaultProgressionLevels, FORM_AFTER, KINDS, loadByDay, recountLevels, riderLevels } from "./planner.mjs";
 
 /** Another number here reads every ride again. */
 export const DIGEST = 2;
@@ -133,9 +133,6 @@ export const firstDay = (span, today) => {
   const days = SPANS.find(([id]) => id === span)[2];
   return days ? addDaysStr(today, -days) : "";
 };
-
-/** Fitness and fatigue need this many days before their difference says something. */
-export const FORM_AFTER = 42;
 
 /** Each day from `from` on, as { day, load, fitness, form }. `known` are the days of
  * Intervals.icu, with activities that Aero doesn't know. Without them, Aero counts its own.

@@ -12,11 +12,12 @@ const rides = (n) => (n === 1 ? "1 ride" : n + " rides");
 const LONGEST = 12 * 7;
 
 /** What changes, one short line each. */
-export function effects({ weeks, dropped, eased, easyDays, easier, ends, eventDate }) {
+export function effects({ weeks, dropped, eased, shorter, ill, easyDays, easier, ends, eventDate }) {
   const lines = [
     weeks > 0 && `New end: ${shortDay(ends)}, ${weeks === 1 ? "a week" : weeks + " weeks"} later`,
     dropped > 0 && `${rides(dropped)} skipped${eventDate ? ", same event date" : ""}`,
-    eased > 0 && `Easy rides for the first ${easyDays} days`,
+    eased > 0 && `${ill ? "Short, easy" : "Easy"} rides for the first ${easyDays} days`,
+    shorter > 0 && `${shorter === 1 ? "1 long ride" : shorter + " long rides"} shorter in the week after`,
     easier > 0 && `${easier === 1 ? "1 hard ride" : easier + " hard rides"} eased`,
   ].filter(Boolean);
   return lines.length ? lines : ["No rides change"];

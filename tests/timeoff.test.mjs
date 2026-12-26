@@ -63,22 +63,38 @@ test("an event stays where it is", () => {
   assert.deepEqual(daysOf(after.plans), daysOf(before.plans).filter((d) => d < from || d > "2027-02-14"));
 });
 
-test("the first days back are easy and as long as before", () => {
+test("the first days back are easy, and as long as before unless the rider was ill", () => {
   for (const [n, ill, easy] of [[4, false, 0], [7, false, 3], [14, false, 7], [3, true, 3], [1, true, 2], [20, true, 7]]) {
     const { before, after } = off(n, { ill });
     const to = addDaysStr(from, n - 1);
     assert.equal(after.easyDays, easy);
     let eased = 0;
+    let shorter = 0;
     for (const day of daysOf(after.plans).filter((d) => d > to)) {
       const now = at(after.plans[day]);
       const was = at(before.plans[addDaysStr(day, -7 * after.weeks)]);
-      assert.equal(now.durationMin, was.durationMin);
-      if (day <= addDaysStr(to, easy)) assert.ok(!now.isKeyStress, `${n} days: ${now.name} on ${day}`);
-      else assert.equal(now.id, was.id);
-      if (now.id !== was.id) eased++;
+      const back = daysBetween(to, day);
+      // Short at first after an illness, and long rides wait for another week after a long one.
+      const most = !ill || back > easy + 7 ? Infinity : back <= Math.ceil(easy / 2) ? 45 : back <= easy ? 60 : n >= 7 ? Math.max(90, was.durationMin * 0.7) : Infinity;
+      if (most === Infinity) assert.equal(now.durationMin, was.durationMin);
+      else assert.ok(now.durationMin <= Math.min(most, was.durationMin), `${n} days: ${now.durationMin} min on ${day}`);
+      if (back <= easy) assert.ok(!now.isKeyStress, `${n} days: ${now.name} on ${day}`);
+      else if (now.durationMin === was.durationMin) assert.equal(now.id, was.id);
+      if (now.id !== was.id) back <= easy ? eased++ : shorter++;
     }
-    assert.equal(after.eased, eased);
+    assert.deepEqual([after.eased, after.shorter], [eased, shorter]);
   }
+});
+
+test("after two weeks of illness the long ride comes back in steps", () => {
+  const plan = setup({ dayMinutes: { 0: 120, 2: 60, 4: 60, 6: 240 } });
+  const after = takeTimeOff({ ...plan, from, to: addDaysStr(from, 13), ill: true });
+  const minutes = (n) => at(after.plans[addDaysStr(from, 13 + n)]).durationMin;
+  const saturdays = Array.from({ length: 28 }, (_, i) => i + 1).filter((n) => new Date(addDaysStr(from, 13 + n) + "T12:00:00").getDay() === 6);
+  assert.deepEqual(saturdays.map(minutes), [60, 160, 240, 240]);
+  assert.deepEqual([after.ill, after.shorter], [true, 2], "Saturday and Sunday of the week after");
+  const holiday = takeTimeOff({ ...plan, from, to: addDaysStr(from, 13) });
+  assert.deepEqual([holiday.ill, holiday.shorter], [false, 0]);
 });
 
 test("a ramp test waits after an illness, but not after a holiday", () => {

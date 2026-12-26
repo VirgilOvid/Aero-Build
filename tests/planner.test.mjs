@@ -6,6 +6,9 @@ import {
   DISCIPLINES,
   addDaysStr,
   createRampTestWorkout,
+  daysToPick,
+  freeDay,
+  startWarning,
   guessFtp,
   calculateRampTestResult,
   computeLocalLoadState,
@@ -63,8 +66,9 @@ test("Plan Builder honors the start, the days, their limits and 0 consecutive ke
   for (const d of allDays) assert.equal(!d.workout, d.dow === 1 || d.dow === 5);
   assert.deepEqual(plan.shape.long, [6]);
   assert.deepEqual(plan.shape.hard, [2, 4]);
-  // Easy weeks and the taper keep the length too
-  assert.ok(allDays.filter((d) => d.dow === 6).every((d) => d.workout.durationMin === 120));
+  // Easy weeks keep the length too, and the taper halves it.
+  const saturdays = allDays.filter((d) => d.dow === 6).map((d) => d.workout.durationMin);
+  assert.deepEqual(saturdays, [...Array(11).fill(120), 60]);
   // Day 1 Ramp Test placed on first open riding day (Tue 2026-12-22)
   assert.equal(plan.planMap["2026-12-22"], "aero-ramp-test@60");
   // Zero consecutive key-stress rides across entire 12-week plan
@@ -216,7 +220,8 @@ test("Limits of each day, hard-day spacing and Masters cap across disciplines", 
       assert.ok(week.days.filter((d) => d.workout?.isKeyStress).length <= maxHard);
       for (const day of week.days) {
         assert.equal(!!day.workout, day.dow in dayMinutes);
-        if (day.workout) assert.equal(day.workout.durationMin, dayMinutes[day.dow]);
+        if (day.workout && week.weekRole !== "Taper") assert.equal(day.workout.durationMin, dayMinutes[day.dow]);
+        else if (day.workout) assert.ok(day.workout.durationMin >= 30 && day.workout.durationMin <= dayMinutes[day.dow]);
         assert.ok(!(hard && day.workout?.isKeyStress));
         hard = !!day.workout?.isKeyStress;
       }
@@ -224,7 +229,7 @@ test("Limits of each day, hard-day spacing and Masters cap across disciplines", 
   }
 });
 
-test("A plan by weekly time has that time in every week, and long rides on the chosen days", () => {
+test("A plan by weekly time has that time in every week before the taper, and long rides on the chosen days", () => {
   for (let i = 0; i < 140; i++) {
     const rideDays = [0, 1, 2, 3, 4, 5, 6].filter((d) => d === i % 7 || (i * 5 + d * 3) % 4 > 1);
     const longRideDays = rideDays.filter((d) => (i + d) % 3 === 0);
@@ -242,10 +247,14 @@ test("A plan by weekly time has that time in every week, and long rides on the c
       const rides = week.days.filter((d) => d.workout);
       const minutes = Object.fromEntries(rides.map((d) => [d.dow, d.workout.durationMin]));
       assert.deepEqual(rides.map((d) => d.dow).sort(), rideDays, about);
+      assert.ok(Object.values(minutes).every((m) => m >= 30 && m <= 300), about);
+      if (week.weekRole === "Taper") {
+        assert.ok(week.totalMin <= weeklyHours * 60, about);
+        continue;
+      }
       assert.equal(week.totalMin, weeklyHours * 60, about);
       const others = rideDays.filter((d) => !longRideDays.includes(d)).map((d) => minutes[d]);
       if (n > 1) for (const d of longRideDays) assert.ok(minutes[d] >= Math.max(0, ...others), about);
-      assert.ok(Object.values(minutes).every((m) => m >= 30 && m <= 300), about);
       if (week.weekRole !== "Build" && before) assert.deepEqual(minutes, before, about);
       before = minutes;
     }
@@ -328,7 +337,7 @@ test("Beginners get less work in a hard ride than experienced riders", () => {
   assert.ok(most("experienced", "threshold") > most("beginner", "threshold"));
 });
 
-test("Easy weeks and the taper keep the ride length at a lower intensity", () => {
+test("Easy weeks keep the ride length at a lower intensity, and the taper is short but not easier", () => {
   for (const [disciplineId, all] of [["climbing_road", wide], ["criterium", wide], ["gran_fondo", library], ["gravity", library]]) {
     const dayMinutes = { 0: 90, 2: 60, 4: 60, 6: 120 };
     const plan = generateTrainingPlan({ startDate: "2027-01-04", eventDate: "2027-04-25", dayMinutes, disciplineId }, all);
@@ -338,24 +347,41 @@ test("Easy weeks and the taper keep the ride length at a lower intensity", () =>
       const rides = days.filter((d) => d.workout);
       for (const { dow, date, workout: ride, slot } of rides) {
         const about = `${disciplineId} ${date} ${ride.name}`;
-        assert.equal(ride.durationMin, dayMinutes[dow], about);
+        if (weekRole !== "Taper") assert.equal(ride.durationMin, dayMinutes[dow], about);
         if (weekRole === "Build") {
           training[dow] = { ride, slot };
           continue;
         }
-        assert.ok(ride.ifVal < training[dow].ride.ifVal - 0.02, about);
-        if (!slot.startsWith("Key")) assert.ok(!ride.isKeyStress && ride.ifVal < 0.56, about);
+        if (!slot.startsWith("Key")) assert.ok(!ride.isKeyStress && ride.ifVal < Math.min(0.56, training[dow].ride.ifVal - 0.02), about);
         else {
-          // The one ride with intervals: less power than on that day in training.
+          // The intervals of that day in training, with the same power.
           const effort = (r, s) => intervalEffort(r, s.slice(4).toLowerCase()).power;
           assert.equal(weekRole, "Taper", about);
-          assert.ok(effort(ride, slot) < effort(training[dow].ride, training[dow].slot), about);
+          assert.equal(slot, training[dow].slot, about);
+          assert.ok(effort(ride, slot) > 0.92 * effort(training[dow].ride, training[dow].slot), about);
           assert.ok(date <= "2027-04-21", about);
         }
       }
-      if (weekRole !== "Build") assert.ok(rides.filter((d) => d.slot.startsWith("Key")).length <= (weekRole === "Taper" ? 1 : 0));
+      if (weekRole === "Deload") assert.ok(!rides.some((d) => d.slot.startsWith("Key")));
     }
+    const [first, last] = plan.weeks.slice(-2);
+    assert.deepEqual([first.weekRole, last.weekRole], ["Taper", "Taper"]);
+    assert.ok(first.totalMin >= 0.6 * 330 && first.totalMin <= 0.8 * 330, `${disciplineId}: ${first.totalMin} min`);
+    // Without the day of the event
+    assert.ok(last.totalMin >= 0.4 * 240 && last.totalMin <= 0.6 * 240, `${disciplineId}: ${last.totalMin} min`);
+    assert.ok(last.days.some((d) => d.slot.startsWith("Key")), "the last week still has intervals");
   }
+});
+
+test("Right before an event no ride is long, and none is hard", () => {
+  // A Sunday, with a long ride on the day before it.
+  const eventDate = "2027-03-28";
+  const plan = generateTrainingPlan({ startDate: "2027-01-04", eventDate, dayMinutes: { 0: 120, 2: 60, 4: 60, 5: 150, 6: 240 }, disciplineId: "gran_fondo" }, library);
+  const days = plan.weeks.flatMap((w) => w.days).filter((d) => d.workout);
+  const on = (left) => days.find((d) => d.date === addDaysStr(eventDate, -left))?.workout;
+  assert.equal(on(1).durationMin, 30);
+  assert.ok(on(2).durationMin <= 60 && on(3).durationMin <= 60);
+  for (const left of [1, 2, 3]) assert.ok(!on(left).isKeyStress && on(left).ifVal < 0.56);
 });
 
 test("Long plans keep some progress for the last weeks", () => {
@@ -680,4 +706,64 @@ test("A second ride of the day counts, however hard it was", () => {
   assert.ok(load({ start: "2026-07-20T17:00:00", seconds: 3600 }) > alone * 1.8);
   // Without a time, it's the same ride.
   assert.equal(load({}), alone);
+});
+
+test("A ride that moves gets the days around it, and a new one the next seven", () => {
+  const today = "2026-12-26"; // A Saturday
+  assert.deepEqual([daysToPick(today)[0], daysToPick(today)[6]], ["2026-12-26", "2027-01-01"]);
+  // Weeks from now, it's the ride's own week, from Monday on.
+  const week = daysToPick(today, "2027-02-11");
+  assert.deepEqual([week[0], week[6]], ["2027-02-08", "2027-02-14"]);
+  assert.equal(daysToPick(today, "2026-12-29")[0], today);
+
+  const plans = { "2027-02-09": "a", "2027-02-11": "b", "2027-02-12": "c", "2026-12-26": "d" };
+  assert.equal(freeDay(plans, today, "2027-02-11"), "2027-02-10");
+  assert.equal(freeDay({ "2027-02-11": "b" }, today, "2027-02-11"), "2027-02-12");
+  assert.equal(freeDay(plans, today), "2026-12-27");
+  // A full week has no better day, so the ride stays where it is until the rider chooses.
+  const full = Object.fromEntries(week.map((day) => [day, "x"]));
+  assert.equal(freeDay(full, today, "2027-02-11"), "2027-02-11");
+});
+
+test("Normal training isn't too much for a rider who starts", () => {
+  const today = "2026-07-20";
+  const rides = (weeks, tss = 65) =>
+    Array.from({ length: weeks * 7 }, (_, i) => ({ dateLabel: addDaysStr(today, i + 1 - weeks * 7), tss: [1, 3, 5, 6].includes(i % 7) ? tss : 0 })).filter((l) => l.tss);
+  for (const weeks of [1, 2, 3, 5]) {
+    const load = computeLocalLoadState(rides(weeks), [], today, null);
+    assert.equal(evaluateReadiness(load, []).state, "GREEN", `week ${weeks}`);
+    assert.deepEqual([load.tsb, load.loadRatio], ["—", 1]);
+    assert.ok(load.ctl > 0 && load.atl > 0);
+  }
+  // From then on, a much harder week shows.
+  const more = [...rides(9), ...rides(1, 200)];
+  assert.equal(evaluateReadiness(computeLocalLoadState(more, [], today, null), []).state, "RED");
+  // Intervals.icu knows the rider for longer.
+  const icu = computeLocalLoadState(rides(1), [], today, { day: today, ctl: 40, atl: 70 });
+  assert.deepEqual([icu.tsb, evaluateReadiness(icu, []).state], [-30, "RED"]);
+});
+
+test("Fitness counts every ride, not only those of three months", () => {
+  const today = "2026-07-20";
+  const logs = Array.from({ length: 365 }, (_, i) => ({ dateLabel: addDaysStr(today, -i), tss: 80 }));
+  const load = computeLocalLoadState(logs, [], today, null);
+  assert.deepEqual([load.ctl, Math.abs(load.tsb)], [80, 0]);
+});
+
+test("A plan that starts with too much says so", () => {
+  const warn = (hours, more) => startWarning({ minutes: hours * 60, days: 4, experience: "intermediate", recent: null, ...more });
+  // Without rides, the experience tells.
+  assert.equal(warn(10), "");
+  assert.match(warn(10.5), /^That’s a lot to start with/);
+  assert.match(warn(7, { experience: "beginner" }), /a lot/);
+  assert.equal(warn(14, { experience: "experienced" }), "");
+  // With them, the rides do.
+  assert.equal(warn(12, { recent: 600 }), "");
+  assert.match(warn(8, { recent: 180 }), /about 3 h a week/);
+  assert.equal(warn(5, { recent: 180 }), "");
+  assert.equal(warn(4, { recent: 0 }), "", "after a month without a ride");
+  assert.match(warn(8, { recent: 0 }), /a lot to start with/);
+  // A week without a day off.
+  assert.match(warn(5, { days: 7, experience: "beginner" }), /day off/);
+  assert.equal(warn(5, { days: 7 }), "");
 });
