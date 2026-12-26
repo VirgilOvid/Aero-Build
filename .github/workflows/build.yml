@@ -99,7 +99,7 @@ jobs:
 
   # Only one repository has the signing key and offers the Android app.
   android:
-    if: github.ref_type == 'tag' && github.repository == 'DBYoder/Aero-Build'
+    if: github.ref_type == 'tag' && github.repository == 'VirgilOvid/Aero-Build'
     uses: ./.github/workflows/android.yml
     secrets: inherit
 
