@@ -9,6 +9,11 @@ import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PluginCall;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -110,6 +115,28 @@ public class BackgroundTest {
         }
         for (int i = 0; i < 20 && notifications.getActiveNotifications().length > 0; i++) SystemClock.sleep(250);
         assertEquals("the notification goes with the ride", 0, notifications.getActiveNotifications().length);
+    }
+
+    /** The page's last message can arrive after the app has closed. A crash then would cut off the trainer's release. */
+    @Test
+    public void aLateMessageLeavesAClosedAppAlone() throws Exception {
+        AtomicReference<DevicePlugin> device = new AtomicReference<>();
+        try (AppScreen app = new AppScreen()) {
+            app.simulateTrainer();
+            app.startRide();
+            app.with((activity) -> device.set((DevicePlugin) activity.getBridge().getPlugin("AeroDevice").getInstance()));
+        }
+        CountDownLatch answered = new CountDownLatch(1);
+        JSObject ride = new JSObject().put("title", "Late").put("text", "Late").put("running", true);
+        device.get().status(new PluginCall(null, "AeroDevice", "late", "status", ride) {
+            @Override
+            public void resolve() {
+                answered.countDown();
+            }
+        });
+        assertTrue(answered.await(10, TimeUnit.SECONDS));
+        SystemClock.sleep(1000);
+        assertEquals("the notification stays away", 0, notifications.getActiveNotifications().length);
     }
 
     /** There is no trainer here, so the guard can only warn. Heartbeats keep it quiet. */
