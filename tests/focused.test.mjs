@@ -5,7 +5,7 @@ import { adaptPlan, applyChanges } from "../adapt.mjs";
 import { BUILTIN } from "../builtin.mjs";
 import { listed } from "../filters.mjs";
 import { FOCUSED, ROWS } from "../focused.mjs";
-import { byLevel, kindOf, PROGRESS } from "../levels.mjs";
+import { byLevel, kindOf, lowestFirst, PROGRESS } from "../levels.mjs";
 import { addDaysStr, DISCIPLINES, generateTrainingPlan } from "../planner.mjs";
 import { alternatesFor, alternativesFor, copyOf, isTest, libraryId, parseQuery, recommend, searchLibrary, trainNow } from "../search.mjs";
 import { takeTimeOff } from "../timeoff.mjs";
@@ -179,7 +179,22 @@ test("rides and favorites of the other catalog are still found", () => {
   assert.deepEqual(listed([long, named("Vega")], { favorites: ["aero-orion"], onlyFavorites: true, ranges: {}, copyOf }), [long]);
 });
 
-test("the Library starts with every kind at the rider's level", () => {
+test("the Library goes up in level", () => {
+  const check = workout({ id: "check", name: "Check", isTrainerTest: true, blocks: [["Steady", 900, 60]] });
+  const list = lowestFirst([check, ...library]);
+  assert.equal(list.length, 256);
+  assert.equal(list.at(-1).id, "check");
+  const levels = list.slice(0, -1).map((w) => w.level);
+  assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
+  assert.ok(levels[0] < 2 && levels.at(-1) > 9);
+  // With a length, the rides of just that length go first.
+  const row = (id, durationMin, level) => ({ id, durationMin, level });
+  const near = [row("c", 60, 1), row("b", 45, 5), row("a", 45, 2)];
+  assert.deepEqual(lowestFirst(near, 45).map((w) => w.id), ["a", "b", "c"]);
+  assert.deepEqual(lowestFirst(near).map((w) => w.id), ["c", "a", "b"]);
+});
+
+test("the best match without a search is every kind at the rider's level", () => {
   const levels = { endurance: 4, tempo: 5, sweet: 5, threshold: 6, vo2: 3, anaerobic: 4, sprint: 2 };
   const check = workout({ id: "check", name: "Check", isTrainerTest: true, blocks: [["Steady", 900, 60]] });
   const list = byLevel([check, ...library], levels);

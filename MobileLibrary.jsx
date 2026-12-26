@@ -13,6 +13,7 @@ import { workoutKcal } from "./training.mjs";
 
 const kinds = ["Similar", "Easier", "Harder", "Shorter", "Longer"];
 const sorts = [
+  ["level", "Lowest level"],
   ["recommended", "Best match"],
   ["shortest", "Shortest"],
   ["tss", "Highest TSS"],
