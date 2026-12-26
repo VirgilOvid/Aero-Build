@@ -4,6 +4,7 @@ On a Mac this makes the app's own files. packaging/installer.mjs puts them in a 
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
 import platform
@@ -66,7 +67,58 @@ def sdl_for_mac():
     return library
 
 
-def copy_runtime(service, runtime, windows):
+def mac_programs(folder):
+    """Every program and library in a folder, whatever its name, with the chips it runs on."""
+    kinds = {bytes.fromhex(k) for k in ("cffaedfe", "cafebabe", "cafebabf")}
+    for path in sorted(Path(folder).rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as f:
+            if f.read(4) not in kinds:
+                continue
+        chips = subprocess.run(
+            ["lipo", "-archs", str(path)], capture_output=True, text=True, check=True
+        )
+        yield path, chips.stdout.split()
+
+
+def packages_for_both_chips():
+    """The packages of requirements.txt, with every library for Intel and Apple chips.
+
+    Python from python.org and SDL come with both. Some packages have one file for each chip.
+    """
+    intel, apple = Path("build/packages"), Path("build/packages-arm64")
+    install = [sys.executable, "-m", "pip", "install", "--quiet", "--upgrade"]
+    for folder in (intel, apple):
+        shutil.rmtree(folder, ignore_errors=True)
+    wheels = ["--only-binary", ":all:"]
+    subprocess.run(
+        [*install, *wheels, "--target", str(intel), "-r", "requirements.txt"],
+        check=True,
+    )
+    same = [
+        f"{d.name}=={d.version}"
+        for d in importlib.metadata.distributions(path=[str(intel)])
+    ]
+    mac = ["--platform", "macosx_12_0_arm64", "--python-version"]
+    mac.append(".".join(map(str, sys.version_info[:2])))
+    subprocess.run(
+        [*install, *wheels, *mac, "--no-deps", "--target", str(apple), *same],
+        check=True,
+    )
+    for path, chips in mac_programs(intel):
+        if "arm64" not in chips:
+            other = apple / path.relative_to(intel)
+            both = path.with_name(path.name + ".both")
+            subprocess.run(
+                ["lipo", "-create", str(path), str(other), "-output", str(both)],
+                check=True,
+            )
+            both.replace(path)
+    return intel
+
+
+def copy_runtime(service, runtime, windows, apple_chip=False):
     if runtime:
         shutil.copytree(
             runtime,
@@ -104,8 +156,13 @@ def copy_runtime(service, runtime, windows):
         "--collect-submodules",
         "winrt" if windows else "CoreBluetooth" if MAC else "dbus_fast",
     ]
+    env = dict(os.environ)
     if MAC:
         args.extend(["--add-binary", f"{sdl_for_mac().resolve()}:."])
+        if apple_chip:
+            # The service runs on both chips, so its test on an Intel Mac tests the same files.
+            env["PYTHONPATH"] = str(packages_for_both_chips().resolve())
+            args.extend(["--target-arch", "universal2"])
     elif not windows:
         args.extend(["--collect-submodules", "Xlib"])
         sdl = next(
@@ -121,7 +178,7 @@ def copy_runtime(service, runtime, windows):
         )
         if sdl:
             args.extend(["--add-binary", str(sdl) + ":."])
-    subprocess.run([*args, "aero.py"], check=True)
+    subprocess.run([*args, "aero.py"], check=True, env=env)
     shutil.copytree("build/service/AeroService", service, symlinks=True)
 
 
@@ -156,8 +213,11 @@ def build(options):
             "Cross-packaging needs both the embedded Windows runtime and the matching Electron ZIP"
         )
     label = "Windows-x64" if windows else "Linux-x64"
+    apple_chip = MAC and (options.apple_chip or platform.machine() == "arm64")
+    if options.apple_chip and not (MAC and platform.machine() == "x86_64"):
+        raise SystemExit("--apple-chip is for an Intel Mac")
     if MAC:
-        label = "Mac-" + ("arm64" if platform.machine() == "arm64" else "x64")
+        label = "Mac-" + ("arm64" if apple_chip else "x64")
     RELEASE.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=RELEASE) as tmp:
         folder = Path(tmp) / "Aero"
@@ -197,7 +257,9 @@ def build(options):
         )
         shutil.copytree("shell", app / "shell")
         shutil.copy2("icon.png", app)
-        copy_runtime(app / "service", options.windows_runtime, windows)
+        copy_runtime(
+            app / "service", options.windows_runtime, windows, options.apple_chip
+        )
         if not MAC:
             copy_extras(folder, windows)
         if not options.unpacked and not MAC:
@@ -227,4 +289,9 @@ if __name__ == "__main__":
     parser.add_argument("--windows-runtime", type=Path)
     parser.add_argument("--windows-electron", type=Path)
     parser.add_argument("--unpacked", action="store_true")
+    parser.add_argument(
+        "--apple-chip",
+        action="store_true",
+        help="Build for Macs with an Apple chip on one with an Intel chip",
+    )
     build(parser.parse_args())

@@ -63,6 +63,40 @@ jobs:
             release/v*/SHA256SUMS
           if-no-files-found: error
 
+  # GitHub often has no Mac with an Apple chip free, so an Intel one makes these files too.
+  # The service has the code for both chips and is tested here. The app can't start here.
+  apple-chip:
+    if: inputs.mac || github.ref_type == 'tag'
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
+      - run: python package_app.py --apple-chip
+      - run: npm run installer -- arm64
+      - name: Every part is for an Apple chip, and the service works
+        run: |
+          hdiutil verify -quiet release/v*/Aero-Mac-arm64.dmg
+          ditto -x -k release/v*/Aero-Mac-arm64.zip "$RUNNER_TEMP/app"
+          python tests/mac_app.py "$RUNNER_TEMP/app/Aero.app" arm64
+          python tests/packaged_service.py "$RUNNER_TEMP/app/Aero.app/Contents"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aero-apple-chip
+          path: release/v*/Aero-Mac-arm64.*
+          if-no-files-found: error
+
   # Only one repository has the signing key and offers the Android app.
   android:
     if: github.ref_type == 'tag' && github.repository == 'DBYoder/Aero-Build'
@@ -72,7 +106,7 @@ jobs:
   # A version tag makes a draft release. Aero offers the update after someone publishes it.
   release:
     if: github.ref_type == 'tag' && !cancelled()
-    needs: [test-and-package, android]
+    needs: [test-and-package, apple-chip, android]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -94,6 +128,8 @@ jobs:
       # The app's device tests can fail after it was packaged.
       - if: needs.android.result != 'success'
         run: rm -rf built/Aero-android
+      # Files that were made and tested on an Apple chip come first.
+      - run: "! ls built/Aero-macos-26/Aero-Mac-arm64.* || rm -rf built/Aero-apple-chip"
       # GitHub doesn't always have a Mac free. "Re-run failed jobs" adds those files later,
       # and the Android app's.
       - name: Linux and Windows passed

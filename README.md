@@ -171,7 +171,7 @@ npm start
 
 ### Installers and releases
 
-`python package_app.py`, then `npm run installer`, makes the installer for the system it runs on in `release/`. `node tests/installer.mjs` installs it, updates it from inside Aero and removes it, so run it only on a disposable computer.
+`python package_app.py`, then `npm run installer`, makes the installer for the system it runs on in `release/`. `node tests/installer.mjs` installs it, updates it from inside Aero and removes it, so run it only on a disposable computer. On an Intel Mac, `python package_app.py --apple-chip`, then `npm run installer -- arm64`, makes the files for a Mac with an Apple chip.
 
 To release, set the version in `package.json`, which is best raised right after the last release, because a test build only gets the releases from its own version on. Then push a tag such as `v0.4.12`, or `v0.4.12-build.2` for a rebuild. GitHub builds and tests all systems and attaches all files to a draft release. When it has no Mac free, the release starts without those files. **Re-run failed jobs** adds them. Aero offers the update once you publish that draft. Each repository's builds look for updates in that same repository.
 

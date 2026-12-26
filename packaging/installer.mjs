@@ -1,11 +1,13 @@
 /** Packs what package_app.py made into an installer: Setup for Windows, a .deb for Debian and
- * Ubuntu, or a .dmg for a Mac. desktop/updates.ts installs newer ones from inside the app. */
+ * Ubuntu, or a .dmg for a Mac. desktop/updates.ts installs newer ones from inside the app.
+ *
+ * "arm64" after the command makes the files for an Apple chip on an Intel Mac. */
 import { copyFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "electron-builder";
 
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-const { arch } = process;
+const arch = process.argv[2] || process.arch;
 const { label, files, ...system } = {
   win32: {
     label: "Windows-x64",
@@ -33,13 +35,25 @@ const output = join(release, "installer");
 const [artifactName] = files;
 const app = join(release, label, "resources/app");
 
+/** Electron for the other kind of Mac, with the checksum that came with the package. */
+async function otherElectron() {
+  const { downloadArtifact } = await import("@electron/get");
+  return downloadArtifact({
+    version: read("node_modules/electron/package.json").version,
+    artifactName: "electron",
+    platform: "darwin",
+    arch,
+    checksums: read("node_modules/electron/checksums.json"),
+  });
+}
+
 await build({
   // Only the Mac's app needs more than new names, so electron-builder makes that one.
   ...(mac ? {} : { prepackaged: join(release, label) }),
   ...system,
   config: {
     ...(mac && {
-      electronDist: "node_modules/electron/dist",
+      electronDist: arch === process.arch ? "node_modules/electron/dist" : await otherElectron(),
       asar: false,
       // Vite has packed what the app needs. False keeps node_modules out.
       beforeBuild: async () => false,
