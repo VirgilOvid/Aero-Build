@@ -25,6 +25,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      # Without them, Maven Central sometimes refuses a build that asks for all at once.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/*.properties', 'package-lock.json') }}
+          restore-keys: gradle-${{ github.job }}-
       - run: npm ci
       - run: npm run check:mobile
       - run: node --test tests/mobile-*.test.mjs
@@ -103,6 +111,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      # Without them, Maven Central sometimes refuses a build that asks for all at once.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/*.properties', 'package-lock.json') }}
+          restore-keys: gradle-${{ github.job }}-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'

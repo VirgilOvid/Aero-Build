@@ -986,6 +986,8 @@ app
       height: 820,
       minWidth: 850,
       minHeight: 540,
+      // A Mac keeps windows on its screen, and GitHub's is smaller than some in the tests.
+      enableLargerThanScreen: testing,
       show: false,
       autoHideMenuBar: true,
       title: "Aero Trainer",
