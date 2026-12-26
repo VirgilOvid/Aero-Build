@@ -37,6 +37,7 @@ import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   Pads,
   loadControls,
@@ -280,10 +281,34 @@ function isFull() {
 }
 function fullScreen() {
   placementId++;
-  const leave = isFull();
-  // Only what Electron knows of can end.
-  if (leave && !main.isFullScreen()) main.setFullScreen(true);
-  main.setFullScreen(!leave);
+  if (isFull()) return windowed();
+  main.setFullScreen(true);
+}
+/** From full screen or a maximized window to one that is smaller than the screen. */
+async function windowed() {
+  placementId++;
+  if (isFull()) {
+    // Only what Electron knows of can end.
+    if (!main.isFullScreen()) main.setFullScreen(true);
+    main.setFullScreen(false);
+    if (mac) return;
+    // The old size comes back a moment later.
+    for (let n = 0; n < 20 && !main.isDestroyed() && main.isFullScreen(); n++) await delay(50);
+    await delay(120);
+  }
+  // It closed, or the rider changed their mind.
+  if (main.isDestroyed() || main.isFullScreen()) return;
+  if (main.isMaximized()) main.unmaximize();
+  // The window starts as large as the screen, so there may be no smaller size to go back to.
+  const { workArea } = screen.getDisplayMatching(main.getBounds());
+  const { width, height } = main.getNormalBounds();
+  if (width < workArea.width * 0.95 || height < workArea.height * 0.95) return;
+  const size = { width: Math.round(workArea.width * 0.8), height: Math.round(workArea.height * 0.8) };
+  main.setBounds({
+    x: workArea.x + Math.round((workArea.width - size.width) / 2),
+    y: workArea.y + Math.round((workArea.height - size.height) / 2),
+    ...size,
+  });
 }
 let full = false; // As the page knows it.
 function snapshot() {
@@ -744,21 +769,7 @@ function handlers() {
   // Not at once: the answer to the page comes first.
   ipc("minimize", () => main.minimize());
   /** From full screen or a maximized window to a smaller one, and from there to full screen. */
-  ipc("resize", () => {
-    if (main.isFullScreen() || !main.isMaximized()) return fullScreen();
-    placementId++;
-    main.unmaximize();
-    // The window starts as large as the screen, so there may be no smaller size to go back to.
-    const { workArea } = screen.getDisplayMatching(main.getBounds());
-    const { width, height } = main.getNormalBounds();
-    if (width < workArea.width * 0.95 || height < workArea.height * 0.95) return;
-    const size = { width: Math.round(workArea.width * 0.8), height: Math.round(workArea.height * 0.8) };
-    main.setBounds({
-      x: workArea.x + Math.round((workArea.width - size.width) / 2),
-      y: workArea.y + Math.round((workArea.height - size.height) / 2),
-      ...size,
-    });
-  });
+  ipc("resize", () => (main.isMaximized() ? windowed() : fullScreen()));
   ipc("close", () => void setTimeout(() => main.close()));
   ipc("configure", (next) => {
     if (!["auto", "web", "htpc"].includes(next.player))

@@ -962,6 +962,8 @@ try {
     await shot("ride-full");
     await fullScreen();
     await minimize.waitFor();
+    // Back to a window, which started as large as the screen.
+    await w.waitForFunction(() => outerWidth < screen.availWidth * 0.95 && outerHeight < screen.availHeight * 0.95);
   }
   // A small window over all others, so that a film has the screen. The ride goes on behind it.
   {

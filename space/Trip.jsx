@@ -15,7 +15,7 @@ const upright = () => android && window.innerHeight > window.innerWidth;
 /** How far up the camera is on each level. Upright, the way needs more of the height. */
 const pitch = (z) => (upright() ? [0.72, 0.95, 0.95] : [0.62, 0.62, 1])[z];
 /** What the map leaves free. On a computer the card is over it. */
-const pad = () => (!android ? [30, 300, 10, 0] : upright() ? [44, 0, 8, 0] : [16, 0, 8, 0]);
+const pad = () => (!android ? [30, 380, 10, 0] : upright() ? [44, 0, 8, 0] : [16, 0, 8, 0]);
 const plural = (n, one) => `${count(n)} ${one}${n === 1 ? "" : "s"}`;
 /** Aero's first look at the map starts far away. */
 let seen = false;
