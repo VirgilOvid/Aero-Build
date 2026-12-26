@@ -3,6 +3,7 @@ import {
   addDaysStr,
   defaultDayMinutes,
   generateTrainingPlan,
+  longWarning,
   planWeeks,
   riderLevels,
   startWarning,
@@ -23,6 +24,7 @@ export function usePlan({
   today,
   rode, // Something today, so a plan starts tomorrow
   recent = null, // Minutes a week that the rider rode lately (recentMinutes)
+  longest = 0, // Minutes of the longest of these rides (longestRide)
   lost = 0, // Levels that a break has cost (levelsLost)
   fresh, // Starts without the choices of the plan before.
 }) {
@@ -74,6 +76,8 @@ export function usePlan({
   const [longDays, setLongDays] = useState(saved?.longRideDays || [6, 0]);
   const toggleLong = (day) =>
     setLongDays((old) => (old.includes(day) ? old.filter((d) => d !== day) : [...old, day]));
+  // Of a plan that runs, the long rides keep their start.
+  const [longFrom] = useState((began && saved?.longFrom) ?? longest);
   const minHours = Math.max(1, days.length / 2);
   const maxHours = Math.min(25, Math.max(1, days.length * 5));
   // The time of the chosen days, until the rider sets another one.
@@ -108,6 +112,7 @@ export function usePlan({
         ...(timeMode === "week"
           ? { rideDays: days, weeklyHours, longRideDays: longDays }
           : { dayMinutes }),
+        longFrom,
         totalWeeks: weeks,
         eventDate: event,
         disciplineId,
@@ -132,6 +137,7 @@ export function usePlan({
     days,
     weeklyHours,
     longDays,
+    longFrom,
     weeks,
     event,
     disciplineId,
@@ -150,7 +156,8 @@ export function usePlan({
   const validFtp = Number.isInteger(ftp) && ftp >= 50 && ftp <= 600;
   const error = dateError || (days.length ? "" : "Choose at least one day.");
   const warning = days.length
-    ? startWarning({ minutes: preview.shape.weeklyHours * 60, days: days.length, experience, recent })
+    ? startWarning({ minutes: preview.growth.minutes, days: days.length, experience, recent }) ||
+      longWarning({ disciplineId, longest: preview.growth.longest })
     : "";
   const choices = JSON.stringify([
     ftp, powerSource, retest, experience, mastersMode, disciplineId, baseStyle, lengthMode, totalWeeks,

@@ -129,6 +129,7 @@ const readers: Record<string, (value: any) => unknown> = {
         eventDate: text(10),
         firstWorkoutDay: number(0, 6), // This and restDays are from older plans.
         longRideDays: days,
+        longFrom: number(0, 1440),
         restDays: days,
       }),
     };

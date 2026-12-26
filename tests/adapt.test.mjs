@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { adaptPlan, applyChanges, countOn } from "../adapt.mjs";
 import { BUILTIN } from "../builtin.mjs";
-import { kindOf } from "../levels.mjs";
+import { FOCUSED } from "../focused.mjs";
+import { kindOf, STRONG } from "../levels.mjs";
 import { defaultProgressionLevels, generateTrainingPlan, movePlanned } from "../planner.mjs";
 import { readSettings } from "../shared/checks.ts";
 import { findWorkout, workout as buildWorkout } from "../training.mjs";
@@ -72,6 +73,18 @@ test("a rider who got better gets harder rides, but not when tired", () => {
     assert.equal(to.durationMin, from.durationMin);
   }
   assert.equal(ask({ [kind]: 1 }, { tired: true }), null);
+});
+
+test("harder rides stay possible, except for a rider who has shown more", () => {
+  const all = FOCUSED.map(buildWorkout);
+  const long = generateTrainingPlan({ ...plan.config, dayMinutes: { 2: 90, 4: 90, 6: 120 }, disciplineId: "climbing_road" }, all, levels);
+  const hardest = (level) => {
+    const now = { ...levels, [kind]: level };
+    const change = adaptPlan({ plans: long.planMap, planMeta: { ...planMeta, dayMeta: long.dayMeta }, library: all, levels: now, today: start });
+    return Math.max(...change.changes.map(({ to }) => to.level));
+  };
+  assert.ok(hardest(6.8) > 6 && hardest(6.8) < STRONG.intermediate, `${hardest(6.8)}`);
+  assert.ok(hardest(7.6) >= STRONG.intermediate && hardest(7.6) <= 7.6, `${hardest(7.6)}`);
 });
 
 test("a small difference changes nothing", () => {

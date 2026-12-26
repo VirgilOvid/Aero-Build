@@ -41,6 +41,12 @@ export const PROGRESS = {
   sprint: { floor: 121, core: 140, step: 10, work: [1, 5], minutes: [0.15, 0.6], power: [150, 200], share: 0.08, rest: 4 },
 };
 
+/** From this level on, hardly anyone can finish a ride at a right FTP: threshold level 7 is
+ * about 45 minutes at FTP in long intervals. Riders with more experience last longer. */
+export const STRONG = { beginner: 6, intermediate: 7, experienced: 8 };
+/** The first level that a plan leaves out. Only a rider who is above it gets such rides. */
+export const tooMuchFor = (experience, level = 0) => Math.max(STRONG[experience] ?? STRONG.intermediate, level + 0.1);
+
 /** The usual interval of some work in minutes, its power, and the minutes at work.
  * A row has its seconds, its power in % of FTP, and whether it counts as work. */
 function effortOf(rows) {
@@ -184,6 +190,8 @@ export function riddenLevel(log, w, samples) {
  * so hard that this is about the limit. Short, hard intervals are meant to hurt. */
 const FEELS = { endurance: [1, 8], tempo: [2, 8], sweet: [4, 8] };
 const [EASY, LIMIT] = [4, 9];
+/** Kinds that take everything also at a right FTP. */
+const HURTS = ["vo2", "anaerobic", "sprint"];
 /** Whether the rider could have done more, from the log of a ride with its kind. */
 export const feltEasy = ({ kind, rpe }) => (Number(rpe) || 6) <= (FEELS[kind]?.[0] ?? EASY);
 /** What the rider answers after a ride (RPE), and the answer until they choose. That one
@@ -216,7 +224,8 @@ const VERY_HARD = 8;
 const EXCUSES = ["sleep", "nutrition", "illness", "time", "hardware"];
 const MOST = 1; // The most that one ride changes.
 
-/** What a ride says about a rider with this `level` for its kind. */
+/** What a ride says about a rider with this `level` for its kind, and whether it was `tooHard`
+ * for a right FTP. */
 export function levelAfter(level, log, w, { samples, tired, did = riddenLevel(log, w, samples) } = {}) {
   const kind = kindOf(w);
   if (kind === "recovery") return { level, tooHard: false };
@@ -229,7 +238,8 @@ export function levelAfter(level, log, w, { samples, tired, did = riddenLevel(lo
   // On the road, less power may only be the road.
   const excused = tired || !!log.outside || EXCUSES.includes(log.failureCauseCode || "") || unsaid;
   const struggled = short !== "early" || (log.minIntensityPct ?? 100) <= EASED || log.ergBailoutCount > 0;
-  const tooHard = said || rpe >= limit || (did < levelOf(w) - 0.3 && struggled);
+  const failed = said || (did < levelOf(w) - 0.3 && struggled);
+  const tooHard = failed || rpe >= limit;
   let next = level;
   if (tooHard) {
     // The rider's limit is about here.
@@ -239,7 +249,8 @@ export function levelAfter(level, log, w, { samples, tired, did = riddenLevel(lo
     // Finished, so at least this level. An easier ride says nothing.
     next = Math.max(level, Math.min(level + MOST, did + (feltEasy({ kind, rpe }) ? 0.5 : 0)));
   }
-  return { level: within(next), did, tooHard: tooHard && !excused };
+  const finished = HURTS.includes(kind) && !failed && !short;
+  return { level: within(next), did, tooHard: tooHard && !excused && !finished };
 }
 
 /** What a rider loses in some days without a ride: nothing in the first week, then a level

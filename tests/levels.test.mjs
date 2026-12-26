@@ -88,6 +88,12 @@ test("A finished ride at or above the level raises it, one level at most", () =>
   // Very hard is what VO₂ max is meant to feel like.
   const vo2 = intervals("5x3", 5, 180, 112, 180);
   assert.deepEqual([after(vo2.level - 0.5, { rpe: 8 }, vo2).level, after(3, { rpe: 8 }, vo2).tooHard], [vo2.level, false]);
+  // All out too: the rider's limit is here, but that says nothing against the FTP.
+  const allOut = after(vo2.level - 1, { rpe: 10 }, vo2);
+  assert.deepEqual([allOut.level, allOut.tooHard], [+(vo2.level - 0.5).toFixed(1), false]);
+  // Not finished, or with less power, it does.
+  assert.ok(after(vo2.level, { rpe: 10, stop: 1500 }, vo2).tooHard);
+  assert.ok(after(vo2.level, { rpe: 10, scale: () => 90 }, vo2).tooHard);
 });
 
 test("The level drops by how far the rider fell short", () => {

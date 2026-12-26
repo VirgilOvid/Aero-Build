@@ -1,16 +1,14 @@
 // Keeps the FTP right between ramp tests. The levels say how hard a ride is for its FTP,
 // so rides that shouldn't be possible at an FTP say that it is too low, and rides that
 // stay too hard, although the plan follows the rider, say that it is too high.
-import { feltEasy, PROGRESS } from "./levels.mjs";
+import { feltEasy, PROGRESS, STRONG } from "./levels.mjs";
 import { addDaysStr, defaultProgressionLevels } from "./planner.mjs";
 
-/** From this level on, hardly anyone can finish a ride at a right FTP: threshold level 7 is
- * about 45 minutes at FTP in long intervals. Riders with more experience last longer. */
-const STRONG = { beginner: 6, intermediate: 7, experienced: 8 };
 /** How much harder a ride could have been that felt easy. */
 const SPARE = 1.5;
 const STEP = 0.04;
 const DAYS = 28;
+const ALL_OUT = 9;
 
 const tooHard = (l) => !!l.uncorroboratedHard;
 /** The last hard rides with the FTP of today, newest first. */
@@ -28,7 +26,7 @@ export function ftpAdvice({ logs, profile, levels, today }) {
   const [latest] = rides;
   if (!latest) return null;
   const strong = STRONG[profile.experience] ?? STRONG.intermediate;
-  const tooStrong = (l) => !tooHard(l) && l.level + (feltEasy(l) ? SPARE : 0) >= strong;
+  const tooStrong = (l) => !tooHard(l) && !(l.rpe >= ALL_OUT) && l.level + (feltEasy(l) ? SPARE : 0) >= strong;
   const up = tooStrong(latest) && rides.filter(tooStrong).length >= 2;
   // A rider whose level is still well above the usual one needs an easier plan instead.
   const usual = defaultProgressionLevels(profile.ftp, profile.weightKg, profile.experience)[latest.kind];
