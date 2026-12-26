@@ -1,12 +1,11 @@
 // What the desktop screens share: the menu, the page head, small menus that open
 // from a button, charts without an axis, and the names of workouts.
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Bluetooth, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, Maximize2, Minimize2, Minus, Sun, TrendingUp, Users, X, Zap } from "lucide-react";
+import { Bluetooth, ChevronDown, Maximize2, Minimize2, Minus, Users, X } from "lucide-react";
 import { useBack } from "./back.mjs";
 import { ZONES } from "./IntervalProfileChart";
 import { own } from "./own.mjs";
-import { Art } from "./space/Art.jsx";
-import { CalendarIcon, LibraryIcon, PlanIcon, ProgressIcon, ShipIcon, TodayIcon } from "./space/look.jsx";
+import { CalendarIcon, LibraryIcon, Logo, PlanIcon, ProgressIcon, ShipIcon, TodayIcon } from "./space/look.jsx";
 import { useSpaceOn } from "./space/on.jsx";
 import { daysBetween } from "./planner.mjs";
 import { dayKey, workoutKcal } from "./training.mjs";
@@ -52,14 +51,6 @@ export function useRemembered(key, first) {
 }
 
 const pages = [
-  ["today", "Today", Sun],
-  ["calendar", "Calendar", CalendarDays],
-  ["planner", "Plan", ChartNoAxesColumn],
-  ["progress", "Progress", TrendingUp],
-  ["library", "Library", BookOpen],
-  ["devices", "Devices", Bluetooth],
-];
-const spacePages = [
   ["today", "Today", TodayIcon],
   ["calendar", "Calendar", CalendarIcon],
   ["planner", "Plan", PlanIcon],
@@ -86,11 +77,11 @@ export function SideMenu({ active, onSelect, name, onSwitch, children }) {
   return (
     <aside className="side">
       <div className="logo">
-        {space ? <Art name="plane" /> : <Zap size={27} fill="currentColor" />}
+        <Logo />
         <span>Aero</span>
       </div>
       <nav>
-        {(space ? spacePages : pages).map(([id, label, Icon]) =>
+        {pages.filter(([id]) => space || id !== "ship").map(([id, label, Icon]) =>
           item(
             id,
             <>

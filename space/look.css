@@ -1,10 +1,10 @@
-/* The look of the space game (on.jsx), on the phone: black, blue and red, square corners, Inter for
-   headings and buttons, DM Mono for numbers. It goes over styles.css and changes no
-   layout there, so that updates from main still fit. The fonts are in space.css.
+/* Aero's look on the phone: black, blue and red, square corners, Inter for headings and
+   buttons, DM Mono for numbers. It goes over styles.css, which has the layout. The fonts
+   are in space.css.
 
    Red is the main action and the current tab. Blue is what's selected. Blue tint is
    text that can be tapped, and outlines. */
-html[data-android]:where([data-space]) {
+html[data-android] {
   --red: #f64137;
   --blue: #1c67e3;
   --tint: #288bff;
@@ -21,34 +21,34 @@ html[data-android]:where([data-space]) {
   accent-color: var(--blue);
 }
 @media (orientation: landscape) {
-  html[data-android]:where([data-space]) {
+  html[data-android] {
     --head: 56px;
   }
 }
-html[data-android]:where([data-space]) body {
+html[data-android] body {
   background: #000;
   font: 400 15px/20px "Public Sans", sans-serif;
 }
-html[data-android]:where([data-space]) body .min-h-screen {
+html[data-android] body .min-h-screen {
   background: #000;
 }
-html[data-android]:where([data-space]) :is(h1, h2, h3, button, .menu-select) {
+html[data-android] :is(h1, h2, h3, button, .menu-select) {
   font-family: Inter, sans-serif;
 }
-html[data-android]:where([data-space]) :is(button, input, select, summary):focus-visible {
+html[data-android] :is(button, input, select, summary):focus-visible {
   outline-color: var(--tint);
 }
-html[data-android]:where([data-space]) body[data-pad] :focus {
+html[data-android] body[data-pad] :focus {
   outline-color: #fff !important;
 }
-html[data-android]:where([data-space]) input[type="checkbox"] {
+html[data-android] input[type="checkbox"] {
   accent-color: var(--blue);
 }
-html[data-android]:where([data-space]) .menu-row input[type="range"] {
+html[data-android] .menu-row input[type="range"] {
   appearance: none;
   background: linear-gradient(90deg, var(--blue) var(--at, 0%), var(--edge) var(--at, 0%)) center / 100% 4px no-repeat;
 }
-html[data-android]:where([data-space]) .menu-row input[type="range"]::-webkit-slider-thumb {
+html[data-android] .menu-row input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 24px;
   height: 24px;
@@ -56,19 +56,19 @@ html[data-android]:where([data-space]) .menu-row input[type="range"]::-webkit-sl
   border-radius: 0;
   background: #fff;
 }
-html[data-android]:where([data-space]) .glass-2 {
+html[data-android] .glass-2 {
   border-color: var(--edge);
   border-radius: 0;
   background: #000;
 }
-html[data-android]:where([data-space]) .field {
+html[data-android] .field {
   border-color: var(--edge);
   border-radius: 0;
   background: var(--card);
 }
 
 /* ------------------------------------------------------------- Buttons -- */
-html[data-android]:where([data-space])
+html[data-android]
   :is(.today-start, .big-button, .sheet-foot > button:not(.quiet), .menu-foot button, .card-actions > button:first-child) {
   display: flex;
   align-items: center;
@@ -85,61 +85,61 @@ html[data-android]:where([data-space])
   text-align: left;
 }
 /* Those without an icon of their own get the arrow. */
-html[data-android]:where([data-space]) :is(.big-button, .sheet-foot > button:not(.quiet), .menu-foot button, .card-actions > button:first-child):not(:has(svg))::after {
+html[data-android] :is(.big-button, .sheet-foot > button:not(.quiet), .menu-foot button, .card-actions > button:first-child):not(:has(svg))::after {
   content: var(--go);
   flex: none;
   height: 20px;
 }
-html[data-android]:where([data-space]) .sheet-foot > button.quiet {
+html[data-android] .sheet-foot > button.quiet {
   color: var(--tint);
   font-size: 16px;
 }
-html[data-android]:where([data-space]) .today-start {
+html[data-android] .today-start {
   flex-direction: row-reverse;
 }
-html[data-android]:where([data-space]) .card-actions > button:first-child {
+html[data-android] .card-actions > button:first-child {
   min-height: 48px;
 }
-html[data-android]:where([data-space]) :is(.big-button, .sheet-foot > button, .menu-foot button):disabled {
+html[data-android] :is(.big-button, .sheet-foot > button, .menu-foot button):disabled {
   opacity: 1;
   background: var(--key);
   color: #959599;
 }
-html[data-android]:where([data-space]) :is(.big-button, .sheet-foot > button, .menu-foot button):disabled::after {
+html[data-android] :is(.big-button, .sheet-foot > button, .menu-foot button):disabled::after {
   opacity: 0.4;
 }
-html[data-android]:where([data-space]) .round-button {
+html[data-android] .round-button {
   width: 56px;
   height: 56px;
   border-radius: 0;
   background: var(--key);
 }
-html[data-android]:where([data-space]) .card-actions .round-button {
+html[data-android] .card-actions .round-button {
   width: 48px;
   height: 48px;
 }
-html[data-android]:where([data-space]) .card-actions .round-button[aria-pressed="true"] {
+html[data-android] .card-actions .round-button[aria-pressed="true"] {
   color: var(--red);
 }
-html[data-android]:where([data-space]) .ask .round-button {
+html[data-android] .ask .round-button {
   width: 48px;
   height: 48px;
   background: var(--red);
   color: #fff;
 }
-html[data-android]:where([data-space]) .ask .round-button:disabled {
+html[data-android] .ask .round-button:disabled {
   background: var(--key);
   color: #959599;
 }
-html[data-android]:where([data-space]) .icon-button {
+html[data-android] .icon-button {
   border-radius: 0;
 }
-html[data-android]:where([data-space]) .quiet-button {
+html[data-android] .quiet-button {
   border-radius: 0;
   color: var(--tint);
   font-size: 16px;
 }
-html[data-android]:where([data-space]) .menu-action {
+html[data-android] .menu-action {
   min-height: 44px;
   padding: 0 14px;
   border: 2px solid var(--tint);
@@ -148,82 +148,82 @@ html[data-android]:where([data-space]) .menu-action {
   color: #fff;
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .menu-row > .menu-danger {
+html[data-android] .menu-row > .menu-danger {
   border-color: #ff6b62;
   background: none;
   color: #fff;
 }
-html[data-android]:where([data-space]) .menu-step {
+html[data-android] .menu-step {
   width: 44px;
   border-radius: 0;
   background: var(--key);
 }
 
 /* What can be selected. */
-html[data-android]:where([data-space]) .chip,
-html[data-android]:where([data-space]) .segments button,
-html[data-android]:where([data-space]) .day-picks button,
-html[data-android]:where([data-space]) .week-picks button,
-html[data-android]:where([data-space]) .feelings button {
+html[data-android] .chip,
+html[data-android] .segments button,
+html[data-android] .day-picks button,
+html[data-android] .week-picks button,
+html[data-android] .feelings button {
   border-radius: 0;
   background: var(--key);
   color: #fff;
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .even {
+html[data-android] .even {
   gap: 6px;
 }
-html[data-android]:where([data-space]) .segments {
+html[data-android] .segments {
   gap: 2px;
   padding: 0;
   border-radius: 0;
   background: none;
 }
-html[data-android]:where([data-space]) :is(.chip, .day-picks button, .week-picks button, .feelings button)[aria-pressed="true"],
-html[data-android]:where([data-space]) .segments button:is([aria-pressed="true"], [aria-current]) {
+html[data-android] :is(.chip, .day-picks button, .week-picks button, .feelings button)[aria-pressed="true"],
+html[data-android] .segments button:is([aria-pressed="true"], [aria-current]) {
   background: var(--blue);
   color: #fff;
 }
 /* Not the zone's own color: white is hard to read on pink. */
-html[data-android]:where([data-space]) .even > .chip[aria-pressed="true"] {
+html[data-android] .even > .chip[aria-pressed="true"] {
   background: var(--blue) !important;
 }
-html[data-android]:where([data-space]) .chip-main {
+html[data-android] .chip-main {
   padding: 0 16px;
   background: var(--red);
   font-size: 19px;
   font-weight: 700;
 }
-html[data-android]:where([data-space]) .feelings button {
+html[data-android] .feelings button {
   font-size: 17px;
 }
-html[data-android]:where([data-space]) .segments button {
+html[data-android] .segments button {
   height: 44px;
 }
-html[data-android]:where([data-space]) .week-picks {
+html[data-android] .week-picks {
   gap: 2px;
   padding: 12px 0;
 }
-html[data-android]:where([data-space]) .week-picks button {
+html[data-android] .week-picks button {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .week-picks button[aria-pressed="true"] {
+html[data-android] .week-picks button[aria-pressed="true"] {
   color: #fff;
 }
-html[data-android]:where([data-space]) .week-picks b,
-html[data-android]:where([data-space]) .month-days button,
-html[data-android]:where([data-space]) .agenda > span b {
+html[data-android] .week-picks b,
+html[data-android] .month-days button,
+html[data-android] .agenda > span b {
   font-family: "DM Mono", monospace;
   font-weight: 400;
 }
-html[data-android]:where([data-space]) input.switch {
+html[data-android] input.switch {
   width: 56px;
   height: 32px;
   border: 0;
   border-radius: 0;
   background: #58585b;
 }
-html[data-android]:where([data-space]) .switch::after {
+html[data-android] .switch::after {
   top: 4px;
   left: 4px;
   width: 24px;
@@ -231,89 +231,89 @@ html[data-android]:where([data-space]) .switch::after {
   border-radius: 0;
   background: #fff;
 }
-html[data-android]:where([data-space]) .switch:checked {
+html[data-android] .switch:checked {
   background: var(--blue);
 }
-html[data-android]:where([data-space]) .switch:checked::after {
+html[data-android] .switch:checked::after {
   background: #fff;
   transform: translateX(24px);
 }
 
 /* ------------------------------------------------- Page, tabs, messages -- */
-html[data-android]:where([data-space]) .app-main > [data-pad-content] {
+html[data-android] .app-main > [data-pad-content] {
   padding-top: var(--air, 0px);
 }
-html[data-android]:where([data-space]) .app-bar {
+html[data-android] .app-bar {
   background: #000;
 }
 /* In line with the page, which is at most 1152px wide. */
 @media (min-width: 640px) {
-  html[data-android]:where([data-space]) .app-bar {
+  html[data-android] .app-bar {
     padding-inline: max(24px, (100% - 1152px) / 2 + 24px);
   }
 }
-html[data-android]:where([data-space]) .app-bar h1 {
+html[data-android] .app-bar h1 {
   font-size: 28px;
   line-height: 32px;
   letter-spacing: -0.03em;
 }
-html[data-android]:where([data-space]) .app-bar .icon-button + h1 {
+html[data-android] .app-bar .icon-button + h1 {
   font-size: 24px;
 }
-html[data-android]:where([data-space]) .avatar {
+html[data-android] .avatar {
   border: 0;
   background: #0b3d91;
   color: #fff;
   font-size: 14px;
   font-weight: 700;
 }
-html[data-android]:where([data-space]) .status-pill {
+html[data-android] .status-pill {
   border: 1px solid #58585b;
   border-radius: 0;
   background: none;
   color: #fff;
   font-size: 14px;
 }
-html[data-android]:where([data-space]) .status-pill > .bg-emerald-400 {
+html[data-android] .status-pill > .bg-emerald-400 {
   background: #47da84;
 }
-html[data-android]:where([data-space]) .status-pill > .bg-slate-400 {
+html[data-android] .status-pill > .bg-slate-400 {
   background: #959599;
 }
-html[data-android]:where([data-space]) .nav-bar {
+html[data-android] .nav-bar {
   border-color: var(--line);
   background: #000;
 }
-html[data-android]:where([data-space]) .nav-bar > button {
+html[data-android] .nav-bar > button {
   position: relative;
   gap: 1px;
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .nav-bar > button[aria-current] {
+html[data-android] .nav-bar > button[aria-current] {
   color: #fff;
 }
-html[data-android]:where([data-space]) .nav-bar > button[aria-current]::before {
+html[data-android] .nav-bar > button[aria-current]::before {
   content: "";
   position: absolute;
   inset: -1px 0 auto;
   height: 3px;
   background: var(--red);
 }
-html[data-android]:where([data-space]) .nav-pill {
+html[data-android] .nav-pill {
   background: none !important;
   color: inherit !important;
 }
-html[data-android]:where([data-space]) .app-toast {
+html[data-android] .app-toast {
   border-radius: 0;
   background: #fff;
   color: #000;
   font-weight: 600;
 }
 @media (orientation: landscape) {
-  html[data-android]:where([data-space]) .nav-bar {
+  html[data-android] .nav-bar {
     border-right: 1px solid var(--line);
   }
-  html[data-android]:where([data-space]) .nav-bar > button[aria-current]::before {
+  html[data-android] .nav-bar > button[aria-current]::before {
     inset: 0 auto 0 calc(-1 * var(--left));
     width: 3px;
     height: auto;
@@ -321,80 +321,80 @@ html[data-android]:where([data-space]) .app-toast {
 }
 
 /* --------------------------------------------------------------- Lists -- */
-html[data-android]:where([data-space]) .menu-title {
+html[data-android] .menu-title {
   min-height: 40px;
   padding: 0 0 8px;
 }
-html[data-android]:where([data-space]) .menu-title h2 {
+html[data-android] .menu-title h2 {
   color: #fff;
   font-size: 22px;
   font-weight: 700;
   line-height: 28px;
   letter-spacing: -0.02em;
 }
-html[data-android]:where([data-space]) .menu-title button {
+html[data-android] .menu-title button {
   padding: 0 0 0 12px;
   color: var(--tint);
 }
-html[data-android]:where([data-space]) .menu-rows,
-html[data-android]:where([data-space]) :is(.sheet, .aero-quick) .menu-rows {
+html[data-android] .menu-rows,
+html[data-android] :is(.sheet, .aero-quick) .menu-rows {
   border-radius: 0;
   border-block: 1px solid var(--line);
   background: none;
 }
-html[data-android]:where([data-space]) .menu-rows > :not(:last-child) {
+html[data-android] .menu-rows > :not(:last-child) {
   border-bottom-color: var(--line);
 }
-html[data-android]:where([data-space]) .menu-row,
-html[data-android]:where([data-space]) .menu-tall,
-html[data-android]:where([data-space]) .ride-facts,
-html[data-android]:where([data-space]) .picks,
-html[data-android]:where([data-space]) .menu-status,
-html[data-android]:where([data-space]) .menu-state,
-html[data-android]:where([data-space]) .sheet-body > .menu-note,
-html[data-android]:where([data-space]) .profile-head {
+html[data-android] .menu-row,
+html[data-android] .menu-tall,
+html[data-android] .ride-facts,
+html[data-android] .picks,
+html[data-android] .menu-status,
+html[data-android] .menu-state,
+html[data-android] .sheet-body > .menu-note,
+html[data-android] .profile-head {
   padding-inline: 0;
 }
-html[data-android]:where([data-space]) button.menu-row:not(:disabled):active {
+html[data-android] button.menu-row:not(:disabled):active {
   background: var(--card);
 }
-html[data-android]:where([data-space]) .menu-label {
+html[data-android] .menu-label {
   font-family: "Public Sans", sans-serif;
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .menu-note {
+html[data-android] .menu-note {
   color: var(--dim);
   font-family: "Public Sans", sans-serif;
   font-size: 13.5px;
   font-weight: 400;
 }
-html[data-android]:where([data-space]) :is(.menu-value, .menu-unit) {
+html[data-android] :is(.menu-value, .menu-unit) {
   color: var(--dim);
   font-family: "Public Sans", sans-serif;
   font-weight: 400;
 }
-html[data-android]:where([data-space]) :is(.menu-icon, .menu-more) {
+html[data-android] :is(.menu-icon, .menu-more) {
   color: #fff;
 }
-html[data-android]:where([data-space]) .menu-stepped {
+html[data-android] .menu-stepped {
   font-family: "DM Mono", monospace;
   font-size: 18px;
 }
-html[data-android]:where([data-space]) :is(.menu-note.menu-warn, .menu-state.menu-warn, .menu-foot p) {
+html[data-android] :is(.menu-note.menu-warn, .menu-state.menu-warn, .menu-foot p) {
   color: var(--warn);
 }
-html[data-android]:where([data-space]) .menu-state {
+html[data-android] .menu-state {
   color: #47da84;
 }
-html[data-android]:where([data-space]) .menu-row.danger .menu-label {
+html[data-android] .menu-row.danger .menu-label {
   color: #ff6b62;
 }
-html[data-android]:where([data-space]) .menu-select {
+html[data-android] .menu-select {
   color: var(--tint);
   font-size: 16px;
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .menu-input {
+html[data-android] .menu-input {
   width: 88px;
   border: 1px solid var(--edge);
   border-radius: 0;
@@ -402,68 +402,68 @@ html[data-android]:where([data-space]) .menu-input {
   font-family: "DM Mono", monospace;
   font-size: 18px;
 }
-html[data-android]:where([data-space]) .menu-input-wide {
+html[data-android] .menu-input-wide {
   width: 168px;
 }
-html[data-android]:where([data-space]) .menu-input-full {
+html[data-android] .menu-input-full {
   width: 100%;
 }
-html[data-android]:where([data-space]) :is(.menu-input-wide, .menu-input-full) {
+html[data-android] :is(.menu-input-wide, .menu-input-full) {
   font-family: "Public Sans", sans-serif;
   font-size: 16px;
 }
-html[data-android]:where([data-space]) .menu-input:focus {
+html[data-android] .menu-input:focus {
   border-color: var(--tint);
   box-shadow: inset 0 0 0 1px var(--tint);
 }
-html[data-android]:where([data-space]) .menu-status {
+html[data-android] .menu-status {
   color: var(--soft);
 }
-html[data-android]:where([data-space]) .menu-status button {
+html[data-android] .menu-status button {
   color: var(--tint);
 }
-html[data-android]:where([data-space]) .menu-alert {
+html[data-android] .menu-alert {
   border-left: 4px solid var(--warn);
   border-radius: 0;
   background: var(--card);
   color: #fff;
 }
-html[data-android]:where([data-space]) .menu-alert svg {
+html[data-android] .menu-alert svg {
   color: var(--warn);
 }
-html[data-android]:where([data-space]) .menu-foot {
+html[data-android] .menu-foot {
   background: linear-gradient(#0000, #000 28%);
 }
-html[data-android]:where([data-space]) :is(.zone-dot, .phase-names i, .plan-kinds i, .plan-load i, .week-picks i, .month-days i b) {
+html[data-android] :is(.zone-dot, .phase-names i, .plan-kinds i, .plan-load i, .week-picks i, .month-days i b) {
   border-radius: 0;
 }
-html[data-android]:where([data-space]) .ask {
+html[data-android] .ask {
   padding: 0 0 0 16px;
   border: 1px solid var(--edge);
   background: #000;
 }
 
 /* ------------------------------------------------------------ Workouts -- */
-html[data-android]:where([data-space]) :is(.today-hero, .workout-card) {
+html[data-android] :is(.today-hero, .workout-card) {
   gap: 0;
   padding: 20px 16px;
   border: 0;
   border-radius: 0;
   background: var(--card);
 }
-html[data-android]:where([data-space]) .today-hero > p:first-child {
+html[data-android] .today-hero > p:first-child {
   display: flex;
   align-items: center;
   gap: 8px;
   color: #fff !important;
 }
-html[data-android]:where([data-space]) .today-hero:not(.today-rest) > p:first-child::before {
+html[data-android] .today-hero:not(.today-rest) > p:first-child::before {
   content: "";
   width: 10px;
   height: 10px;
   background: var(--zone);
 }
-html[data-android]:where([data-space]) .today-hero h2 {
+html[data-android] .today-hero h2 {
   margin-top: 6px;
   font-size: 32px;
   font-weight: 700;
@@ -471,7 +471,7 @@ html[data-android]:where([data-space]) .today-hero h2 {
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
-html[data-android]:where([data-space]) .hero-facts {
+html[data-android] .hero-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 24px;
@@ -479,227 +479,227 @@ html[data-android]:where([data-space]) .hero-facts {
   color: var(--dim);
   font-size: 13px;
 }
-html[data-android]:where([data-space]) .hero-facts b {
+html[data-android] .hero-facts b {
   color: #fff;
   font: 400 22px/26px "DM Mono", monospace;
 }
-html[data-android]:where([data-space]) .today-actions {
+html[data-android] .today-actions {
   gap: 8px;
   padding-top: 20px;
 }
-html[data-android]:where([data-space]) .workout-cards {
+html[data-android] .workout-cards {
   gap: 8px;
 }
-html[data-android]:where([data-space]) .workout-card h3 {
+html[data-android] .workout-card h3 {
   font-size: 22px;
   line-height: 26px;
   letter-spacing: -0.02em;
 }
-html[data-android]:where([data-space]) .workout-card > .menu-note {
+html[data-android] .workout-card > .menu-note {
   margin: 6px 0 16px;
 }
-html[data-android]:where([data-space]) .card-actions {
+html[data-android] .card-actions {
   padding-top: 18px;
 }
-html[data-android]:where([data-space]) .library-search :is(label, button) {
+html[data-android] .library-search :is(label, button) {
   border-radius: 0;
 }
-html[data-android]:where([data-space]) .library-search label {
+html[data-android] .library-search label {
   gap: 12px;
   padding: 0 14px;
   border: 1px solid var(--edge);
   background: #000;
   color: #fff;
 }
-html[data-android]:where([data-space]) .library-search input {
+html[data-android] .library-search input {
   height: 46px;
 }
-html[data-android]:where([data-space]) .library-search input::placeholder {
+html[data-android] .library-search input::placeholder {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .library-search button {
+html[data-android] .library-search button {
   padding: 0 16px;
   background: var(--key);
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .library-search button[aria-pressed="true"] {
+html[data-android] .library-search button[aria-pressed="true"] {
   background: var(--blue);
   color: #fff;
 }
-html[data-android]:where([data-space]) .library > .menu-status {
+html[data-android] .library > .menu-status {
   padding-inline: 0;
 }
 /* Cards reach the edges of a phone. */
 @media (max-width: 639px) {
-  html[data-android]:where([data-space]) .app-main :is(.today-hero, .workout-cards) {
+  html[data-android] .app-main :is(.today-hero, .workout-cards) {
     margin-inline: -16px;
   }
 }
 
 /* The chart */
-html[data-android]:where([data-space]) svg rect.cursor-crosshair {
+html[data-android] svg rect.cursor-crosshair {
   rx: 0;
 }
-html[data-android]:where([data-space]) :not(.ride-chart > div) > div svg:not(.with-ride) rect.cursor-crosshair {
+html[data-android] :not(.ride-chart > div) > div svg:not(.with-ride) rect.cursor-crosshair {
   fill-opacity: 1;
 }
-html[data-android]:where([data-space]) div:has(+ .axis) {
+html[data-android] div:has(+ .axis) {
   border-bottom: 1px solid var(--edge);
 }
-html[data-android]:where([data-space]) .axis {
+html[data-android] .axis {
   border: 0;
   font-family: "DM Mono", monospace;
 }
-html[data-android]:where([data-space]) .axis > div {
+html[data-android] .axis > div {
   color: var(--dim);
   font-size: 11px;
   font-weight: 400;
 }
-html[data-android]:where([data-space]) .axis > div:is(.font-extrabold) {
+html[data-android] .axis > div:is(.font-extrabold) {
   color: #fff;
 }
-html[data-android]:where([data-space]) .axis > .shadow-lg {
+html[data-android] .axis > .shadow-lg {
   border-radius: 0;
 }
-html[data-android]:where([data-space]) svg line[stroke-dasharray="6 5"] {
+html[data-android] svg line[stroke-dasharray="6 5"] {
   stroke: #fff;
   stroke-width: 1;
   stroke-dasharray: 4 3;
 }
-html[data-android]:where([data-space]) svg line[stroke-dasharray="3 5"] {
+html[data-android] svg line[stroke-dasharray="3 5"] {
   stroke: none;
 }
-html[data-android]:where([data-space]) svg:has(rect.cursor-crosshair) > :is(polyline, line.pointer-events-none) {
+html[data-android] svg:has(rect.cursor-crosshair) > :is(polyline, line.pointer-events-none) {
   stroke: #fff;
 }
-html[data-android]:where([data-space]) svg:has(rect.cursor-crosshair) > path {
+html[data-android] svg:has(rect.cursor-crosshair) > path {
   stroke: #ff6b62;
 }
 
 /* ------------------------------------------------------------ Calendar -- */
-html[data-android]:where([data-space]) .agenda {
+html[data-android] .agenda {
   grid-template-columns: 64px 1fr;
 }
-html[data-android]:where([data-space]) .agenda > span {
+html[data-android] .agenda > span {
   justify-items: start;
   padding-left: 0;
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .agenda > span b {
+html[data-android] .agenda > span b {
   width: 44px;
   height: 36px;
   border-radius: 0;
   font-size: 24px;
 }
-html[data-android]:where([data-space]) .agenda > span:not(.on) b {
+html[data-android] .agenda > span:not(.on) b {
   justify-content: start;
 }
-html[data-android]:where([data-space]) .agenda > span.on b {
+html[data-android] .agenda > span.on b {
   background: #fff;
   color: #000;
 }
-html[data-android]:where([data-space]) .month {
+html[data-android] .month {
   padding: 8px 0;
 }
-html[data-android]:where([data-space]) .month-days span {
+html[data-android] .month-days span {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .month-days button {
+html[data-android] .month-days button {
   border-radius: 0;
 }
-html[data-android]:where([data-space]) .month-days button[aria-current] {
+html[data-android] .month-days button[aria-current] {
   background: #fff;
   color: #000;
   font-weight: 500;
 }
-html[data-android]:where([data-space]) .month-days button[aria-pressed="true"] {
+html[data-android] .month-days button[aria-pressed="true"] {
   background: var(--blue);
   box-shadow: none;
   color: #fff;
 }
-html[data-android]:where([data-space]) .month-days i {
+html[data-android] .month-days i {
   color: inherit;
 }
-html[data-android]:where([data-space]) .month-days button[aria-pressed="true"] i b {
+html[data-android] .month-days button[aria-pressed="true"] i b {
   outline: 1px solid #fff;
 }
-html[data-android]:where([data-space]) .day-bars span {
+html[data-android] .day-bars span {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .day-bars i {
+html[data-android] .day-bars i {
   border-radius: 0;
   background: var(--key);
 }
-html[data-android]:where([data-space]) .day-bars i.on {
+html[data-android] .day-bars i.on {
   background: var(--blue);
 }
-html[data-android]:where([data-space]) .phase-bar {
+html[data-android] .phase-bar {
   gap: 2px;
   height: 12px;
   border-radius: 0;
 }
-html[data-android]:where([data-space]) :is(.phase-names, .phase-names small) {
+html[data-android] :is(.phase-names, .phase-names small) {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .ride-facts dt {
+html[data-android] .ride-facts dt {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .ride-facts dd {
+html[data-android] .ride-facts dd {
   font: 400 19px/26px "DM Mono", monospace;
   letter-spacing: -0.05em;
 }
-html[data-android]:where([data-space]) .profile-head .avatar {
+html[data-android] .profile-head .avatar {
   width: 64px;
   height: 64px;
   border-radius: 50%;
   font-size: 22px;
 }
-html[data-android]:where([data-space]) .profile-head h2 {
+html[data-android] .profile-head h2 {
   font-size: 24px;
   letter-spacing: -0.02em;
 }
-html[data-android]:where([data-space]) .profile-head p {
+html[data-android] .profile-head p {
   color: var(--dim);
   font-family: "DM Mono", monospace;
 }
-html[data-android]:where([data-space]) .interrupted {
+html[data-android] .interrupted {
   background: none;
 }
 
 /* ------------------------------------------------------- Sheets, setup -- */
-html[data-android]:where([data-space]) :is(.sheet, .aero-quick) {
+html[data-android] :is(.sheet, .aero-quick) {
   border-top: 3px solid var(--red);
   border-radius: 0;
   background: var(--card);
 }
-html[data-android]:where([data-space]) .aero-quick > * {
+html[data-android] .aero-quick > * {
   border-color: var(--line);
   background: var(--card);
   backdrop-filter: none;
 }
-html[data-android]:where([data-space]) :is(.scrim, .aero-quick::backdrop) {
+html[data-android] :is(.scrim, .aero-quick::backdrop) {
   background: #000000bf;
 }
-html[data-android]:where([data-space]) .sheet-head {
+html[data-android] .sheet-head {
   padding: 22px 16px 8px;
 }
-html[data-android]:where([data-space]) :is(.sheet-head h2, .quick-head h2) {
+html[data-android] :is(.sheet-head h2, .quick-head h2) {
   font-size: 26px;
   font-weight: 700;
   line-height: 32px;
   letter-spacing: -0.03em;
 }
-html[data-android]:where([data-space]) .aero-quick > .quick-head svg.text-emerald-300 {
+html[data-android] .aero-quick > .quick-head svg.text-emerald-300 {
   display: none;
 }
-html[data-android]:where([data-space]) .quick-head b {
+html[data-android] .quick-head b {
   font: 700 min(26px, 6vmin)/32px Inter, sans-serif;
   letter-spacing: -0.03em;
 }
-html[data-android]:where([data-space]) .quick-head .text-amber-300 {
+html[data-android] .quick-head .text-amber-300 {
   color: var(--warn);
 }
-html[data-android]:where([data-space]) .action {
+html[data-android] .action {
   min-height: 48px;
   padding: 0 20px;
   border: 0;
@@ -709,115 +709,115 @@ html[data-android]:where([data-space]) .action {
   font-size: 16px;
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .quick-foot {
+html[data-android] .quick-foot {
   gap: 8px;
 }
-html[data-android]:where([data-space]) .quick-foot > *,
-html[data-android]:where([data-space]) .quick-foot > div > .action {
+html[data-android] .quick-foot > *,
+html[data-android] .quick-foot > div > .action {
   flex: 1;
 }
-html[data-android]:where([data-space]) .quick-foot > div > .action {
+html[data-android] .quick-foot > div > .action {
   min-height: 56px;
   background: var(--red) !important;
   color: #fff !important;
   font-size: 20px;
   font-weight: 700;
 }
-html[data-android]:where([data-space]) .quick-foot > .action {
+html[data-android] .quick-foot > .action {
   min-height: 56px;
 }
-html[data-android]:where([data-space]) .sheet-handle {
+html[data-android] .sheet-handle {
   border-radius: 0;
   background: var(--edge);
 }
-html[data-android]:where([data-space]) .sheet-foot {
+html[data-android] .sheet-foot {
   border-color: var(--line);
 }
-html[data-android]:where([data-space]) .sheet progress {
+html[data-android] .sheet progress {
   border-radius: 0;
   background: var(--key);
 }
-html[data-android]:where([data-space]) .sheet progress::-webkit-progress-value {
+html[data-android] .sheet progress::-webkit-progress-value {
   background: var(--blue);
 }
-html[data-android]:where([data-space]) .sheet button.menu-row:not(:disabled):active {
+html[data-android] .sheet button.menu-row:not(:disabled):active {
   background: var(--key);
 }
-html[data-android]:where([data-space]) .sheet .menu-input {
+html[data-android] .sheet .menu-input {
   background: #000;
 }
 @media (orientation: landscape) {
-  html[data-android]:where([data-space]) :is(.sheet, .aero-quick) {
+  html[data-android] :is(.sheet, .aero-quick) {
     border-top: 0;
     border-left: 3px solid var(--red);
   }
 }
-html[data-android]:where([data-space]) .welcome {
+html[data-android] .welcome {
   background: #000;
 }
-html[data-android]:where([data-space]) .welcome-card {
+html[data-android] .welcome-card {
   padding-inline: 16px;
 }
-html[data-android]:where([data-space]) .welcome-head {
+html[data-android] .welcome-head {
   color: var(--dim);
   font-size: 15px;
   font-weight: 400;
 }
-html[data-android]:where([data-space]) .steps {
+html[data-android] .steps {
   display: flex;
   gap: 4px;
 }
-html[data-android]:where([data-space]) .steps i {
+html[data-android] .steps i {
   flex: 1;
   height: 4px;
   background: var(--line);
 }
-html[data-android]:where([data-space]) .steps .done {
+html[data-android] .steps .done {
   background: #fff;
 }
-html[data-android]:where([data-space]) .steps .now {
+html[data-android] .steps .now {
   background: var(--red);
 }
-html[data-android]:where([data-space]) .welcome-page > h2 {
+html[data-android] .welcome-page > h2 {
   font-size: clamp(32px, 11vmin, 44px);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.045em;
   text-wrap: balance;
 }
-html[data-android]:where([data-space]) .welcome-points {
+html[data-android] .welcome-points {
   color: var(--soft);
 }
-html[data-android]:where([data-space]) .welcome-points svg {
+html[data-android] .welcome-points svg {
   color: var(--tint);
 }
 @media (orientation: landscape) {
-  html[data-android]:where([data-space]) .welcome-card {
+  html[data-android] .welcome-card {
     grid-template-rows: auto auto 1fr;
   }
-  html[data-android]:where([data-space]) .steps + .welcome-page {
+  html[data-android] .steps + .welcome-page {
     padding-top: 16px;
   }
-  html[data-android]:where([data-space]) .steps {
+  html[data-android] .steps {
     grid-column: 1 / -1;
   }
 }
 
 /* ---------------------------------------------------------------- Ride -- */
-html[data-android]:where([data-space]) .ride {
+html[data-android] .ride {
   padding-inline: calc(var(--left) + 16px) calc(var(--right) + 16px);
   background: #000;
 }
-html[data-android]:where([data-space]) .ride-head h1 {
+html[data-android] .ride-head h1 {
   letter-spacing: -0.02em;
 }
-html[data-android]:where([data-space]) :is(.ride-head p, .ride-label) {
+html[data-android] :is(.ride-head p, .ride-label) {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .ride-label {
+html[data-android] .ride-label {
   font-weight: 400;
 }
-html[data-android]:where([data-space]) .zone-mark {
+html[data-android] .zone-mark {
   display: inline-block;
   margin-right: 4px;
   padding: 0 5px;
@@ -825,22 +825,22 @@ html[data-android]:where([data-space]) .zone-mark {
   color: #fff;
   font-weight: 700;
 }
-html[data-android]:where([data-space]) .zone-mark-light {
+html[data-android] .zone-mark-light {
   color: #000;
 }
-html[data-android]:where([data-space]) .ride-status {
+html[data-android] .ride-status {
   color: var(--warn);
 }
-html[data-android]:where([data-space]) .ride-status-live {
+html[data-android] .ride-status-live {
   color: var(--dim);
 }
-html[data-android]:where([data-space]) .ride-power {
+html[data-android] .ride-power {
   container-type: inline-size;
   padding: 0;
   border-radius: 0;
   background: none;
 }
-html[data-android]:where([data-space]) :is(.ride-watts, .ride-target b) {
+html[data-android] :is(.ride-watts, .ride-target b) {
   font-family: "DM Mono", monospace;
   /* Four digits in a sprint also fit, and three with a large text size. */
   font-size: calc(var(--fit, 1) * min(34cqi, 13vh));
@@ -848,90 +848,90 @@ html[data-android]:where([data-space]) :is(.ride-watts, .ride-target b) {
   line-height: 0.95;
   letter-spacing: -0.08em;
 }
-html[data-android]:where([data-space]) .ride-unit {
+html[data-android] .ride-unit {
   color: var(--dim) !important;
   font-family: "Public Sans", sans-serif;
   font-weight: 400;
 }
-html[data-android]:where([data-space]) :is(.ride-watts, .ride-target b) .ride-unit {
+html[data-android] :is(.ride-watts, .ride-target b) .ride-unit {
   margin-left: 0.4em;
   font-family: "DM Mono", monospace;
   font-size: 24px;
 }
-html[data-android]:where([data-space]) .ride-lock {
+html[data-android] .ride-lock {
   height: 8px;
   border-radius: 0;
   background: var(--key);
 }
-html[data-android]:where([data-space]) .ride-mini > i {
+html[data-android] .ride-mini > i {
   background: var(--blue);
 }
-html[data-android]:where([data-space]) .ride-lock-zone {
+html[data-android] .ride-lock-zone {
   background: var(--blue);
 }
-html[data-android]:where([data-space]) .ride-lock-dot {
+html[data-android] .ride-lock-dot {
   top: -5px;
   width: 6px;
   height: 18px;
   margin-left: -3px;
   border-radius: 0;
 }
-html[data-android]:where([data-space]) .ride-target {
+html[data-android] .ride-target {
   font-weight: 400;
 }
-html[data-android]:where([data-space]) .ride-target > span:last-child {
+html[data-android] .ride-target > span:last-child {
   font-family: "DM Mono", monospace;
 }
-html[data-android]:where([data-space]) :is(.ride-time, .ride-body) {
+html[data-android] :is(.ride-time, .ride-body) {
   gap: 2px;
 }
-html[data-android]:where([data-space]) .ride-tile {
+html[data-android] .ride-tile {
   border-radius: 0;
   background: var(--card);
 }
-html[data-android]:where([data-space]) .ride-value {
+html[data-android] .ride-value {
   font-family: "DM Mono", monospace;
   font-weight: 400;
   letter-spacing: -0.06em;
 }
 /* DM Mono is wide: "31.4 km/h" also fits with a large text size. */
 @media (orientation: portrait) {
-  html[data-android]:where([data-space]) .ride-body .ride-value {
+  html[data-android] .ride-body .ride-value {
     font-size: clamp(18px, min(20cqi, 4.2vh), 48px);
   }
 }
-html[data-android]:where([data-space]) .ride-body .ride-unit {
+html[data-android] .ride-body .ride-unit {
   margin-left: 2px;
 }
-html[data-android]:where([data-space]) .ride-heart {
+html[data-android] .ride-heart {
   color: #ff6b62;
 }
-html[data-android]:where([data-space]) .ride-chart {
+html[data-android] .ride-chart {
   padding: 4px 0 0;
   border-radius: 0;
   background: none;
 }
-html[data-android]:where([data-space]) .ride-next {
+html[data-android] .ride-next {
   color: var(--soft);
   font-weight: 400;
 }
-html[data-android]:where([data-space]) .ride-next-soon {
+html[data-android] .ride-next-soon {
   color: var(--warn);
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .ride .ride-controls {
+html[data-android] .ride .ride-controls {
   border-radius: 0;
 }
-html[data-android]:where([data-space]) .ride-controls button {
+html[data-android] .ride-controls button {
   border-radius: 0;
   background: var(--key);
   font-weight: 600;
 }
-html[data-android]:where([data-space]) .ride-intensity,
-html[data-android]:where([data-space]) .ride-steps {
+html[data-android] .ride-intensity,
+html[data-android] .ride-steps {
   gap: 2px;
 }
-html[data-android]:where([data-space]) .ride-controls .ride-play {
+html[data-android] .ride-controls .ride-play {
   flex-direction: row-reverse;
   justify-content: space-between;
   padding: 0 20px;
@@ -941,24 +941,24 @@ html[data-android]:where([data-space]) .ride-controls .ride-play {
   font-size: 20px;
   font-weight: 700;
 }
-html[data-android]:where([data-space]) .ride-controls .ride-end {
+html[data-android] .ride-controls .ride-end {
   border-radius: 0;
   background: var(--key);
   color: #fff;
 }
-html[data-android]:where([data-space]) .ride-end-fill {
+html[data-android] .ride-end-fill {
   background: #c41d14;
 }
 @media (orientation: portrait) and (max-height: 720px) {
-  html[data-android]:where([data-space]) :is(.ride-watts, .ride-target b) {
+  html[data-android] :is(.ride-watts, .ride-target b) {
     font-size: calc(var(--fit, 1) * min(27cqi, 10vh));
   }
 }
 @media (orientation: landscape) {
-  html[data-android]:where([data-space]) :is(.ride-watts, .ride-target b) {
+  html[data-android] :is(.ride-watts, .ride-target b) {
     font-size: calc(var(--fit, 1) * min(30cqi, 17vh));
   }
-  html[data-android]:where([data-space]) .ride-power {
+  html[data-android] .ride-power {
     padding-inline: 10px;
   }
 }

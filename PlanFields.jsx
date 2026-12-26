@@ -17,10 +17,10 @@ import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
 import { dayKey } from "./training.mjs";
 
 export const PHASES = [
-  ["Base", "base", "#3B82F6", "Endurance"],
-  ["Build", "build", "#F59E0B", "Harder intervals"],
-  ["Specialty", "specialty", "#EF4444", "Like the event"],
-  ["Taper", "taper", "#10B981", "Fresh legs"],
+  ["Base", "base", "#1c67e3", "Endurance"],
+  ["Build", "build", "#fa8c87", "Harder intervals"],
+  ["Specialty", "specialty", "#f64137", "Like the event"],
+  ["Taper", "taper", "#b9b9bb", "Fresh legs"],
 ];
 const goals = {};
 for (const { id, group, name } of DISCIPLINES)

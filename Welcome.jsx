@@ -283,14 +283,14 @@ export default function Welcome({
             main: { label: "Set it up", run: () => use("useAi", true) },
             other: { label: "No thanks", run: () => use("useAi", false) },
           },
-    // On, the whole app has the game's look at once. The game explains itself after this.
+    // The game explains itself after this.
     {
       title: inSpace ? "The game is on" : "Space game?",
       body: (
         <div className="sp-beside">
           <Hero ghost={ALL_PARTS} />
           <Points
-            items={["A ship, built and flown by rides", "Same training", "New look"]}
+            items={["A ship, built and flown by rides", "Same training"]}
           />
         </div>
       ),

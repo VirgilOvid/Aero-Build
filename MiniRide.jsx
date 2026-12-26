@@ -86,8 +86,21 @@ export default function MiniRide(props) {
     for (const { name, value } of document.documentElement.attributes) doc.documentElement.setAttribute(name, value);
     // The rules themselves: a blank page can't load Aero's files.
     const style = doc.createElement("style");
-    style.textContent = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join("\n");
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+    const isFont = (rule) => rule instanceof CSSFontFaceRule;
+    style.textContent = rules.filter((rule) => !isFont(rule)).map((rule) => rule.cssText).join("\n");
     doc.head.append(style);
+    // So the page of the ride loads the fonts for it. Until then the text has the system's.
+    for (const { style: font, parentStyleSheet } of rules.filter(isFont)) {
+      const [, file] = /url\("?([^")]+)/.exec(font.getPropertyValue("src"));
+      fetch(new URL(file, parentStyleSheet.href ?? location.href))
+        .then((sent) => sent.arrayBuffer())
+        .then((data) => {
+          const name = font.getPropertyValue("font-family").replaceAll('"', "");
+          doc.fonts.add(new page.FontFace(name, data, { weight: font.getPropertyValue("font-weight") || "400" }));
+        })
+        .catch(() => {});
+    }
     // The system can close it too.
     const closed = () => close.current();
     page.addEventListener("pagehide", closed);

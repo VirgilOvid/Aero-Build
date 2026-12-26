@@ -4,9 +4,9 @@
   --quiet: #94a3b8;
   --hair: #ffffff14;
   --mark: #34d399;
-  --easy: #3b82f6;
-  --moderate: #d98309;
-  --hard: #dc2626;
+  --easy: #609af6;
+  --moderate: #e8776f;
+  --hard: #c9241b;
   --gap: 16px;
   --pad: 16px;
   --head: 50px;
@@ -27,12 +27,7 @@
   gap: var(--gap);
   max-width: none;
 }
-html[data-space] .progress {
-  --easy: #609af6;
-  --moderate: #e8776f;
-  --hard: #c9241b;
-}
-html[data-android][data-space] .progress {
+html[data-android] .progress {
   --ground: var(--card);
   --quiet: var(--dim);
   --hair: var(--line);
@@ -84,7 +79,7 @@ html[data-android][data-space] .progress {
   padding: 12px var(--pad) 16px;
   border-radius: 14px;
 }
-html[data-android][data-space] .progress-part {
+html[data-android] .progress-part {
   border-radius: 0;
 }
 .progress-part h2 {

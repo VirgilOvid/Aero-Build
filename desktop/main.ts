@@ -823,7 +823,7 @@ function handlers() {
       win.loadURL(
         "data:text/html," +
           encodeURIComponent(
-            '<body style="background:#111827;color:#34d399;font:700 54px system-ui;text-align:center">Display ' +
+            '<body style="background:#000;color:#fff;font:700 54px system-ui;text-align:center">Display ' +
               (i + 1) +
               "</body>",
           ),
@@ -978,7 +978,7 @@ app
       title: "Aero Trainer",
       // Aero has its own buttons for the window (Desk.jsx). A Mac keeps its own.
       ...(mac ? {} : { titleBarStyle: "hidden" as const }),
-      backgroundColor: "#090b10",
+      backgroundColor: "#000",
       icon: path.join(root, "icon.png"),
       webPreferences: {
         sandbox: true,
@@ -1014,7 +1014,7 @@ app
           maximizable: false,
           fullscreenable: false,
           title: "Aero",
-          backgroundColor: "#0b0d10",
+          backgroundColor: "#000",
           icon: path.join(root, "icon.png"),
         },
       };

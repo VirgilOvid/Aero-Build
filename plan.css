@@ -26,7 +26,7 @@
 .desk .plan-page {
   max-width: none;
 }
-html[data-android][data-space] :is(.plan-page, .plan-weeks) {
+html[data-android] :is(.plan-page, .plan-weeks) {
   --ground: var(--card);
   --quiet: var(--dim);
   --hair: var(--line);
@@ -73,7 +73,7 @@ html[data-android][data-space] :is(.plan-page, .plan-weeks) {
 .plan-choices [data-on] svg {
   color: inherit;
 }
-html[data-android][data-space] .plan-choices > button {
+html[data-android] .plan-choices > button {
   border-radius: 0;
 }
 
@@ -105,7 +105,7 @@ html[data-android][data-space] .plan-choices > button {
   padding: 20px 22px 16px;
   border-radius: 14px;
 }
-html[data-android][data-space] .plan-weeks > section {
+html[data-android] .plan-weeks > section {
   border-radius: 0;
 }
 .plan-load {

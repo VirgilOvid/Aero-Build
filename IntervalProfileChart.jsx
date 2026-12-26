@@ -4,7 +4,7 @@ export const ZONES = {
     id: 1,
     short: "Z1",
     name: "Recovery",
-    color: "#8E95A5",
+    color: "#77777a",
     pctMin: 0,
     pctMax: 55,
   },
@@ -12,7 +12,7 @@ export const ZONES = {
     id: 2,
     short: "Z2",
     name: "Endurance",
-    color: "#3B82F6",
+    color: "#1c67e3",
     pctMin: 56,
     pctMax: 75,
   },
@@ -20,7 +20,7 @@ export const ZONES = {
     id: 3,
     short: "Z3",
     name: "Tempo and sweet spot",
-    color: "#22C55E",
+    color: "#609af6",
     pctMin: 76,
     pctMax: 90,
   },
@@ -28,7 +28,7 @@ export const ZONES = {
     id: 4,
     short: "Z4",
     name: "Threshold",
-    color: "#F59E0B",
+    color: "#fa8c87",
     pctMin: 91,
     pctMax: 105,
   },
@@ -36,7 +36,7 @@ export const ZONES = {
     id: 5,
     short: "Z5",
     name: "VO2 max",
-    color: "#F97316",
+    color: "#f64137",
     pctMin: 106,
     pctMax: 120,
   },
@@ -44,7 +44,7 @@ export const ZONES = {
     id: 6,
     short: "Z6",
     name: "Anaerobic",
-    color: "#EF4444",
+    color: "#c41d14",
     pctMin: 121,
     pctMax: 150,
   },
@@ -52,7 +52,7 @@ export const ZONES = {
     id: 7,
     short: "Z7",
     name: "Sprint",
-    color: "#DC2626",
+    color: "#8f0f08",
     pctMin: 151,
     pctMax: 220,
   },
@@ -290,7 +290,7 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
                 Math.min(1.5, (b.wPct / 100) * plotW * 0.12),
             );
             const isHovered = hoveredIdx === b.idx;
-            const zColor = ZONES[b.zone]?.color || "#3B82F6";
+            const zColor = ZONES[b.zone]?.color || "#1c67e3";
             let fillOpacity = !line ? 0.82 : b.missed ? 0.16 : 0.45;
             if (mode === "live") {
               fillOpacity =
@@ -432,7 +432,7 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
             className="absolute left-0.5 right-0 -translate-y-1/2 z-20 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold text-[#090B10] shadow-lg text-center"
             style={{
               top: `${Math.max(6, Math.min(94, hoveredYPct))}%`,
-              backgroundColor: ZONES[hovered.zone]?.color || "#34D399",
+              backgroundColor: ZONES[hovered.zone]?.color,
             }}
           >
             {hovered.watts}W

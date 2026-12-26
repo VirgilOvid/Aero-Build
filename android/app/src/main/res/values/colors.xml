@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="aero_green">#34D399</color>
-    <color name="aero_background">#090B10</color>
-    <color name="aero_surface">#171D27</color>
+    <color name="aero_blue">#0B3D91</color>
+    <color name="aero_tint">#288BFF</color>
+    <color name="aero_background">#000000</color>
+    <color name="aero_surface">#17171B</color>
 </resources>

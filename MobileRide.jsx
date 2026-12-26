@@ -179,7 +179,6 @@ export default function MobileRide({
           }
           value={state.rpm ?? "–"}
           unit="rpm"
-          color={COLORS.cadence}
         />
         <Tile label="Calories" value={ride.kcal ?? "–"} unit="kcal" color="#a5b4fc" />
       </section>

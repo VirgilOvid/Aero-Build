@@ -9,7 +9,7 @@
   padding: 5vh 2vw 6vh;
   gap: 6vh;
   overflow: hidden;
-  background: #0b0d10;
+  background: #000;
   cursor: grab;
   user-select: none;
 }
@@ -106,14 +106,14 @@
   inset: 0 auto 0 0;
   width: 2px;
   background: var(--text);
-  box-shadow: 0 0 0 1px #0b0d10;
+  box-shadow: 0 0 0 1px #000;
 }
 .mini-keys {
   position: absolute;
   inset: 0;
   display: flex;
   gap: 0.8vw;
-  background: #0b0d10;
+  background: #000;
   transition: opacity 250ms;
 }
 .mini[data-bars="rest"] .mini-keys {

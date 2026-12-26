@@ -1,7 +1,6 @@
-// The icons of the space look, and its steps of a setup. The rest of the look is in
-// look.css, desk.css and colors.js.
+// Aero's logo and icons, and the steps of a setup. The rest of the look is in look.css,
+// desk.css and colors.js.
 import React from "react";
-import { useSpaceOn } from "./on.jsx";
 
 const icon = (paths) =>
   function Icon({ size = 22, strokeWidth = 2 }) {
@@ -13,6 +12,14 @@ const icon = (paths) =>
       </svg>
     );
   };
+/** The same as public/assets/aero.svg, but with the square corners of the rest. */
+export const Logo = ({ size = 27 }) => (
+  <svg className="mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#0b3d91" d="M0 0h32v32H0z" />
+    <path fill="#fff" d="M19.5 3.5 6 18h8l3.6-5z" />
+    <path fill="#f64137" d="M12.7 28.5 26 13h-8.4L14 18z" />
+  </svg>
+);
 export const TodayIcon = icon([
   "M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
   "M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
@@ -26,19 +33,10 @@ export const ShipIcon = icon([
   "M7 12l-4 5v3l4-2M17 12l4 5v3l-4-2M10 19v3M14 19v3",
 ]);
 
-export const spaceTabs = [
-  { id: "today", label: "Today", icon: TodayIcon },
-  { id: "library", label: "Library", icon: LibraryIcon },
-  { id: "calendar", label: "Calendar", icon: CalendarIcon },
-  { id: "planner", label: "Plan", icon: PlanIcon },
-  { id: "ship", label: "Ship", icon: ShipIcon },
-];
-
 /** "Step 3 of 4", also as a row of bars. */
 export function Steps({ head }) {
-  const on = useSpaceOn();
   const [, step, all] = /(\d+) of (\d+)/.exec(head) ?? [];
-  if (!on || !step) return null;
+  if (!step) return null;
   return (
     <div className="steps" aria-hidden="true">
       {Array.from({ length: all }, (_, i) => (
