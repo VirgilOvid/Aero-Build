@@ -1293,6 +1293,31 @@ try {
   await click("Build");
   await waitText("1 of 5 built");
   await shot("space-outpost");
+  // The next star is chosen on the map.
+  const map = w.locator(".sp-map"),
+    zoom = w.getByRole("group", { name: "Zoom" });
+  await w.getByRole("heading", { name: "Choose the next star" }).waitFor();
+  await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
+  await map.getByRole("button", { name: "Sirius" }).click();
+  await w.getByRole("heading", { name: "Sirius" }).waitFor();
+  // A star that's not offered can be read about.
+  await map.getByRole("button", { name: "Vega" }).click();
+  await w.getByRole("heading", { name: "Vega" }).waitFor();
+  assert.equal(await w.getByRole("button", { name: /^Fly to/ }).count(), 0);
+  await map.getByRole("button", { name: "Sirius" }).click();
+  // This red is only in the small pictures, so they were loaded.
+  await w.waitForFunction(() => {
+    const canvas = document.querySelector(".sp-map canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 92 && data[i + 2] === 82) return true;
+  });
+  await shot("space-trip");
+  await click("Fly to Sirius");
+  await waitText("12 weeks left");
+  assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["voyage-sirius"].at > 0));
+  await zoom.getByRole("button", { name: "Galaxy" }).click();
+  await map.getByRole("button", { name: "Home" }).click();
+  await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
   assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["base-centauri-pad"].paid.fuel === 500));
   // The ship is drawn in the paint that was bought. The service must allow reading its picture.
   await w.locator(".sp-tabs").getByRole("button", { name: "Ship", exact: true }).click();
