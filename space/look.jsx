@@ -16,8 +16,8 @@ const icon = (paths) =>
 export const Logo = ({ size = 27 }) => (
   <svg className="mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
     <path fill="#0b3d91" d="M0 0h32v32H0z" />
-    <path fill="#fff" d="M16 4 27 27h-5.6L16 14.6 10.6 27H5z" />
-    <path fill="#f64137" d="M16 18.4 19.8 27h-7.6z" />
+    <path fill="#fff" d="M19.5 3.5 6 18h8l3.6-5z" />
+    <path fill="#f64137" d="M12.7 28.5 26 13h-8.4L14 18z" />
   </svg>
 );
 export const TodayIcon = icon([
