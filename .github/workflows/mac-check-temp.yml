@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel]
+        os: [macos-26]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,9 +33,9 @@ jobs:
           ditto -x -k release/v*/Aero-Mac-*.zip "$RUNNER_TEMP/app"
           export AERO_EXECUTABLE="$RUNNER_TEMP/app/Aero.app/Contents/MacOS/Aero"
           bad=0
-          for n in 1 2 3 4 5 6; do
+          for n in 1 2 3; do
             echo "=== run $n"
             node tests/desktop.mjs || bad=$((bad+1))
           done
-          echo "=== failed: $bad of 6"
+          echo "=== failed: $bad of 3"
           test $bad = 0

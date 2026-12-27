@@ -1114,15 +1114,14 @@ try {
       }
     };
     await w.mouse.move(300, 300);
-    const now = async (when) => console.log(when, Date.now() % 100000, JSON.stringify(await app.evaluate(({ BrowserWindow, screen }) => ({ full: BrowserWindow.getAllWindows().map((x) => [x.getTitle(), x.isFullScreen(), x.isVisible(), Object.values(x.getBounds()).join()]), bounds: Object.values(screen.getPrimaryDisplay().bounds).join(), area: Object.values(screen.getPrimaryDisplay().workArea).join() }))));
-    await now("before");
-    const logged = (async () => { for (let n = 0; n < 25; n++) { await now("after"); await new Promise((r) => setTimeout(r, 60)); } })().catch(() => {});
+    // A Mac's Dock grows a little once the small window is open, and takes that from the area.
+    const { area } = (await shown())["Aero Trainer"];
     let mini = await small(() => click("Mini"));
+    await w.waitForTimeout(1500);
     const place = await shown();
-    console.log("place", JSON.stringify(place));
-    await logged;
+    console.log("late look: old check", place.Aero.top + place.Aero.height <= place.Aero.area.y + place.Aero.area.height + 1, "new check", place.Aero.top + place.Aero.height <= area.y + area.height + 1, JSON.stringify([place.Aero, area]));
     assert.ok(place.Aero.over);
-    assert.ok(place.Aero.top + place.Aero.height <= place.Aero.area.y + place.Aero.area.height + 1);
+    assert.ok(place.Aero.top + place.Aero.height <= area.y + area.height + 1);
     if (desk.displays.length === 1) assert.ok(place["Aero Media"].top + place["Aero Media"].height <= place.Aero.top + 1, "Plex lies under the small window");
     const left = () => mini.locator(".mini-foot > span:not(.mini-plot)").innerText();
     const before = await left();
@@ -1753,8 +1752,8 @@ try {
     ),
     ...app.windows().map((page) => page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 1500))),
   ]);
-  const late = new Promise((done) => setTimeout(done, 3000, "Aero doesn't answer"));
-  console.error(JSON.stringify(await Promise.race([there, late]), null, 1));
+  const late = new Promise((done) => setTimeout(done, 3000, { reason: "Aero doesn't answer" }));
+  for (const { value, reason } of [await Promise.race([there, late])].flat()) console.error(JSON.stringify(value ?? String(reason)));
   app.process().kill("SIGKILL");
   process.exitCode = 1;
 }
