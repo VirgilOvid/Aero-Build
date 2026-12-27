@@ -9,6 +9,7 @@ import { Choice, Field, Group, Row, Stepper } from "./Menu.jsx";
 import { availableMeter, meterRoles } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
 import { PairingHelp, useOrder, usePairing } from "./Pairing";
+import { iphone } from "./platform.mjs";
 import { speed } from "./services.mjs";
 import { buttonNames, defaults, loadControls } from "./shared/controls";
 
@@ -235,7 +236,7 @@ function Sensors({ hw, imperial }) {
               onClick={() => discover("ble")}
             />
           ))}
-        {s.ant ? (
+        {iphone ? null : s.ant ? (
           <Row
             icon={Radio}
             label={searchingAnt ? "Scanning ANT+…" : "Scan ANT+"}
@@ -415,7 +416,7 @@ function Controller({ hw }) {
         <Row
           icon={Gamepad2}
           label={name || "None connected"}
-          note={s.inputError || (name ? "Buttons" : "Scan for Zwift controllers. Pair others in Android.")}
+          note={s.inputError || (name ? "Buttons" : "Scan for Zwift controllers. Pair others in Bluetooth settings.")}
           onClick={() => setOpen(true)}
         />
       </Group>

@@ -7,8 +7,8 @@ import UIKit
 final class FilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     let identifier = "FilesPlugin"
     let jsName = "AeroFiles"
-    let pluginMethods = ["write", "share", "save"].map {
-        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
+    let pluginMethods: [CAPPluginMethod] = ["write", "share", "save"].map {
+        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)!
     }
 
     /// An app that receives a file may read it some time after the share sheet closes.

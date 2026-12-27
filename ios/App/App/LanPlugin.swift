@@ -9,8 +9,8 @@ import UIKit
 final class LanPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "LanPlugin"
     let jsName = "Lan"
-    let pluginMethods = ["certificate", "request"].map {
-        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
+    let pluginMethods: [CAPPluginMethod] = ["certificate", "request"].map {
+        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)!
     }
 
     /// Only looks at the certificate. Nothing is sent.

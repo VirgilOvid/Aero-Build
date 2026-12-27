@@ -1,21 +1,21 @@
-// Android stand-in for window.aero (desktop/preload.cts). Plex, displays,
+// Stand-in for window.aero on phones (desktop/preload.cts). Plex, displays,
 // and updates are desktop features: the config below turns the Plex controls
 // off, and actions a rider can trigger say they are missing.
 import { keyPages } from "../shared/keys.ts";
 import type { PadRouter } from "./pads.ts";
 
 const missing = (what: string) => () =>
-  Promise.reject(new Error(`${what} is not available on Android yet`));
+  Promise.reject(new Error(`${what} is not available on phones yet`));
 const done = () => Promise.resolve();
 
-/** KeyVaultPlugin.java: one encrypted text, kept by the Android Keystore. */
+/** KeyVaultPlugin.java and .swift: one encrypted text, kept by the Android Keystore or the Keychain. */
 export interface KeyVault {
   get(): Promise<{ value: string | null }>;
   set(options: { value: string }): Promise<void>;
   clear(): Promise<void>;
 }
 
-/** DevicePlugin.java. */
+/** DevicePlugin.java and DevicePlugin.swift. The small window is on Android only. */
 export interface Device {
   ready(): Promise<void>;
   ride(options: { active: boolean }): Promise<void>;
@@ -25,6 +25,8 @@ export interface Device {
   /** An ANT+ trainer comes with the message that releases it, in Base64. */
   hold(options: { address: string; message?: string }): Promise<void>;
   letGo(): Promise<void>;
+  /** iPhone only: whether Aero may use Bluetooth. Looking never shows a prompt. */
+  bluetooth(): Promise<{ state: "prompt" | "granted" | "denied" }>;
 }
 
 /** The ride notification. */

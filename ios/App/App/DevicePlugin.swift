@@ -8,8 +8,8 @@ import UserNotifications
 final class DevicePlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
     let identifier = "DevicePlugin"
     let jsName = "AeroDevice"
-    let pluginMethods = ["ready", "ride", "status", "hold", "letGo", "haptic", "bluetooth"].map {
-        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
+    let pluginMethods: [CAPPluginMethod] = ["ready", "ride", "status", "hold", "letGo", "haptic", "bluetooth"].map {
+        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)!
     }
 
     private static let ride = "ride"

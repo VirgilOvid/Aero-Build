@@ -7,8 +7,8 @@ import Security
 final class KeyVaultPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "KeyVaultPlugin"
     let jsName = "KeyVault"
-    let pluginMethods = ["get", "set", "clear"].map {
-        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
+    let pluginMethods: [CAPPluginMethod] = ["get", "set", "clear"].map {
+        CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)!
     }
 
     private static let installed = "aero.installed"

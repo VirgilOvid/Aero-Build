@@ -2,6 +2,7 @@
 import { BleClient, ScanMode, type ScanResult } from "@capacitor-community/bluetooth-le";
 import { Mutex, unless } from "./async.ts";
 import { PhoneBusy } from "./errors.ts";
+import { ROLES } from "./protocol.ts";
 import type { Advert, Link, Pace, Radio, Service } from "./trainer.ts";
 
 type Ble = typeof BleClient;
@@ -177,7 +178,8 @@ export class CapacitorRadio implements Radio {
   }
 
   async connected() {
-    return (await this.ble.getConnectedDevices([])).map((d) => d.deviceId);
+    // An iPhone wants to know which services to look for. Android gives all.
+    return (await this.ble.getConnectedDevices(Object.keys(ROLES))).map((d) => d.deviceId);
   }
 
   async connect(address: string, lost: () => void, signal: AbortSignal) {

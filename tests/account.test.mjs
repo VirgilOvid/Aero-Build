@@ -284,6 +284,8 @@ describe("The phone's service", () => {
     assert.equal(phoneName(agent("Android 14; SM-S911B; wv")), "SM-S911B");
     assert.equal(phoneName(agent("Android 10; K")), "Phone");
     assert.equal(phoneName("Mozilla/5.0 (X11; Linux x86_64)"), "Phone");
+    assert.equal(phoneName("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"), "iPhone");
+    assert.equal(phoneName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"), "iPad");
   });
 });
 

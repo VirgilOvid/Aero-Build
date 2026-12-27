@@ -71,7 +71,7 @@ export async function writeFile(
 /** The part of window.aero that Files.jsx uses. */
 export function fileBridge(files: Files | null, store: Store) {
   const plugin = () => {
-    if (!files) throw new Error("Files need the Android app");
+    if (!files) throw new Error("Files need the phone app");
     return files;
   };
   return {

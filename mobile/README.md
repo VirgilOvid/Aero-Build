@@ -2,6 +2,8 @@
 
 Aero as an Android app. It runs the React UI in a Capacitor app, with a TypeScript port of the Python hardware service. See [docs/android-plan.md](../docs/android-plan.md) for the plan this follows, and [docs/android-release.md](../docs/android-release.md) for signing and releases.
 
+The iPhone app has the same page and service. [Its native parts](#the-iphone-app) are its own.
+
 **No version has been ridden with real sensors yet.** The tests use a virtual trainer and heart rate strap. Start with the [hardware test plan](#hardware-test-plan).
 
 ## What works
@@ -36,6 +38,20 @@ Aero as an Android app. It runs the React UI in a Capacitor app, with a TypeScri
 - **Sync of plans, favorites and the profile.** These stay on each device. Uninstalling the app deletes them, so make a backup first.
 - **With the screen off,** Android pauses the scan. A sensor that dropped out returns once the screen is on again.
 - **An unfinished ride** isn't part of a backup.
+
+## The iPhone app
+
+`ios/App/App` has the counterparts of the Java classes. [docs/iphone.md](../docs/iphone.md) has the installation, what differs, and a test plan for the first ride.
+
+| File | Role |
+| --- | --- |
+| `DevicePlugin.swift` | The screen during a ride, touch feedback, Bluetooth access, and what happens when the rider leaves. |
+| `RideGuard.swift`, `TrainerRelease.swift` | The guard. It also releases the trainer when the rider leaves Aero and the page doesn't do it within 2 seconds. |
+| `KeyVaultPlugin.swift`, `FilesPlugin.swift`, `LanPlugin.swift` | Keys in the Keychain, files, and sync with a computer. |
+| `AeroViewController.swift` | The page, with the launch screen over it until it's ready. |
+| `../../packaging/iphone_source.py` | The list of versions for SideStore and AltStore. |
+
+`Capacitor.getPlatform()` is `ios` there. In the UI, `android` in `platform.mjs` means the build for phones, and `iphone` is for what an iPhone can't do.
 
 ## How it fits together
 

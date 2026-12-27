@@ -103,10 +103,15 @@ jobs:
     uses: ./.github/workflows/android.yml
     secrets: inherit
 
+  # Without a signature, so every repository can make it.
+  iphone:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/ios.yml
+
   # A version tag makes a draft release. Aero offers the update after someone publishes it.
   release:
     if: github.ref_type == 'tag' && !cancelled()
-    needs: [test-and-package, apple-chip, android]
+    needs: [test-and-package, apple-chip, android, iphone]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -128,15 +133,21 @@ jobs:
       # The app's device tests can fail after it was packaged.
       - if: needs.android.result != 'success'
         run: rm -rf built/Aero-android
+      - if: needs.iphone.result != 'success'
+        run: rm -rf built/Aero-iphone
       # Files that were made and tested on an Apple chip come first.
       - run: "! ls built/Aero-macos-26/Aero-Mac-arm64.* || rm -rf built/Aero-apple-chip"
       # GitHub doesn't always have a Mac free. "Re-run failed jobs" adds those files later,
-      # and the Android app's.
+      # and the phone apps'.
       - name: Linux and Windows passed
         run: ls built/Aero-ubuntu-22.04 built/Aero-windows-latest
       - run: |
           mkdir files
           find built -name 'Aero-*' -type f -exec cp {} files/ \;
+          # SideStore and AltStore look here for a new version.
+          if [ -e files/Aero-iPhone.ipa ]; then
+            python3 packaging/iphone_source.py files/Aero-iPhone.ipa "$TAG" "$GH_REPO" > files/Aero-iPhone.json
+          fi
           cd files && sha256sum Aero-* > SHA256SUMS && cat SHA256SUMS
       - run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Aero ${TAG#v}" --generate-notes

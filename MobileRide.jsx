@@ -8,7 +8,7 @@ import { formatTime, IntervalProfileChart } from "./IntervalProfileChart";
 import { title } from "./Desk.jsx";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
-import { haptic } from "./platform.mjs";
+import { haptic, iphone } from "./platform.mjs";
 import { COLORS } from "./space/colors.js";
 import { Earning } from "./space/Earning.jsx";
 import { Flight } from "./space/Flight.jsx";
@@ -107,9 +107,11 @@ export default function MobileRide({
           </p>
         </div>
         <Earning samples={ride.samples} ftp={ftp} workout={workout} />
-        <button className="icon-button" aria-label="Mini window" onClick={press("mini")}>
-          <PictureInPicture2 size={22} />
-        </button>
+        {!iphone && (
+          <button className="icon-button" aria-label="Mini window" onClick={press("mini")}>
+            <PictureInPicture2 size={22} />
+          </button>
+        )}
         <button className="icon-button" aria-label="Quick settings" onClick={ride.settings}>
           <Settings2 size={24} />
         </button>
