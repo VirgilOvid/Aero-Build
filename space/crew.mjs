@@ -125,8 +125,12 @@ export const CREW = [
 ];
 
 const place = (kind) => CREW.findIndex((member) => member.kinds.includes(kind));
-/** Whose ride it is, as a place in CREW. A ride without a workout is an endurance ride. */
-export const seat = (workout) => place(workout ? (workout.isRampTest ? "ramp" : kindOf(workout)) : "endurance");
+/** Whose ride it is, as a place in CREW. A ride without a workout is an endurance ride. In an
+ * `easy` week of the plan, endurance rides are there to recover. */
+export function seat(workout, easy) {
+  const kind = workout ? (workout.isRampTest ? "ramp" : kindOf(workout)) : "endurance";
+  return place(easy && kind === "endurance" ? "recovery" : kind);
+}
 /** The same for a ride from before the crew, from its log or else its workout. */
 const oldSeat = (log, workoutOf) =>
   log?.rampMapWatts ? place("ramp") : log?.kind ? place(log.kind) : seat(workoutOf(log?.workoutId));

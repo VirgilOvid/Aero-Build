@@ -468,6 +468,9 @@ function longTime(full, { week, weeks, from = 0 }) {
 
 export { MOST_WORK };
 const LEVELS_A_WEEK = 0.5;
+/** Easy weeks rest from the intensity and keep building the aerobic base: all their time in the
+ * endurance zone, and no ride harder than on that day in training. */
+const EASY_WEEK = 0.58;
 const HARD = ["sweet", "threshold", "vo2", "anaerobic", "sprint"];
 /** How long a ride of the taper is, `left` days before its end. About half the time with the
  * same power keeps a rider's fitness and takes the fatigue away. Right before an event, no
@@ -484,7 +487,7 @@ function taperTime(minutes, { hard, left, event }) {
 function aimFor(category, limit, progress, weekRole, experience) {
   const kind = PROGRESS[category];
   if (!kind) {
-    const easy = weekRole === "Build" ? 0.58 + 0.1 * progress.part : 0.52;
+    const easy = { Build: 0.58 + 0.1 * progress.part, Deload: EASY_WEEK, Taper: 0.52 }[weekRole];
     return { intensity: category === "recovery" ? 0.5 : easy };
   }
   const at = ([from, to], level) => from + ((to - from) * (Math.min(10, level) - 1)) / 9;
@@ -528,7 +531,7 @@ function workoutsIn(library, category, limit) {
     })
     .map((w) => {
       if (!workoutMatchesCategory(w, category) || w.durationMin > limit) return null;
-      // A scheduled deload can retain its time budget at recovery power.
+      // A ride of the taper can keep its time at recovery power.
       if (!PROGRESS[category]) return category === "recovery" || easyEnough(w) ? { w } : null;
       if (!withinLoad(w.intervals, category)) return null;
       const effort = intervalEffort(w, category);
@@ -969,20 +972,24 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         }
         weekDays.push({ date: dk, dow, dayName: DAY_NAMES[dow], workout: open ? workout : null, slot: open ? slot : "Rest" });
       };
-      if (!prevDayWasKey && (tests.has(dk) || (rampDue && rampWorkout.durationMin <= whole))) {
+      const planTest = () => {
         rampDue = false;
         hardDays++;
         prevDayWasKey = true;
         // Easy riding after the ramp fills the day.
         plan(fitWorkout(rampWorkout, Math.max(limit, rampWorkout.durationMin)), "Ramp Test", { weekRole: "Assessment", isRampTest: true });
+      };
+      const retestDay = !prevDayWasKey && tests.has(dk);
+      if (!retestDay && !prevDayWasKey && rampDue && rampWorkout.durationMin <= whole) {
+        planTest();
         continue;
       }
 
-      // Easy weeks have full rides at a lower intensity.
+      // Easy weeks have full rides, all of them endurance.
       let cat = "endurance";
       if (weekRole === "Build") {
         if (role.startsWith("KEY_")) cat = keyFocus[role.at(-1) - 1];
-      } else cat = sharp || "recovery";
+      } else if (weekRole === "Taper") cat = sharp || "recovery";
 
       // Hard cross-day spacing guardrail: never place two key-stress rides back to back
       const wantsKey = HARD.includes(cat);
@@ -992,7 +999,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
 
       // Enforce limits on actual workouts, including all category fallbacks.
       const hardAllowed = !rampDue && !prevDayWasKey && hardDays < maxKeySessions && weekRole !== "Deload";
-      const fits = (w) => shortest(w) <= limit && (hardAllowed || !w.isKeyStress);
+      const hardest = weekRole === "Deload" ? (usual[dow]?.ifVal ?? 9) : 9;
+      const fits = (w) => shortest(w) <= limit && (hardAllowed || !w.isKeyStress) && w.ifVal <= hardest;
       const [picked, foundIn] = pickWorkout({
         rider: { ...rider, ftp },
         library,
@@ -1007,7 +1015,11 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         // A shorter ride has less easy riding around its intervals.
         below: weekRole === "Taper" ? (usual[dow]?.ifVal ?? 9) + 0.03 : 9,
       });
-      if (picked) {
+      if (retestDay) {
+        // The other rides are the same as without the test.
+        if (picked) recent[foundIn] = [picked.id, ...(recent[foundIn] || [])].slice(0, 4);
+        planTest();
+      } else if (picked) {
         if (weekRole === "Build") {
           usual[dow] = { cat: foundIn, ifVal: picked.ifVal };
           if (PROGRESS[foundIn])

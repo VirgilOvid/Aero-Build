@@ -6,15 +6,16 @@ import { save, setting, useSaved } from "../saved.mjs";
 import { recordings } from "../services.mjs";
 import { seat } from "./crew.mjs";
 import { buyPaint } from "./paint.mjs";
-import { build, depart, firstDay, GUIDE, HEAD_START, rideWork, settle, settleIn, STOPS } from "./rules.mjs";
+import { build, depart, firstDay, GUIDE, HEAD_START, rideWork, settle, settleIn, STOPS, weekGoal, weekStart } from "./rules.mjs";
 import { STARS } from "./stars.mjs";
 import { dayKey } from "../training.mjs";
 
 /** A ride as the rules want it. */
-function toRide(log, workout, work) {
+function toRide(log, workout, work, { plans, planMeta }) {
   // A trainer test isn't training. Without a workout, twenty minutes are a ride.
   const minutes = workout?.isTrainerTest ? Infinity : workout?.isRampTest ? 0 : (workout?.durationMin ?? 20);
-  return { id: log.id, day: log.dateLabel, start: log.start, seconds: log.seconds, minutes, work, crew: seat(workout) };
+  const { easy } = weekGoal(weekStart(log.dateLabel), plans, planMeta);
+  return { id: log.id, day: log.dateLabel, start: log.start, seconds: log.seconds, minutes, work, crew: seat(workout, easy) };
 }
 
 export function useSpace({ ready, logs, plans, planMeta, today, ftp, onArrival }) {
@@ -52,7 +53,7 @@ export function useSpace({ ready, logs, plans, planMeta, today, ftp, onArrival }
       const work = ride?.samples?.length && !(log.outside && log.avgWatts == null)
         ? rideWork(ride.samples, log.ftp || latest.current.ftp, ride.workout)
         : { fuel: log.seconds / 30, alloy: 0 };
-      rides.push(toRide(log, ride?.workout, work));
+      rides.push(toRide(log, ride?.workout, work, latest.current));
     }
     const [arrived] = arrivals(add(rides)).slice(-1);
     if (arrived) latest.current.onArrival(arrived);
@@ -80,7 +81,7 @@ export function useSpace({ ready, logs, plans, planMeta, today, ftp, onArrival }
     now: Math.max(now, ...Object.values(book).slice(-1).map((entry) => entry.at ?? 0)),
     /** Pays a ride that just ended. Returns what is new in the log book. */
     bank(log, workout, samples) {
-      const added = add([toRide(log, workout, rideWork(samples, log.ftp || ftp, workout))]);
+      const added = add([toRide(log, workout, rideWork(samples, log.ftp || ftp, workout), { plans, planMeta })]);
       setNow(Date.now());
       return added;
     },
