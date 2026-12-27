@@ -4,6 +4,10 @@
   "webDir": "dist-mobile",
   "loggingBehavior": "none",
   "appendUserAgent": "AeroIndoor",
+  "ios": {
+    "backgroundColor": "#000000",
+    "allowsLinkPreview": false
+  },
   "plugins": {
     "CapacitorHttp": {
       "enabled": true

@@ -13,6 +13,7 @@
     "installer": "node packaging/installer.mjs",
     "build:mobile": "vite build --mode mobile --outDir dist-mobile",
     "android:sync": "npm run build:mobile && cap sync android",
+    "ios:sync": "npm run build:mobile && cap sync ios",
     "check:mobile": "tsc -p mobile"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/cli": "^9.2.0",
+    "@capacitor/ios": "^9.2.1",
     "@types/node": "^24.19.5",
     "@xmldom/xmldom": "^0.9.12",
     "electron": "^43.9.2",
