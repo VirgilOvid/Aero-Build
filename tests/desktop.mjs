@@ -466,18 +466,34 @@ try {
   // The picture and the numbers, without a description.
   const ride = w.locator(".dialog");
   await ride.locator(".power-chart").waitFor();
-  assert.match(await ride.locator(".facts").innerText(), /^(Threshold|Over-unders) .*\d+ kcal\s+Level \d/s);
-  // Another length, with the same hard part.
+  assert.match(await ride.locator(".facts").first().innerText(), /^(Threshold|Over-unders) .*\d+ kcal\s+Level \d/s);
+  // The label follows the new intervals and comes back on returning to this length.
   const length = ride.getByRole("group", { name: "Length" });
   assert.equal(await length.innerText(), "1 h 30");
   const goal = await ride.locator(".facts b").first().innerText();
   await length.getByRole("button", { name: "Longer" }).click();
   assert.equal(await length.innerText(), "1 h 45");
-  assert.equal(await ride.locator(".facts b").first().innerText(), goal);
+  assert.match(await ride.locator(".facts b").first().innerText(), /^(Threshold|Over-unders)/);
   await length.getByRole("button", { name: "Shorter" }).click();
   assert.equal(await length.innerText(), "1 h 30");
-  assert.equal(await ride.getByText("min in Threshold").count(), 0);
+  assert.equal(await ride.locator(".facts b").first().innerText(), goal);
+  await ride.getByText("Workout structure and estimates").click();
+  await ride.getByText("Estimated peak VO₂", { exact: false }).waitFor();
+  await shot("prescription");
   await click("Close");
+  await w.getByLabel("Search workouts").fill("Sagitta");
+  await rideCards.first().click();
+  await click("Rename");
+  await ride.getByLabel("Display name for all lengths").fill("Zenith");
+  await click("Save name");
+  await w.getByLabel("Search workouts").fill("Zenith");
+  await rideCards.filter({ hasText: "Zenith" }).first().click();
+  await length.getByRole("button", { name: "Longer" }).click();
+  await ride.getByText("Zenith", { exact: true }).waitFor();
+  await click("Rename");
+  await click("Use default");
+  await w.getByLabel("Search workouts").fill("an hour thirty threshold effort");
+  await rideCards.nth(4).waitFor();
   // The same with the controller: down goes to the card below, and A opens the ride with
   // its main button ready.
   const card = (n) => rideCards.nth(n).evaluate((el) => document.activeElement === el);

@@ -24,7 +24,7 @@ import {
 } from "../planner.mjs";
 import { FOCUSED as rows } from "../focused.mjs";
 import { difficulty, intervalEffort, kindOf, STRONG } from "../levels.mjs";
-import { coachQuery, recommend } from "../search.mjs";
+import { coachQuery, libraryId, recommend } from "../search.mjs";
 
 const library = BUILTIN.map(workout);
 const FOCUSED = rows.map(workout);
@@ -500,13 +500,17 @@ test("Hard rides have the work that their name promises, and no more", () => {
     )
       .weeks.flatMap((w) => w.days)
       .filter((d) => /^Key (THRESHOLD|VO2|ANAEROBIC)/.test(d.slot))
-      .map((d) => d.workout.name);
+      .map((d) => libraryId(d.workout.id));
   const three = [[8, 95], [8, 95], [8, 95]];
   // A little VO2 work, and 45 minutes just under threshold with it.
   const both = ride("both", 55, ...reps(2, [2, 108], [2, 108], [2, 108], [2, 108]), ["Long", 2700, 97, 90]);
   assert.equal(both.zone, 5);
   assert.ok(!keys("beginner", both).length);
-  assert.ok(keys("experienced", both).includes("both"));
+  // Even an experienced rider should not get the 115 TSS version at this duration.
+  assert.ok(!keys("experienced", both).length);
+  const mixed = ride("mixed", 55, ...reps(2, ...Array(4).fill([1.5, 106])), ["Long", 2460, 95, 90]);
+  assert.ok(!keys("beginner", mixed).length);
+  assert.ok(keys("experienced", mixed).includes("mixed"));
   // Threshold by its average power, but most of it is below threshold.
   const nearly = ride("nearly", 55, ...reps(4, [8, 92], [8, 92], [8, 101]));
   assert.deepEqual(intervalEffort(nearly, "threshold"), intervalEffort(ride("real", 55, ...reps(4, ...three)), "threshold"));
@@ -566,8 +570,8 @@ test("A plan leaves out workouts that nobody can finish", () => {
     { startDate: "2027-01-04", dayMinutes: { 2: 60, 4: 60, 6: 90 }, totalWeeks: 12, disciplineId: "criterium" },
     [...library.filter((w) => !w.isKeyStress), ride("too hard", 40, 120), ride("hard", 4, 112)],
   );
-  const ids = Object.values(plan.planMap).join();
-  assert.ok(ids.includes("hard@") && !ids.includes("too hard"));
+  const ids = Object.values(plan.planMap).map(libraryId);
+  assert.ok(ids.includes("hard") && !ids.includes("too hard"));
 });
 
 test("Levels go down with a higher FTP and follow the experience", () => {
@@ -593,20 +597,23 @@ test("Levels go down with a higher FTP and follow the experience", () => {
   assert.equal(after.updatedLevels.threshold, Math.min(6, hard.level));
 });
 
-test("A shorter workout fills its day with easy riding before the cool-down", () => {
+test("A repeated imported workout is rebuilt, with its original still available", () => {
   const short = workout({
     id: "Domestique:over 45min.zwo",
     name: "Threshold 45min — 2×10min @ 98%",
     blocks: [["Warm-up", 600, 60, 85], ["On", 600, 98, 90], ["Off", 300, 50, 85], ["On", 600, 98, 90], ["Cool-down", 300, 70, 85], ["Cool-down", 300, 40, 80]],
   });
   const full = fitWorkout(short, 90);
-  assert.equal(full.name, "Threshold 90min — 2×10min @ 98%");
+  assert.equal(full.name, full.brief + " · 90 min");
   assert.deepEqual([full.durationMin, full.durationSec, full.zone, full.isKeyStress], [90, 5400, short.zone, true]);
-  assert.deepEqual(full.intervals.map((b) => b.pctFtp), [60, 98, 50, 98, 62, 70, 40]);
+  const work = full.intervals.filter((b) => b.phase === "work");
+  assert.ok(work.length > 2 && work.every((b) => b.cadenceTarget === 90 && b.pctFtp >= 95 && b.pctFtp <= 98));
+  assert.equal(full.intervals[full.intervals.lastIndexOf(work.at(-1)) + 1].phase, "taper");
+  assert.equal(full.intervals.at(-1).phase, "cooldown");
   assert.equal(full.zones.reduce((n, s) => n + s), 5400);
   assert.ok(full.tss > short.tss && full.ifVal < short.ifVal);
   assert.equal(short.intervals.length, 6);
-  const named = (name) => fitWorkout({ ...short, name }, 90).name;
+  const named = (name) => fitWorkout({ ...short, name }, 90, true).name;
   assert.equal(named("Easy Endurance 45"), "Easy Endurance 90");
   assert.equal(named("Over-Under 45 min"), "Over-Under 90 min");
   assert.equal(named("Cruise 2x45"), "Cruise 2x45");

@@ -1,6 +1,7 @@
 // Aero's own workouts (focused.mjs), and what the app does with them.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MOST_WORK, reserve, RESERVE_FLOOR, withinLoad } from "../dose.mjs";
 import { adaptPlan, applyChanges } from "../adapt.mjs";
 import { BUILTIN } from "../builtin.mjs";
 import { listed } from "../filters.mjs";
@@ -21,8 +22,8 @@ const LABELS = {
 };
 
 test("every workout is different, and trains the kind that it says", () => {
-  assert.equal(library.length, 255);
-  for (const of of [(w) => w.id, (w) => w.name, copyOf]) assert.equal(new Set(library.map(of)).size, 255);
+  assert.equal(library.length, 256);
+  for (const of of [(w) => w.id, (w) => w.name, copyOf]) assert.equal(new Set(library.map(of)).size, library.length);
   for (const w of library) {
     assert.match(w.id, /^aero-[a-z0-9-]+$/);
     assert.equal(kindOf(w), ROWS.get(w.id).kind, w.name);
@@ -43,8 +44,7 @@ test("every kind has workouts from easy to very hard", () => {
   }
 });
 
-test("a ride has any length, to the second, and the hard part stays", () => {
-  const hard = (w) => JSON.stringify(w.intervals.filter((b) => b.pctFtp > 76 && b.name !== "Warm-up").map((b) => [b.durationSec, b.pctFtp]));
+test("every length fits to the second and rebuilt efforts respect their zone and load", () => {
   for (const w of library)
     for (let minutes = w.least; minutes <= 300; minutes += minutes < 130 ? 1 : 17) {
       const ride = fitWorkout(w, minutes);
@@ -52,18 +52,23 @@ test("a ride has any length, to the second, and the hard part stays", () => {
       assert.equal(ride.durationSec, minutes * 60, name);
       assert.ok(ride.intervals.every((b) => b.durationSec > 0 && b.durationSec % 1 === 0), name);
       assert.equal(kindOf(ride), kindOf(w), name);
-      assert.equal(ride.brief, w.brief);
-      if (PROGRESS[kindOf(w)]) {
-        assert.equal(hard(ride), hard(w), name);
-        assert.ok(Math.abs(ride.level - w.level) < 0.11, name);
+      const kind = kindOf(w);
+      assert.match(ride.brief, LABELS[kind], name);
+      assert.equal(ride.name, w.name, name);
+      if (PROGRESS[kind] && ride !== w) {
+        assert.ok(ride.intervals.every((b) => b.phase), name);
+        assert.ok(withinLoad(ride.intervals, kind), name);
+        assert.ok(reserve(ride.intervals) >= RESERVE_FLOOR, name);
+        const core = ride.intervals.filter((b) => b.phase === "work").reduce((s, b) => s + b.durationSec, 0);
+        assert.ok(core > 0 && core <= MOST_WORK.experienced[kind] * 60, name);
       }
     }
   const orion = named("Orion");
   assert.equal(fitWorkout(orion, orion.least - 1), orion);
   // From a ride that has another length already.
   assert.deepEqual(fitWorkout(fitWorkout(orion, 120), 60), fitWorkout(orion, 60));
-  assert.equal(fitWorkout(orion, 75).id, orion.id + "@75");
-  assert.equal(libraryId(orion.id + "@75"), orion.id);
+  assert.equal(fitWorkout(orion, 75).id, orion.id + "~b1@75");
+  assert.equal(libraryId(orion.id + "~b1@75"), orion.id);
 });
 
 test("the length goes in quarters of an hour", () => {
@@ -184,7 +189,7 @@ test("rides and favorites of the other catalog are still found", () => {
 test("the Library goes up in level", () => {
   const check = workout({ id: "check", name: "Check", isTrainerTest: true, blocks: [["Steady", 900, 60]] });
   const list = lowestFirst([check, ...library]);
-  assert.equal(list.length, 256);
+  assert.equal(list.length, library.length + 1);
   assert.equal(list.at(-1).id, "check");
   const levels = list.slice(0, -1).map((w) => w.level);
   assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
@@ -200,7 +205,7 @@ test("the best match without a search is every kind at the rider's level", () =>
   const levels = { endurance: 4, tempo: 5, sweet: 5, threshold: 6, vo2: 3, anaerobic: 4, sprint: 2 };
   const check = workout({ id: "check", name: "Check", isTrainerTest: true, blocks: [["Steady", 900, 60]] });
   const list = byLevel([check, ...library], levels);
-  assert.equal(list.length, 256);
+  assert.equal(list.length, library.length + 1);
   assert.equal(list.at(-1).id, "check");
   assert.equal(new Set(list.slice(0, 8).map(kindOf)).size, 8);
   for (const w of list.slice(1, 7)) assert.ok(Math.abs(w.level - levels[kindOf(w)]) <= 0.7, `${w.name} ${w.level}`);

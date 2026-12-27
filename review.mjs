@@ -6,7 +6,8 @@ import { findIntervals } from "./outside.mjs";
 const hasPower = (row) => Number.isFinite(row[1]);
 const mean = (list) => (list.length ? list.reduce((sum, value) => sum + value, 0) / list.length : null);
 /** Targets are whole watts, so 55% can come back as 55.2%. */
-const zoneOf = (pct, ftp) => [55, 75, 90, 105, 120, 150].findIndex((top) => pct <= top + 60 / ftp) + 1 || 7;
+import { zone } from "./power.mjs";
+const zoneOf = (pct, ftp) => zone(Math.abs(pct - Math.round(pct)) <= 60 / ftp ? Math.round(pct) : pct);
 /** A trainer needs some seconds to get to a new target. */
 const SETTLE = 10;
 /** An interval with less than this share of its power wasn't held. */

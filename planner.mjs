@@ -1,3 +1,4 @@
+import { easyEnough, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, tooMuchFor } from "./levels.mjs";
 import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
 
@@ -421,7 +422,8 @@ function allocatePhases(totalWeeks, disciplineId, event) {
 }
 
 function workoutMatchesCategory(w, cat) {
-  if (w.isRampTest || /\b(?:ftp|ramp) test\b/i.test(w.name)) return false;
+  if (w.isRampTest || (!w.least && /\b(?:ftp|ramp) test\b/i.test(w.name))) return false;
+  if (w.least) return kindOf(w) === cat;
   if (cat === "recovery") return w.zone === 1;
   if (cat === "endurance") return w.zone === 2 && w.peak <= 78;
   if (cat === "tempo") return w.zone === 3 && !w.isSweetSpot;
@@ -464,12 +466,7 @@ function longTime(full, { week, weeks, from = 0 }) {
   return Math.min(full, Math.round((start + (full - start) * Math.min(1, week / steps)) / 5) * 5);
 }
 
-/** The most minutes at work that coaches give a rider in one session. */
-export const MOST_WORK = {
-  beginner: { tempo: 60, sweet: 45, threshold: 40, vo2: 15, anaerobic: 5, sprint: 3 },
-  intermediate: { tempo: 75, sweet: 60, threshold: 50, vo2: 22, anaerobic: 8, sprint: 4 },
-  experienced: { tempo: 100, sweet: 75, threshold: 60, vo2: 30, anaerobic: 10, sprint: 5 },
-};
+export { MOST_WORK };
 const LEVELS_A_WEEK = 0.5;
 const HARD = ["sweet", "threshold", "vo2", "anaerobic", "sprint"];
 /** How long a ride of the taper is, `left` days before its end. About half the time with the
@@ -513,34 +510,27 @@ function aimFor(category, limit, progress, weekRole, experience) {
   return weekRole === "Taper" ? { ...goal, work: work / 2, minutes: goal.minutes / 2 } : goal;
 }
 
-/** Whether a rider can finish it. Work above threshold uses up a reserve of about
- * 75 seconds at FTP, and easier riding slowly fills it again (W' balance). */
-function canFinish(w) {
-  const full = 75;
-  let left = full;
-  for (const { durationSec, pctFtp } of w.intervals) {
-    const over = (pctFtp - 103) / 100;
-    if (over > 0) left -= over * durationSec;
-    else left = full - (full - left) * Math.exp((0.75 * over * durationSec) / full);
-    if (left < full * 0.05) return false;
-  }
-  return true;
-}
-
-const minutesFrom = (w, pct) =>
-  w.intervals.reduce((n, b) => n + (b.pctFtp >= pct ? b.durationSec / 60 : 0), 0);
-
 const sorted = new WeakMap();
 /** The workouts of a category with their effort. Sorting out thousands of workouts
  * only once keeps the sliders smooth. */
-function workoutsIn(library, category) {
+function workoutsIn(library, category, limit) {
   const known = sorted.get(library) || {};
   sorted.set(library, known);
-  return (known[category] ??= library
+  const key = category + "/" + limit;
+  return (known[key] ??= library
     .filter((w) => !w.isTrainerTest && w.durationMin > 0 && workoutMatchesCategory(w, category))
-    .filter(canFinish)
+    .filter((w) => shortest(w) <= limit)
+    .flatMap((base) => {
+      const built = fitWorkout(base, limit);
+      if (!PROGRESS[category] || base.durationMin >= limit) return [built];
+      const fixed = fitWorkout(base, limit, true);
+      return fixed === built ? [built] : [built, fixed];
+    })
     .map((w) => {
-      if (!PROGRESS[category]) return { w };
+      if (!workoutMatchesCategory(w, category) || w.durationMin > limit) return null;
+      // A scheduled deload can retain its time budget at recovery power.
+      if (!PROGRESS[category]) return category === "recovery" || easyEnough(w) ? { w } : null;
+      if (!withinLoad(w.intervals, category)) return null;
       const effort = intervalEffort(w, category);
       return {
         w,
@@ -550,26 +540,21 @@ function workoutsIn(library, category) {
         tooMuch: Object.fromEntries(
           Object.entries(MOST_WORK).map(([experience, most]) => [
             experience,
-            effort.work > most[category] * 1.05 ||
-              // All the work in it counts, whatever its name.
-              minutesFrom(w, 84) > most.sweet * 1.4 ||
-              minutesFrom(w, 95) > most.threshold * 1.15 ||
-              minutesFrom(w, 106) > most.vo2 * 1.15 ||
-              minutesFrom(w, 121) > most.anaerobic * 1.15,
+            overBudget(w, category, most),
           ]),
         ),
         logWork: Math.log(effort.work),
         logMinutes: Math.log(effort.minutes),
       };
     })
-    .filter(({ effort }) => !effort || effort.work));
+    .filter((entry) => entry && (!entry.effort || entry.effort.work)));
 }
 
 /** `library` has the workouts, `fits` says which are allowed, and
  * `last` has the effort of the latest ride in each category. The intensity of the
  * whole ride stays `below` the given one, if it has intervals. `levels` are the rider's: no
  * ride is too much for them (tooMuchFor). `only` looks for nothing but this category. */
-export function pickWorkout({ library, fits, category, limit, aim, recent, last, experience, levels = {}, below = 9, only = false }) {
+export function pickWorkout({ library, fits, category, limit, aim, recent, last, experience, levels = {}, below = 9, only = false, rider = {} }) {
   const fallbacks = {
     sprint: ["sprint", "anaerobic", "vo2"],
     anaerobic: ["anaerobic", "vo2", "threshold"],
@@ -600,11 +585,12 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
         (Math.min(goal.work, before.work) >= goal.most * 0.88 && goal.power <= before.power + PROGRESS[cat].step / 2));
     let best = null;
     let least = Infinity;
-    for (const { w, effort, level, core, tooMuch, logWork, logMinutes } of workoutsIn(library, cat)) {
+    for (const { w, effort, level, core, tooMuch, logWork, logMinutes } of workoutsIn(library, cat, limit)) {
       // Rather an easier kind of ride than too much for this rider.
       if (!fits(w) || (goal.minutes && (tooMuch[experience] || beyond(w, level)))) continue;
-      // Aero's own workouts are for rides of any length (focused.mjs).
-      let off = w.least ? 0 : (3 * (limit - w.durationMin)) / limit;
+      // Fixed files can be shorter. Only compare prescriptions that have actually been built.
+      let off = (3 * (limit - w.durationMin)) / limit;
+      if (/~f1@/.test(w.id)) off += .35;
       if (off >= least) continue;
       if (goal.minutes) {
         off +=
@@ -622,7 +608,7 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
           const step = level - levelBefore;
           if (full) {
             // No room for more: another workout that is about as hard.
-            off += 6 * Math.max(0, Math.abs(step) - 0.4);
+            off += 6 * Math.max(0, step - 0.4, -step - 0.1);
           } else {
             if (effort.work < before.work * 0.95) off += 2;
             // 3x15 may follow 2x20: a little shorter, but more in all.
@@ -633,15 +619,16 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
           }
         }
       } else {
-        off += Math.abs((w.least ? fitWorkout(w, limit) : w).ifVal - goal.intensity) * 40;
+        off += Math.abs(w.ifVal - goal.intensity) * 40;
       }
       // The same workout may come back, but not three times in a row.
       for (const id of recent[cat] || []) if (id === w.id) off += 3;
       if (recent[cat]?.[0] === w.id) off += recent[cat][1] === w.id ? 20 : 1;
       if (off >= least) continue;
       if (goal.minutes) {
-        const { ifVal } = fitWorkout(w, limit);
-        if (ifVal > below) continue;
+        const { ifVal } = w;
+        if (ifVal > below || reserve(w.intervals, rider) < RESERVE_FLOOR) continue;
+        off += .1 * (1 - responseScore(w.intervals, cat, effort.work * 60, rider));
         // The whole ride should feel like the last one too, not only its intervals.
         if (before?.limit === limit) off += 40 * Math.max(0, Math.abs(ifVal - before.ifVal) - 0.04);
         if (off >= least) continue;
@@ -761,7 +748,7 @@ function easyWeeks(weeks, cycle, taper) {
 
 /** A running plan can also be made anew `from` a day on: its weeks stay what they are, and
  * its hard rides go on from the rider's levels. `hardBefore`: the day before was hard. */
-export function generateTrainingPlan(config, library, progressionLevels = null, { from: first = "", hardBefore = false } = {}) {
+export function generateTrainingPlan(config, library, progressionLevels = null, { from: first = "", hardBefore = false, rider = config } = {}) {
   const {
     startDate = dayKey(),
     // Either the length of the ride on each day, 0=Sun..6=Sat, or the time of a week
@@ -1006,7 +993,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
       // Enforce limits on actual workouts, including all category fallbacks.
       const hardAllowed = !rampDue && !prevDayWasKey && hardDays < maxKeySessions && weekRole !== "Deload";
       const fits = (w) => shortest(w) <= limit && (hardAllowed || !w.isKeyStress);
-      const [found, foundIn] = pickWorkout({
+      const [picked, foundIn] = pickWorkout({
+        rider: { ...rider, ftp },
         library,
         fits,
         category: cat,
@@ -1019,17 +1007,16 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         // A shorter ride has less easy riding around its intervals.
         below: weekRole === "Taper" ? (usual[dow]?.ifVal ?? 9) + 0.03 : 9,
       });
-      if (found) {
-        const picked = fitWorkout(found, limit);
+      if (picked) {
         if (weekRole === "Build") {
           usual[dow] = { cat: foundIn, ifVal: picked.ifVal };
           if (PROGRESS[foundIn])
-            last[foundIn] = { ...intervalEffort(found, foundIn), limit, ifVal: picked.ifVal };
+            last[foundIn] = { ...intervalEffort(picked, foundIn), limit, ifVal: picked.ifVal };
         }
         if (picked.isKeyStress) hardDays++;
         // The label is for the workout found, which may be of another category.
         cat = picked.zone > 2 ? foundIn : picked.zone === 1 ? "recovery" : "endurance";
-        recent[foundIn] = [found.id, ...(recent[foundIn] || [])].slice(0, 4);
+        recent[foundIn] = [picked.id, ...(recent[foundIn] || [])].slice(0, 4);
         prevDayWasKey = Boolean(picked.isKeyStress);
         const slotLabel =
           role === "LONG"

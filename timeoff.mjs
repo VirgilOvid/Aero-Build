@@ -4,7 +4,7 @@
 // are also short.
 import { adaptPlan, applyChanges } from "./adapt.mjs";
 import { addDaysStr, daysBetween, mergeSchedule, pickWorkout } from "./planner.mjs";
-import { findWorkout, fitWorkout, shortest } from "./training.mjs";
+import { findWorkout, shortest } from "./training.mjs";
 
 /** How many days back are easy: after an illness as many as it took, up to a week. */
 export const easyDays = (off, ill) => (ill ? Math.min(7, Math.max(2, off)) : off < 7 ? 0 : off < 14 ? 3 : 7);
@@ -179,7 +179,7 @@ export function easyRide({ durationMin }, library, experience, most = Infinity) 
     last: {},
     experience,
   });
-  return found && fitWorkout(found, limit);
+  return found;
 }
 
 /** The same for a rider who is back today: hard rides also start at the level that is

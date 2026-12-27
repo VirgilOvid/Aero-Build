@@ -82,6 +82,7 @@ import { listed } from "./filters.mjs";
 import WorkoutHUD from "./WorkoutHUD";
 import { formatTime } from "./IntervalProfileChart";
 import { BUILTIN } from "./builtin.mjs";
+import { namedRecipe, rename } from "./names.mjs";
 import { FOCUSED } from "./focused.mjs";
 import { trainerTests } from "./workouts/trainer-tests.mjs";
 import packed from "./workouts/library.dat?url";
@@ -339,7 +340,10 @@ function AeroTrainerApp({ notice, onRestore }) {
   // The rider can go back to the large catalog from before Aero had its own.
   const fullCatalog = profile.fullCatalog === true;
   const source = pickedSource === "Domestique" && !fullCatalog ? "" : pickedSource;
-  const focused = useMemo(() => [...FOCUSED, ...trainerTests].map(buildWorkout), []);
+  const focused = useMemo(
+    () => [...FOCUSED.map((row) => namedRecipe(row, profile.workoutNames)), ...trainerTests].map(buildWorkout),
+    [profile.workoutNames],
+  );
   const full = useMemo(() => [...BUILTIN, ...trainerTests, ...catalog].map(buildWorkout), [catalog]);
   const WORKOUT_LIBRARY = useMemo(() => {
     const [used, others] = fullCatalog ? [full, focused] : [focused, full];
@@ -573,7 +577,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const hasPlan = !!planMeta && !(planMeta.config?.startDate && planOver(planMeta.config, today));
   const planParts = useMemo(
     () => ({
-      plans, planMeta, library: CALENDAR_LIBRARY, levels, experience: profile.experience,
+      plans, planMeta, library: CALENDAR_LIBRARY, levels, experience: profile.experience, rider: profile,
       swapped: replaced?.day === today && !replaced.back ? replaced : null,
     }),
     [plans, planMeta, CALENDAR_LIBRARY, levels, profile, replaced, today],
@@ -778,6 +782,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       })),
     ], {
       ignoreReadiness,
+      rider: profile,
       levels,
     });
   const coachRec = useMemo(
@@ -823,7 +828,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     const next = { ...profile, ...more, ftp, saved: true };
     setProfile((prev) => ({ ...prev, ...more, ftp, saved: true }));
     if (away || offToday || !planReady || profile.levelRules !== LEVEL_RULES) return;
-    const change = adaptPlan({ ...planParts, levels: riderLevels(next, { lost }), today, ridden });
+    const change = adaptPlan({ ...planParts, rider: next, levels: riderLevels(next, { lost }), today, ridden });
     if (change) savePlan(applyChanges(plans, planMeta, change));
   }
   function takeNewFtp() {
@@ -849,9 +854,10 @@ function AeroTrainerApp({ notice, onRestore }) {
       libQuery || libZones.length || ranges.minutes || ranges.level
         ? searchLibrary(libraryRides, libQuery || parseQuery(""), {
             duration: ranges.minutes, zones: libZones, level: ranges.level?.target,
+            levels, rider: libQuery ? profile : undefined,
           })
         : libraryRides,
-    [libQuery, libZones, ranges.minutes, ranges.level, libraryRides],
+    [libQuery, libZones, ranges.minutes, ranges.level, libraryRides, levels, profile],
   );
   // A search and the suggestions have their best first. Everything else goes up in level.
   const usualSort = libQuery || onlyMatches ? "recommended" : "level";
@@ -1262,7 +1268,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         const list = alternativesFor(WORKOUT_LIBRARY, workout, kind);
         return list.find(good) || list[0];
       };
-      // The same hard part, with less around it.
+      // Rebuild the same family for a shorter slot.
       function shorter() {
         const minutes = Math.floor(workout.durationMin / 20) * 15;
         return workout.least && minutes >= workout.least ? fitWorkout(workout, minutes) : null;
@@ -1367,7 +1373,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       trainNow:
         planned || ride.rest || ride.done
           ? []
-          : trainNow(WORKOUT_LIBRARY, { levels, day: today, first: primaryWorkout }),
+          : trainNow(WORKOUT_LIBRARY, { levels, rider: profile, day: today, first: primaryWorkout }),
       // The suggestion is no choice of the rider, so what Aero says about it comes back too.
       onTrainNow: (w) => (w.id === primaryWorkout?.id ? setChosen(null) : rideToday(w)),
       notices: (
@@ -1679,6 +1685,8 @@ function AeroTrainerApp({ notice, onRestore }) {
           {activeTab === "library" && (
             <DeskLibrary
               {...connected}
+              rider={profile}
+              onRename={(id, name) => setProfile((old) => ({ ...old, workoutNames: rename(old.workoutNames, id, name) }))}
               list={filteredLibrary}
               ftp={profile.ftp}
               fullCatalog={fullCatalog}

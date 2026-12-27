@@ -12,7 +12,7 @@ import { dayKey, workoutKcal } from "./training.mjs";
 
 /** "Sweet Spot 3x12min (60min)" as "Sweet Spot 3×12". The length is always beside it. */
 export const title = (w) =>
-  w.name
+  w.least ? w.name : w.name
     .replace(/ *\(\d+ ?min\)$/, "")
     .replace(/(\d) ?x ?(\d+)(?: ?(min|s)\b|\b)/g, (_, sets, length, unit) => `${sets}×${length}${unit === "s" ? " s" : ""}`);
 /** What a workout is, its time and its calories in one line. A phone's row has room for two. */

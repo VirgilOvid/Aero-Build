@@ -26,7 +26,7 @@ import { kindOf } from "../levels.mjs";
 const sample = (name, minutes, power) =>
   workout({ id: name, name, blocks: [["Main", minutes * 60, power]] });
 const lib = [
-  sample("Thirty", 30, 55),
+  sample("Thirty", 30, 54),
   sample("Threshold 45", 45, 100),
   sample("Threshold 60", 60, 100),
   sample("Spot 30", 30, 88),
@@ -256,7 +256,7 @@ test("Negated lists stay exclusions across alternatives", () => {
     assert.deepEqual(q.branches[0].terms, [], note);
     const expected = ["Spot 30", "Thirty"];
     if (q.branches[0].limits.minutes.target)
-      expected.push("Spot 90", "Endurance", "Long");
+      expected.push("Spot 70", "Spot 90", "Endurance", "Long");
     assert.deepEqual(search(note).sort(), expected.sort());
   }
   const alternatives = parseQuery("endurance or sweet spot, no sprints");

@@ -1,11 +1,12 @@
 // What the rides say about a rider over time: fitness, load, time in the zones, FTP, levels,
 // best powers, and the heart rate at the same power. digest() reads the seconds of a ride once, and useDigests.js keeps
 // that small summary on the device.
+import { PULSE_TOPS, ZONE_TOPS } from "./power.mjs";
 import { riddenLevel } from "./levels.mjs";
 import { aAtl, aCtl, addDaysStr, daysBetween, defaultProgressionLevels, FORM_AFTER, KINDS, loadByDay, recountLevels, riderLevels } from "./planner.mjs";
 
 /** Another number here reads every ride again. */
-export const DIGEST = 2;
+export const DIGEST = 3;
 export const SPANS = [
   ["season", "3 months", 91],
   ["year", "1 year", 365],
@@ -30,10 +31,7 @@ export const BESTS = [
   [5400, "90 min"],
   [7200, "2 h"],
 ];
-/** The top of each power zone but the last, in % of FTP, as ZONES in IntervalProfileChart.jsx. */
-export const ZONE_TOPS = [55, 75, 90, 105, 120, 150];
-/** The same for the heart rate, in % of the highest one. */
-export const PULSE_TOPS = [60, 70, 80, 90];
+export { PULSE_TOPS, ZONE_TOPS };
 /** More than anyone holds, so it is a sensor's mistake. */
 const MOST_WATTS = 2500;
 
@@ -95,6 +93,8 @@ function steadyPulse(pieces) {
 /** The seconds in each power zone, with the FTP of that day. */
 function zoneSeconds(samples, ftp) {
   const tops = ZONE_TOPS.map((pct) => Math.round((ftp * pct) / 100));
+  tops[0] = Math.round(ftp * 0.55) - 1;
+  tops[2] = Math.round(ftp * 0.95) - 1;
   const zones = Array(tops.length + 1).fill(0);
   for (const [, watts] of samples) {
     const at = tops.findIndex((top) => watts <= top);

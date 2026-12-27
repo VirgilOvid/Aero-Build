@@ -84,6 +84,8 @@ const readers: Record<string, (value: any) => unknown> = {
       maxHr: number(90, 240),
       restingHr: number(25, 160),
       lthr: number(60, 240),
+      wPrime: number(1, 200000),
+      workoutNames: map(text(48), /^aero-[a-z0-9-]{1,80}$/),
       ftpToMapRatio: number(0.5, 1),
       cueVolume: number(0, 100),
       smoothing: number(0, 60),

@@ -126,7 +126,7 @@ export function usePlan({
       },
       library,
       levels,
-      { from, hardBefore },
+      { from, hardBefore, rider: profile },
     );
   }, [
     from,

@@ -1,3 +1,4 @@
+import { suitsRider } from "./dose.mjs";
 import { healthOf } from "./health.mjs";
 import { kindOf } from "./levels.mjs";
 import { fitWorkout } from "./training.mjs";
@@ -480,14 +481,15 @@ function details(w) {
     const text = [
       title,
       fold((w.tags || []).join(" ")),
+      fold(w.technicalName || ""),
       fold(w.source || ""),
       fold(w.description || ""),
     ].join(" ");
     let sweet = 0,
       threshold = 0;
     for (const b of w.intervals) {
-      if (b.pctFtp >= 88 && b.pctFtp <= 94) sweet += b.durationSec;
-      if (b.pctFtp > 94 && b.pctFtp <= 105) threshold += b.durationSec;
+      if (b.pctFtp >= 88 && b.pctFtp < 95) sweet += b.durationSec;
+      if (b.pctFtp >= 95 && b.pctFtp <= 105) threshold += b.durationSec;
     }
     entry = {
       title,
@@ -519,12 +521,12 @@ function hasFocus(w, id) {
   const dur = w.durationSec ?? w.durationMin * 60;
   if (id === "sweet")
     return details(w).sweet >= Math.min(480, dur * 0.2) && w.peak <= 105;
-  if (id === "over") return /over[\s/-]?under/.test(details(w).text);
+  if (id === "over") return /over[\s/-]?under/i.test(w.least ? w.brief : details(w).text);
   if (id === "easy") return w.zone <= 2 && w.peak <= 75 && w.ifVal <= 0.68;
   if (id === "hard") return w.zone >= 4 || w.ifVal >= 0.86;
   if (id === 4 && details(w).threshold < Math.min(240, dur * 0.14))
     return false;
-  return w.zone === id && w.peak <= [0, 55, 75, 90, 105, 120, 150, 300][id];
+  return w.zone === id && w.peak <= [0, 54, 75, 87, 105, 120, 150, 300][id];
 }
 function excludes(w, id) {
   if (id === "hard") return w.zone >= 4 || w.peak > 94;
@@ -608,12 +610,12 @@ function evaluate(w, b, levels) {
 }
 
 /** The id in the library of a workout that `fitWorkout` in training.mjs made longer. */
-export const libraryId = (id) => String(id).replace(/@\d+$/, "");
+export const libraryId = (id) => String(id).replace(/(?:~[bf]1)?@\d+$/, "");
 const copies = new WeakMap();
 /** The same for workouts with the same name and blocks. The library has some up to four times. */
 export function copyOf(w) {
   if (!copies.has(w))
-    copies.set(w, [w.name, w.source, ...w.intervals.map((b) => `${b.durationSec}@${b.pctFtp}/${b.cadenceTarget ?? ""}`)].join("|"));
+    copies.set(w, [w.least ? libraryId(w.id) : w.name, w.source, ...w.intervals.map((b) => `${b.durationSec}@${b.pctFtp}/${b.cadenceTarget ?? ""}`)].join("|"));
   return copies.get(w);
 }
 
@@ -624,7 +626,7 @@ function sized(w, { target, min, max, openMin, openMax } = {}) {
   return !w.least || !minutes || minutes < w.least ? w : fitWorkout(w, Math.round(minutes));
 }
 
-export const isTest = (w) => w.isTrainerTest || /\b(?:ftp|ramp) test\b/i.test(w.name);
+export const isTest = (w) => w.isTrainerTest || w.isRampTest || (!w.least && /\b(?:ftp|ramp) test\b/i.test(w.name));
 
 export function alternativesFor(library, anchor, kind = "Similar") {
   if (anchor.isTrainerTest) {
@@ -688,17 +690,17 @@ const MOODS = [
 ];
 /** For a day without a plan: an endurance, a steady and a punchy ride of `minutes` near the
  * rider's levels. They change from day to day. `first` is the ride that Today suggests. */
-export function trainNow(library, { levels, minutes = 60, day, first }) {
+export function trainNow(library, { levels, rider, minutes = 60, day, first }) {
   const turn = Math.round(Date.parse(day + "T12:00:00Z") / 86400e3);
   const mine = first && kindOf(first);
   return MOODS.flatMap(([mood, kinds]) => {
-    if (kinds.includes(mine)) return [[mood, first]];
+    if (kinds.includes(mine) && suitsRider(first, rider, levels)) return [[mood, first]];
     const kind = kinds[turn % kinds.length];
     const rows = [];
     for (const one of library) {
       if (kindOf(one) !== kind || isTest(one)) continue;
       const w = sized(one, { target: minutes });
-      if (kindOf(w) !== kind || w.ifVal > 1.05) continue;
+      if (kindOf(w) !== kind || w.ifVal > 1.05 || !suitsRider(w, rider, levels)) continue;
       rows.push([Math.abs(w.durationMin - minutes) / 10 + Math.abs(w.level - (levels[kind] ?? w.level)), w]);
     }
     rows.sort(([a], [b]) => a - b);
@@ -708,7 +710,7 @@ export function trainNow(library, { levels, minutes = 60, day, first }) {
 }
 
 /** `levels` are the rider's own, and `level` is the one that they filter by. */
-export function searchLibrary(library, q, { duration, zones, levels, level } = {}) {
+export function searchLibrary(library, q, { duration, zones, levels, level, rider } = {}) {
   // Score each alternative on its own scale and interleave by rank. Otherwise
   // a request preferring longer sessions can bury every short alternative.
   const groups = q.branches.map((branch) => {
@@ -737,7 +739,7 @@ export function searchLibrary(library, q, { duration, zones, levels, level } = {
         continue;
       }
       const score = evaluate(w, b, levels);
-      if (score != null) rows.push({ w, score });
+      if (score != null) rows.push({ w, score: score - (suitsRider(w, rider, levels) ? 0 : 1.5) });
     }
     const time = b.limits.minutes;
     const order =
@@ -872,7 +874,7 @@ export function recommend(
   prefs,
   load = {},
   logs = [],
-  { ignoreReadiness, levels } = {},
+  { ignoreReadiness, levels, rider } = {},
 ) {
   const recent = logs.some(
     (l) =>
@@ -930,14 +932,14 @@ export function recommend(
       if (b.limits.tss) delete b.limits.tss.min;
     }
   const list = searchLibrary(library, query, { levels }).filter(
-    (w) => w.ifVal <= 1.05 && !isTest(w),
+    (w) => w.ifVal <= 1.05 && !isTest(w) && suitsRider(w, rider, levels),
   );
   const readable = describeQuery(query) || "All workouts";
   return {
     reason,
     recovery,
     primaryId: list[0]?.id,
-    backupId: list.find((w) => w.name !== list[0]?.name)?.id,
+    backupId: list.find((w) => copyOf(w) !== copyOf(list[0]))?.id,
     matches: list.map((w) => w.id),
     zone: list[0]?.zone,
     intensityScale: 100,

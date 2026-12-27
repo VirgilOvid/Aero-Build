@@ -1,10 +1,12 @@
-import { rideOf, ROWS } from "./focused.mjs";
-import { levelOf } from "./levels.mjs";
+import { RESERVE_FLOOR, reserve, withinLoad } from "./dose.mjs";
+import { technicalName } from "./names.mjs";
+import { extractRecipe, keepCore } from "./builder.mjs";
+import { originalRide, rideOf, ROWS } from "./focused.mjs";
+import { kindOf, levelOf } from "./levels.mjs";
 import { libraryId } from "./search.mjs";
 
-export function zone(pct) {
-  return [55, 75, 90, 105, 120, 150, Infinity].findIndex((x) => pct <= x) + 1;
-}
+import { stats, zone } from "./power.mjs";
+export { stats, zone };
 
 export function stepAt(intervals, elapsedSec) {
   let end = 0;
@@ -77,41 +79,6 @@ export function wattsOf(part, ftp, intensityPct) {
   return first === last ? `${first} W` : `${first}–${last} W`;
 }
 
-// Normalized power estimate from a 1 Hz series. Skip duplicate full windows on flat steps.
-export function stats(steps, ftp) {
-  const window = new Float64Array(30);
-  let n = 0,
-    at = 0,
-    sum = 0,
-    total = 0,
-    fourth = 0;
-  for (const [seconds, power] of steps) {
-    total += seconds * power;
-    const edge = Math.min(seconds, 30);
-    for (let j = 0; j < edge; j++) {
-      sum += power - window[at];
-      window[at] = power;
-      if (++at === 30) at = 0;
-      // Not `** 4`: it takes ten times as long, and the library has six million seconds.
-      const square = (sum / 30) * (sum / 30);
-      if (++n >= 30) fourth += square * square;
-    }
-    if (seconds > edge) {
-      fourth += (seconds - edge) * power ** 4;
-      n += seconds - edge;
-    }
-  }
-  const avg = total / (n || 1);
-  const np = n < 30 ? avg : (fourth / (n - 29)) ** 0.25;
-  const factor = np / ftp;
-  return {
-    durationMin: Math.ceil(n / 60),
-    avgWatts: Math.round(avg),
-    ifVal: +factor.toFixed(2),
-    tss: Math.round((n * factor ** 2) / 36),
-  };
-}
-
 /** Calories are an estimate: a rider burns about 1 kcal for each kJ at the pedals, because
  * the body turns only about 24% of its energy into work. */
 const kcal = (joules) => Math.round(joules / 10_000) * 10;
@@ -145,11 +112,12 @@ export function computeAerobicDecoupling(samples) {
 export function workout(row) {
   const { blocks, ...meta } = row;
   const intervals = blocks
-    ? blocks.map(([name, durationSec, pctFtp, cadenceTarget]) => ({
+    ? blocks.map(([name, durationSec, pctFtp, cadenceTarget, phase]) => ({
         name,
         durationSec,
         pctFtp,
         cadenceTarget,
+        ...(phase && { phase }),
         zone: zone(pctFtp),
       }))
     : row.intervals.map((b) => ({ ...b, zone: zone(b.pctFtp) }));
@@ -172,7 +140,7 @@ export function workout(row) {
         ),
     ) || zone(peak);
   const sweetSpotSec = intervals
-    .filter((b) => b.pctFtp >= 88 && b.pctFtp <= 94)
+    .filter((b) => b.pctFtp >= 88 && b.pctFtp < 95)
     .reduce((n, b) => n + b.durationSec, 0);
   const isSweetSpot =
     sweetSpotSec >= Math.min(480, duration * 0.2) && peak <= 105;
@@ -192,6 +160,7 @@ export function workout(row) {
     tags: row.tags || [row.source, "Z" + focus],
   };
   result.level = row.level ?? levelOf(result);
+  result.technicalName = technicalName(result, kindOf(result));
   return result;
 }
 
@@ -199,17 +168,82 @@ const fitted = new WeakMap();
 /** The least minutes that a ride with this workout can have. */
 export const shortest = (w) => w.least ?? w.durationMin;
 
-/** The workout at a full `minutes`, with steady easy riding before its cool-down.
- * Its hard part stays the same. A longer workout stays as it is. */
-export function fitWorkout(w, minutes) {
-  if (minutes === w.durationMin) return w;
-  const id = libraryId(w.id);
+const originals = new WeakMap();
+const recipes = new WeakMap();
+
+function recipeOf(w) {
+  if (!recipes.has(w)) recipes.set(w, extractRecipe(w, kindOf(w)));
+  return recipes.get(w);
+}
+
+/** The calendar stores only an id. A version distinguishes rebuilt variants from
+ * previously scheduled @minutes rides. Never scale an already modified structure. */
+export function fitWorkout(w, minutes, fixed = false) {
+  if (w.isTrainerTest || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return w;
+  const base = originals.get(w) ?? w;
+  const id = libraryId(base.id);
   const row = ROWS.get(id);
-  if (row) return minutes < w.least ? w : madeFor(w, row, id, minutes);
+  if (minutes < shortest(base)) return w;
+  // Bare IDs retain authored steps. Even at that same duration a new request
+  // must pass the same guardrails as adjacent lengths.
+  if (minutes === base.durationMin &&
+      (!row || !row.sets || (withinLoad(base.intervals, row.kind) && reserve(base.intervals) >= RESERVE_FLOOR))) return base;
+  if (minutes === w.durationMin && base !== w) return w;
+  if (base.isRampTest || (!row && base.zone <= 2 && base.peak <= 75)) return originalFit(base, minutes);
+  const recipe = row ?? recipeOf(base);
+  if ((fixed || !recipe) && base.zone > 2 && minutes > base.durationMin) return fixedDose(base, minutes);
+  if (!recipe) return w;
+  const known = fitted.get(base) ?? new Map();
+  fitted.set(base, known);
+  if (!known.has(minutes)) {
+    const built = rideOf(recipe, minutes);
+    if (!built) return w;
+    const { source, least } = base;
+    // Descriptions and names of imported files may include the old prescription.
+    const name = row ? base.name : built.brief + " · " + minutes + " min";
+    const result = workout({
+      id: id + "~b1@" + minutes, name, source, least, ...built,
+      tags: [built.brief], description: "",
+    });
+    originals.set(result, base);
+    known.set(minutes, result);
+  }
+  return known.get(minutes);
+}
+
+const held = new WeakMap();
+function fixedDose(base, minutes) {
+  const known = held.get(base) ?? new Map();
+  held.set(base, known);
+  if (!known.has(minutes)) {
+    const intervals = keepCore(base, minutes);
+    if (!intervals) return base;
+    const { source, tags, least, brief } = base;
+    const name = least ? base.name : base.name.replace(/(?<![×x\d/])(\d+)( ?min\b(?!\/)|$)/g, (text, n, unit) =>
+      Math.abs(n - base.durationMin) <= 1 ? minutes + unit : text,
+    );
+    const result = workout({ id: base.id + "~f1@" + minutes, name, source, tags, least, brief, intervals });
+    originals.set(result, base);
+    known.set(minutes, result);
+  }
+  return known.get(minutes);
+}
+
+const legacy = new WeakMap();
+/** Existing calendar ids, steady files and the ramp test (endRamp needs "Easy"). */
+function originalFit(w, minutes) {
+  if (minutes === w.durationMin) return w;
+  const row = ROWS.get(w.id);
+  if (row) {
+    if (minutes < w.least) return w;
+    const result = workout({ ...w, id: w.id + "@" + minutes, level: undefined, blocks: originalRide(row, minutes) });
+    originals.set(result, w);
+    return result;
+  }
   const extra = minutes * 60 - w.durationSec;
   if (extra < 60) return w;
-  const known = fitted.get(w) || new Map();
-  fitted.set(w, known);
+  const known = legacy.get(w) || new Map();
+  legacy.set(w, known);
   if (known.has(minutes)) return known.get(minutes);
 
   const blocks = w.intervals;
@@ -253,19 +287,10 @@ export function fitWorkout(w, minutes) {
   };
   // A longer endurance ride is a harder one.
   if (!w.isTrainerTest) full.level = levelOf(full);
+  full.technicalName = technicalName(full, kindOf(full));
+  originals.set(full, w);
   known.set(minutes, full);
   return full;
-}
-
-/** A workout of Aero's own catalog as a ride of `minutes` (focused.mjs). */
-function madeFor(w, row, id, minutes) {
-  const known = fitted.get(row) || new Map();
-  fitted.set(row, known);
-  if (!known.has(minutes)) {
-    const { name, source, tags, description, brief, least } = w;
-    known.set(minutes, workout({ id: `${id}@${minutes}`, name, source, tags, description, brief, least, blocks: rideOf(row, minutes) }));
-  }
-  return known.get(minutes);
 }
 
 /** The same ride a quarter of an hour longer (1) or shorter (-1), or null. Only Aero's own
@@ -273,7 +298,9 @@ function madeFor(w, row, id, minutes) {
 export function stepLength(w, way) {
   if (!w.least) return null;
   const minutes = (way > 0 ? Math.floor(w.durationMin / 15) + 1 : Math.ceil(w.durationMin / 15) - 1) * 15;
-  return minutes < w.least || minutes > 300 ? null : fitWorkout(w, minutes);
+  if (minutes < w.least || minutes > 300) return null;
+  const next = fitWorkout(w, minutes);
+  return next.durationMin === minutes ? next : null;
 }
 
 /** The workouts that plans, the search and suggestions choose from. `others` can still be in
@@ -300,7 +327,11 @@ export function findWorkout(library, id) {
   const first = exact ? id : libraryId(id);
   if (first === id) return exact;
   const short = known.get(first);
-  return short && fitWorkout(short, Number(id.slice(id.lastIndexOf("@") + 1)));
+  const minutes = Number(id.slice(id.lastIndexOf("@") + 1));
+  if (!short || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return undefined;
+  if (!/~[bf]1@\d+$/.test(id)) return originalFit(short, minutes);
+  const ride = fitWorkout(short, minutes, /~f1@\d+$/.test(id));
+  return ride.id === id ? ride : undefined;
 }
 
 export { preferences, recommend } from "./search.mjs";
