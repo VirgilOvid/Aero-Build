@@ -89,7 +89,7 @@ export const DISCIPLINES = [
     build: "short_power_build",
     specialty: "cyclocross",
     keyZonesBuild: ["vo2", "anaerobic", "threshold"],
-    keyZonesSpec: ["anaerobic", "sprint", "vo2"],
+    keyZonesSpec: ["anaerobic", "vo2", "sprint"],
   },
   {
     id: "gravity",

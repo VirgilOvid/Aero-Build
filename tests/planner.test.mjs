@@ -523,6 +523,22 @@ test("Hard rides have the work that their name promises, and no more", () => {
   assert.deepEqual([...new Set(keys("experienced", ride("short rest", 55, ...reps(1, ...minutes)), ride("long rest", 55, ...reps(3, ...minutes))))], ["long rest"]);
 });
 
+test("Cyclocross keeps VO₂ max rides and its load until the taper", () => {
+  for (const [experience, rideDays, weeklyHours] of [["intermediate", [2, 4, 6], 3], ["beginner", [0, 2, 4, 6], 5], ["experienced", [0, 2, 3, 4, 5, 6], 10]]) {
+    const config = { startDate: "2027-01-04", eventDate: "2027-04-25", rideDays, longRideDays: [6], weeklyHours, disciplineId: "cyclocross", experience };
+    const { weeks } = generateTrainingPlan(config, FOCUSED);
+    const training = (phase) => weeks.filter((w) => w.phase === phase && w.weekRole === "Build");
+    const before = training("Build").at(-1).totalTss;
+    assert.ok(training("Specialty").length >= 3);
+    for (const { week, days, totalTss } of training("Specialty")) {
+      const about = `${experience}, week ${week}`;
+      assert.ok(days.some((d) => d.slot === "Key VO2"), about);
+      assert.ok(days.some((d) => d.slot === "Key ANAEROBIC"), about);
+      assert.ok(totalTss >= before, `${about}: ${totalTss} after ${before} TSS`);
+    }
+  }
+});
+
 test("Easy weeks come about every third or fourth week, and never just before the taper", () => {
   for (const mastersMode of [false, true])
     for (let totalWeeks = 4; totalWeeks <= 28; totalWeeks++) {
