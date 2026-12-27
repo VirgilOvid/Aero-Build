@@ -39,20 +39,20 @@ const lib = [
 const search = (s) => searchLibrary(lib, parseQuery(s)).map((w) => w.id);
 test("Duration has a separate inactive position, 15-minute increments and inclusive ends", () => {
   const values = [];
-  for (let n = offPosition("minutes"); n <= 180; n += sliders.minutes.step) {
+  for (let n = offPosition("minutes"); n <= 240; n += sliders.minutes.step) {
     const r = atPosition("minutes", n);
     assert.equal(sliderPosition("minutes", r), n);
     values.push(rangeText("minutes", r));
   }
-  assert.equal(values.length, 13);
+  assert.equal(values.length, 17);
   assert.deepEqual(values.slice(0, 4), [
     "Off",
     "≤ 15 min",
     "30 ± 15 min",
     "45 ± 15 min",
   ]);
-  assert.equal(values.at(-2), "165 ± 15 min");
-  assert.equal(values.at(-1), "≥ 3 h");
+  assert.equal(values.at(-2), "225 ± 15 min");
+  assert.equal(values.at(-1), "≥ 4 h");
   for (const [secs, ...positions] of [
     [600, 0, 15],
     [900, 0, 15, 30],
@@ -61,13 +61,13 @@ test("Duration has a separate inactive position, 15-minute increments and inclus
     [3600, 0, 45, 60, 75],
     [4500, 0, 60, 75, 90],
     [4501, 0, 75, 90],
-    [10799, 0, 165],
-    [10800, 0, 165, 180],
-    [36000, 0, 180],
+    [10799, 0, 165, 180],
+    [10800, 0, 165, 180, 195],
+    [36000, 0, 240],
   ]) {
     const ride = { durationSec: secs, durationMin: Math.ceil(secs / 60) };
     const found = [];
-    for (let n = 0; n <= 180; n += 15)
+    for (let n = 0; n <= 240; n += 15)
       if (withinRanges(ride, { minutes: atPosition("minutes", n) })) found.push(n);
     assert.deepEqual(found, positions, secs + " s");
   }
@@ -100,7 +100,8 @@ test("The duration slider lists exact lengths first, then the 15-minute buffer",
       (w) => w.id,
     );
   assert.deepEqual(end(15), ["15", "10", "5"]);
-  assert.deepEqual(end(180), ["180", "200", "300"]);
+  assert.deepEqual(end(180), ["180"]);
+  assert.deepEqual(end(240), ["300"]);
 });
 test("The level slider lists the level first, then one up and down", () => {
   const rides = [2.9, 3.9, 5, 4.5, 6, 4, 6.1, 3].map((level, i) => ({ ...sample("L" + level, i < 4 ? 60 : 50, 60), level }));

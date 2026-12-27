@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { listed } from "../filters.mjs";
 import { FOCUSED, ROWS, originalRide } from "../focused.mjs";
 import { extractRecipe } from "../builder.mjs";
 import { limits, reserve, response, suitsRider, withinLoad } from "../dose.mjs";
@@ -36,32 +37,32 @@ test("Sagitta changes work, recovery, sets and power together, even with nine re
   assert.equal(long.durationSec, 5400);
   assert.deepEqual([hour.ifVal, hour.tss, long.ifVal, long.tss], [.86, 74, .82, 102]);
   assert.ok(long.tss <= limits("threshold", 90).maxTss);
-  assert.strictEqual(fitWorkout(fitWorkout(hour, 135), 90), long);
+  assert.strictEqual(fitWorkout(fitWorkout(hour, 105), 90), long);
   assert.strictEqual(fitWorkout(long, 60), hour);
 });
 
 test("long VO₂ workouts have a finite core and deliberately placed easy work", () => {
-  const ride = fitWorkout(byId("milky-way"), 180);
-  assert.equal(ride.durationSec, 10800);
+  const ride = fitWorkout(byId("milky-way"), 75);
+  assert.equal(ride.durationSec, 4500);
   assert.equal(ride.zones[5], 1200);
   assert.ok(seconds(phase(ride, "preload")) <= 600);
-  assert.ok(seconds(phase(ride, "endurance")) > 3600);
+  assert.ok(seconds(phase(ride, "endurance")) > 0);
   assert.ok(phase(ride, "endurance").every((b) => b.zone === 2 && b.durationSec <= 302));
   assert.equal(ride.intervals.at(-1).phase, "cooldown");
   assert.ok(withinLoad(ride.intervals, "vo2"));
-  assert.deepEqual([ride.ifVal, ride.tss], [.71, 152]);
+  assert.deepEqual([ride.ifVal, ride.tss], [.80, 81]);
 });
 
 test("clusters and over-unders keep whole cycles with no extra float after the last effort", () => {
   for (const [id, on, off] of [["carina-nebula", 30, 15], ["soul-nebula", 30, 30], ["crescent-nebula", 40, 20]]) {
-    const ride = fitWorkout(byId(id), 97);
+    const ride = fitWorkout(byId(id), 75);
     const work = phase(ride, "work");
     assert.ok(work.length >= 10 && work.every((b) => b.durationSec === on));
     assert.equal(phase(ride, "recovery").length, work.length - 1);
     assert.ok(phase(ride, "recovery").every((b) => b.durationSec === off || b.durationSec >= 180));
     assert.equal(ride.zones[5], work.length * on);
   }
-  const steps = phase(fitWorkout(byId("cetus"), 90), "work");
+  const steps = phase(fitWorkout(byId("cetus"), 75), "work");
   assert.ok(steps.length && steps.length % 2 === 0);
   steps.forEach((b, i) => assert.ok(i % 2 ? b.pctFtp > 100 && b.durationSec === 60 : b.pctFtp === 95 && b.durationSec === 120));
 });
@@ -71,7 +72,11 @@ test("historical calendars retain their exact steps while new requests at the sa
   const old = findWorkout(catalog, id + "@135");
   const steps = (w) => w.intervals.map((b) => [b.name, b.durationSec, b.pctFtp]);
   assert.deepEqual(steps(old), originalRide(ROWS.get(id), 135));
-  assert.notDeepEqual(steps(old), steps(fitWorkout(byId("aquarius"), 135)));
+  const saved = findWorkout(catalog, id + "~b1@135");
+  assert.equal(saved.durationMin, 135);
+  assert.notDeepEqual(steps(old), steps(saved));
+  assert.equal(stepLength(saved, 1), null);
+  assert.equal(stepLength(saved, -1).durationMin, 75);
   for (const base of catalog) {
     const w = fitWorkout(base, base.durationMin);
     if (PROGRESS[kindOf(w)]) assert.ok(withinLoad(w.intervals, kindOf(w)), w.id);
@@ -149,6 +154,56 @@ test("the long endurance ceiling falls and long easy rides stay out of automatic
   const long = fitWorkout(byId("hayabusa"), 180);
   assert.ok(long.ifVal <= .66);
   assert.equal(kindOf(long), "endurance");
-  assert.equal(suitsRider(fitWorkout(byId("ceres"), 90), {}), false);
+  assert.equal(suitsRider(findWorkout(catalog, "aero-ceres~b1@90"), {}), false);
   assert.equal(suitsRider(fitWorkout(byId("ceres"), 60), {}), true);
+});
+
+test("the duration menu, typed search and IDs agree across the entire native catalog", () => {
+  let count = 0, distinct = 0;
+  for (let minutes = 15; minutes <= 240; minutes += 15) {
+    const rows = searchLibrary(catalog, parseQuery(minutes + " min"));
+    assert.deepEqual(rows.map((w) => libraryId(w.id)).sort(),
+      catalog.filter((w) => minutes >= w.least && minutes <= w.longest).map((w) => w.id).sort());
+    if (minutes < 30) {
+      assert.deepEqual(rows.map(kindOf).sort(), ["anaerobic", "sprint", "vo2"]);
+      for (const ride of rows) {
+        assert.equal(seconds(phase(ride, "warmup")), 360);
+        assert.equal(phase(ride, "work").length, 3);
+        assert.ok(seconds(phase(ride, "cooldown")) >= 180);
+      }
+    }
+    if (minutes > 180) {
+      assert.deepEqual(rows.map((w) => w.name).sort(), ["Galileo", "Magellan", "Rosetta", "Voyager"]);
+      assert.ok(rows.every((w) => kindOf(w) === "endurance"));
+    }
+    for (const ride of rows) {
+      assert.equal(ride.durationSec, 60 * minutes);
+      assert.equal(findWorkout(catalog, ride.id).durationSec, 60 * minutes);
+      assert.ok(ride.zone !== 5 || minutes <= 75);
+      assert.ok(ride.zone < 6 || minutes <= 60);
+      assert.equal(!!stepLength(ride, -1), minutes > ride.least);
+      assert.equal(!!stepLength(ride, 1), minutes < ride.longest);
+    }
+    count += rows.length;
+    distinct += listed(rows, { ranges: {}, favorites: [], copyOf }).length;
+  }
+  assert.equal(count, 1037);
+  assert.equal(distinct, 866);
+  for (const q of ["exactly 50 min", "15 min endurance", "3 hours vo2", "4 hours threshold", "5 hours"]) {
+    assert.deepEqual(searchLibrary(catalog, parseQuery(q)), [], q);
+  }
+  for (const ride of catalog) {
+    assert.equal(fitWorkout(ride, 50), ride);
+    assert.equal(fitWorkout(ride, ride.longest + 15, true), ride);
+  }
+});
+
+test("convergent profiles share a result but keep their own names, IDs and favorites", () => {
+  const pair = ["aquarius", "corvus"].map((key) => fitWorkout(byId(key), 60));
+  assert.notEqual(pair[0].id, pair[1].id);
+  const options = { favorites: [], ranges: {}, copyOf };
+  assert.deepEqual(listed(pair, options), [pair[0]]);
+  assert.deepEqual(listed(pair, { ...options, favorites: ["aero-corvus"], onlyFavorites: true }), [pair[1]]);
+  assert.equal(searchLibrary(catalog, parseQuery("Corvus 60 min"))[0].id, pair[1].id);
+  assert.notEqual(copyOf(byId("aquarius")), copyOf(byId("corvus")));
 });
