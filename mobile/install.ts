@@ -41,6 +41,9 @@ if (device)
       }),
     letGo: () => void device.letGo(),
   };
+// iOS restarts the page when the memory runs low, also during a ride. RideGuard.swift then
+// releases the trainer, and here the screen may go off again.
+if (iphone) void device?.ride({ active: false });
 const visible = () => !document.hidden;
 const pads = createPads(localStorage, visible);
 trainer.pads.report = pads.update;

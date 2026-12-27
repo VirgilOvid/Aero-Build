@@ -59,9 +59,12 @@ final class ScreensTests: XCTestCase {
         XCTAssertEqual(app.window.rootViewController?.preferredScreenEdgesDeferringSystemGestures, [.top, .bottom])
         for landscape in [false, true] {
             try await app.turn(landscape: landscape)
-            try await app.picture(landscape ? "Ride landscape" : "Ride portrait")
+            // The buttons slide away while riding. A touch brings them back.
+            try await app.run("document.dispatchEvent(new PointerEvent('pointerdown'))")
+            try await AppScreen.sleep(0.5)
             let hidden = try await app.value(cutOff)
             XCTAssertEqual(hidden, "")
+            try await app.picture(landscape ? "Ride landscape" : "Ride portrait")
         }
         try await app.turn(landscape: false)
         try await app.waitFor(play, "Pause")
@@ -81,7 +84,9 @@ final class ScreensTests: XCTestCase {
         try await app.waitFor(play, "Resume", 1)
         try await app.picture("Ride paused")
 
+        // iOS can also restart the page, when the memory runs low.
         try await app.restart()
+        try await AppScreen.sleep(1)
         XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
         XCTAssertEqual(app.window.rootViewController?.prefersStatusBarHidden, false)
     }
