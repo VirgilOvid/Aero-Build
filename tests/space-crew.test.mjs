@@ -21,6 +21,9 @@ test("Every kind of ride has exactly one person, also a ramp test", () => {
   assert.equal(seat({ zone: 4, isSweetSpot: true }), place("otto"));
   assert.equal(seat({ zone: 6, isRampTest: true }), place("kit"));
   assert.equal(seat(null), place("ines"));
+  assert.equal(seat({ zone: 2 }), place("ines"));
+  assert.equal(seat({ zone: 2 }, true), place("juno"), "an easy week");
+  assert.equal(seat({ zone: 6, isRampTest: true }, true), place("kit"));
 });
 
 test("Everybody has a short story for each rank", () => {

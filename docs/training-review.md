@@ -23,14 +23,17 @@ The first review. In depth: the last weeks before short, hard events, and easy w
 
 **Sources in RESEARCH.md.** Eight PubMed abstracts were checked against the text. Seven fit, one was reworded. TrainerRoad has no sprint zone above 150%, so the text now calls that Aero's choice. Its other pages and the guide for centuries were opened and nothing in them contradicts the text. Refused: Mayo Clinic, active.com, Wahoo, Xert, TrainerDay and the TrainingPeaks help page. The links on hardware and software were not checked.
 
+**Decided**
+
+- Easy weeks keep their full length. They are aerobic weeks: a rest from the intensity while the aerobic base keeps growing. The review had asked whether to shorten them, as every ride was at about 50% of FTP. They now have endurance rides at the rider's level, so they aren't much too easy either. Don't suggest shorter or recovery-zone easy weeks again without new evidence.
+
 **Open, most important first**
 
-1. Easy weeks keep every ride at full length, at about 50% of FTP: 3 h 45 for a full distance triathlon. Coaches usually cut the hours. No trial of easy weeks in cycling was found, and the ride length is a stated product choice.
-2. Short warm-ups. In a second set of plans, about 9% of the hard rides had less than 8 minutes before the first interval, nearly all of them short rides. The worst: 4:30 before 3×10 min at 98% and 3 minutes after it, in 45 minutes. A fix belongs in the choice of the ride, because saved IDs must keep their steps.
-3. Full distance triathlon: with two hard days, the weeks after the base phase have one tempo ride and nothing harder. At 3 hours a week the load falls by about 18% from base to build.
-4. Gravity: 5 to 8 minutes a week at 95% or more in the build and last phases, and no VO₂ max rides with two hard days.
-5. Sprints start at 10 seconds and about 152% of FTP. That is far from a sprint, but ERG mode limits what is possible.
-6. Riders at their limit can get the same intervals for three weeks, such as 3×20 min at 89%.
-7. Above three hours the builder can shrink the work a lot: threshold 3×20 at 98% becomes 2×18 at 180 minutes and 5×4 at 195. None of the plans had such a long hard ride by weekly time, but the library offers them.
+1. Short warm-ups. In a second set of plans, about 9% of the hard rides had less than 8 minutes before the first interval, nearly all of them short rides. The worst: 4:30 before 3×10 min at 98% and 3 minutes after it, in 45 minutes. A fix belongs in the choice of the ride, because saved IDs must keep their steps.
+2. Full distance triathlon: with two hard days, the weeks after the base phase have one tempo ride and nothing harder. At 3 hours a week the load falls by about 18% from base to build.
+3. Gravity: 5 to 8 minutes a week at 95% or more in the build and last phases, and no VO₂ max rides with two hard days.
+4. Sprints start at 10 seconds and about 152% of FTP. That is far from a sprint, but ERG mode limits what is possible.
+5. Riders at their limit can get the same intervals for three weeks, such as 3×20 min at 89%.
+6. Above three hours the builder can shrink the work a lot: threshold 3×20 at 98% becomes 2×18 at 180 minutes and 5×4 at 195. None of the plans had such a long hard ride by weekly time, but the library offers them.
 
 Next time: masters and female riders, durability, and return after illness.

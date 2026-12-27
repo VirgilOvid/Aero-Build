@@ -343,6 +343,43 @@ test("Beginners get less work in a hard ride than experienced riders", () => {
   assert.ok(most("experienced", "threshold") > most("beginner", "threshold"));
 });
 
+test("Easy weeks are full aerobic weeks without intensity", () => {
+  for (const experience of ["beginner", "intermediate", "experienced"])
+    for (const [rideDays, weeklyHours] of [[[2, 4, 6], 3], [[0, 2, 4, 6], 7], [[0, 2, 3, 4, 5, 6], 15]])
+      for (const { id: disciplineId } of DISCIPLINES) {
+        const { weeks } = generateTrainingPlan({ startDate: "2027-01-04", rideDays, longRideDays: [6], weeklyHours, disciplineId, experience, totalWeeks: 16 }, FOCUSED);
+        weeks.forEach((week, i) => {
+          if (week.weekRole !== "Deload") return;
+          const about = `${experience} ${weeklyHours} h ${disciplineId}, week ${week.week}`;
+          const before = weeks[i - 1];
+          assert.equal(week.totalMin, before.totalMin, about);
+          const less = 1 - week.totalTss / before.totalTss;
+          assert.ok(less > 0.05 && less < 0.4, `${about}: ${Math.round(100 * less)}% less load`);
+          week.days.forEach(({ workout: ride, slot }, day) => {
+            if (!ride) return;
+            assert.ok(ride.zone === 2 && ride.ifVal >= 0.55 && ride.ifVal <= 0.72, `${about}: ${ride.name} at ${ride.ifVal}`);
+            assert.ok(ride.ifVal <= before.days[day].workout.ifVal, about);
+            assert.ok(["Endurance", "Long Ride"].includes(slot), slot);
+          });
+        });
+      }
+});
+
+test("The endurance of an easy week matches the rider's level", () => {
+  const easyWeek = (endurance, more = {}) => {
+    const levels = { ...defaultProgressionLevels(250, 75), endurance };
+    const { weeks } = generateTrainingPlan({ startDate: "2027-01-04", dayMinutes: { 2: 45, 4: 45, 6: 45 }, disciplineId: "climbing_road", totalWeeks: 12, ...more }, FOCUSED, levels);
+    return weeks.find((w) => w.weekRole === "Deload").days.filter((d) => d.workout).map((d) => d.workout);
+  };
+  const intensity = (rides) => Math.max(...rides.map((w) => w.ifVal));
+  const [low, middle, high] = [2, 3.5, 5].map((level) => intensity(easyWeek(level)));
+  assert.ok(low < middle && middle < high && high >= 0.68, `${low} ${middle} ${high}`);
+  // Long rides raise the level, also those of the plan. At the same level, a longer ride is easier.
+  assert.ok(intensity(easyWeek(2, { dayMinutes: { 2: 45, 4: 45, 6: 120 } })) >= 0.68);
+  const [short, , long] = easyWeek(5, { dayMinutes: { 2: 45, 4: 45, 6: 180 } });
+  assert.ok(short.ifVal > long.ifVal + 0.05);
+});
+
 test("Easy weeks keep the ride length at a lower intensity, and the taper is short but not easier", () => {
   for (const [disciplineId, all] of [["climbing_road", wide], ["criterium", wide], ["gran_fondo", library], ["gravity", library]]) {
     const dayMinutes = { 0: 90, 2: 60, 4: 60, 6: 120 };
@@ -358,7 +395,8 @@ test("Easy weeks keep the ride length at a lower intensity, and the taper is sho
           training[dow] = { ride, slot };
           continue;
         }
-        if (!slot.startsWith("Key")) assert.ok(!ride.isKeyStress && ride.ifVal < Math.min(0.56, training[dow].ride.ifVal - 0.02), about);
+        if (weekRole === "Deload") assert.ok(ride.zone === 2 && !ride.isKeyStress && ride.ifVal <= training[dow].ride.ifVal, about);
+        else if (!slot.startsWith("Key")) assert.ok(!ride.isKeyStress && ride.ifVal < Math.min(0.56, training[dow].ride.ifVal - 0.02), about);
         else {
           // The intervals of that day in training, with the same power.
           const effort = (r, s) => intervalEffort(r, s.slice(4).toLowerCase()).power;

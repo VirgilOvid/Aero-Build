@@ -1,6 +1,6 @@
 import { maxMinutes } from "./focused.mjs";
-import { easyEnough, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
-import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, tooMuchFor } from "./levels.mjs";
+import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
+import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, steadyAt, tooMuchFor } from "./levels.mjs";
 import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
 
 // ============================================================================
@@ -479,6 +479,13 @@ function taperTime(minutes, { hard, left, event }) {
   return Math.min(minutes, Math.max(hard ? 45 : SHORTEST, time));
 }
 
+/** What a ride of an easy week aims for. These weeks rest from the intensity and keep building
+ * the aerobic base, so all their rides are endurance at the rider's `level`. For some relief on
+ * every day, they stay a little under the intensity `before`, of that day in training. */
+const aimEasy = (minutes, level, before = 1) => ({
+  intensity: Math.max(0.56, Math.min(enduranceLimit(minutes), steadyAt(level, minutes), 0.95 * before)),
+});
+
 /** What a ride of `limit` minutes aims for. Within a block of weeks the work and its
  * intervals get longer. The next block adds power. `progress` counts both steps, and `end`
  * is the first level that is too much. */
@@ -934,6 +941,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   }
 
   let last = {};
+  let aerobic = levels.endurance ?? 3; // The endurance level after the rides so far (levelAfter)
   const usual = {}; // The latest training ride on each day of the week
 
   for (let wk = 0; wk < totalWeeks; wk++) {
@@ -974,20 +982,24 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         }
         weekDays.push({ date: dk, dow, dayName: DAY_NAMES[dow], workout: open ? workout : null, slot: open ? slot : "Rest" });
       };
-      if (!prevDayWasKey && (tests.has(dk) || (rampDue && rampWorkout.durationMin <= whole))) {
+      const planTest = () => {
         rampDue = false;
         hardDays++;
         prevDayWasKey = true;
         // Easy riding after the ramp fills the day.
         plan(fitWorkout(rampWorkout, Math.max(limit, rampWorkout.durationMin)), "Ramp Test", { weekRole: "Assessment", isRampTest: true });
+      };
+      const retestDay = !prevDayWasKey && tests.has(dk);
+      if (!retestDay && !prevDayWasKey && rampDue && rampWorkout.durationMin <= whole) {
+        planTest();
         continue;
       }
 
-      // Easy weeks have full rides at a lower intensity.
+      // Easy weeks have full rides, all of them endurance.
       let cat = "endurance";
       if (weekRole === "Build") {
         if (role.startsWith("KEY_")) cat = keyFocus[role.at(-1) - 1];
-      } else cat = sharp || "recovery";
+      } else if (weekRole === "Taper") cat = sharp || "recovery";
 
       // Hard cross-day spacing guardrail: never place two key-stress rides back to back
       const wantsKey = HARD.includes(cat);
@@ -997,14 +1009,15 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
 
       // Enforce limits on actual workouts, including all category fallbacks.
       const hardAllowed = !rampDue && !prevDayWasKey && hardDays < maxKeySessions && weekRole !== "Deload";
-      const fits = (w) => shortest(w) <= limit && (hardAllowed || !w.isKeyStress);
+      const hardest = weekRole === "Deload" ? (usual[dow]?.ifVal ?? 9) : 9;
+      const fits = (w) => shortest(w) <= limit && (hardAllowed || !w.isKeyStress) && w.ifVal <= hardest;
       const [picked, foundIn] = pickWorkout({
         rider: { ...rider, ftp },
         library,
         fits,
         category: cat,
         limit,
-        aim: (c) => aimFor(c, limit, progressOf(c, wk), weekRole, experience),
+        aim: (c) => (weekRole === "Deload" ? aimEasy(limit, aerobic, usual[dow]?.ifVal) : aimFor(c, limit, progressOf(c, wk), weekRole, experience)),
         recent,
         experience,
         levels,
@@ -1012,12 +1025,17 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         // A shorter ride has less easy riding around its intervals.
         below: weekRole === "Taper" ? (usual[dow]?.ifVal ?? 9) + 0.03 : 9,
       });
-      if (picked) {
+      if (retestDay) {
+        // The other rides are the same as without the test.
+        if (picked) recent[foundIn] = [picked.id, ...(recent[foundIn] || [])].slice(0, 4);
+        planTest();
+      } else if (picked) {
         if (weekRole === "Build") {
           usual[dow] = { cat: foundIn, ifVal: picked.ifVal };
           if (PROGRESS[foundIn])
             last[foundIn] = { ...intervalEffort(picked, foundIn), limit, ifVal: picked.ifVal };
         }
+        if (dk >= from && kindOf(picked) === "endurance") aerobic = Math.max(aerobic, Math.min(aerobic + 1, picked.level));
         if (picked.isKeyStress) hardDays++;
         // The label is for the workout found, which may be of another category.
         cat = picked.zone > 2 ? foundIn : picked.zone === 1 ? "recovery" : "endurance";
