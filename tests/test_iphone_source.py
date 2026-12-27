@@ -1,12 +1,14 @@
 import plistlib
+import runpy
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
-from packaging.iphone_source import ICON, source
-
 ROOT = Path(__file__).parent.parent
+# By its path: PyInstaller brings another package with the name "packaging".
+script = runpy.run_path(str(ROOT / "packaging/iphone_source.py"))
+ICON, source = script["ICON"], script["source"]
 
 
 class IphoneSource(unittest.TestCase):
