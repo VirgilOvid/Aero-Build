@@ -354,15 +354,30 @@ test("Easy weeks are full aerobic weeks without intensity", () => {
           const before = weeks[i - 1];
           assert.equal(week.totalMin, before.totalMin, about);
           const less = 1 - week.totalTss / before.totalTss;
-          assert.ok(less > 0.1 && less < 0.5, `${about}: ${Math.round(100 * less)}% less load`);
+          assert.ok(less > 0.05 && less < 0.4, `${about}: ${Math.round(100 * less)}% less load`);
           week.days.forEach(({ workout: ride, slot }, day) => {
             if (!ride) return;
-            assert.ok(ride.zone === 2 && ride.ifVal >= 0.55 && ride.ifVal <= 0.6, `${about}: ${ride.name} at ${ride.ifVal}`);
+            assert.ok(ride.zone === 2 && ride.ifVal >= 0.55 && ride.ifVal <= 0.72, `${about}: ${ride.name} at ${ride.ifVal}`);
             assert.ok(ride.ifVal <= before.days[day].workout.ifVal, about);
             assert.ok(["Endurance", "Long Ride"].includes(slot), slot);
           });
         });
       }
+});
+
+test("The endurance of an easy week matches the rider's level", () => {
+  const easyWeek = (endurance, more = {}) => {
+    const levels = { ...defaultProgressionLevels(250, 75), endurance };
+    const { weeks } = generateTrainingPlan({ startDate: "2027-01-04", dayMinutes: { 2: 45, 4: 45, 6: 45 }, disciplineId: "climbing_road", totalWeeks: 12, ...more }, FOCUSED, levels);
+    return weeks.find((w) => w.weekRole === "Deload").days.filter((d) => d.workout).map((d) => d.workout);
+  };
+  const intensity = (rides) => Math.max(...rides.map((w) => w.ifVal));
+  const [low, middle, high] = [2, 3.5, 5].map((level) => intensity(easyWeek(level)));
+  assert.ok(low < middle && middle < high && high >= 0.68, `${low} ${middle} ${high}`);
+  // Long rides raise the level, also those of the plan. At the same level, a longer ride is easier.
+  assert.ok(intensity(easyWeek(2, { dayMinutes: { 2: 45, 4: 45, 6: 120 } })) >= 0.68);
+  const [short, , long] = easyWeek(5, { dayMinutes: { 2: 45, 4: 45, 6: 180 } });
+  assert.ok(short.ifVal > long.ifVal + 0.05);
 });
 
 test("Easy weeks keep the ride length at a lower intensity, and the taper is short but not easier", () => {

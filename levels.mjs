@@ -97,6 +97,8 @@ const within = (level) => +Math.max(1, Math.min(10, level)).toFixed(1);
 /** Without intervals, a longer ride is harder, and so is more power. */
 const steady = (kind, minutes, intensity) =>
   kind === "recovery" ? 1 + Math.min(2.5, minutes / 30) : 1.2 + minutes / 25 + Math.max(0, (intensity - 0.6) * 10);
+/** The intensity at which an endurance ride of some minutes is of this level. */
+export const steadyAt = (level, minutes) => 0.6 + (level - steady("endurance", minutes, 0)) / 10;
 
 /** Where the intervals are in some blocks ({ seconds, pct }), as [first second, number of
  * seconds]. Blocks of work that follow each other are one. */

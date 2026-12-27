@@ -1,5 +1,5 @@
-import { easyEnough, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
-import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, tooMuchFor } from "./levels.mjs";
+import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
+import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, steadyAt, tooMuchFor } from "./levels.mjs";
 import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
 
 // ============================================================================
@@ -468,9 +468,6 @@ function longTime(full, { week, weeks, from = 0 }) {
 
 export { MOST_WORK };
 const LEVELS_A_WEEK = 0.5;
-/** Easy weeks rest from the intensity and keep building the aerobic base: all their time in the
- * endurance zone, and no ride harder than on that day in training. */
-const EASY_WEEK = 0.58;
 const HARD = ["sweet", "threshold", "vo2", "anaerobic", "sprint"];
 /** How long a ride of the taper is, `left` days before its end. About half the time with the
  * same power keeps a rider's fitness and takes the fatigue away. Right before an event, no
@@ -481,13 +478,20 @@ function taperTime(minutes, { hard, left, event }) {
   return Math.min(minutes, Math.max(hard ? 45 : SHORTEST, time));
 }
 
+/** What a ride of an easy week aims for. These weeks rest from the intensity and keep building
+ * the aerobic base, so all their rides are endurance at the rider's `level`. For some relief on
+ * every day, they stay a little under the intensity `before`, of that day in training. */
+const aimEasy = (minutes, level, before = 1) => ({
+  intensity: Math.max(0.56, Math.min(enduranceLimit(minutes), steadyAt(level, minutes), 0.95 * before)),
+});
+
 /** What a ride of `limit` minutes aims for. Within a block of weeks the work and its
  * intervals get longer. The next block adds power. `progress` counts both steps, and `end`
  * is the first level that is too much. */
 function aimFor(category, limit, progress, weekRole, experience) {
   const kind = PROGRESS[category];
   if (!kind) {
-    const easy = { Build: 0.58 + 0.1 * progress.part, Deload: EASY_WEEK, Taper: 0.52 }[weekRole];
+    const easy = weekRole === "Build" ? 0.58 + 0.1 * progress.part : 0.52;
     return { intensity: category === "recovery" ? 0.5 : easy };
   }
   const at = ([from, to], level) => from + ((to - from) * (Math.min(10, level) - 1)) / 9;
@@ -531,7 +535,6 @@ function workoutsIn(library, category, limit) {
     })
     .map((w) => {
       if (!workoutMatchesCategory(w, category) || w.durationMin > limit) return null;
-      // A ride of the taper can keep its time at recovery power.
       if (!PROGRESS[category]) return category === "recovery" || easyEnough(w) ? { w } : null;
       if (!withinLoad(w.intervals, category)) return null;
       const effort = intervalEffort(w, category);
@@ -932,6 +935,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   }
 
   let last = {};
+  let aerobic = levels.endurance ?? 3; // The endurance level after the rides so far (levelAfter)
   const usual = {}; // The latest training ride on each day of the week
 
   for (let wk = 0; wk < totalWeeks; wk++) {
@@ -1007,7 +1011,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         fits,
         category: cat,
         limit,
-        aim: (c) => aimFor(c, limit, progressOf(c, wk), weekRole, experience),
+        aim: (c) => (weekRole === "Deload" ? aimEasy(limit, aerobic, usual[dow]?.ifVal) : aimFor(c, limit, progressOf(c, wk), weekRole, experience)),
         recent,
         experience,
         levels,
@@ -1025,6 +1029,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
           if (PROGRESS[foundIn])
             last[foundIn] = { ...intervalEffort(picked, foundIn), limit, ifVal: picked.ifVal };
         }
+        if (dk >= from && kindOf(picked) === "endurance") aerobic = Math.max(aerobic, Math.min(aerobic + 1, picked.level));
         if (picked.isKeyStress) hardDays++;
         // The label is for the workout found, which may be of another category.
         cat = picked.zone > 2 ? foundIn : picked.zone === 1 ? "recovery" : "endurance";

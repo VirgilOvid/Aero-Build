@@ -25,7 +25,7 @@ The first review. In depth: the last weeks before short, hard events, and easy w
 
 **Decided**
 
-- Easy weeks keep their full length. They are aerobic weeks: a rest from the intensity while the aerobic base keeps growing. The review had asked whether to shorten them, as every ride was at about 50% of FTP. They now have endurance rides at 58%. Don't suggest shorter easy weeks again without new evidence.
+- Easy weeks keep their full length. They are aerobic weeks: a rest from the intensity while the aerobic base keeps growing. The review had asked whether to shorten them, as every ride was at about 50% of FTP. They now have endurance rides at the rider's level, so they aren't much too easy either. Don't suggest shorter or recovery-zone easy weeks again without new evidence.
 
 **Open, most important first**
 
