@@ -1,6 +1,7 @@
 // Days when a rider isn't ready for a hard ride, and where that ride goes.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { withinLoad } from "../dose.mjs";
 import { BUILTIN } from "../builtin.mjs";
 import { FOCUSED } from "../focused.mjs";
 import { kindOf } from "../levels.mjs";
@@ -96,7 +97,7 @@ test("a hard ride moves within its week, and every day keeps its length", () => 
   assert.ok(moved / all > 0.5, `${moved} of ${all}`);
 });
 
-test("a very hard ride is as hard on a shorter day", () => {
+test("moving a very hard ride to a shorter day respects the new load limit", () => {
   const all = FOCUSED.map(workout);
   const hard = all.find((w) => kindOf(w) === "threshold" && w.level >= 7.4 && w.level < 8 && shortest(w) > 65);
   assert.ok(hard, "a ride that needs more than 65 minutes");
@@ -105,7 +106,11 @@ test("a very hard ride is as hard on a shorter day", () => {
   const ids = { [day(0)]: `${hard.id}@90`, [day(3)]: `${easy.id}@65` };
   const dayMeta = Object.fromEntries(Object.entries(ids).map(([d, id], i) => [d, { id, week: 1, phase: "Build", weekRole: "Build", slot: i ? "Endurance" : "Key THRESHOLD" }]));
   const moved = moveHard({ plans: ids, planMeta: { dayMeta }, library: all, today, easy: findWorkout(all, `${easy.id}@90`) });
-  assert.ok(Math.abs(moved.moves[0].workout.level - hard.level) <= 0.4, `${hard.level} → ${moved.moves[0].workout.level}`);
+  const next = moved.moves[0].workout;
+  assert.equal(next.durationMin, 65);
+  assert.equal(kindOf(next), "threshold");
+  assert.ok(withinLoad(next.intervals, "threshold"));
+  assert.ok(next.level <= hard.level && next.level >= hard.level - 1);
 });
 
 test("when the week has no room, the hard ride doesn't move", () => {

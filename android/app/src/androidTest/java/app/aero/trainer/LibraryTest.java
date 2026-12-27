@@ -36,8 +36,8 @@ public class LibraryTest {
                 "{ ...JSON.parse(localStorage.getItem('aero:profile')), fullCatalog: %s }))";
             app.run(tab + ".click()");
             String shown = "parseInt(document.querySelector('.library .menu-status')?.textContent.replace(/\\D/g, ''))";
-            // Aero's own workouts and three trainer tests.
-            app.waitFor(shown, "258");
+            // 256 Aero workouts and three trainer tests.
+            app.waitFor(shown, "259");
             // The large catalog has more than 4,000 files. The same workout is listed once.
             app.restart(String.format(catalog, "true"));
             app.waitFor("Boolean(" + tab + ")", "true");

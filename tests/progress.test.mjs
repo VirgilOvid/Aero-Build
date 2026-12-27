@@ -157,7 +157,7 @@ test("the seconds of a ride go to the zones of its FTP", () => {
   assert.deepEqual(beats, [[110, 600], [155, 300], [170, 60]]);
   assert.equal(digest(ride([[600, 100]])).zones, undefined, "no FTP, no zones");
   // The top of a zone belongs to it, as in the list of the zones.
-  assert.deepEqual(digest(ride([[1, 110], [1, 111], [1, 150], [1, 151], [1, 300], [1, 301]], { ftp: 200 })).zones, [1, 2, 1, 0, 0, 1, 1]);
+  assert.deepEqual(digest(ride([[1, 109], [1, 110], [1, 150], [1, 151], [1, 189], [1, 190], [1, 300], [1, 301]], { ftp: 200 })).zones, [1, 2, 2, 1, 0, 1, 1]);
   // Without power, the heart rate still counts.
   const pulse = digest(ride([[600, null, 120]], { ftp: 200 }));
   assert.deepEqual([pulse.beats, pulse.zones], [[[120, 600]], undefined]);

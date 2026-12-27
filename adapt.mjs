@@ -4,7 +4,7 @@
 // difference. Their day, their length and their kind stay.
 import { intervalEffort, kindOf, PROGRESS } from "./levels.mjs";
 import { addDaysStr, MOST_WORK, pickWorkout } from "./planner.mjs";
-import { findWorkout, fitWorkout, shortest } from "./training.mjs";
+import { findWorkout, shortest } from "./training.mjs";
 
 /** How far apart the levels may be. A ride that is too hard is worse than one that is
  * too easy, so the plan gets easier sooner than harder. */
@@ -46,7 +46,7 @@ const firstOpen = (today, ridden) => (ridden ? addDaysStr(today, 1) : today);
 
 /** What should change in the plan, or null. `levels` are the rider's (riderLevels), and
  * `ridden` says whether today's ride is done. Nothing gets harder for a `tired` rider. */
-export function adaptPlan({ plans, planMeta, library, levels, experience = "intermediate", today, ridden = false, tired = false }) {
+export function adaptPlan({ plans, planMeta, library, levels, experience = "intermediate", rider = planMeta?.config, today, ridden = false, tired = false }) {
   if (!planMeta?.dayMeta) return null;
   const from = firstOpen(today, ridden);
   const all = hardRides({ plans, planMeta, library });
@@ -76,7 +76,8 @@ export function adaptPlan({ plans, planMeta, library, levels, experience = "inte
       const climbed = Math.max(0, workout.level - expected);
       const by = off < 0 ? off - climbed * (1 - SLOWER) : off;
       const goal = { ...shift(intervalEffort(workout, kind), by, kind, most), level: Math.max(1, workout.level + by) };
-      const [found] = pickWorkout({
+      const [picked] = pickWorkout({
+        rider,
         library,
         fits: (w) => shortest(w) <= limit && kindOf(w) === kind,
         category: kind,
@@ -88,10 +89,9 @@ export function adaptPlan({ plans, planMeta, library, levels, experience = "inte
         experience: MOST_WORK[experience] ? experience : "intermediate",
         only: true,
       });
-      if (!found) continue;
-      const picked = fitWorkout(found, limit);
-      last[kind] = { ...intervalEffort(found, kind), limit, ifVal: picked.ifVal };
-      recent[kind] = [found.id, ...(recent[kind] ?? [])].slice(0, 4);
+      if (!picked) continue;
+      last[kind] = { ...intervalEffort(picked, kind), limit, ifVal: picked.ifVal };
+      recent[kind] = [picked.id, ...(recent[kind] ?? [])].slice(0, 4);
       // Only in the right direction.
       if ((picked.level - workout.level) * off > 0) changes.push({ day, kind, from: workout, to: picked });
     }

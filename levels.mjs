@@ -78,7 +78,7 @@ export function intervalEffort(w, kind) {
   const known = efforts.get(w) || {};
   efforts.set(w, known);
   const { floor } = PROGRESS[kind];
-  return (known[kind] ??= effortOf(w.intervals.map((b) => [b.durationSec, b.pctFtp, b.pctFtp >= floor])));
+  return (known[kind] ??= effortOf(w.intervals.map((b) => [b.durationSec, b.pctFtp, b.pctFtp >= floor && (!b.phase || b.phase === "work")])));
 }
 
 /** How hard intervals are within their kind: mostly their work, then their length and

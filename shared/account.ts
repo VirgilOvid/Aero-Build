@@ -50,6 +50,8 @@ const PROFILE = [
   ["maxHr"],
   ["restingHr"],
   ["lthr"],
+  ["wPrime"],
+  ["workoutNames"],
   ["experience"],
   ["mastersMode"],
   ["fullCatalog"],

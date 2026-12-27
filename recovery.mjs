@@ -3,6 +3,7 @@
 // place. Every day keeps its length.
 import { intervalEffort, kindOf, PROGRESS } from "./levels.mjs";
 import { addDaysStr, daysBetween, MOST_WORK, pickWorkout } from "./planner.mjs";
+import { libraryId } from "./search.mjs";
 import { easyRide, untouched } from "./timeoff.mjs";
 import { findWorkout, fitWorkout, shortest } from "./training.mjs";
 
@@ -46,14 +47,16 @@ export function recoverySigns(wellness, today) {
 }
 
 /** The same ride for a day with another length, or null when it doesn't fit in there. */
-function fitTo(hard, limit, library, experience) {
-  const base = findWorkout(library, hard.id.replace(/@\d+$/, "")) ?? hard;
-  if (shortest(base) <= limit) return fitWorkout(base, limit);
+function fitTo(hard, limit, library, experience, profile) {
+  const base = findWorkout(library, libraryId(hard.id)) ?? hard;
+  if (hard.durationMin === limit) return hard;
+  if (hard.isRampTest && shortest(base) <= limit) return fitWorkout(base, limit);
   const kind = kindOf(hard);
   if (hard.isRampTest || !PROGRESS[kind]) return null;
   const rider = MOST_WORK[experience] ? experience : "intermediate";
   const most = Math.min(MOST_WORK[rider][kind], PROGRESS[kind].share * limit);
   const [found] = pickWorkout({
+    rider: profile,
     library,
     fits: (w) => shortest(w) <= limit && kindOf(w) === kind,
     category: kind,
@@ -65,7 +68,7 @@ function fitTo(hard, limit, library, experience) {
     levels: { [kind]: hard.level },
     only: true,
   });
-  return found && found.level <= hard.level + 0.3 && found.level >= hard.level - 1 ? fitWorkout(found, limit) : null;
+  return found && found.level <= hard.level + 0.3 && found.level >= hard.level - 1 && found.durationMin === limit ? found : null;
 }
 
 /** All ways to choose `count` of these days. */
@@ -76,7 +79,7 @@ const choose = (days, count) =>
  * never come on two days in a row, so the others of this week move too when they must.
  * Null when the week has no room. `moves` are the hard rides that get another day, and
  * `back` has every changed day as it was. */
-export function moveHard({ plans, planMeta, library, today, easy, experience = "intermediate" }) {
+export function moveHard({ plans, planMeta, library, today, easy, experience = "intermediate", rider = planMeta?.config }) {
   const dayMeta = planMeta?.dayMeta;
   const own = (day) => dayMeta?.[day] && untouched(plans, day, dayMeta[day]);
   const workoutOn = (day) => (plans[day] ? findWorkout(library, plans[day]) : null);
@@ -99,7 +102,7 @@ export function moveHard({ plans, planMeta, library, today, easy, experience = "
     const free = to.filter((day) => !later.includes(day));
     // A test is for the rides after it.
     if (test && free[0] !== to[0]) continue;
-    const moves = moving.map((from, i) => ({ from, day: free[i], workout: fitTo(workoutOn(from), workoutOn(free[i]).durationMin, library, experience) }));
+    const moves = moving.map((from, i) => ({ from, day: free[i], workout: fitTo(workoutOn(from), workoutOn(free[i]).durationMin, library, experience, rider) }));
     if (moves.some((m) => !m.workout)) continue;
     // As few changes as possible, then soon. But two nights of rest are better than one.
     const wait = (m) => (m.day === addDaysStr(today, 1) ? 2.5 : daysBetween(m.from, m.day));

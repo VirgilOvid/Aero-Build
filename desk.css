@@ -549,6 +549,16 @@
 
 /* The parts of a plan, two in a row */
 /* Workouts */
+.desk .prescription {
+  color: var(--soft);
+  font-size: 14px;
+}
+.desk .prescription summary {
+  cursor: pointer;
+}
+.desk .prescription p {
+  margin: 10px 0 5px;
+}
 .desk .facts {
   display: flex;
   flex-wrap: wrap;

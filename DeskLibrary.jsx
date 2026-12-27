@@ -7,6 +7,8 @@ import { atPosition, offPosition, rangeText, sliderPosition, sliders } from "./f
 import { ZONES } from "./IntervalProfileChart";
 import { Length } from "./Menu.jsx";
 import { PowerChart } from "./PowerChart.jsx";
+import { kindOf } from "./levels.mjs";
+import { response, reserve, RESERVE_FLOOR, withinLoad } from "./dose.mjs";
 import { libraryId } from "./search.mjs";
 import { workoutKcal } from "./training.mjs";
 
@@ -111,7 +113,52 @@ function Pick({ label, value, options, onChange }) {
   );
 }
 
-function Details({ workout, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onRemove, onClose }) {
+const clock = (seconds) => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+
+function Prescription({ w, rider, onRename }) {
+  const [editing, setEditing] = useState(false);
+  const { hrZoneSec, peakVo2Pct, vo2At90Sec } = response(w.intervals, rider);
+  const work = w.intervals.reduce((s, b) => s + (b.phase === "work" ? b.durationSec : 0), 0);
+  const aerobic = w.intervals.reduce((s, b) => s + (["preload", "endurance"].includes(b.phase) ? b.durationSec : 0), 0);
+  const save = (value) => {
+    onRename(libraryId(w.id), value);
+    setEditing(false);
+  };
+  return (
+    <>
+      <div className="line">
+        <small className="grow">
+          IF <b>{w.ifVal.toFixed(2)}</b> · <b>{w.tss}</b> TSS
+          {work > 0 && ` · ${clock(work)} work`}
+          {work > 0 && aerobic > 0 && ` · ${clock(aerobic)} endurance`}
+        </small>
+        {!editing && <button type="button" className="text-btn" onClick={() => setEditing(true)}>Rename</button>}
+      </div>
+      {editing && (
+        <form className="line" onSubmit={(e) => { e.preventDefault(); save(e.currentTarget.elements.displayName.value); }}>
+          <input autoFocus className="field grow" aria-label="Display name for all lengths" name="displayName" maxLength={48} defaultValue={w.name} />
+          <button className="btn go" type="submit">Save name</button>
+          <button className="text-btn" type="button" onClick={() => save("")}>Use default</button>
+          <button className="text-btn" type="button" onClick={() => setEditing(false)}>Cancel</button>
+        </form>
+      )}
+      <details className="prescription">
+        <summary>Workout structure and estimates</summary>
+        <p>{w.technicalName}</p>
+        <p>Estimated heart rate by zone (% of max)</p>
+        <div className="facts">{hrZoneSec.map((sec, i) => <span key={i}>Z{i + 1} <b>{clock(sec)}</b></span>)}</div>
+        <p>Estimated peak VO₂ · {Math.round(peakVo2Pct)}% of max · {clock(vo2At90Sec)} at or above 90%</p>
+        <small>Modeled from power and your profile. Actual heart rate and oxygen uptake can differ.</small>
+      </details>
+      {w.zone === 1 && w.durationMin > 60 && <small>Long easy ride. Standalone recovery suggestions stop at 60 minutes.</small>}
+      {reserve(w.intervals, rider) < RESERVE_FLOOR
+        ? <small>Low estimated power reserve. Consider an easier ride.</small>
+        : work > 0 && !withinLoad(w.intervals, kindOf(w)) && <small>This session exceeds Aero’s usual training load for this length.</small>}
+    </>
+  );
+}
+
+function Details({ workout, rider, onRename, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onRemove, onClose }) {
   const [w, setLength] = useState(workout);
   return (
     <Dialog label={title(w)} wide onClose={onClose}>
@@ -128,6 +175,7 @@ function Details({ workout, ftp, day, favorite, onFavorite, onRide, onAdd, onSch
       ) : (
         <Facts workout={w} ftp={ftp} />
       )}
+      {w.least && <Prescription w={w} rider={rider} onRename={onRename} />}
       <div className="line">
         <button type="button" className="btn go grow" data-pad-first onClick={() => (day ? onAdd : onRide)(w)}>
           {day ? (
@@ -161,6 +209,8 @@ function Details({ workout, ftp, day, favorite, onFavorite, onRide, onAdd, onSch
 
 export default function DeskLibrary({
   list,
+  rider,
+  onRename,
   fullCatalog,
   ftp,
   search,
@@ -343,6 +393,8 @@ export default function DeskLibrary({
         </div>
         {workout && (
           <Details
+            rider={rider}
+            onRename={(id, name) => { onRename(id, name); setSelected(null); }}
             workout={workout}
             ftp={ftp}
             day={addTo}

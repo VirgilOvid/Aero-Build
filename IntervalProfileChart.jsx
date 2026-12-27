@@ -6,14 +6,14 @@ export const ZONES = {
     name: "Recovery",
     color: "#77777a",
     pctMin: 0,
-    pctMax: 55,
+    pctMax: 54,
   },
   2: {
     id: 2,
     short: "Z2",
     name: "Endurance",
     color: "#1c67e3",
-    pctMin: 56,
+    pctMin: 55,
     pctMax: 75,
   },
   3: {
@@ -22,14 +22,14 @@ export const ZONES = {
     name: "Tempo and sweet spot",
     color: "#609af6",
     pctMin: 76,
-    pctMax: 90,
+    pctMax: 94,
   },
   4: {
     id: 4,
     short: "Z4",
     name: "Threshold",
     color: "#fa8c87",
-    pctMin: 91,
+    pctMin: 95,
     pctMax: 105,
   },
   5: {
