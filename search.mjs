@@ -1,3 +1,4 @@
+import { healthOf } from "./health.mjs";
 import { kindOf } from "./levels.mjs";
 import { fitWorkout } from "./training.mjs";
 
@@ -806,6 +807,9 @@ export function coachQuery(raw, ai = {}) {
       b.terms = [];
   }
   q.tired ||= ai.tired === true;
+  // An AI can add a health warning, but it can't take back one that the note has.
+  const health = healthOf(raw) || ai.health;
+  if (health) q.health = health;
   return q;
 }
 export function overrideQuery(source, which, value) {

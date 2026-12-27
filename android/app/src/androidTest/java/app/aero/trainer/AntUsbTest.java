@@ -92,7 +92,11 @@ public class AntUsbTest {
             app.await("__aeroService.call('scan', { protocol: 'ant' }).then(() => 'found', (e) => e.message)",
                 "\"Scan • Plug in a USB ANT+ stick with a USB OTG adapter, then scan again.\"", 20);
 
-            app.run("window.changes = 0; Capacitor.Plugins.AntUsb.addListener('change', () => changes++); null");
+            // An event that comes before the listener is lost. Android handles the calls of a
+            // plugin in turn, so the listener is there once find() has answered.
+            app.run("window.changes = 0; null");
+            app.await("Capacitor.Plugins.AntUsb.addListener('change', () => changes++)" +
+                ".then(() => Capacitor.Plugins.AntUsb.find()).then(() => 'listening')", "\"listening\"", 20);
             context.startActivity(new Intent(PLUGGED_IN).setClass(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             // A new page would have no counter.

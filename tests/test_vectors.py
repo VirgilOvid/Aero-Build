@@ -702,6 +702,8 @@ def validate_vectors():
         '{"note":"```","zone":2}', '```\n```json\n{"zone":2}\n```\n```', '{"note":"a\nb","zone":2}',
         '[{"minutes":45}]', '{"filters":{"minutes":45}}', '{"minutes":45.0}', '{"minutes":4.5e1}',
         '{"minutes":1e999,"zone":2}', '{"focus":["sweet"],"tired":1,"anyTime":null}',
+        '{"health":"doctor"}', '{"health":"rest","minutes":45,"focus":"threshold"}', '{"health":"none"}',
+        '{"health":"none","minutes":45}', '{"health":["doctor"],"zone":2}', '{"health":true}', '{"health":"Doctor"}',
     ]
     numbers = [
         "0", "1", "7", "8", "45", "45.0", "45.5", "720", "721", "-5", "0.01", "4", "4.01", "19200",

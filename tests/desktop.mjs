@@ -662,6 +662,8 @@ try {
       return r.fulfill({ json: { model: "old-model", minutes: 90 } });
     }
     if (req.note === "45 minutes sweet spot") await held;
+    if (req.note === "Mir ist schwindlig")
+      return r.fulfill({ json: { model: "test-model", health: "doctor", minutes: 45, focus: "threshold" } });
     if (req.note === "30 minutes recovery")
       return r.fulfill({
         status: 400,
@@ -698,7 +700,26 @@ try {
   await tell("30 minutes recovery");
   await waitText("Usage limit reached (HTTP 429)");
   await survey.getByRole("button", { name: /Suggested/ }).waitFor();
-  await survey.getByRole("button", { name: "Close" }).click();
+  // A health warning comes before the AI and every ride. The note itself never leaves Aero.
+  const rides = survey.getByRole("button", { name: /Suggested|Great|Okay|Skip/ });
+  const notes = [];
+  w.on("request", (r) => r.url().endsWith("/api/coach") && notes.push(r.postDataJSON().note));
+  await tell("Chest pain last night, 45 min threshold");
+  await survey.getByRole("alert").getByText(/see a doctor first/).waitFor();
+  assert.equal(await rides.count(), 0);
+  assert.deepEqual(notes, []);
+  await shot("coach-health");
+  // Another note brings the rides back. One that wasn't sent counts as well.
+  await survey.getByLabel("Note to the coach").fill("I have a fever");
+  assert.equal(await survey.getByRole("alert").count(), 0);
+  await survey.getByRole("button", { name: "Great" }).click();
+  await survey.getByRole("alert").getByText(/Better rest today/).waitFor();
+  // The AI knows words that Aero doesn't.
+  await tell("Mir ist schwindlig");
+  await survey.getByRole("alert").getByText(/see a doctor first/).waitFor();
+  assert.deepEqual(notes, ["Mir ist schwindlig"]);
+  await survey.getByRole("button", { name: "Not today" }).click();
+  await survey.waitFor({ state: "detached" });
   await w.unroute("**/api/coach");
   await w.route("**/api/wellness", (r) =>
     r.fulfill({
