@@ -103,6 +103,12 @@ jobs:
             xcodebuild -project ios/App/App.xcodeproj -scheme App -destination "id=$PHONE" \
             -derivedDataPath "$RUNNER_TEMP/simulator" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
             test-without-building | grep -vE '^\s*$' | tail -n 200
+      # Xcode cuts its own output short.
+      - name: Results
+        if: always()
+        run: |
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/result.xcresult" |
+            jq -r '.. | objects | select(.nodeType == "Test Case" or .nodeType == "Failure Message") | "\(.result // "  ") \(.name)"'
       - if: always()
         run: tail -n 40 "$RUNNER_TEMP/sync.log"
       - uses: actions/upload-artifact@v4

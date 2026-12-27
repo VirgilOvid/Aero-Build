@@ -10,7 +10,11 @@ final class ScreensTests: XCTestCase {
             const r = e.getBoundingClientRect();
             return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 ||
               r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
-          }).map((e) => e.className + ' ' + e.textContent).join()
+          }).map((e) => {
+            const r = e.getBoundingClientRect();
+            return `${e.className} "${e.textContent}" ${e.scrollWidth}×${e.scrollHeight} in ` +
+              `${e.clientWidth}×${e.clientHeight} at ${[r.left, r.top, r.right, r.bottom].map(Math.round)} of ${innerWidth}×${innerHeight}`;
+          }).join('; ')
         """
 
     func testEveryTabFitsBothWays() async throws {
