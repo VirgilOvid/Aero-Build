@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { listed } from "../filters.mjs";
 import { FOCUSED, ROWS, originalRide } from "../focused.mjs";
 import { extractRecipe } from "../builder.mjs";
 import { limits, reserve, response, suitsRider, withinLoad } from "../dose.mjs";
@@ -158,7 +159,7 @@ test("the long endurance ceiling falls and long easy rides stay out of automatic
 });
 
 test("the duration menu, typed search and IDs agree across the entire native catalog", () => {
-  let count = 0;
+  let count = 0, distinct = 0;
   for (let minutes = 15; minutes <= 240; minutes += 15) {
     const rows = searchLibrary(catalog, parseQuery(minutes + " min"));
     assert.deepEqual(rows.map((w) => libraryId(w.id)).sort(),
@@ -184,8 +185,10 @@ test("the duration menu, typed search and IDs agree across the entire native cat
       assert.equal(!!stepLength(ride, 1), minutes < ride.longest);
     }
     count += rows.length;
+    distinct += listed(rows, { ranges: {}, favorites: [], copyOf }).length;
   }
   assert.equal(count, 1037);
+  assert.equal(distinct, 866);
   for (const q of ["exactly 50 min", "15 min endurance", "3 hours vo2", "4 hours threshold", "5 hours"]) {
     assert.deepEqual(searchLibrary(catalog, parseQuery(q)), [], q);
   }
@@ -193,4 +196,14 @@ test("the duration menu, typed search and IDs agree across the entire native cat
     assert.equal(fitWorkout(ride, 50), ride);
     assert.equal(fitWorkout(ride, ride.longest + 15, true), ride);
   }
+});
+
+test("convergent profiles share a result but keep their own names, IDs and favorites", () => {
+  const pair = ["aquarius", "corvus"].map((key) => fitWorkout(byId(key), 60));
+  assert.notEqual(pair[0].id, pair[1].id);
+  const options = { favorites: [], ranges: {}, copyOf };
+  assert.deepEqual(listed(pair, options), [pair[0]]);
+  assert.deepEqual(listed(pair, { ...options, favorites: ["aero-corvus"], onlyFavorites: true }), [pair[1]]);
+  assert.equal(searchLibrary(catalog, parseQuery("Corvus 60 min"))[0].id, pair[1].id);
+  assert.notEqual(copyOf(byId("aquarius")), copyOf(byId("corvus")));
 });

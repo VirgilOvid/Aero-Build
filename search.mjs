@@ -612,10 +612,12 @@ function evaluate(w, b, levels) {
 /** The id in the library of a workout that `fitWorkout` in training.mjs made longer. */
 export const libraryId = (id) => String(id).replace(/(?:~[bf]1)?@\d+$/, "");
 const copies = new WeakMap();
-/** The same for workouts with the same name and blocks. The library has some up to four times. */
+/** Different native recipes can converge at a given length. List the same
+ * prescription once per goal, while keeping title lookup and saved IDs separate.
+ * Imported files retain their source and title as part of their identity. */
 export function copyOf(w) {
   if (!copies.has(w))
-    copies.set(w, [w.least ? libraryId(w.id) : w.name, w.source, ...w.intervals.map((b) => `${b.durationSec}@${b.pctFtp}/${b.cadenceTarget ?? ""}`)].join("|"));
+    copies.set(w, [w.least ? kindOf(w) : w.name, w.source, ...w.intervals.map((b) => `${b.durationSec}@${b.pctFtp}/${b.cadenceTarget ?? ""}`)].join("|"));
   return copies.get(w);
 }
 

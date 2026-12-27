@@ -42,7 +42,7 @@ The 90-minute Sagitta allows 13:30 for the ramp and opener, 45 minutes of work, 
 
 ### Available lengths
 
-The native catalog offers 1,037 choices across 256 families on a 15-minute grid. Most interval families add two or three steps to their original duration. A family can end sooner than the upper limit for its goal. The ceilings in minutes are 60 for recovery, 180 for ordinary endurance and tempo, 135 for sweet spot, 120 for threshold, 75 for VO₂ and 60 for anaerobic and sprint. The menu limits are editorial choices.
+The native catalog offers 1,037 duration choices across 256 families on a 15-minute grid. These yield 866 distinct prescriptions. When two families produce identical steps at the chosen length, the Library shows one result per goal. Name searches and favorites retain each family’s own ID. Most interval families add two or three steps to their original duration. A family can end sooner than the upper limit for its goal. The ceilings in minutes are 60 for recovery, 180 for ordinary endurance and tempo, 135 for sweet spot, 120 for threshold, 75 for VO₂ and 60 for anaerobic and sprint. The menu limits are editorial choices.
 
 - Galileo, Voyager, Magellan and Rosetta also offer 195, 210, 225 and 240 minutes.
 - Spindle Galaxy, NEOWISE and Hydrids have purpose-built 15-minute primers. Each starts with six minutes of warming up and has three efforts with complete breaks.
