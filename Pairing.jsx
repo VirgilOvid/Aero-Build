@@ -22,7 +22,7 @@ const LEGACY = {
 
 /** An app can't turn Bluetooth on there. */
 const IPHONE = {
-  blocked: ["Bluetooth access needed", "Aero → Bluetooth → On", "Open settings"],
+  blocked: ["Bluetooth access needed", "Bluetooth → On", "Open settings"],
   off: ["Bluetooth is off", "Turn on in Settings"],
 };
 
