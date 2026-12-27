@@ -93,6 +93,13 @@ class Providers(unittest.IsolatedAsyncioTestCase):
             ),
             {"focus": "sweet"},
         )
+        # A health warning alone is an answer, and "none" is not.
+        self.assertEqual(
+            coaching.validate('{"health":"doctor"}'), {"health": "doctor"}
+        )
+        self.assertEqual(
+            coaching.validate('{"health":"none","minutes":45}'), {"minutes": 45}
+        )
         for bad in [
             "",
             "[]",
