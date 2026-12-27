@@ -622,8 +622,13 @@ export function copyOf(w) {
 /** A workout of Aero's own catalog at the wanted length, if its hard part fits in there.
  * "Up to an hour" is an hour. */
 function sized(w, { target, min, max, openMin, openMax } = {}) {
-  const minutes = Math.min(target ?? (openMax ? null : max) ?? (openMin ? min + 15 : min) ?? 0, 300);
-  return !w.least || !minutes || minutes < w.least ? w : fitWorkout(w, Math.round(minutes));
+  if (!w.least || (target == null && min == null && max == null)) return w;
+  const low = Math.max(w.least, 15 * Math.ceil(((min ?? 0) + (openMin ? 1 : 0)) / 15));
+  const high = Math.min(w.longest, 15 * Math.floor(((max ?? w.longest) - (openMax ? 1 : 0)) / 15));
+  const minutes = target == null ? (max == null ? low : high) : Math.round(target / 15) * 15;
+  if (minutes < low || minutes > high) return null;
+  const candidate = fitWorkout(w, minutes);
+  return candidate.durationMin === minutes ? candidate : null;
 }
 
 export const isTest = (w) => w.isTrainerTest || w.isRampTest || (!w.least && /\b(?:ftp|ramp) test\b/i.test(w.name));
@@ -655,7 +660,7 @@ export function alternativesFor(library, anchor, kind = "Similar") {
     kind === "Shorter" ? Math.floor(quarters * 0.75) * 15 : kind === "Longer" ? Math.ceil(quarters * 1.25) * 15 : anchor.durationMin;
   for (const one of library) {
     const w = sized(one, { target });
-    if (one.id === own || category(w) !== focus || isTest(w) || seen.has(copyOf(w))) continue;
+    if (!w || one.id === own || category(w) !== focus || isTest(w) || seen.has(copyOf(w))) continue;
     seen.add(copyOf(w));
     const seconds = w.durationSec - anchor.durationSec;
     const level = w.level - anchor.level;
@@ -700,7 +705,7 @@ export function trainNow(library, { levels, rider, minutes = 60, day, first }) {
     for (const one of library) {
       if (kindOf(one) !== kind || isTest(one)) continue;
       const w = sized(one, { target: minutes });
-      if (kindOf(w) !== kind || w.ifVal > 1.05 || !suitsRider(w, rider, levels)) continue;
+      if (!w || kindOf(w) !== kind || w.ifVal > 1.05 || !suitsRider(w, rider, levels)) continue;
       rows.push([Math.abs(w.durationMin - minutes) / 10 + Math.abs(w.level - (levels[kind] ?? w.level)), w]);
     }
     rows.sort(([a], [b]) => a - b);
@@ -725,6 +730,7 @@ export function searchLibrary(library, q, { duration, zones, levels, level, ride
     const rows = [];
     for (const one of library) {
       const w = sized(one, b.limits.minutes);
+      if (!w) continue;
       // The library also serves as a title lookup. A workout's proper name
       // can contain zone or time words that don't describe its actual blocks.
       if (zones?.length && !zones.includes(w.zone)) continue;
