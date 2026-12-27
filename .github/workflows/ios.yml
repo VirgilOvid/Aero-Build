@@ -76,8 +76,8 @@ jobs:
           xcrun simctl list devices available
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key)[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
           echo "PHONE=$id" >> "$GITHUB_ENV"
+          # It takes minutes, and goes on while the tests are built.
           xcrun simctl boot "$id"
-          xcrun simctl bootstatus "$id"
       - name: Build the tests
         run: |
           set -o pipefail
@@ -86,6 +86,7 @@ jobs:
             grep -vE '^\s+(cd|export|/Applications|builtin-)|^$' | tail -n 250
       - name: Test
         run: |
+          xcrun simctl bootstatus "$PHONE"
           pictures="$RUNNER_TEMP/pictures"
           mkdir "$pictures"
           PYTHONPATH=. nohup python tests/sync_server.py > "$RUNNER_TEMP/sync.log" 2>&1 &

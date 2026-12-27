@@ -60,9 +60,9 @@ final class PluginTests: XCTestCase {
         guard let host = ProcessInfo.processInfo.environment["COMPUTER"] else { throw XCTSkip("No computer") }
         let app = try await AppScreen()
         let result = ".then((r) => [r.received, r.sent, r.skipped].join())"
-        let pair = { "aero.sync.pair('\(host)', '\($0)')" }
-        try await app.waitFor("\(pair("0000-0000-0000"))", "Error: That code isn’t right", 60)
-        try await app.waitFor("\(pair("test-code-1234")).then((c) => c.host)", host)
+        let pair = { (code: String) in "aero.sync.pair('\(host)', '\(code)')" }
+        try await app.waitFor(pair("0000-0000-0000"), "Error: That code isn’t right", 60)
+        try await app.waitFor(pair("test-code-1234") + ".then((c) => c.host)", host)
         try await app.run("""
             await __aeroService.call('record', { action: 'finish', id: 'from-the-phone', data: {
               samples: Array.from({ length: 3600 }, (_, s) => [1782100000000 + s * 1000, 150 + s % 50, 140, 90, 30]),
