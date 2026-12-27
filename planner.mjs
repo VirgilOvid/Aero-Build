@@ -1,3 +1,4 @@
+import { maxMinutes } from "./focused.mjs";
 import { easyEnough, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, tooMuchFor } from "./levels.mjs";
 import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
@@ -463,7 +464,7 @@ const USED_TO = 90;
 function longTime(full, { week, weeks, from = 0 }) {
   const steps = Math.max(1, Math.round(0.75 * (weeks - 1)));
   const start = Math.min(full, Math.max(full * Math.max(0.7, 1.1 ** -steps), from, USED_TO));
-  return Math.min(full, Math.round((start + (full - start) * Math.min(1, week / steps)) / 5) * 5);
+  return Math.min(full, Math.ceil((start + (full - start) * Math.min(1, week / steps)) / 15) * 15);
 }
 
 export { MOST_WORK };
@@ -474,7 +475,7 @@ const HARD = ["sweet", "threshold", "vo2", "anaerobic", "sprint"];
  * ride is long. */
 function taperTime(minutes, { hard, left, event }) {
   const most = !event || left > 3 ? LONGEST : left > 1 ? 60 : SHORTEST;
-  const time = Math.min(most, Math.round((minutes * (left > 7 ? 0.7 : 0.5)) / 5) * 5);
+  const time = Math.min(most, Math.round((minutes * (left > 7 ? 0.7 : 0.5)) / 15) * 15);
   return Math.min(minutes, Math.max(hard ? 45 : SHORTEST, time));
 }
 
@@ -521,14 +522,15 @@ function workoutsIn(library, category, limit) {
     .filter((w) => !w.isTrainerTest && w.durationMin > 0 && workoutMatchesCategory(w, category))
     .filter((w) => shortest(w) <= limit)
     .flatMap((base) => {
+      if (base.longest && limit > base.longest) return [];
       const built = fitWorkout(base, limit);
+      if (built.durationMin !== limit && base.durationMin < limit) return [];
       if (!PROGRESS[category] || base.durationMin >= limit) return [built];
       const fixed = fitWorkout(base, limit, true);
       return fixed === built ? [built] : [built, fixed];
     })
     .map((w) => {
       if (!workoutMatchesCategory(w, category) || w.durationMin > limit) return null;
-      // A scheduled deload can retain its time budget at recovery power.
       if (!PROGRESS[category]) return category === "recovery" || easyEnough(w) ? { w } : null;
       if (!withinLoad(w.intervals, category)) return null;
       const effort = intervalEffort(w, category);
@@ -679,7 +681,7 @@ export function defaultDayMinutes({
   const share = (d) => (long.includes(d) ? 1.5 : 1);
   const minutes = (weeklyHours * 60) / days.reduce((n, d) => n + share(d), 0);
   return Object.fromEntries(
-    days.map((d) => [d, Math.max(30, Math.min(300, Math.floor((minutes * share(d)) / 15) * 15))]),
+    days.map((d) => [d, Math.max(30, Math.min(LONGEST, Math.floor((minutes * share(d)) / 15) * 15))]),
   );
 }
 
@@ -707,8 +709,9 @@ function shapeWeek(rideDays, mostHard, long, spare = []) {
 }
 
 const SHORTEST = 30;
-const LONGEST = 300;
-/** Divides the minutes of a week between its days, in steps of 5 minutes. */
+const LONGEST = 240;
+export const dayLimit = (m) => Math.max(SHORTEST, Math.min(LONGEST, Math.floor(m / 15) * 15));
+/** Divides the minutes of a week between its days, in steps of 15 minutes. */
 function shareTime(total, wanted) {
   const share = {};
   let open = Object.keys(wanted);
@@ -722,11 +725,11 @@ function shareTime(total, wanted) {
     for (const d of fixed) left -= share[d] = short.length ? SHORTEST : LONGEST;
     open = open.filter((d) => !fixed.includes(d));
   } while (fixed.length && open.length);
-  const minutes = Object.fromEntries(Object.keys(share).map((d) => [d, Math.floor(share[d] / 5) * 5]));
+  const minutes = Object.fromEntries(Object.keys(share).map((d) => [d, Math.floor(share[d] / 15) * 15]));
   const lost = (d) => share[d] - minutes[d];
   const next = Object.keys(share).sort((a, b) => lost(b) - lost(a));
-  let over = Math.round((total - Object.values(minutes).reduce((n, m) => n + m, 0)) / 5);
-  for (const d of next) if (over-- > 0) minutes[d] += 5;
+  let over = Math.round((total - Object.values(minutes).reduce((n, m) => n + m, 0)) / 15);
+  for (const d of next) if (over-- > 0) minutes[d] += 15;
   return minutes;
 }
 
@@ -753,7 +756,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     startDate = dayKey(),
     // Either the length of the ride on each day, 0=Sun..6=Sat, or the time of a week
     // for `rideDays`, with the longest rides on `longRideDays`.
-    dayMinutes: given = defaultDayMinutes(config),
+    dayMinutes: available = defaultDayMinutes(config),
     rideDays = null,
     weeklyHours: hours = 5,
     longRideDays = [],
@@ -788,11 +791,12 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   const phases = allocatePhases(totalWeeks, discipline.id, lastDays);
   const isMastersOrBeginner = mastersMode || experience === "beginner";
   const cycleLen = isMastersOrBeginner ? 3 : 4; // 2:1 vs 3:1
+  const given = Object.fromEntries(Object.entries(available).map(([d, t]) => [d, t > 0 ? dayLimit(t) : 0]));
   const days = rideDays
     ? [0, 1, 2, 3, 4, 5, 6].filter((d) => rideDays.includes(d))
     : Object.keys(given).map(Number).filter((d) => given[d] > 0);
   const weekMinutes = rideDays
-    ? Math.max(SHORTEST * days.length, Math.min(LONGEST * days.length, Math.round(hours * 12) * 5))
+    ? Math.max(SHORTEST * days.length, Math.min(LONGEST * days.length, Math.floor(hours * 4) * 15))
     : days.reduce((n, d) => n + given[d], 0);
   const weeklyHours = weekMinutes / 60;
   const isPolarized = baseStyle === "polarized";
@@ -882,7 +886,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
       const most = dayMinutes[d] * 1.1;
       const { work, minutes } = aimFor(cat, most, progressOf(cat, wk), weekRole, experience);
       const need = 25 + work + (Math.max(1, Math.round(work / minutes)) - 1) * PROGRESS[cat].rest;
-      needed[d] = Math.max(dayMinutes[d] * 0.85, Math.min(most, need));
+      // Give surplus weekly time to aerobic days before sacrificing the intended focus.
+      needed[d] = Math.min(maxMinutes[cat], Math.max(dayMinutes[d] * 0.85, Math.min(most, need)));
     });
     const sum = (list, minutes) => list.reduce((n, d) => n + minutes[d], 0);
     const others = days.filter((d) => !needed[d]);

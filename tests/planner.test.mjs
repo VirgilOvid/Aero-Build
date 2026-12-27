@@ -71,7 +71,7 @@ test("Plan Builder honors the start, the days, their limits and 0 consecutive ke
   assert.deepEqual(plan.shape.hard, [2, 4]);
   // The long ride builds up to its length, an easy week is like the one before, and the taper halves it.
   const saturdays = allDays.filter((d) => d.dow === 6).map((d) => d.workout.durationMin);
-  assert.deepEqual(saturdays, [90, 95, 100, 100, 105, 110, 115, 115, 120, 120, 120, 60]);
+  assert.deepEqual(saturdays, [90, 105, 105, 105, 105, 120, 120, 120, 120, 120, 120, 60]);
   // Day 1 Ramp Test placed on first open riding day (Tue 2026-12-22)
   assert.equal(plan.planMap["2026-12-22"], "aero-ramp-test@60");
   // Zero consecutive key-stress rides across entire 12-week plan
@@ -198,7 +198,7 @@ test("Aerobic decoupling computes positive Pa:Hr drift when HR rises at constant
 test("Limits of each day, hard-day spacing and Masters cap across disciplines", () => {
   for (let i = 0; i < 140; i++) {
     const days = [0, 1, 2, 3, 4, 5, 6].filter((d) => d === i % 7 || (i * 5 + d * 3) % 4 > 1);
-    const dayMinutes = Object.fromEntries(days.map((d) => [d, 30 + 15 * ((i + d) % 19)]));
+    const dayMinutes = Object.fromEntries(days.map((d) => [d, 30 + 15 * ((i + d) % 15)]));
     const config = {
       startDate: "2027-01-04",
       dayMinutes,
@@ -237,7 +237,7 @@ test("A plan by weekly time builds up to that time, and has long rides on the ch
     const rideDays = [0, 1, 2, 3, 4, 5, 6].filter((d) => d === i % 7 || (i * 5 + d * 3) % 4 > 1);
     const longRideDays = rideDays.filter((d) => (i + d) % 3 === 0);
     const n = rideDays.length;
-    const weeklyHours = Math.min(n * 5, n / 2 + (i % 21) / 2);
+    const weeklyHours = Math.min(n * 4, n / 2 + (i % 21) / 2);
     const config = { startDate: "2027-01-04", rideDays, longRideDays, weeklyHours, totalWeeks: 4 + (i % 24), disciplineId: DISCIPLINES[i % DISCIPLINES.length].id, mastersMode: !!(i % 3), includeRampTest: i % 4 === 0 };
     const plan = generateTrainingPlan(config, library);
     const about = JSON.stringify(config);
@@ -250,7 +250,7 @@ test("A plan by weekly time builds up to that time, and has long rides on the ch
       const rides = week.days.filter((d) => d.workout);
       const minutes = Object.fromEntries(rides.map((d) => [d.dow, d.workout.durationMin]));
       assert.deepEqual(rides.map((d) => d.dow).sort(), rideDays, about);
-      assert.ok(Object.values(minutes).every((m) => m >= 30 && m <= 300), about);
+      assert.ok(Object.values(minutes).every((m) => m >= 30 && m <= 240 && m % 15 === 0), about);
       if (week.weekRole === "Taper") {
         assert.ok(week.totalMin <= weeklyHours * 60, about);
         continue;
@@ -432,15 +432,15 @@ test("The long ride grows to its length by a tenth a week at most", () => {
   assert.deepEqual([...new Set(saturdays({ dayMinutes: { 2: 60, 4: 60, 6: 90 } }))], [90]);
   // A second long ride builds up too.
   const two = generateTrainingPlan({ startDate: "2027-01-04", dayMinutes: { 0: 300, 2: 60, 4: 60, 6: 300 } }, library);
-  assert.deepEqual(two.growth, { minutes: 540, long: [210, 300], longest: 300 });
+  assert.deepEqual(two.growth, { minutes: 480, long: [180, 240], longest: 240 });
   const { growth } = generateTrainingPlan({ startDate: "2027-01-04", dayMinutes: { 2: 60, 4: 60, 6: 240 } }, library);
-  assert.deepEqual(growth, { minutes: 290, long: [170, 240], longest: 240 });
+  assert.deepEqual(growth, { minutes: 300, long: [180, 240], longest: 240 });
 });
 
 test("A goal with long events gets more of the week for its long ride, and says when that is short", () => {
   const longest = (disciplineId, weeklyHours) =>
     generateTrainingPlan({ startDate: "2027-01-04", totalWeeks: 20, rideDays: [1, 2, 3, 4, 6, 0], longRideDays: [6], weeklyHours, disciplineId }, library).growth.longest;
-  assert.ok(longest("tri_full", 12) > longest("criterium", 12) + 30);
+  assert.ok(longest("tri_full", 12) >= longest("criterium", 12) + 30);
   assert.ok(Math.abs(longest("tri_full", 4) - longest("criterium", 4)) <= 5, "short rides stay long enough");
   assert.match(longWarning({ disciplineId: "tri_full", longest: 170 }), /One of 4 h or more/);
   assert.equal(longWarning({ disciplineId: "tri_full", longest: 240 }), "");

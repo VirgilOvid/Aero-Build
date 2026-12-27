@@ -422,8 +422,8 @@ try {
   assert.equal(await duration.getAttribute("aria-valuetext"), "≤ 15 min");
   await changeRange(duration, 60);
   assert.equal(await duration.getAttribute("aria-valuetext"), "60 ± 15 min");
-  await changeRange(duration, 180);
-  assert.equal(await duration.getAttribute("aria-valuetext"), "≥ 3 h");
+  await changeRange(duration, 240);
+  assert.equal(await duration.getAttribute("aria-valuetext"), "≥ 4 h");
   await shut();
   await click("More");
   assert.equal(await stress.getAttribute("aria-valuetext"), "Any");
@@ -436,7 +436,7 @@ try {
   await shut();
   // The buttons say what is set.
   assert.equal(await menu(/^Level/).innerText(), "Level 4 ± 1");
-  assert.equal(await menu(/^Length/).innerText(), "≥ 3 h");
+  assert.equal(await menu(/^Length/).innerText(), "≥ 4 h");
   await click("Clear filters");
   assert.equal(await menu(/^Length/).innerText(), "Length");
   await w
@@ -462,6 +462,8 @@ try {
     .getByLabel("Search workouts")
     .fill("an hour thirty threshold effort");
   await waitText("Target 90 min · Threshold");
+  await w.getByLabel("Search workouts").fill("Sagitta 90 min");
+  await waitText("Sagitta");
   await rideCards.first().click();
   // The picture and the numbers, without a description.
   const ride = w.locator(".dialog");
@@ -838,7 +840,7 @@ try {
   await shot("plan-days");
   // A plan that starts with too much says so, and nothing stops the rider.
   assert.equal(await planSetup.getByText(/That’s a /).count(), 0);
-  for (const day of ["Tue", "Thu", "Sat"]) await planSetup.getByRole("slider", { name: day }).fill("300");
+  for (const day of ["Tue", "Thu", "Sat"]) await planSetup.getByRole("slider", { name: day }).fill("240");
   await planSetup.getByText(/That’s a (lot to start with|big step)/).first().waitFor();
   assert.ok(await planSetup.getByRole("button", { name: "Continue" }).isEnabled());
   await shot("plan-days-too-much");

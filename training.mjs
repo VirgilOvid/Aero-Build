@@ -1,7 +1,7 @@
 import { RESERVE_FLOOR, reserve, withinLoad } from "./dose.mjs";
 import { technicalName } from "./names.mjs";
 import { extractRecipe, keepCore } from "./builder.mjs";
-import { originalRide, rideOf, ROWS } from "./focused.mjs";
+import { leastOf, maxMinutes, originalRide, rideOf, ROWS } from "./focused.mjs";
 import { kindOf, levelOf } from "./levels.mjs";
 import { libraryId } from "./search.mjs";
 
@@ -179,11 +179,22 @@ function recipeOf(w) {
 /** The calendar stores only an id. A version distinguishes rebuilt variants from
  * previously scheduled @minutes rides. Never scale an already modified structure. */
 export function fitWorkout(w, minutes, fixed = false) {
+  if (!w.isRampTest && !w.isTrainerTest) {
+    // Imported sessions retain their original steps and duration. Limit new
+    // extensions in the alternate catalog as well, including mixed formats.
+    const longest = w.longest ?? (w.zone === 2 ? 240 : w.zone === 1 ? 180 : Math.max(90, maxMinutes[kindOf(w)]));
+    if (minutes % 15 || minutes < (w.least ?? 30) || minutes > longest) return w;
+  }
+  return rebuild(w, minutes, fixed);
+}
+
+// Replay old calendar IDs even if this length is no longer offered.
+function rebuild(w, minutes, fixed) {
   if (w.isTrainerTest || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return w;
   const base = originals.get(w) ?? w;
   const id = libraryId(base.id);
   const row = ROWS.get(id);
-  if (minutes < shortest(base)) return w;
+  if (minutes < (row ? Math.min(leastOf(row), base.least) : shortest(base))) return w;
   // Bare IDs retain authored steps. Even at that same duration a new request
   // must pass the same guardrails as adjacent lengths.
   if (minutes === base.durationMin &&
@@ -198,11 +209,11 @@ export function fitWorkout(w, minutes, fixed = false) {
   if (!known.has(minutes)) {
     const built = rideOf(recipe, minutes);
     if (!built) return w;
-    const { source, least } = base;
+    const { source, least, longest } = base;
     // Descriptions and names of imported files may include the old prescription.
     const name = row ? base.name : built.brief + " · " + minutes + " min";
     const result = workout({
-      id: id + "~b1@" + minutes, name, source, least, ...built,
+      id: id + "~b1@" + minutes, name, source, least, longest, ...built,
       tags: [built.brief], description: "",
     });
     originals.set(result, base);
@@ -222,7 +233,7 @@ function fixedDose(base, minutes) {
     const name = least ? base.name : base.name.replace(/(?<![×x\d/])(\d+)( ?min\b(?!\/)|$)/g, (text, n, unit) =>
       Math.abs(n - base.durationMin) <= 1 ? minutes + unit : text,
     );
-    const result = workout({ id: base.id + "~f1@" + minutes, name, source, tags, least, brief, intervals });
+    const result = workout({ id: base.id + "~f1@" + minutes, name, source, tags, least, longest: base.longest, brief, intervals });
     originals.set(result, base);
     known.set(minutes, result);
   }
@@ -235,7 +246,7 @@ function originalFit(w, minutes) {
   if (minutes === w.durationMin) return w;
   const row = ROWS.get(w.id);
   if (row) {
-    if (minutes < w.least) return w;
+    if (minutes < leastOf(row)) return w;
     const result = workout({ ...w, id: w.id + "@" + minutes, level: undefined, blocks: originalRide(row, minutes) });
     originals.set(result, w);
     return result;
@@ -293,12 +304,14 @@ function originalFit(w, minutes) {
   return full;
 }
 
-/** The same ride a quarter of an hour longer (1) or shorter (-1), or null. Only Aero's own
- * catalog is for any length. */
+/** The next offered length in this family, or null at the boundary. Old calendar
+ * rides outside the menu can step back to the nearest allowed length. */
 export function stepLength(w, way) {
   if (!w.least) return null;
-  const minutes = (way > 0 ? Math.floor(w.durationMin / 15) + 1 : Math.ceil(w.durationMin / 15) - 1) * 15;
-  if (minutes < w.least || minutes > 300) return null;
+  const minutes = way > 0
+    ? Math.max(w.least, (Math.floor(w.durationMin / 15) + 1) * 15)
+    : Math.min(w.longest, (Math.ceil(w.durationMin / 15) - 1) * 15);
+  if (minutes < w.least || minutes > w.longest) return null;
   const next = fitWorkout(w, minutes);
   return next.durationMin === minutes ? next : null;
 }
@@ -330,7 +343,7 @@ export function findWorkout(library, id) {
   const minutes = Number(id.slice(id.lastIndexOf("@") + 1));
   if (!short || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return undefined;
   if (!/~[bf]1@\d+$/.test(id)) return originalFit(short, minutes);
-  const ride = fitWorkout(short, minutes, /~f1@\d+$/.test(id));
+  const ride = rebuild(short, minutes, /~f1@\d+$/.test(id));
   return ride.id === id ? ride : undefined;
 }
 

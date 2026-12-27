@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   addDaysStr,
   defaultDayMinutes,
+  dayLimit,
   generateTrainingPlan,
   longWarning,
   planWeeks,
@@ -62,7 +63,7 @@ export function usePlan({
   // A day that is off keeps its limit for when it is on again.
   const [first] = useState(() => saved?.dayMinutes || defaultDayMinutes(saved));
   const [days, setDays] = useState(() => saved?.rideDays || Object.keys(first).map(Number));
-  const [limits, setLimits] = useState({ 0: 90, 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 6: 90, ...first });
+  const [limits, setLimits] = useState({ 0: 90, 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 6: 90, ...Object.fromEntries(Object.entries(first).map(([d, t]) => [d, dayLimit(t)])) });
   const dayMinutes = useMemo(
     () => Object.fromEntries(days.map((day) => [day, limits[day]])),
     [days, limits],
@@ -79,7 +80,7 @@ export function usePlan({
   // Of a plan that runs, the long rides keep their start.
   const [longFrom] = useState((began && saved?.longFrom) ?? longest);
   const minHours = Math.max(1, days.length / 2);
-  const maxHours = Math.min(25, Math.max(1, days.length * 5));
+  const maxHours = Math.min(25, Math.max(1, days.length * 4));
   // The time of the chosen days, until the rider sets another one.
   const wanted = hours ?? Math.round(days.reduce((n, day) => n + limits[day], 0) / 30) / 2;
   const weeklyHours = Math.max(minHours, Math.min(maxHours, wanted));
