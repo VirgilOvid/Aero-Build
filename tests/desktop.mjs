@@ -995,7 +995,8 @@ try {
   const calls = [];
   const starts = [];
   let connecting = false; // Then the service refuses a change once.
-  for (const op of ["status", "route", "control"]) {
+  // A ride looks for lost sensors as it opens. The real service would answer that there are none.
+  for (const op of ["status", "seek", "route", "control"]) {
     await w.route("**/api/" + op, async (r) => {
       const params = r.request().postDataJSON();
       if (op === "route") {
@@ -1734,6 +1735,21 @@ try {
 } catch (error) {
   // First, as Aero doesn't close during a ride.
   console.error(error);
+  // What was there, as nobody can look at GitHub's computers.
+  const there = Promise.allSettled([
+    app.evaluate(({ BrowserWindow, screen }) =>
+      BrowserWindow.getAllWindows().map((x) => ({
+        title: x.getTitle(),
+        seen: x.isVisible(),
+        full: x.isFullScreen(),
+        ...x.getBounds(),
+        area: screen.getDisplayMatching(x.getBounds()).workArea,
+      })),
+    ),
+    ...app.windows().map((page) => page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 1500))),
+  ]);
+  const late = new Promise((done) => setTimeout(done, 3000, { reason: "Aero doesn't answer" }));
+  for (const { value, reason } of [await Promise.race([there, late])].flat()) console.error(JSON.stringify(value ?? String(reason)));
   app.process().kill("SIGKILL");
   process.exitCode = 1;
 }
