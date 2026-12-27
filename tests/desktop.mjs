@@ -1114,10 +1114,12 @@ try {
       }
     };
     await w.mouse.move(300, 300);
+    // A Mac's Dock grows a little once the small window is open, and takes that from the area.
+    const { area } = (await shown())["Aero Trainer"];
     let mini = await small(() => click("Mini"));
     const place = await shown();
     assert.ok(place.Aero.over);
-    assert.ok(place.Aero.top + place.Aero.height <= place.Aero.area.y + place.Aero.area.height + 1);
+    assert.ok(place.Aero.top + place.Aero.height <= area.y + area.height + 1);
     if (desk.displays.length === 1) assert.ok(place["Aero Media"].top + place["Aero Media"].height <= place.Aero.top + 1, "Plex lies under the small window");
     const left = () => mini.locator(".mini-foot > span:not(.mini-plot)").innerText();
     const before = await left();
