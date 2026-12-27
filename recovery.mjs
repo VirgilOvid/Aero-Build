@@ -49,6 +49,7 @@ export function recoverySigns(wellness, today) {
 /** The same ride for a day with another length, or null when it doesn't fit in there. */
 function fitTo(hard, limit, library, experience, profile) {
   const base = findWorkout(library, libraryId(hard.id)) ?? hard;
+  limit = Math.floor(Math.min(limit, 240) / 15) * 15;
   if (hard.durationMin === limit) return hard;
   if (hard.isRampTest && shortest(base) <= limit) return fitWorkout(base, limit);
   const kind = kindOf(hard);

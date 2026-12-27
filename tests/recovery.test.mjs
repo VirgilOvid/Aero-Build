@@ -107,7 +107,7 @@ test("moving a very hard ride to a shorter day respects the new load limit", () 
   const dayMeta = Object.fromEntries(Object.entries(ids).map(([d, id], i) => [d, { id, week: 1, phase: "Build", weekRole: "Build", slot: i ? "Endurance" : "Key THRESHOLD" }]));
   const moved = moveHard({ plans: ids, planMeta: { dayMeta }, library: all, today, easy: findWorkout(all, `${easy.id}@90`) });
   const next = moved.moves[0].workout;
-  assert.equal(next.durationMin, 65);
+  assert.equal(next.durationMin, 60);
   assert.equal(kindOf(next), "threshold");
   assert.ok(withinLoad(next.intervals, "threshold"));
   assert.ok(next.level <= hard.level && next.level >= hard.level - 1);
