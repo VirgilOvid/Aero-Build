@@ -1,3 +1,4 @@
+import {preference,styleOf,fitEvidence} from "./variety.mjs";
 import { maxMinutes } from "./focused.mjs";
 import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, steadyAt, tooMuchFor } from "./levels.mjs";
@@ -544,7 +545,7 @@ function workoutsIn(library, category, limit) {
       return {
         w,
         effort,
-        level: effort.work && difficulty(effort, category),
+        level: effort.work && (w.structure ? w.level : difficulty(effort, category)),
         core: minutesFrom(w, PROGRESS[category].core) / effort.work,
         tooMuch: Object.fromEntries(
           Object.entries(MOST_WORK).map(([experience, most]) => [
@@ -631,6 +632,11 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
         off += Math.abs(w.ifVal - goal.intensity) * 40;
       }
       // The same workout may come back, but not three times in a row.
+      if(rider.variety){
+        off+=fitEvidence(w,rider)-preference(w,rider.variety)*.45;
+        const prev=findWorkout(library,recent[cat]?.[0]);
+        if(prev&&styleOf(prev)===styleOf(w)&&rider.variety.mode!=="Familiar")off+=rider.variety.mode==="Adventurous"?.8:.25;
+      }
       for (const id of recent[cat] || []) if (id === w.id) off += 3;
       if (recent[cat]?.[0] === w.id) off += recent[cat][1] === w.id ? 20 : 1;
       if (off >= least) continue;

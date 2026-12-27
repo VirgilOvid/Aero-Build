@@ -54,7 +54,7 @@ export function RideCompleteDialog({
   applyFtp,
   setApplyFtp,
   effort,
-  setEffort,
+  setEffort, enjoyment, setEnjoyment, ratings,
   cause,
   setCause,
   saving,
@@ -89,6 +89,7 @@ export function RideCompleteDialog({
         ]}
       />
       {picks("Effort", EFFORTS, effort, setEffort)}
+      {!test && ratings && picks("Enjoyment (optional)",ratings,enjoyment,v=>setEnjoyment(v===enjoyment?null:v))}
       {!test && picks(question.label, question.options, cause, (id) => setCause(cause === id ? "" : id))}
       {test && (
         <div className="menu-rows">

@@ -134,6 +134,7 @@ function Prescription({ w, rider, onRename }) {
         </small>
         {!editing && <button type="button" className="text-btn" onClick={() => setEditing(true)}>Rename</button>}
       </div>
+      {w.structure&&<small>{w.structure.crossings} surges above FTP · {clock(w.structure.above)} above FTP · {clock(w.structure.longest)} longest block · {Math.round(w.structure.density*100)}% work</small>}
       {editing && (
         <form className="line" onSubmit={(e) => { e.preventDefault(); save(e.currentTarget.elements.displayName.value); }}>
           <input autoFocus className="field grow" aria-label="Display name for all lengths" name="displayName" maxLength={48} defaultValue={w.name} />
@@ -145,6 +146,7 @@ function Prescription({ w, rider, onRename }) {
       <details className="prescription">
         <summary>Workout structure and estimates</summary>
         <p>{w.technicalName}</p>
+        {w.effortSummary && <p>{w.effortSummary}</p>}
         <p>Estimated heart rate by zone (% of max)</p>
         <div className="facts">{hrZoneSec.map((sec, i) => <span key={i}>Z{i + 1} <b>{clock(sec)}</b></span>)}</div>
         <p>Estimated peak VO₂ · {Math.round(peakVo2Pct)}% of max · {clock(vo2At90Sec)} at or above 90%</p>
@@ -218,7 +220,7 @@ export default function DeskLibrary({
   reading,
   filters: f,
   filterCount,
-  alternatives,
+  styleFilter, alternatives,
   onAlternatives,
   onCloseAlternatives,
   favorites,
@@ -257,6 +259,7 @@ export default function DeskLibrary({
           </button>
         </div>
       )}
+      {!alternatives && styleFilter}
       {alternatives ? (
         <div className="line wrap">
           <h2 className="grow similar">
@@ -265,7 +268,7 @@ export default function DeskLibrary({
           <Tabs
             label="Compared to it"
             value={alternatives.kind}
-            options={["Similar", "Easier", "Harder", "Shorter", "Longer"].map((kind) => [kind, kind])}
+            options={["Similar", "Different style", "Easier", "Harder", "Shorter", "Longer"].map((kind) => [kind, kind])}
             onChange={(kind) => onAlternatives(alternatives.anchor, kind)}
           />
           <button type="button" className="btn" onClick={onCloseAlternatives}>

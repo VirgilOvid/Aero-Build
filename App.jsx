@@ -13,6 +13,13 @@ import { onDay, SideMenu, title, useRemembered } from "./Desk.jsx";
 import DeskCalendar, { weekOf } from "./DeskCalendar.jsx";
 import DeskDevices from "./DeskDevices.jsx";
 import { RideCompleteDialog, ScheduleDialog } from "./DeskDialogs.jsx";
+import {styles,styleOf,variants} from "./variety.mjs";
+import {useData,remember,ratings} from "./riderStore.mjs";
+import {reconcile,capability} from "./riderData.mjs";
+import {useDigests} from "./useDigests.js";
+import {BESTS} from "./progress.mjs";
+import {healthDays} from "./sources.mjs";
+import HistoryPanel from "./HistoryPanel.jsx";
 import DeskLibrary from "./DeskLibrary.jsx";
 import DeskSettings from "./DeskSettings.jsx";
 import DeskToday, { Notice } from "./DeskToday.jsx";
@@ -215,6 +222,12 @@ function AeroTrainerApp({ notice, onRestore }) {
 
   // Athlete Profile & Preferences
   const [profile, setProfile] = useSaved("profile");
+  const data=useData()
+  const [historyOpen,openHistory]=useState(false)
+  const [style,setStyle]=useState("")
+  const [enjoyment,setEnjoyment]=useState(null)
+  useEffect(()=>{const open=()=>openHistory(true);window.addEventListener("aero-history",open);return ()=>window.removeEventListener("aero-history",open)},[])
+  const styleFilter=<label className="aero-style">Effort style <select value={style} onChange={e=>setStyle(e.target.value)}><option value="">All styles</option>{styles.map(x=><option key={x}>{x}</option>)}</select></label>
   const riders = useRiders(profile);
 
   const [syncMessage, setSyncMessage] = useState("");
@@ -345,10 +358,14 @@ function AeroTrainerApp({ notice, onRestore }) {
     [profile.workoutNames],
   );
   const full = useMemo(() => [...BUILTIN, ...trainerTests, ...catalog].map(buildWorkout), [catalog]);
+  const styleWorkouts = useMemo(
+    () => variants(buildWorkout).map(w => namedRecipe(w, profile.workoutNames)),
+    [profile.workoutNames],
+  );
   const WORKOUT_LIBRARY = useMemo(() => {
     const [used, others] = fullCatalog ? [full, focused] : [focused, full];
-    return libraryOf([...used, ...custom.map(buildWorkout)], others);
-  }, [fullCatalog, focused, full, custom]);
+    return libraryOf([...used, ...styleWorkouts, ...custom.map(buildWorkout)], others);
+  }, [fullCatalog, focused, full, styleWorkouts, custom]);
   const CALENDAR_LIBRARY = useMemo(
     () => libraryOf([...WORKOUT_LIBRARY, createRampTestWorkout(profile.ftp)], WORKOUT_LIBRARY.others),
     [WORKOUT_LIBRARY, profile.ftp],
@@ -527,18 +544,24 @@ function AeroTrainerApp({ notice, onRestore }) {
   const { time: timeChip, focus: vibeChip } = selectedChips(pref);
   const [swap, setSwap] = useState(false);
   // Rides that only another app has. Aero's own come back from Intervals.icu too.
-  const elsewhere = useMemo(
-    () => activities.filter((a) => !logs.some((log) => sameRide(log, a))),
-    [activities, logs],
-  );
   const past = useOlder(intervalsApiKey, since);
-  const history = useMemo(() => [...activities, ...past.older], [activities, past.older]);
+  const groups=useMemo(()=>reconcile([...past.older,...activities,...Object.values(data.rides)],data.rules),[activities,past.older,data.rides,data.rules])
+  const history=useMemo(()=>groups.filter(g=>g.best).map(g=>g.best),[groups])
+  const elsewhere=useMemo(()=>history.filter(a=>!logs.some(log=>sameRide(log,a))),[history,logs])
+  const {digests:localProfiles,left:profilesLeft}=useDigests(logs)
+  const ability=useMemo(()=>capability([...elsewhere.filter(a=>!data.rules[a.id]?.model),...logs.flatMap(l=>{
+    const best=localProfiles[l.id]?.best
+    return best?.some(p=>p>0)&&Number.isFinite(l.start)?[{start:new Date(l.start).toISOString(),coverage:1,curve:Object.fromEntries(BESTS.map(([s],i)=>[s,best[i]]))}]:[]
+  })]),[elsewhere,data.rules,logs,profilesLeft])
+  const coachProfile=useMemo(()=>({...profile,variety:data.prefs,historyAbility:ability}),[profile,data.prefs,ability])
+  const manager=historyOpen&&<HistoryPanel data={data} logs={logs} groups={groups} ability={ability} ftp={profile.ftp} android={android} icu={intervalsApiKey} close={()=>openHistory(false)}/>
+  const dailyHealth=useMemo(()=>intervalsOn&&wellness?.day===today?wellness:healthDays(data.wellness,today),[wellness,intervalsOn,data.wellness,today])
   const loadState = useMemo(
     () => ({
-      ...computeLocalLoadState(logs, elsewhere, today, intervalsOn ? wellness : null),
-      ...recoverySigns(intervalsOn ? wellness : null, today),
+      ...computeLocalLoadState(logs, elsewhere, today, dailyHealth),
+      ...recoverySigns(dailyHealth, today),
     }),
-    [logs, elsewhere, today, wellness, intervalsOn],
+    [logs, elsewhere, today,dailyHealth],
   );
   const trafficLight = useMemo(
     () => evaluateReadiness(loadState, recentLogs, tiredToday),
@@ -552,10 +575,14 @@ function AeroTrainerApp({ notice, onRestore }) {
   const riddenToday = !!todayPlannedWorkout && isDone(todayPlannedWorkout, today, recentLogs);
   const rideDays = useMemo(() => daysRidden(logs, elsewhere, today), [logs, elsewhere, today]);
   const findPlanned = useCallback((id) => findWorkout(CALENDAR_LIBRARY, id), [CALENDAR_LIBRARY]);
+  const eligibleActivities = useMemo(
+    () => activities.filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
+    [activities, data.rules],
+  );
   const outside = useOutside({
     ready: archiveReady && !recounting && !activeWorkoutSession && !rpeSummary,
     apiKey: intervalsApiKey,
-    activities, logs, plans, rideDays, today, setProfile,
+    activities: eligibleActivities, logs, plans, rideDays, today, setProfile,
     find: findPlanned,
     onRides(news) {
       setLogs((old) =>
@@ -577,10 +604,10 @@ function AeroTrainerApp({ notice, onRestore }) {
   const hasPlan = !!planMeta && !(planMeta.config?.startDate && planOver(planMeta.config, today));
   const planParts = useMemo(
     () => ({
-      plans, planMeta, library: CALENDAR_LIBRARY, levels, experience: profile.experience, rider: profile,
+      plans, planMeta, library: CALENDAR_LIBRARY, levels, experience: profile.experience, rider: coachProfile,
       swapped: replaced?.day === today && !replaced.back ? replaced : null,
     }),
-    [plans, planMeta, CALENDAR_LIBRARY, levels, profile, replaced, today],
+    [plans, planMeta, CALENDAR_LIBRARY, levels, coachProfile, replaced, today],
   );
   // One question at a time: after a break, first how to come back. And with another FTP
   // the plan changes anyway.
@@ -782,12 +809,12 @@ function AeroTrainerApp({ notice, onRestore }) {
       })),
     ], {
       ignoreReadiness,
-      rider: profile,
+      rider: coachProfile,
       levels,
     });
   const coachRec = useMemo(
     () => findWorkouts(pref, override?.pref === pref && override.loadState === loadState),
-    [WORKOUT_LIBRARY, pref, loadState, recentLogs, elsewhere, override, profile],
+    [WORKOUT_LIBRARY, pref, loadState, recentLogs, elsewhere, override, coachProfile],
   );
   // As many as the Library lists.
   const matches = useMemo(() => {
@@ -888,9 +915,9 @@ function AeroTrainerApp({ notice, onRestore }) {
           (rankOf(a) ?? Infinity) - (rankOf(b) ?? Infinity),
       );
     if (sortedBy === "recommended" && !fullCatalog && !onlyMatches && !libQuery && !ranges.level) list = byLevel(list, levels);
-    return list;
+    return style?list.filter(w=>styleOf(w)===style):list;
   }, [
-    searchResults,
+    style,searchResults,
     alternativeView,
     WORKOUT_LIBRARY,
     libQuery,
@@ -910,6 +937,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   function clearFilters(matches = false) {
     setAlternativeView(null);
     setRanges({});
+    setStyle("");
     setLibSearch("");
     setLibZones([]);
     setLibFavOnly(false);
@@ -942,6 +970,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   function finishRide(summary) {
     if (summary && summary.start !== answered.current) {
       answered.current = summary.start;
+      setEnjoyment(null);
       setSelectedRpe(USUAL_EFFORT);
       setFailureCause("");
     }
@@ -1031,6 +1060,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         log.rampCalculatedFtp = rampResult.calculatedFtp;
       }
       await recordings("finish", id, { samples, workout, log });
+      if(!workout.isTrainerTest&&!workout.isRampTest) remember(workout,enjoyment??0).catch(()=>showToast("Could not save style feedback"));
       const savedRide = await recordings("get", id).catch(() => null);
       let savedLog = savedRide?.log || log;
       // Before the upload: that can take long, and Aero can be closed while it runs.
@@ -1572,6 +1602,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         openCalendar({ day, view: "month" });
       }}
       profile={profile}
+      historyAbility={ability}
       setProfile={setProfile}
       library={WORKOUT_LIBRARY}
       calendar={CALENDAR_LIBRARY}
@@ -1652,7 +1683,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         .join(" · ");
     const byItself = update.automatic && hw.desktop.config.autoUpdate !== false;
     return (
-      <div className="desk app">
+      <div className="desk app">{manager}
         <SideMenu
           active={activeTab}
           name={profile.name}
@@ -1687,7 +1718,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               {...connected}
               rider={profile}
               onRename={(id, name) => setProfile((old) => ({ ...old, workoutNames: rename(old.workoutNames, id, name) }))}
-              list={filteredLibrary}
+              styleFilter={styleFilter} list={filteredLibrary}
               ftp={profile.ftp}
               fullCatalog={fullCatalog}
               search={libSearch}
@@ -1720,7 +1751,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 leaveAdd();
               }}
               onCancelAdd={leaveAdd}
-              onRide={(workout) => launch({ workout, scale: 100 })}
+              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout,.5).catch(()=>showToast("Could not save style preference"));launch({ workout, scale: 100 })}}
               onSchedule={openSchedule}
             />
           )}
@@ -1812,7 +1843,7 @@ function AeroTrainerApp({ notice, onRestore }) {
             applyFtp={applyRampFtp}
             setApplyFtp={setApplyRampFtp}
             effort={selectedRpe}
-            setEffort={setSelectedRpe}
+            ratings={ratings} enjoyment={enjoyment} setEnjoyment={setEnjoyment} setEffort={setSelectedRpe}
             cause={failureCause}
             setCause={setFailureCause}
             saving={saving}
@@ -1833,7 +1864,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   return (
     <div className="min-h-screen bg-black text-white flex flex-col md:flex-row selection:bg-[#1c67e3]">
 
-      <main className="app-main">
+      {manager}<main className="app-main">
           {ship}
           {!ship && <AppBar
             active={activeTab}
@@ -1913,7 +1944,7 @@ function AeroTrainerApp({ notice, onRestore }) {
 
           {activeTab === "library" && (
             <MobileLibrary
-              list={filteredLibrary}
+              styleFilter={styleFilter} list={filteredLibrary}
               shown={page * 12 + 12}
               fullCatalog={fullCatalog}
               onMore={() => setPage((p) => p + 1)}
@@ -1941,7 +1972,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               favorites={favorites}
               setFavorites={setFavorites}
               ftp={profile.ftp}
-              onRide={(workout) => launch({ workout, scale: 100 })}
+              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout,.5).catch(()=>showToast("Could not save style preference"));launch({ workout, scale: 100 })}}
               addTo={addTo}
               onCancelAdd={leaveAdd}
               onAdd={(workout) => {
@@ -2074,7 +2105,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           applyFtp={applyRampFtp}
           setApplyFtp={setApplyRampFtp}
           effort={selectedRpe}
-          setEffort={setSelectedRpe}
+          ratings={ratings} enjoyment={enjoyment} setEnjoyment={setEnjoyment} setEffort={setSelectedRpe}
           cause={failureCause}
           setCause={setFailureCause}
           saving={saving}

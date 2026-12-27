@@ -11,7 +11,7 @@ import { shortDay } from "./MobileDialogs.jsx";
 import { libraryId } from "./search.mjs";
 import { workoutKcal } from "./training.mjs";
 
-const kinds = ["Similar", "Easier", "Harder", "Shorter", "Longer"];
+const kinds = ["Similar", "Different style", "Easier", "Harder", "Shorter", "Longer"];
 const sorts = [
   ["level", "Lowest level"],
   ["recommended", "Best match"],
@@ -39,7 +39,9 @@ function Card({ workout, ftp, favorite, addTo, onRide, onSchedule, onFavorite, o
       <p className="menu-note">
         <i className="zone-dot" style={{ background: zone.color }} />
         {w.brief || span(w.durationMin)} • {workoutKcal(w, ftp)} kcal • Level {w.level}
+        {w.effortSummary && <small> · {w.effortSummary}</small>}
       </p>
+      {w.structure&&<p className="menu-note">{w.structure.crossings} surges above FTP · {Math.round(w.structure.density*100)}% work</p>}
       <PowerChart intervals={w.intervals} ftp={ftp} height={112} />
       <div className="card-actions">
         <button type="button" onClick={() => onRide(w)}>
@@ -149,7 +151,7 @@ export default function MobileLibrary({
   problem,
   filters,
   filterCount,
-  alternatives,
+  styleFilter, alternatives,
   onAlternatives,
   onCloseAlternatives,
   importing,
@@ -176,6 +178,7 @@ export default function MobileLibrary({
           </Row>
         </div>
       )}
+      {!alternatives && styleFilter}
       {alternatives ? (
         <div className="menu-rows">
           <Row label={"Like " + title(alternatives.anchor)} note={counted(list.length)}>
@@ -185,7 +188,7 @@ export default function MobileLibrary({
           </Row>
           <Picks
             name="Kind"
-            columns={5}
+            columns={3}
             options={kinds.map((kind) => [kind, kind])}
             on={(kind) => kind === alternatives.kind}
             onPick={(kind) => onAlternatives(alternatives.anchor, kind)}

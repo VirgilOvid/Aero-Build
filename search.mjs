@@ -1,3 +1,4 @@
+import {preference,styleOf,fitEvidence} from "./variety.mjs";
 import { suitsRider } from "./dose.mjs";
 import { healthOf } from "./health.mjs";
 import { kindOf } from "./levels.mjs";
@@ -636,6 +637,7 @@ function sized(w, { target, min, max, openMin, openMax } = {}) {
 export const isTest = (w) => w.isTrainerTest || w.isRampTest || (!w.least && /\b(?:ftp|ramp) test\b/i.test(w.name));
 
 export function alternativesFor(library, anchor, kind = "Similar") {
+  if (anchor.isTrainerTest && kind === "Different style") return [];
   if (anchor.isTrainerTest) {
     return library
       .filter((w) => w.family === anchor.family && w.id !== anchor.id)
@@ -664,6 +666,9 @@ export function alternativesFor(library, anchor, kind = "Similar") {
     const w = sized(one, { target });
     if (!w || one.id === own || category(w) !== focus || isTest(w) || seen.has(copyOf(w))) continue;
     seen.add(copyOf(w));
+    if (kind === "Different style" &&
+        (w.durationSec !== anchor.durationSec || styleOf(w) === styleOf(anchor) || Math.abs(w.level - anchor.level) > 1))
+      continue;
     const seconds = w.durationSec - anchor.durationSec;
     const level = w.level - anchor.level;
     if (
@@ -942,6 +947,10 @@ export function recommend(
   const list = searchLibrary(library, query, { levels }).filter(
     (w) => w.ifVal <= 1.05 && !isTest(w) && suitsRider(w, rider, levels),
   );
+  if(!recovery&&rider?.variety){
+    const ranks=new Map(list.map((w,i)=>[w,i-3*preference(w,rider.variety)+fitEvidence(w,rider)*3]));
+    list.sort((a,b)=>ranks.get(a)-ranks.get(b));
+  }
   const readable = describeQuery(query) || "All workouts";
   return {
     reason,

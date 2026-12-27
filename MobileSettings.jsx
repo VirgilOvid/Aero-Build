@@ -136,6 +136,7 @@ export default function MobileSettings({
         <SpaceSwitch profile={profile} setProfile={setProfile} />
       </Group>
       <Group title="Accounts">
+        <Row label="Rider data &amp; workout preferences" onClick={()=>window.dispatchEvent(new Event("aero-history"))}/>
         <Row
           label="Aero account"
           note={own.again && "Signed out"}

@@ -1,0 +1,78 @@
+.history-panel {
+  width: min(760px, 95vw);
+  margin: auto;
+  max-height: 90dvh;
+  padding: 20px;
+  border: 1px solid #40566a;
+  border-radius: 18px;
+  background: #101a26;
+  color: #eaf2fc;
+  font: 15px/1.5 system-ui;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.history-panel::backdrop {
+  background: #030913cc;
+}
+.history-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: -20px;
+  background: #101a26;
+  padding: 10px 0;
+  z-index: 1;
+}
+.history-panel h2 {
+  font-size: 22px;
+  font-weight: 650;
+}
+.history-panel h3 {
+  font-weight: 650;
+  color: #77e1cc;
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.history-panel section {
+  border-top: 1px solid #32485d;
+  margin-top: 15px;
+  padding: 15px 0;
+}
+.history-panel button,
+.history-panel select,
+.history-panel input,
+.aero-style select {
+  border: 1px solid #46637e;
+  background: #192c43;
+  color: white;
+  max-width: 100%;
+  border-radius: 8px;
+  padding: 7px;
+  margin: 4px 3px;
+  color-scheme: dark;
+}
+.history-panel button:disabled {
+  opacity: 0.5;
+}
+.history-panel button:hover,
+.history-panel button:focus-visible {
+  background: #2a5072;
+}
+.history-panel summary {
+  cursor: pointer;
+  padding: 10px 0;
+  border-bottom: 1px solid #344558;
+}
+.history-panel p {
+  margin: 6px 0;
+  color: #c3d1df;
+  overflow-wrap: anywhere;
+}
+.aero-style {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}

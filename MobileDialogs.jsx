@@ -85,7 +85,7 @@ export function RideCompleteSheet({
   applyFtp,
   setApplyFtp,
   effort,
-  setEffort,
+  setEffort, enjoyment, setEnjoyment, ratings,
   cause,
   setCause,
   saving,
@@ -129,6 +129,7 @@ export function RideCompleteSheet({
       {/* First on a phone on its side, where there is only room for a few lines */}
       <div className="menu-rows finish-ask">
         <Picks label="Effort" options={EFFORTS} on={(id) => id === effort} onPick={setEffort} />
+        {ratings && !ride.workout.isRampTest && <Picks label="Enjoyment (optional)" options={ratings} on={v=>v===enjoyment} onPick={v=>setEnjoyment(v===enjoyment?null:v)}/>}
         {!test && (
           <Picks label={question.label} options={question.options} on={(id) => id === cause} onPick={(id) => setCause(cause === id ? "" : id)} />
         )}
