@@ -100,10 +100,9 @@ private final class LanRequest: NSObject, URLSessionDataDelegate {
 
     /// Without a connection by then, the computer isn't there.
     private func giveUp(after seconds: TimeInterval) {
-        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { [weak self] in
-            self?.queue.addOperation { [weak self] in
-                guard let self, answer.seen == nil, seconds >= wait else { return }
-                finish()
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { [self] in
+            queue.addOperation { [self] in
+                if done != nil, answer.seen == nil, seconds >= wait { finish() }
             }
         }
     }
