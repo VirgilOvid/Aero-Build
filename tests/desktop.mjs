@@ -995,7 +995,8 @@ try {
   const calls = [];
   const starts = [];
   let connecting = false; // Then the service refuses a change once.
-  for (const op of ["status", "route", "control"]) {
+  // A ride looks for lost sensors as it opens. The real service would answer that there are none.
+  for (const op of ["status", "seek", "route", "control"]) {
     await w.route("**/api/" + op, async (r) => {
       const params = r.request().postDataJSON();
       if (op === "route") {
@@ -1113,8 +1114,13 @@ try {
       }
     };
     await w.mouse.move(300, 300);
+    const now = async (when) => console.log(when, Date.now() % 100000, JSON.stringify(await app.evaluate(({ BrowserWindow, screen }) => ({ full: BrowserWindow.getAllWindows().map((x) => [x.getTitle(), x.isFullScreen(), x.isVisible(), Object.values(x.getBounds()).join()]), bounds: Object.values(screen.getPrimaryDisplay().bounds).join(), area: Object.values(screen.getPrimaryDisplay().workArea).join() }))));
+    await now("before");
+    const logged = (async () => { for (let n = 0; n < 25; n++) { await now("after"); await new Promise((r) => setTimeout(r, 60)); } })().catch(() => {});
     let mini = await small(() => click("Mini"));
     const place = await shown();
+    console.log("place", JSON.stringify(place));
+    await logged;
     assert.ok(place.Aero.over);
     assert.ok(place.Aero.top + place.Aero.height <= place.Aero.area.y + place.Aero.area.height + 1);
     if (desk.displays.length === 1) assert.ok(place["Aero Media"].top + place["Aero Media"].height <= place.Aero.top + 1, "Plex lies under the small window");
@@ -1734,6 +1740,21 @@ try {
 } catch (error) {
   // First, as Aero doesn't close during a ride.
   console.error(error);
+  // What was there, as nobody can look at GitHub's computers.
+  const there = Promise.allSettled([
+    app.evaluate(({ BrowserWindow, screen }) =>
+      BrowserWindow.getAllWindows().map((x) => ({
+        title: x.getTitle(),
+        seen: x.isVisible(),
+        full: x.isFullScreen(),
+        ...x.getBounds(),
+        area: screen.getDisplayMatching(x.getBounds()).workArea,
+      })),
+    ),
+    ...app.windows().map((page) => page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 1500))),
+  ]);
+  const late = new Promise((done) => setTimeout(done, 3000, "Aero doesn't answer"));
+  console.error(JSON.stringify(await Promise.race([there, late]), null, 1));
   app.process().kill("SIGKILL");
   process.exitCode = 1;
 }
