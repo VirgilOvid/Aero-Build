@@ -69,6 +69,22 @@
   color: #c3d1df;
   overflow-wrap: anywhere;
 }
+.aero-style label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.aero-style button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #50708d;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+}
+.aero-style button:disabled {
+  opacity: 0.5;
+}
 .aero-style {
   display: flex;
   align-items: center;

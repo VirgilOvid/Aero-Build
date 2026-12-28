@@ -60,7 +60,7 @@ const recipes = [
     () => repeat(3, () => [...step(240, 88), ...step(240, 91), ...step(240, 94)], easy(180)),
   ],
 ];
-export const styles = recipes.map((r) => r[1]);
+export const styles = [...recipes.map((r) => r[1]), "Clustered"];
 export function styleOf(w) {
   if (w.styleName) return w.styleName;
   const work = w.intervals?.filter((b) => b.phase === "work") || [];

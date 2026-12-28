@@ -1,3 +1,4 @@
+import { signature } from "./compose.mjs";
 import {preference,styleOf,fitEvidence} from "./variety.mjs";
 import { maxMinutes } from "./focused.mjs";
 import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
@@ -601,7 +602,8 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
       // Fixed files can be shorter. Only compare prescriptions that have actually been built.
       let off = (3 * (limit - w.durationMin)) / limit;
       if (/~f1@/.test(w.id)) off += .35;
-      if (off >= least) continue;
+      // Style affinity can reduce the score, so defer pruning personalized candidates.
+      if (!rider.variety && off >= least) continue;
       if (goal.minutes) {
         off +=
           4 * Math.abs(logWork - goalWork) +
@@ -635,6 +637,7 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
       if(rider.variety){
         off+=fitEvidence(w,rider)-preference(w,rider.variety)*.45;
         const prev=findWorkout(library,recent[cat]?.[0]);
+        if (prev && w.structure && signature(prev) === signature(w)) off += 2;
         if(prev&&styleOf(prev)===styleOf(w)&&rider.variety.mode!=="Familiar")off+=rider.variety.mode==="Adventurous"?.8:.25;
       }
       for (const id of recent[cat] || []) if (id === w.id) off += 3;

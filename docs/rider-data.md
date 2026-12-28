@@ -1,4 +1,12 @@
-# Aero Trainer 0.5.0 • Rider data and workout styles
+# Aero Trainer 0.5.1 • Rider data and workout styles
+
+## Generate workouts in the Library
+
+Choose **Build for**, a duration and optionally an effort style, then **Generate workouts**. The builder clears other filters and displays up to 24 choices. Generate again tries to avoid the last batch. If no fresh option fits a narrow request, previous choices can return. Favorite or schedule a ride to keep it. All workouts returns to the catalog.
+
+Both catalogs include a daily selection for plans and suggestions. The generator supports endurance, tempo, sweet spot, threshold, VO₂ max, anaerobic and sprint. Recovery rides and tests retain their original prescriptions. Available lengths vary by objective. The builder uses focused catalog doses, rider experience and style preferences to choose repetition count, pacing, effort lengths and recovery. It checks full-session load, level, work limits and modeled reserve. It does not guarantee equivalent difficulty between styles. Use the displayed levels and the daily readiness guidance.
+
+Generated IDs record construction choices independently of the current rider. Preserve the gen1 replay logic when introducing new generator versions. The original catalog and 0.5.0 IDs remain available. Run `node tests/variety-report.mjs > report.html` to inspect the actual one-hour sweet spot batch. The regression suite counts distinct work patterns with recovery lengths removed and compares saved efforts against playback from an empty library.
 
 ## First ride after upgrading
 
@@ -6,7 +14,7 @@ Open **Settings → Rider data**. Existing Aero recordings, saved plans, levels 
 
 ## Workouts and coaching
 
-The library adds 39 fixed-duration variants across 12 styles. Every family has a 60-minute workout. Depending on the family, 45, 75 and 90 minutes are also available. Longer rides include aerobic riding. Durations have separate IDs. Changing an existing trace requires a new ID to keep scheduled workouts reproducible.
+The 0.5.0 library retains 39 fixed-duration variants across 12 styles. Every family has a 60-minute workout. Depending on the family, 45, 75 and 90 minutes are also available. Longer rides include aerobic riding. Durations have separate IDs. Changing an existing trace requires a new ID to keep scheduled workouts reproducible.
 
 | Family | Main work in the one-hour version |
 | --- | --- |

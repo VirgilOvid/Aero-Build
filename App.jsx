@@ -13,7 +13,9 @@ import { onDay, SideMenu, title, useRemembered } from "./Desk.jsx";
 import DeskCalendar, { weekOf } from "./DeskCalendar.jsx";
 import DeskDevices from "./DeskDevices.jsx";
 import { RideCompleteDialog, ScheduleDialog } from "./DeskDialogs.jsx";
-import {styles,styleOf,variants} from "./variety.mjs";
+import WorkoutBuilder from "./WorkoutBuilder.jsx";
+import {generate,selections} from "./compose.mjs";
+import {styleOf,variants} from "./variety.mjs";
 import {useData,remember,ratings} from "./riderStore.mjs";
 import {reconcile,capability} from "./riderData.mjs";
 import {useDigests} from "./useDigests.js";
@@ -227,7 +229,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const [style,setStyle]=useState("")
   const [enjoyment,setEnjoyment]=useState(null)
   useEffect(()=>{const open=()=>openHistory(true);window.addEventListener("aero-history",open);return ()=>window.removeEventListener("aero-history",open)},[])
-  const styleFilter=<label className="aero-style">Effort style <select value={style} onChange={e=>setStyle(e.target.value)}><option value="">All styles</option>{styles.map(x=><option key={x}>{x}</option>)}</select></label>
+
   const riders = useRiders(profile);
 
   const [syncMessage, setSyncMessage] = useState("");
@@ -362,14 +364,6 @@ function AeroTrainerApp({ notice, onRestore }) {
     () => variants(buildWorkout).map(w => namedRecipe(w, profile.workoutNames)),
     [profile.workoutNames],
   );
-  const WORKOUT_LIBRARY = useMemo(() => {
-    const [used, others] = fullCatalog ? [full, focused] : [focused, full];
-    return libraryOf([...used, ...styleWorkouts, ...custom.map(buildWorkout)], others);
-  }, [fullCatalog, focused, full, styleWorkouts, custom]);
-  const CALENDAR_LIBRARY = useMemo(
-    () => libraryOf([...WORKOUT_LIBRARY, createRampTestWorkout(profile.ftp)], WORKOUT_LIBRARY.others),
-    [WORKOUT_LIBRARY, profile.ftp],
-  );
   async function importFiles(selected = [], remove = "") {
     setImporting(true);
     try {
@@ -489,7 +483,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   }, [hardware.synced, loadSynced]);
   // Nothing changes during a ride, and until it is saved.
   useEffect(() => account.pause(!!activeWorkoutSession || !!rpeSummary), [activeWorkoutSession, rpeSummary]);
-  const recounting = useLevels({ ready: archiveReady && !activeWorkoutSession && !rpeSummary, logs, library: WORKOUT_LIBRARY, profile, setProfile });
+
   const [asking, setAsking] = useState(null); // The session that waits for the rider's answer.
   function launch(session) {
     if (!archiveReady) {
@@ -554,6 +548,35 @@ function AeroTrainerApp({ notice, onRestore }) {
     return best?.some(p=>p>0)&&Number.isFinite(l.start)?[{start:new Date(l.start).toISOString(),coverage:1,curve:Object.fromEntries(BESTS.map(([s],i)=>[s,best[i]]))}]:[]
   })]),[elsewhere,data.rules,logs,profilesLeft])
   const coachProfile=useMemo(()=>({...profile,variety:data.prefs,historyAbility:ability}),[profile,data.prefs,ability])
+  const rideDays = useMemo(() => daysRidden(logs, elsewhere, today), [logs, elsewhere, today]);
+  const lost = useMemo(() => levelsLost(rideDays, profile.levelsDay, today), [rideDays, profile, today]);
+  const levels = useMemo(() => riderLevels(profile, { lost }), [profile, lost]);
+
+  const [batch, setBatch] = useState(null);
+  const generated = useMemo(
+    () => selections(buildWorkout, coachProfile, levels, Math.floor(Date.parse(today) / 86400000)),
+    [coachProfile, levels, today],
+  );
+  function composeBatch(kind, min) {
+    const seed = (batch?.seed ?? -1) + 1;
+    const options = { kind, min, seed, style, rider: coachProfile, levels };
+    let rows = generate(buildWorkout, { ...options, recent: batch?.rows });
+    if (!rows.length) rows = generate(buildWorkout, options);
+    clearFilters();
+    setStyle(style);
+    setBatch({ kind, min, rows, seed });
+  }
+  const styleFilter = <WorkoutBuilder style={style} setStyle={value => { setStyle(value); setBatch(null); }} active={batch}
+    onBuild={composeBatch} onClose={() => clearFilters()} />;
+  const WORKOUT_LIBRARY = useMemo(() => {
+    const [used, others] = fullCatalog ? [full, focused] : [focused, full];
+    return libraryOf([...used, ...styleWorkouts, ...generated, ...custom.map(buildWorkout)], others);
+  }, [fullCatalog, focused, full, styleWorkouts, generated, custom]);
+  const CALENDAR_LIBRARY = useMemo(
+    () => libraryOf([...WORKOUT_LIBRARY, createRampTestWorkout(profile.ftp)], WORKOUT_LIBRARY.others),
+    [WORKOUT_LIBRARY, profile.ftp],
+  );
+  const recounting = useLevels({ ready: archiveReady && !activeWorkoutSession && !rpeSummary, logs, library: WORKOUT_LIBRARY, profile, setProfile });
   const manager=historyOpen&&<HistoryPanel data={data} logs={logs} groups={groups} ability={ability} ftp={profile.ftp} android={android} icu={intervalsApiKey} close={()=>openHistory(false)}/>
   const dailyHealth=useMemo(()=>intervalsOn&&wellness?.day===today?wellness:healthDays(data.wellness,today),[wellness,intervalsOn,data.wellness,today])
   const loadState = useMemo(
@@ -573,7 +596,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   );
   const rodeToday = recentLogs.some((l) => l.dateLabel === today);
   const riddenToday = !!todayPlannedWorkout && isDone(todayPlannedWorkout, today, recentLogs);
-  const rideDays = useMemo(() => daysRidden(logs, elsewhere, today), [logs, elsewhere, today]);
+
   const findPlanned = useCallback((id) => findWorkout(CALENDAR_LIBRARY, id), [CALENDAR_LIBRARY]);
   const eligibleActivities = useMemo(
     () => activities.filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
@@ -598,8 +621,8 @@ function AeroTrainerApp({ notice, onRestore }) {
     onForget: (log) => setLogs((old) => old.filter((l) => l.id !== log.id)),
     onError: showToast,
   });
-  const lost = useMemo(() => levelsLost(rideDays, profile.levelsDay, today), [rideDays, profile, today]);
-  const levels = useMemo(() => riderLevels(profile, { lost }), [profile, lost]);
+
+
   const planReady = archiveReady && catalog.length > 0;
   const hasPlan = !!planMeta && !(planMeta.config?.startDate && planOver(planMeta.config, today));
   const planParts = useMemo(
@@ -873,8 +896,13 @@ function AeroTrainerApp({ notice, onRestore }) {
   );
   // A favorite stays in the Library, also from the other catalog.
   const libraryRides = useMemo(
-    () => [...WORKOUT_LIBRARY, ...WORKOUT_LIBRARY.others.filter((w) => !w.isTrainerTest && favorites.includes(w.id))],
-    [WORKOUT_LIBRARY, favorites],
+    () => {
+      if (batch) return batch.rows;
+      const available = new Set(WORKOUT_LIBRARY.map(w => w.id));
+      const pinned = favorites.filter(id => !available.has(id)).map(id => findWorkout(WORKOUT_LIBRARY,id));
+      return [...WORKOUT_LIBRARY, ...pinned.filter(w => w && !w.isTrainerTest)];
+    },
+    [WORKOUT_LIBRARY, favorites, batch],
   );
   const searchResults = useMemo(
     () =>
@@ -887,7 +915,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     [libQuery, libZones, ranges.minutes, ranges.level, libraryRides, levels, profile],
   );
   // A search and the suggestions have their best first. Everything else goes up in level.
-  const usualSort = libQuery || onlyMatches ? "recommended" : "level";
+  const usualSort = batch || libQuery || onlyMatches ? "recommended" : "level";
   const sortedBy = libSort || usualSort;
   const filteredLibrary = useMemo(() => {
     if (alternativeView)
@@ -914,10 +942,10 @@ function AeroTrainerApp({ notice, onRestore }) {
             Number(a.id === primaryWorkout?.id) ||
           (rankOf(a) ?? Infinity) - (rankOf(b) ?? Infinity),
       );
-    if (sortedBy === "recommended" && !fullCatalog && !onlyMatches && !libQuery && !ranges.level) list = byLevel(list, levels);
+    if (!batch && sortedBy === "recommended" && !fullCatalog && !onlyMatches && !libQuery && !ranges.level) list = byLevel(list, levels);
     return style?list.filter(w=>styleOf(w)===style):list;
   }, [
-    style,searchResults,
+    batch,style,searchResults,
     alternativeView,
     WORKOUT_LIBRARY,
     libQuery,
@@ -935,6 +963,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   ]);
   useEffect(() => setPage(0), [filteredLibrary]);
   function clearFilters(matches = false) {
+    setBatch(null);
     setAlternativeView(null);
     setRanges({});
     setStyle("");
@@ -1224,7 +1253,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const filterCount =
     Object.keys(ranges).length +
     libZones.length +
-    [source, libFavOnly, onlyMatches, libSort].filter(Boolean).length;
+    [source, libFavOnly, onlyMatches, libSort, style, batch].filter(Boolean).length;
 
   /** Another ride for today. A plan keeps it, and what it had can come back. */
   function rideToday(workout) {

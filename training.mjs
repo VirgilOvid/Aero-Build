@@ -1,3 +1,4 @@
+import { replay } from "./compose.mjs";
 import { RESERVE_FLOOR, reserve, withinLoad } from "./dose.mjs";
 import { technicalName } from "./names.mjs";
 import { extractRecipe, keepCore } from "./builder.mjs";
@@ -336,6 +337,11 @@ function byId(library) {
 export function findWorkout(library, id) {
   if (!id) return undefined;
   const known = byId(library);
+  if (typeof id === "string" && id.startsWith("gen1-") && !known.has(id)) {
+    const generated = replay(workout, id);
+    if (generated) known.set(id, generated);
+    return generated;
+  }
   const exact = known.get(id);
   const first = exact ? id : libraryId(id);
   if (first === id) return exact;
