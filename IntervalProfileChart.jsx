@@ -1,4 +1,6 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { averagesSoFar } from "./review.mjs";
+import { partsOf } from "./training.mjs";
 
 /** Whether both are steps of a ramp. The chart has no gap between them. */
 export const joined = (a, b) =>
@@ -95,6 +97,7 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
   currentIdx = 0,
   tracePoints = [],
   line = null, // The ridden power after the ride, as [second, watts]
+  did = null, // After the ride: what was ridden between two seconds, as { watts, hr }
   className = "",
 }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
@@ -154,7 +157,6 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
         effectivePct,
         xPct,
         wPct,
-        centerX: xPct + wPct / 2,
       };
     });
   }, [intervals, ftp, intensityScale, totalSec]);
@@ -204,7 +206,15 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
     return kept.sort((a, b) => a.yPct - b.yPct);
   }, [enrichedBlocks, ftp, maxWatts, plotH, mode]);
 
+  // A ramp is many short blocks. The details are of the whole interval.
+  const parts = useMemo(() => partsOf(intervals), [intervals]);
   const hovered = hoveredIdx !== null ? enrichedBlocks[hoveredIdx] : null;
+  const part = hovered && parts.find((p) => hovered.startSec < p.end);
+  const steps = part ? enrichedBlocks.filter((b) => b.startSec >= part.start && b.endSec <= part.end) : [];
+  const ends = steps.length > 1 ? [steps[0], steps.at(-1)] : steps;
+  const range = (key) => [...new Set(ends.map((b) => b[key]))].join("–");
+  const { watts, hr } = !part ? {} : did ? did(part.start, part.end) : averagesSoFar(tracePoints, part.start, part.end);
+  const ridden = [watts != null && watts + " W", hr != null && hr + " bpm"].filter(Boolean).join(" • ");
   const playheadX = (elapsedSec / totalSec) * plotW;
   const hoveredYPct = hovered ? 100 - (hovered.watts / maxWatts) * 100 : null;
   const hoveredYPx = hoveredYPct !== null ? (hoveredYPct / 100) * plotH : null;
@@ -214,26 +224,27 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
     <div
       className={`relative flex items-stretch w-full select-none ${mode === "live" ? "h-full min-h-0" : ""} ${className}`}
       style={mode === "live" ? undefined : { height }}
-      onMouseLeave={() => setHoveredIdx(null)}
+      // After a touch, browsers can also report a mouse that leaves.
+      onMouseLeave={() => hideTimer.current || setHoveredIdx(null)}
     >
       {/* MAIN SVG PLOT AREA (1:1 PIXEL RATIO VIA RESIZEOBSERVER) */}
       <div ref={plotWrapRef} className="relative flex-1 h-full min-h-0">
-        {/* Interactive Floating Hover Tooltip */}
+        {/* The details leave the other intervals in view, to compare them. */}
         {hovered && (
           <div
-            className="pointer-events-none absolute z-30 glass-2 rounded-xl px-3 py-2 shadow-2xl border border-white/25 min-w-[155px]"
+            className="pointer-events-none absolute z-30 glass-2 rounded-xl px-3 py-2 shadow-2xl border border-white/25 min-w-[155px] w-max whitespace-nowrap"
             style={{
-              left: `${Math.max(12, Math.min(88, hovered.centerX))}%`,
-              top: mode === "compact" ? "-8px" : "6px",
+              left: `${Math.max(12, Math.min(88, (50 * (part.start + part.end)) / totalSec))}%`,
+              [mode === "compact" ? "top" : "bottom"]: "calc(100% + 6px)",
               transform: "translate(-50%, 0)",
             }}
           >
             <div className="flex items-baseline justify-between gap-2 tabular">
               <span className="text-base font-extrabold text-white">
-                {hovered.watts} W
+                {range("watts")} W
               </span>
               <span className="text-[11px] font-bold text-cyan-300">
-                {hovered.effectivePct}% FTP
+                {range("effectivePct")}% FTP
               </span>
             </div>
             <div className="flex items-center gap-1.5 mt-0.5">
@@ -247,12 +258,9 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#A1A7B8]">
                 {ZONES[hovered.zone]?.short}
               </span>
+              <span className="ml-auto text-[11px] text-[#A1A7B8] tabular">{formatTime(part.durationSec)}</span>
             </div>
-            <div className="text-[10px] text-[#A1A7B8] mt-0.5 tabular">
-              {formatTime(hovered.durationSec)} • {formatTime(hovered.startSec)}
-              –{formatTime(hovered.endSec)}
-            </div>
-            {hovered.did != null && <div className="text-[11px] font-semibold text-white mt-0.5 tabular">Ridden: {hovered.did} W</div>}
+            {ridden && <div className="ridden text-[11px] font-semibold text-white mt-0.5 tabular">Ridden: {ridden}</div>}
           </div>
         )}
 
@@ -292,7 +300,7 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
             const full = (b.wPct / 100) * plotW;
             const short = joined(b, intervals[b.idx + 1]);
             const wPx = Math.max(0.1, short ? full : full - Math.min(1.5, full * 0.12));
-            const isHovered = hoveredIdx === b.idx;
+            const isHovered = steps.includes(b);
             const zColor = ZONES[b.zone]?.color || "#1c67e3";
             let fillOpacity = !line ? 0.82 : b.missed ? 0.16 : 0.45;
             if (mode === "live") {
@@ -312,8 +320,8 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
                 shapeRendering={short ? "crispEdges" : undefined}
                 fill={zColor}
                 fillOpacity={fillOpacity}
-                stroke={isHovered ? "#FFFFFF" : "none"}
-                strokeWidth={isHovered ? 1.5 : 0}
+                stroke={isHovered && steps.length === 1 ? "#FFFFFF" : "none"}
+                strokeWidth={1.5}
                 className="cursor-crosshair transition-opacity duration-150"
                 onPointerEnter={(e) => e.pointerType === "mouse" && setHoveredIdx(b.idx)}
                 onClick={(e) => {
@@ -321,12 +329,30 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
                   setHoveredIdx(b.idx);
                   // A finger never leaves the chart, so hide the details later.
                   clearTimeout(hideTimer.current);
-                  if (e.nativeEvent.pointerType !== "mouse")
-                    hideTimer.current = setTimeout(() => setHoveredIdx(null), 3000);
+                  hideTimer.current = e.nativeEvent.pointerType !== "mouse" && setTimeout(() => {
+                    hideTimer.current = null;
+                    setHoveredIdx(null);
+                  }, 3000);
                 }}
               />
             );
           })}
+
+          {/* The outline of a highlighted ramp */}
+          {steps.length > 1 && (
+            <path
+              fill="none"
+              style={{ stroke: "#fff" }}
+              strokeWidth={1.5}
+              d={
+                steps.map((b, i) => {
+                  const y = plotH - Math.max(4, (b.watts / maxWatts) * plotH);
+                  return `${i ? "L" : `M${(b.xPct / 100) * plotW},${plotH}L`}${(b.xPct / 100) * plotW},${y}H${((b.xPct + b.wPct) / 100) * plotW}`;
+                }).join("") + `V${plotH}Z`
+              }
+              className="pointer-events-none"
+            />
+          )}
 
           {line && (
             <polyline

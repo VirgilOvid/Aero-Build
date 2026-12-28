@@ -1190,6 +1190,13 @@ try {
   const onRide = await w.locator(".ride-frame").innerText();
   assert.match(onRide, /\d+ kcal/);
   assert.doesNotMatch(onRide, /km\/h|mph/);
+  // Pointing at an interval shows its averages so far.
+  // The buttons lie over the lower part of the chart.
+  await w.locator(".ride-frame rect.cursor-crosshair").first().hover({ position: { x: 6, y: 6 } });
+  assert.match(await w.locator(".ride-frame .ridden").innerText(), /^Ridden: \d+ W • 129 bpm$/);
+  await shot("ride-interval");
+  await w.locator(".ride-frame .axis").hover({ position: { x: 6, y: 6 } });
+  await w.locator(".ride-frame .ridden").waitFor({ state: "detached" });
   await key("Tab", ["shift"]);
   await clickWait(w, "Plex Control");
   assert.equal(

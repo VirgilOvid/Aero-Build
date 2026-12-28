@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { intervalRows, reviewRide } from "../review.mjs";
+import { averagesSoFar, intervalRows, reviewRide } from "../review.mjs";
 import { workout } from "../training.mjs";
 
 const FTP = 200;
@@ -27,7 +27,7 @@ const review = (w, parts) => reviewRide({ samples: ride(w, parts), workout: w, f
 test("every interval has what was planned and what was done", () => {
   const { intervals, wanted, full, text, chart } = review(LONG, all(LONG));
   assert.deepEqual([wanted, full, intervals.length], [3, 3, 3]);
-  assert.deepEqual(intervals[0], { seconds: 600, target: 196, watts: 196, hr: 140, intensity: 100, held: true });
+  assert.deepEqual(intervals[0], { seconds: 600, target: 196, watts: 196, hr: 140, late: 140, intensity: 100, held: true });
   assert.equal(text, "All 3 intervals held, heart rate steady.");
   assert.equal(chart.reduce((sum, b) => sum + b.durationSec, 0), 3600);
   assert.equal(chart.length, 7);
@@ -44,6 +44,28 @@ test("the sentence says what matters most", () => {
   assert.equal(say((i) => ({ hr: 150 + i * 3 })), "All 3 intervals held. Heart rate 12 beats higher in the last.");
   assert.equal(say((i) => ({ hr: 150 + i })), "All 3 intervals held.");
   assert.equal(say(() => ({ hr: null })), "All 3 intervals held.");
+});
+
+test("a highlighted interval has its average power and heart rate", () => {
+  const { did, intervals } = review(LONG, all(LONG, (i) => ({ hr: (second) => 120 + i * 5 + (second < 300 ? 0 : 10) })));
+  assert.deepEqual(did(600, 1200), { watts: 196, hr: 130 });
+  assert.deepEqual(did(2400, 3000).hr, 150);
+  assert.deepEqual(intervals.map(({ hr, late }) => [hr, late]), [[130, 135], [140, 145], [150, 155]], "the table has the same average");
+  const early = review(LONG, [[0], [1, 200, { hr: null }]]);
+  assert.deepEqual(early.did(600, 1200), { watts: 196, hr: null });
+  assert.deepEqual(early.did(1500, 2100), { watts: null, hr: null }, "not ridden");
+});
+
+test("during the ride it has the seconds so far", () => {
+  const points = Array.from({ length: 90 }, (_, i) => ({ t: i + 1, watts: i < 60 ? 100 : 200, hr: i < 60 ? 120 : 150 }));
+  assert.deepEqual(averagesSoFar(points, 0, 60), { watts: 100, hr: 120 });
+  assert.deepEqual(averagesSoFar(points, 60, 360), { watts: 200, hr: 150 });
+  assert.deepEqual(averagesSoFar(points, 360, 420), { watts: null, hr: null });
+  // Back to the start of the interval: the second try counts.
+  const again = [...points, ...Array.from({ length: 30 }, (_, i) => ({ t: 61 + i, watts: 210, hr: 160 }))];
+  assert.deepEqual(averagesSoFar(again, 60, 360), { watts: 210, hr: 160 });
+  // A ride saved by an older Aero has no heart rate in its chart.
+  assert.deepEqual(averagesSoFar([{ t: 1, watts: 100, hrNorm: 60 }], 0, 60), { watts: 100, hr: null });
 });
 
 test("intervals of a few seconds are finished, not held", () => {

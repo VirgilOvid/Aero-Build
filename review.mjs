@@ -34,17 +34,32 @@ function ridden(samples, workout, ftp) {
   return blocks.map((block) => ({ ...block, seconds: block.rows.length }));
 }
 
-/** What the rider did in some rows: power after the first seconds, and the heart rate at
- * the end, when it has followed the power. */
+const settled = (rows) => (rows.length >= 30 ? rows.slice(SETTLE) : rows);
+const round = (value) => (value == null ? null : Math.round(value));
+const heart = (rows) => round(mean(rows.map((row) => row[2]).filter((bpm) => bpm > 40 && bpm < 240)));
+
+/** The average power, after the first seconds, and the average heart rate of some rows. */
+export const averages = (rows) => ({
+  watts: round(mean(settled(rows).filter(hasPower).map((row) => row[1]))),
+  hr: heart(rows),
+});
+
+/** The same between two times of the ride that goes on, from the points of its chart. After
+ * going back, only the last time through counts. */
+export function averagesSoFar(points, from, to) {
+  const last = new Map();
+  for (const { t, watts, hr } of points) if (t > from && t <= to) last.set(t, [t, watts, hr]);
+  return averages([...last.values()]);
+}
+
+/** What the rider did in some rows. `late` is the heart rate at the end, when it has
+ * followed the power. */
 function measure(rows, pct, ftp) {
-  const held = rows.length >= 30 ? rows.slice(SETTLE) : rows;
   const target = (row) => (row[5] > 0 ? row[5] : (pct * ftp) / 100);
-  const watts = mean(held.filter(hasPower).map((row) => row[1]));
-  const beats = rows.length >= 60 ? rows.slice(rows.length >> 1).map((row) => row[2]).filter((bpm) => bpm > 40 && bpm < 240) : [];
   return {
-    target: Math.round(mean(held.map(target))),
-    watts: watts == null ? null : Math.round(watts),
-    hr: beats.length ? Math.round(mean(beats)) : null,
+    target: Math.round(mean(settled(rows).map(target))),
+    ...averages(rows),
+    late: rows.length >= 60 ? heart(rows.slice(rows.length >> 1)) : null,
   };
 }
 
@@ -59,6 +74,9 @@ function lineOf(samples, total) {
   return line;
 }
 
+/** What was ridden between two seconds of the chart. */
+const did = (samples) => (from, to) => averages(samples.slice(from, to));
+
 /** A ride of another app, which has the intervals of its workout anywhere. */
 function reviewOutside(samples, workout, ftp) {
   const kind = kindOf(workout);
@@ -70,18 +88,17 @@ function reviewOutside(samples, workout, ftp) {
     return { seconds: time, target, watts: Math.round((pct * ftp * share) / 100), hr, intensity: 100, held: time < 60 ? null : share >= HELD };
   });
   const chart = [];
-  const add = (durationSec, pctFtp, from) => {
-    const watts = mean(samples.slice(from, from + durationSec).filter(hasPower).map((row) => row[1]));
-    if (durationSec) chart.push({ name: "Planned", durationSec, pctFtp, zone: zoneOf(pctFtp, ftp), did: Math.round(watts ?? 0), free: !pctFtp });
+  const add = (durationSec, pctFtp) => {
+    if (durationSec) chart.push({ name: "Planned", durationSec, pctFtp, zone: zoneOf(pctFtp, ftp), free: !pctFtp });
   };
   let at = 0;
   for (const interval of found) {
-    add(interval.at - at, 0, at);
-    add(interval.seconds, interval.pct, interval.at);
+    add(interval.at - at, 0);
+    add(interval.seconds, interval.pct);
     at = interval.at + interval.seconds;
   }
   // An easy ride has one power, its usual one.
-  add(samples.length - at, all.length ? 0 : 100 * workout.ifVal, at);
+  add(samples.length - at, all.length ? 0 : 100 * workout.ifVal);
   const total = workout.durationSec;
   const text = !all.length
     ? `${minutes(samples.length)} min ridden, ${minutes(total)} planned.`
@@ -90,7 +107,7 @@ function reviewOutside(samples, workout, ftp) {
       : found.length < all.length
         ? `${found.length} of ${all.length} planned intervals found.`
         : `${all.length === 1 ? "Planned interval" : `All ${all.length} planned intervals`} found.`;
-  return { kind, intervals, wanted: all.length, full: found.length, total, ridden: samples.length, chart, line: lineOf(samples, samples.length), text };
+  return { kind, intervals, wanted: all.length, full: found.length, total, ridden: samples.length, chart, line: lineOf(samples, samples.length), did: did(samples), text };
 }
 
 /** `log` only matters for a ride from another app. */
@@ -111,15 +128,15 @@ export function reviewRide({ samples, workout, ftp, log }) {
 
   const wanted = floor ? workRuns(workout.intervals.map((b) => ({ seconds: b.durationSec, pct: b.pctFtp })), floor) : [];
   const shortest = Math.min(...wanted.map(([, time]) => time));
-  const did = straight ? wanted.map(([at, time]) => [at, Math.min(time, samples.length - at)]) : workRuns(floor ? blocks : [], floor);
-  const full = did.filter(([, time], i) => time >= 0.9 * (straight ? wanted[i][1] : shortest)).length;
+  const runs = straight ? wanted.map(([at, time]) => [at, Math.min(time, samples.length - at)]) : workRuns(floor ? blocks : [], floor);
+  const full = runs.filter(([, time], i) => time >= 0.9 * (straight ? wanted[i][1] : shortest)).length;
   // One that had just begun when the rider stopped, or skipped it, says nothing.
-  const intervals = did.filter(([, time]) => time >= Math.min(30, 0.5 * shortest)).map(([at, time]) => {
+  const intervals = runs.filter(([, time]) => time >= Math.min(30, 0.5 * shortest)).map(([at, time]) => {
     const rows = samples.slice(at, at + time);
-    const { target, watts, hr } = measure(rows, mean(plan.slice(at, at + time)) ?? 0, ftp);
+    const { target, watts, hr, late } = measure(rows, mean(plan.slice(at, at + time)) ?? 0, ftp);
     const intensity = Math.round(mean(rows.map((row) => (row[6] > 0 ? row[6] : 100))));
     // Some are too short to judge, when a trainer needs seconds to get there.
-    return { seconds: time, target, watts, hr, intensity, held: time < 60 || watts == null ? null : watts >= target * HELD };
+    return { seconds: time, target, watts, hr, late, intensity, held: time < 60 || watts == null ? null : watts >= target * HELD };
   });
 
   let before = 0;
@@ -130,12 +147,12 @@ export function reviewRide({ samples, workout, ftp, log }) {
   });
 
   const chart = blocks.map((block) => {
-    const { target, watts } = measure(block.rows, block.pct, ftp);
+    const { target } = measure(block.rows, block.pct, ftp);
     const pctFtp = (100 * target) / ftp;
-    return { name: "Planned", durationSec: block.seconds, pctFtp, zone: zoneOf(pctFtp, ftp), did: watts };
+    return { name: "Planned", durationSec: block.seconds, pctFtp, zone: zoneOf(pctFtp, ftp) };
   });
   const line = lineOf(samples, Math.max(samples.length, total));
-  const review = { kind, intervals, wanted: wanted.length, full: Math.min(full, wanted.length), total, ridden: samples.length, chart: [...chart, ...rest], line };
+  const review = { kind, intervals, wanted: wanted.length, full: Math.min(full, wanted.length), total, ridden: samples.length, chart: [...chart, ...rest], line, did: did(samples) };
   return { ...review, text: sentence(review, samples, workout, ftp) };
 }
 
@@ -190,9 +207,9 @@ function sentence({ intervals, wanted, full, total, ridden }, samples, workout, 
   if (intervals.every((interval) => interval.intensity >= 103))
     return `${all} ${held}, power turned up to ${intervals.at(-1).intensity}%.`;
   // The heart needs about three minutes to follow.
-  const beats = intervals.filter((interval) => interval.seconds >= 240 && interval.hr);
+  const beats = intervals.filter((interval) => interval.seconds >= 240 && interval.late);
   if (beats.length === intervals.length && intervals.length > 1) {
-    const more = beats.at(-1).hr - beats[0].hr;
+    const more = beats.at(-1).late - beats[0].late;
     if (more <= 3) return `${all} ${held}, heart rate steady.`;
     if (more >= 10) return `${all} ${held}. Heart rate ${more} beats higher in the last.`;
   }
