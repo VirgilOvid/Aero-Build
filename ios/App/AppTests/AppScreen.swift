@@ -125,7 +125,8 @@ final class AppScreen {
         try await press("Ride now")
         try await waitFor("Boolean(document.querySelector('.feelings button, .ride-play'))", "true")
         try await run("document.querySelector('.feelings button')?.click()")
-        try await waitFor("document.querySelector('.ride-play')?.disabled", "false")
+        // It says Connect, and opens the sensors, until Aero has seen the trainer.
+        try await waitFor("document.querySelector('.ride-play:enabled')?.textContent.trim()", "Start")
         try await run("document.querySelector('.ride-play').click()")
         try await waitFor("document.querySelector('.ride-play')?.textContent.trim()", "Pause")
     }

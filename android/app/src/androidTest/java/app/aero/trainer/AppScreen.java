@@ -133,7 +133,8 @@ final class AppScreen implements AutoCloseable {
             run("document.querySelector('.feelings button')?.click()");
             SystemClock.sleep(1000);
         }
-        waitFor("document.querySelector('.ride-play')?.disabled", "false");
+        // It says Connect, and opens the sensors, until Aero has seen the trainer.
+        waitFor("['Start', 'Resume'].includes(document.querySelector('.ride-play:enabled')?.textContent.trim())", "true");
         tap("document.querySelector('.ride-play')");
         waitFor("document.querySelector('.ride-play')?.textContent.trim()", "\"Pause\"");
     }
