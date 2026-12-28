@@ -1353,7 +1353,15 @@ try {
   await settings("Ride");
   await w.getByLabel("Workout catalog").selectOption("");
   await open("library");
-  assert.ok((await workouts()) < 300);
+  // The focused catalog now also includes the daily generated selection.
+  const focusedCount = await workouts();
+  assert.ok(focusedCount >= 298 && focusedCount < 500);
+  await w.getByLabel("Build for").selectOption("endurance");
+  await click("Generate workouts");
+  await w.locator(".card[data-workout-seconds]").first().click();
+  await w.locator(".prescription").waitFor();
+  await shut();
+  await click("All workouts");
   await settings("Ride");
   await w.getByLabel("Space game").check();
   await shipPage.waitFor();

@@ -3,8 +3,22 @@ import assert from "node:assert/strict";
 import { generate, objectives, signature, selections } from "../compose.mjs";
 import { findWorkout, workout } from "../training.mjs";
 import { kindOf, intervalEffort } from "../levels.mjs";
-import { suitsRider } from "../dose.mjs";
+import { suitsRider, withinLoad } from "../dose.mjs";
 import { pickWorkout } from "../planner.mjs";
+test("desktop prescription checks support aerobic work blocks without interval bands", () => {
+  const rides = generate(workout, { kind: "endurance", min: 60 });
+  assert.ok(rides.length > 0);
+  for (const w of rides) {
+    assert.ok(w.structure.work > 0);
+    assert.ok(withinLoad(w.intervals, kindOf(w)), w.id);
+  }
+  const steady = (minutes, pctFtp) => [{ durationSec: minutes * 60, pctFtp }];
+  assert.equal(withinLoad(steady(60, 75), "endurance"), false);
+  assert.equal(withinLoad(steady(60, 50), "recovery"), true);
+  assert.equal(withinLoad(steady(61, 50), "recovery"), false);
+  assert.equal(withinLoad(steady(60, 50), "unknown"), false);
+});
+
 const make = (opts = {}) => generate(workout, { kind: "sweet", min: 60, ...opts });
 const main = (w) => w.intervals.filter((b) => b.phase === "work").map((b) => [b.durationSec, b.pctFtp]);
 const riderFor = (style) => ({
