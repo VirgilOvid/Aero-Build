@@ -13,13 +13,13 @@ const time = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(secon
 export function RideReview({ ride, height = 110, table, other = null }) {
   const review = useMemo(() => ride && reviewRide(ride), [ride]);
   if (!review) return other;
-  const { chart, line, text, intervals } = review;
+  const { chart, line, did, text, intervals } = review;
   const rows = table ? intervalRows(intervals) : [];
   const beats = rows.some((row) => row.hr);
   return (
     <div className="review">
       {text && <p className="review-text">{text}</p>}
-      <IntervalProfileChart intervals={chart} line={line} ftp={ride.ftp} height={height} mode="compact" />
+      <IntervalProfileChart intervals={chart} line={line} did={did} ftp={ride.ftp} height={height} mode="compact" />
       <p className="review-key">
         {chart.some((block) => !block.free) && (
           <span>
