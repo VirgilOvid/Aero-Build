@@ -69,6 +69,18 @@ test("A test build gets the release of its version", () => {
   assert.equal(newerBuild(rows, "v0.4.5", name), "");
   assert.equal(newerBuild(rows, "0.4.6", name), "");
 });
+test("Only a computer with a test build gets test builds", () => {
+  const row = (tag_name, prerelease) => ({ ...release, tag_name, prerelease });
+  const rows = [row("v0.5.2-build.2", true), row("v0.5.2-build.1", true), row("v0.4.17", false), row("v0.4.16", false)];
+  assert.equal(newerBuild(rows, "v0.4.16", name), "v0.4.17");
+  assert.equal(newerBuild(rows, "v0.4.17", name), "");
+  assert.equal(newerBuild(rows, "0.4.17", name), "v0.4.17");
+  assert.equal(newerBuild(rows, "v0.5.2-build.1", name), "v0.5.2-build.2");
+  assert.equal(newerBuild(rows, "v0.5.2-build.2", name), "");
+  // Then the release itself, and no test build that was taken back.
+  assert.equal(newerBuild([row("v0.5.3", false), ...rows], "v0.5.2-build.2", name), "v0.5.3");
+  assert.equal(newerBuild(rows.slice(1), "v0.5.1-build.1", name), "");
+});
 test("Only the downloads and versions that are still of use stay", async (t) => {
   const dir = temporary(t);
   const exe = "Aero";

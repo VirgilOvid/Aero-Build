@@ -86,14 +86,16 @@ function newer(a: number[], b: number[]) {
   return i >= 0 && a[i] > b[i];
 }
 
-/** The tag of the newest release with this file, if it is newer. */
+/** The tag of the newest release with this file, if it is newer. Aero installs it by itself, so
+ * a test build, a prerelease on GitHub, only goes to a computer that has one already. */
 export function newerBuild(rows: any[], installed: string, name: string) {
   let best = version(installed);
   if (!best) throw Error("Unrecognized version");
+  const testing = rows.some((row) => row.prerelease && row.tag_name === installed);
   let latest = "";
   for (const row of rows) {
     const v = version(row.tag_name);
-    if (!v || row.draft || !row.assets?.some((a: any) => a.name === name && a.state === "uploaded"))
+    if (!v || row.draft || (row.prerelease && !testing) || !row.assets?.some((a: any) => a.name === name && a.state === "uploaded"))
       continue;
     if (newer(v, best)) {
       best = v;
