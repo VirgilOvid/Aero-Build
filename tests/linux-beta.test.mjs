@@ -8,11 +8,10 @@ import { riderStore } from "../shell/desktop/profile.js";
 import { motionSignal, observeMotion, requiredMetric } from "../motion.mjs";
 import { rideSummary, tcx } from "../training.mjs";
 
-test("Beta releases compare versions numerically and need a complete file for this system", () => {
+test("Releases compare versions numerically and need a complete file for this system", () => {
   const name = "Aero-Linux-x64.tar.gz";
   const release = (tag_name) => ({
     tag_name,
-    prerelease: true,
     assets: [{ name, state: "uploaded" }],
   });
   const rows = [

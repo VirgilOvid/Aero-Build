@@ -90,7 +90,7 @@ Get the newest version from Releases.
 - **Android** — Get `Aero-Android.apk` from [Aero's releases](https://github.com/VirgilOvid/Aero-Build/releases). Open it on the phone or tablet, and let your browser or file app install it when Android asks. Get each new version the same way. It installs over the old one, and your rides stay.
 - **Without installing** — Extract `Aero-Windows-x64.zip` or the tarball into a writable folder and start Aero there. On Windows, **Update** installs the new version there. On other systems, such a copy doesn't update.
 
-On a computer, installed copies download a new version by themselves, never during a ride, and install it when Aero closes. **Restart to update** in the side menu installs it at once. The `.deb` waits for that, because Linux asks for your password. To update by hand, turn off **Profile and settings → About → Update automatically**. A Mac may ask again whether Aero may use Bluetooth and your saved keys. Your rides, plan and profile stay, also when you remove Aero.
+On a computer, installed copies download a new version by themselves, never during a ride, and install it when Aero closes. **Restart to update** in the side menu installs it at once. The `.deb` waits for that, because Linux asks for your password. To update by hand, turn off **Profile and settings → About → Update automatically**. Test builds only come by themselves to a computer that already has one. A Mac may ask again whether Aero may use Bluetooth and your saved keys. Your rides, plan and profile stay, also when you remove Aero.
 
 - **Linux ANT+ access without the `.deb`** — If the USB stick is detected but access is denied, run these commands from the extracted Linux directory, then unplug and reconnect the stick. Only the active local desktop user gets access.
 
@@ -186,7 +186,7 @@ npm start
 
 `python package_app.py`, then `npm run installer`, makes the installer for the system it runs on in `release/`. `node tests/installer.mjs` installs it, updates it from inside Aero and removes it, so run it only on a disposable computer. On an Intel Mac, `python package_app.py --apple-chip`, then `npm run installer -- arm64`, makes the files for a Mac with an Apple chip.
 
-To release, set the version in `package.json`, which is best raised right after the last release, because a test build only gets the releases from its own version on. Then push a tag such as `v0.4.12`, or `v0.4.12-build.2` for a rebuild. GitHub builds and tests all systems and attaches all files to a draft release. When it has no Mac free, the release starts without those files. **Re-run failed jobs** adds them. Aero offers the update once you publish that draft. Each repository's builds look for updates in that same repository.
+To release, set the version in `package.json`, which is best raised right after the last release, because a test build only gets the releases from its own version on. Then push a tag such as `v0.4.12`, or `v0.4.12-build.2` for a rebuild. GitHub builds and tests all systems and attaches all files to a draft release. When it has no Mac free, the release starts without those files. **Re-run failed jobs** adds them. Aero offers the update once you publish that draft. With **Set as a pre-release** it's a test build, which computers only get by themselves if they already have one. Each repository's builds look for updates in that same repository.
 
 ### Desktop checks
 
