@@ -1,4 +1,8 @@
-# Aero Trainer 0.5.1
+# Aero Trainer 0.5.2
+
+Android builds from GitHub can check for updates in Settings. [Android update and installation guide](docs/android-release.md#in-app-updates-for-github-installs)
+
+Generated workouts use stable astronomical names. Effort styles and interval lengths appear in the workout details.
 
 [Workout styles, rider data and import guide](docs/rider-data.md)
 

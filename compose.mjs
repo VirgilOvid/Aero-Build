@@ -1,3 +1,4 @@
+import { stellarTitle } from "./stellarVariants.mjs";
 import { ROWS } from "./focused.mjs";
 import { kindOf } from "./levels.mjs";
 import { MOST_WORK, suitsRider, reserve, RESERVE_FLOOR, withinLoad, easyEnough } from "./dose.mjs";
@@ -173,9 +174,9 @@ function construct(build, kind, min, style, n, seconds, pattern, center) {
         : lengths.map(span).join(" / ");
   const w = build({
     id,
-    name: label + " · " + style,
+    name: stellarTitle(kind, id),
     styleName: style,
-    brief: sketch + " · " + min + " min",
+    brief: style + " · " + sketch + " · " + min + " min",
     tags: [style, label, "Generated"],
     least: min,
     longest: min,

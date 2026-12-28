@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
+import { UpdateSection } from "./MobileUpdates.jsx";
 import { BackupSection } from "./Files.jsx";
 import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
 import { CatalogField, Group, Row, Status, Switch } from "./Menu.jsx";
@@ -113,6 +114,7 @@ export function CoachSheet({ p, on, onSwitch, onClose }) {
 }
 
 export default function MobileSettings({
+  updates,
   profile,
   setProfile,
   route,
@@ -168,9 +170,7 @@ export default function MobileSettings({
         />
       </Group>
       <BackupSection notify={notify} onRestore={onRestore} elsewhere={own.on && !!own.last} />
-      <Group title="About">
-        <Row label="Version" value={version} />
-      </Group>
+      {updates ? <UpdateSection updates={updates} version={version} /> : <Group title="About"><Row label="Version" value={version} /></Group>}
       {syncOpen && <ComputerSheet onSynced={onSynced} onClose={() => setSyncOpen(false)} />}
     </div>
   );

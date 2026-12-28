@@ -85,7 +85,7 @@ test("All styles have a one-hour variant and pass full-trace constraints", () =>
   }
 });
 test("Different style keeps category, comparable level and time", () => {
-  const anchor = rows.find((w) => w.name === "Eclipse" && w.durationMin === 60);
+  const anchor = rows.find((w) => w.id === "aero-v1-eclipse-60");
   const other = alternativesFor(rows, anchor, "Different style");
   assert.ok(other.length);
   assert.ok(
@@ -99,7 +99,7 @@ test("Different style keeps category, comparable level and time", () => {
   );
 });
 test("Preference learning stays inside its category and can be reset", () => {
-  const w = rows.find((w) => w.name === "Eclipse"),
+  const w = rows.find((w) => w.id.startsWith("aero-v1-eclipse-")),
     fresh = emptyData().prefs,
     p = learn(fresh, w, 3);
   assert.ok(preference(w, p) > 0);

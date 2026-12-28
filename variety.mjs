@@ -1,3 +1,4 @@
+import { variantTitle } from "./stellarVariants.mjs";
 import { kindOf } from "./levels.mjs";
 import { withinLoad, reserve, RESERVE_FLOOR, easyEnough } from "./dose.mjs";
 const step = (seconds, power, phase = "work") => [[phase === "work" ? "Effort" : "Easy", seconds, power, null, phase]];
@@ -140,13 +141,13 @@ export function variants(build) {
       ];
       const w = build({
         id: "aero-v1-" + slug + "-" + min,
-        name,
+        name: variantTitle(slug),
         styleName,
         blocks,
         least: min,
         longest: min,
         source: "Aero",
-        tags: [styleName],
+        tags: [styleName, name],
         brief: styleName + " · " + min + " min",
       });
       const kind = kindOf(w);

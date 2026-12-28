@@ -32,6 +32,7 @@ import PlanPage from "./PlanPage.jsx";
 import MobileProfile from "./MobileProfile.jsx";
 import { RideSheet, workoutOf } from "./MobileRideSheet.jsx";
 import MobileDevices from "./MobileDevices.jsx";
+import {useAndroidUpdates} from "./MobileUpdates.jsx";
 import MobileSettings, { CoachSheet, IntervalsSheet } from "./MobileSettings.jsx";
 import MobileToday from "./MobileToday.jsx";
 import Progress from "./Progress.jsx";
@@ -983,6 +984,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           ? "Training logged"
           : "Building history";
   const [saving, setSaving] = useState(false);
+  const updates = useAndroidUpdates(!archiveReady || !!(activeWorkoutSession || pending || rpeSummary || saving || asking));
   const pendingUnfinished =
     pending?.elapsedSec <
     (pending?.intervals ?? pending?.workout.intervals)?.reduce((n, b) => n + b.durationSec, 0);
@@ -1916,6 +1918,15 @@ function AeroTrainerApp({ notice, onRestore }) {
           data-page={activeTab}
           className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6"
         >
+          {updates?.visible && activeTab === "today" && (
+            <div className="menu-rows">
+              <button type="button" className="menu-row" onClick={() => openTab("settings")}>
+                <span className="menu-text"><span className="menu-label">Aero {updates.offer.tag} available</span>
+                <span className="menu-note">Review update in Settings</span></span>
+              </button>
+              <button type="button" className="menu-row" onClick={updates.hide}>Later</button>
+            </div>
+          )}
           {pending && (
             <InterruptedRide
               ride={pending}
@@ -2043,6 +2054,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           )}
           {activeTab === "settings" && (
             <MobileSettings
+              updates={updates}
               profile={profile}
               setProfile={setProfile}
               route={hardware.route}
