@@ -1147,6 +1147,13 @@ try {
     if (process.env.AERO_SHOTS) await mini.screenshot({ path: join(process.env.AERO_SHOTS, "mini.png") });
     const easy = calls.at(-1);
     await mini.getByRole("button", { name: "5% harder" }).click();
+    // The click closes its own window, sometimes before Playwright hears that it worked.
+    const expand = async () => {
+      await mini.getByRole("button", { name: "Expand" }).click().catch((e) => {
+        if (!mini.isClosed()) throw e;
+      });
+      await large();
+    };
     await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).waitFor();
     for (let tries = 0; calls.at(-1) <= easy; tries++) {
       assert.ok(tries < 60, `The trainer still gets ${calls.at(-1)} W`);
@@ -1162,8 +1169,7 @@ try {
     await mini.locator('[data-bars="rest"]').waitFor();
     await mini.mouse.move(200, 40);
     await mini.mouse.move(220, 40);
-    await mini.getByRole("button", { name: "Expand" }).click();
-    await large();
+    await expand();
     // It opens where it was left.
     mini = await small(() => key("M"));
     await app.evaluate(({ BrowserWindow }) => {
@@ -1179,8 +1185,7 @@ try {
     mini = await small(() => key("M"));
     const { left: x, top: y, width: wide } = (await shown()).Aero;
     assert.deepEqual([x, y, wide], [moved.left, moved.top, moved.width]);
-    await mini.getByRole("button", { name: "Expand" }).click();
-    await large();
+    await expand();
   }
   const onRide = await w.locator(".ride-frame").innerText();
   assert.match(onRide, /\d+ kcal/);
@@ -1349,11 +1354,39 @@ try {
   const workouts = async () => parseInt((await w.getByText(/^[\d,]+ workouts$/).innerText()).replace(",", ""), 10);
   await w.getByLabel("Workout catalog").selectOption("full");
   await open("library");
-  assert.ok((await workouts()) > 3500);
+  const fullCount = await workouts();
   await settings("Ride");
   await w.getByLabel("Workout catalog").selectOption("");
   await open("library");
-  assert.ok((await workouts()) < 300);
+  // The focused catalog now also includes the daily generated selection.
+  const focusedCount = await workouts();
+  assert.ok(focusedCount > 0 && focusedCount < fullCount);
+  await click("Generate");
+  await shot("generate");
+  await w.locator(".pop").getByLabel("Type").selectOption("endurance");
+  await click("Generate workouts");
+  await waitText("Endurance, 60 min");
+  await shot("generated");
+  await w.locator(".card[data-workout-seconds]").first().click();
+  await w.locator(".prescription").waitFor();
+  await shut();
+  await click("All workouts");
+  // Rides from another app's file.
+  await settings("Connections");
+  await w.getByRole("button", { name: "Rider data" }).click();
+  const riderData = w.getByRole("dialog", { name: "Rider data" });
+  await riderData.getByLabel("Ride files").setInputFiles({
+    name: "rides.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("start,seconds,name,avgWatts,tss\n" + new Date(Date.now() - 2 * 86400e3).toISOString() + ",3600,Hill loop,165,45\n"),
+  });
+  await waitText("1 ride imported");
+  await shot("rider-data");
+  await riderData.getByText("Hill loop").click();
+  await riderData.getByLabel("Use this ride").click();
+  await waitText("Left out");
+  await shot("rider-data-ride");
+  await shut();
   await settings("Ride");
   await w.getByLabel("Space game").check();
   await shipPage.waitFor();

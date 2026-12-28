@@ -41,6 +41,12 @@ export function limits(kind, minutes) {
 
 export function withinLoad(intervals, kind) {
   const m = rawStats(intervals.map((b) => [b.durationSec, b.pctFtp]), 100);
+  // Generated aerobic sessions also have work blocks, but no interval load band.
+  if (kind === "endurance" || kind === "recovery") {
+    const peak = intervals.reduce((high, b) => Math.max(high, b.pctFtp), 0);
+    return easyEnough({ ...m, peak, zone: kind === "recovery" ? 1 : 2 });
+  }
+  if (!Object.hasOwn(BANDS, kind)) return false;
   const { maxIF, maxTss } = limits(kind, m.durationMin);
   return m.ifVal <= maxIF && m.tss <= maxTss;
 }

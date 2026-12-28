@@ -1,6 +1,10 @@
-# Aero Trainer 0.4.17
+# Aero Trainer 0.5.3
 
-Aero is an indoor cycling desktop app for Windows, Mac and Linux. Choose a workout, ride with a smart trainer or power meter, and keep Plex on a second display. The desktop app starts and stops the local hardware service. The 36 starter workouts, local search and recording work without an account.
+Android builds from GitHub can check for updates in Settings. [Android update and installation guide](docs/android-release.md#in-app-updates-for-github-installs)
+
+**Library → Generate** makes new workouts for a type, a length and a style. [Workout styles and rides from other apps](docs/rider-data.md)
+
+Aero is an indoor cycling desktop app for Windows, Mac and Linux. Choose a workout, ride with a smart trainer or power meter, and keep Plex on a second display. The desktop app starts and stops the local hardware service. The starter workouts, personalized workout generator, local search and recording work without an account.
 
 ![Today with a 60-minute threshold workout and the week](docs/coach.png)
 

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, FormData, encode_basic_auth, web
 
+from partners import partner
 from account import Account
 from ant import TransferError
 from catalog import local_files
@@ -172,6 +173,7 @@ async def api(req):
         "status",
         "fit",
         "record",
+        "partner",
         "athlete",
         "wellness",
         "upload",
@@ -188,6 +190,8 @@ async def api(req):
     using += op in FILES
     try:
         body = await req.json()
+        if op == "partner":
+            return web.json_response(await partner(body, rider))
         if op == "sync":
             return web.json_response(await phones.command(body))
         if op == "account":

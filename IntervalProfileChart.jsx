@@ -1,4 +1,9 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+
+/** Whether both are steps of a ramp. The chart has no gap between them. */
+export const joined = (a, b) =>
+  !!b && a.name === b.name && Math.max(a.durationSec, b.durationSec) <= 30 && Math.abs(a.pctFtp - b.pctFtp) <= 3;
+
 export const ZONES = {
   1: {
     id: 1,
@@ -284,11 +289,9 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
             const hPx = Math.max(4, (b.watts / maxWatts) * plotH);
             const yPx = plotH - hPx;
             const xPx = (b.xPct / 100) * plotW;
-            const wPx = Math.max(
-              0.1,
-              (b.wPct / 100) * plotW -
-                Math.min(1.5, (b.wPct / 100) * plotW * 0.12),
-            );
+            const full = (b.wPct / 100) * plotW;
+            const short = joined(b, intervals[b.idx + 1]);
+            const wPx = Math.max(0.1, short ? full : full - Math.min(1.5, full * 0.12));
             const isHovered = hoveredIdx === b.idx;
             const zColor = ZONES[b.zone]?.color || "#1c67e3";
             let fillOpacity = !line ? 0.82 : b.missed ? 0.16 : 0.45;
@@ -305,7 +308,8 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
                 y={yPx}
                 width={wPx}
                 height={hPx}
-                rx={Math.min(3, wPx * 0.1)}
+                rx={short ? 0 : Math.min(3, wPx * 0.1)}
+                shapeRendering={short ? "crispEdges" : undefined}
                 fill={zColor}
                 fillOpacity={fillOpacity}
                 stroke={isHovered ? "#FFFFFF" : "none"}

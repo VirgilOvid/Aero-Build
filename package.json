@@ -1,7 +1,7 @@
 {
   "name": "aero-trainer",
   "private": true,
-  "version": "0.4.17",
+  "version": "0.5.3",
   "type": "module",
   "scripts": {
     "build": "vite build && tsc -p desktop && node build-shell.mjs",
@@ -19,8 +19,13 @@
     "@capacitor-community/bluetooth-le": "^9.0.0",
     "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.0",
+    "@capgo/capacitor-health": "^9.0.1",
+    "@garmin/fitsdk": "^21.223.0",
     "autoprefixer": "^10.7.1",
+    "fflate": "^0.8.4",
+    "idb-keyval": "^6.3.0",
     "lucide-react": "^0.545.0",
+    "papaparse": "^5.7.2",
     "playwright-core": "^1.66.0",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",

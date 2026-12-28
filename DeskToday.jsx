@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, Play } from "lucide-react";
 import { Bars, Connected, Facts, Head, Item, nextDay, onDay, Popover, span, title, Toggle } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
+import { UPDATE_HINT } from "./training.mjs";
 
 /** One line above the workout that needs an answer. */
 export const Notice = ({ children, actions }) => (
@@ -36,6 +37,7 @@ export default function DeskToday({
   workout,
   rest,
   event,
+  update,
   kicker,
   planned,
   original,
@@ -105,7 +107,7 @@ export default function DeskToday({
           <p className="sub">
             {[onDay(today, { weekday: "long" }), kicker, workout?.brief].filter(Boolean).join(" · ")}
           </p>
-          <h2 className="hero-name">{workout ? title(workout) : rest ? (event ? "Event day" : "Rest day") : "Choose a ride"}</h2>
+          <h2 className="hero-name">{workout ? title(workout) : update ? UPDATE_HINT : rest ? (event ? "Event day" : "Rest day") : "Choose a ride"}</h2>
         </div>
         {change}
       </div>
@@ -159,7 +161,7 @@ export default function DeskToday({
           </button>
         </div>
         <ol className="week-strip">
-          {week.map(({ key, workout: w, name, minutes, done, off }) => (
+          {week.map(({ key, workout: w, name, minutes, done, off, update }) => (
             <li key={key}>
               <button
                 type="button"
@@ -178,7 +180,7 @@ export default function DeskToday({
                     {minutes != null && <small>{span(minutes)}</small>}
                   </>
                 ) : (
-                  <span className="sub">{off ? "Paused" : hasPlan ? "Rest" : "–"}</span>
+                  <span className="sub">{update ? "Update Aero" : off ? "Paused" : hasPlan ? "Rest" : "–"}</span>
                 )}
               </button>
             </li>

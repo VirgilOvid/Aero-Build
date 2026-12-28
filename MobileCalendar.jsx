@@ -11,7 +11,7 @@ import { dayShows, isDone, isSecret, nameOf, onBike, SECRET } from "./outside.mj
 import { addDaysStr } from "./planner.mjs";
 import { RouteMap } from "./RouteMap.jsx";
 import { deeds, hasRoute, KINDS } from "./totals.mjs";
-import { findWorkout } from "./training.mjs";
+import { findWorkout, needsUpdate, UPDATE_HINT } from "./training.mjs";
 
 const at = (key) => new Date(key + "T12:00:00");
 const format = (key, options) => at(key).toLocaleDateString(undefined, options);
@@ -52,6 +52,7 @@ export default function MobileCalendar({
     return {
       key,
       plan: find(plans[key]),
+      update: needsUpdate(library, plans[key]),
       did,
       rides: did.flatMap(({ log }) => log ?? []),
       other: did.flatMap(({ log, activity }) => (log ? [] : activity)),
@@ -125,7 +126,8 @@ export default function MobileCalendar({
       ))}
       {d.key === event && <Row icon={Flag} label="Event" />}
       {!isDone(d.plan, d.key, d.rides) && planRow(d)}
-      {d.off && !d.plan && <Row label="Paused" />}
+      {d.update && <Row label={UPDATE_HINT} />}
+      {d.off && !d.plan && !d.update && <Row label="Paused" />}
       {!d.off && !d.plan && d.key >= today && <Row icon={Plus} label="Add a workout" onClick={() => onAdd(d.key)} />}
       {!d.off && !d.plan && d.key < today && !d.rides.length && !d.other.length && <Row label="No rides" />}
     </>
@@ -204,7 +206,9 @@ export default function MobileCalendar({
                 `${planned.reduce((n, w) => n + w.tss, 0)} TSS planned`
               : timeOff?.from <= today
                 ? "Paused until " + format(timeOff.to, { month: "short", day: "numeric" })
-                : "Nothing planned in the next 7 days"}
+                : week.some((d) => d.update)
+                  ? "Update Aero"
+                  : "Nothing planned in the next 7 days"}
           </p>
         )}
       </div>

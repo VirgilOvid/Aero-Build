@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Bluetooth, ChevronDown, Maximize2, Minimize2, Minus, Users, X } from "lucide-react";
 import { useBack } from "./back.mjs";
-import { ZONES } from "./IntervalProfileChart";
+import { joined, ZONES } from "./IntervalProfileChart";
 import { own } from "./own.mjs";
 import { CalendarIcon, LibraryIcon, Logo, PlanIcon, ProgressIcon, ShipIcon, TodayIcon } from "./space/look.jsx";
 import { useSpaceOn } from "./space/on.jsx";
@@ -277,6 +277,7 @@ export const Bars = React.memo(function Bars({ intervals, top = Math.max(110, ..
             width={Math.max(1, b.durationSec - gap)}
             height={b.pctFtp}
             fill={ZONES[b.zone]?.color}
+            shapeRendering={joined(b, intervals[i + 1]) ? "crispEdges" : undefined}
           />
         );
         x += b.durationSec;

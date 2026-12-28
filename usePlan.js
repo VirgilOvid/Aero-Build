@@ -1,3 +1,4 @@
+import {useData} from "./riderStore.mjs";
 import { useMemo, useState } from "react";
 import {
   addDaysStr,
@@ -15,7 +16,7 @@ import { dayKey, findWorkout } from "./training.mjs";
 
 /** What the rider chose for a plan, and the plan it makes. */
 export function usePlan({
-  profile,
+  profile, historyAbility,
   setProfile,
   library,
   calendar, // The library with the tests
@@ -29,6 +30,7 @@ export function usePlan({
   lost = 0, // Levels that a break has cost (levelsLost)
   fresh, // Starts without the choices of the plan before.
 }) {
+  const {prefs}=useData();
   const [saved] = useState(fresh ? undefined : activePlanMeta?.config);
   const [soon] = useState(() => dayKey(rode ? 1 : 0));
   // A plan that isn't over goes on: its weeks stay what they are.
@@ -127,7 +129,7 @@ export function usePlan({
       },
       library,
       levels,
-      { from, hardBefore, rider: profile },
+      { from, hardBefore, rider: {...profile,variety:prefs,historyAbility} },
     );
   }, [
     from,
@@ -150,7 +152,7 @@ export function usePlan({
     ftp,
     weightKg,
     library,
-    profile,
+    profile,prefs,historyAbility,
     lost,
   ]);
 

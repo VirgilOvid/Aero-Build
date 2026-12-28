@@ -9,7 +9,7 @@ import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Picks, Row } from "./Menu.jsx";
 import { COLORS } from "./space/colors.js";
-import { workoutKcal } from "./training.mjs";
+import { UPDATE_HINT, workoutKcal } from "./training.mjs";
 
 const times = [
   ["Any", "Any"],
@@ -82,11 +82,11 @@ function Workout({ ride, backup, ftp, mode, onSwap, onChange }) {
   );
 }
 
-function RestDay({ kicker, event, next }) {
+function RestDay({ kicker, event, update, next }) {
   return (
     <section className="today-hero today-rest">
       {kicker && <p>{kicker}</p>}
-      <h2>{event ? "Event day" : "Rest day"}</h2>
+      <h2>{update ? UPDATE_HINT : event ? "Event day" : "Rest day"}</h2>
       {next && (
         <>
           <p className="menu-note">
@@ -256,7 +256,7 @@ export default function MobileToday({
             onChange={() => setChanging(true)}
           />
         ) : rest ? (
-          <RestDay kicker={ride.kicker} event={ride.event} next={ride.next} />
+          <RestDay kicker={ride.kicker} event={ride.event} update={ride.update} next={ride.next} />
         ) : (
           <p className="menu-status">No workout fits</p>
         )}
