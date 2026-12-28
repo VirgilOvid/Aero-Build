@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   findWorkout,
+  needsUpdate,
   workout,
   stats,
   preferences,
@@ -215,4 +216,25 @@ test("a slope in short steps is one interval, and its watts are both ends", () =
   assert.equal(wattsOf(parts[1], 200, 100), "190 W");
   // Two or three real intervals that get harder stay what they are.
   assert.equal(partsOf([step(80, 180, "Work"), step(85, 180, "Work"), step(90, 180, "Work")]).length, 3);
+});
+
+test("a generated ramp is one interval, although its target has whole percents", () => {
+  const step = (pctFtp, durationSec = 15, name = "Effort") => ({ name, durationSec, pctFtp });
+  const ramp = (from, to, n) => Array.from({ length: n }, (_, i) => step(Math.round(from + ((to - from) * i) / (n - 1))));
+  const lengths = (list) => partsOf(list).map((p) => p.durationSec);
+  assert.deepEqual(lengths([...ramp(88, 94, 48), step(50, 180, "recovery"), ...ramp(88, 94, 48)]), [720, 180, 720]);
+  // Up and down are two. The steps at the top belong to the way up.
+  assert.deepEqual(lengths([...ramp(88, 94, 24), ...ramp(94, 88, 24)]), [390, 330]);
+  // Real changes of power keep their countdown.
+  assert.equal(partsOf([step(96, 90), step(102, 90), step(96, 90), step(102, 90)]).length, 4);
+  assert.equal(partsOf([step(88, 240), step(91, 240), step(94, 240)]).length, 3);
+  assert.equal(partsOf([step(110, 30), step(50, 30, "recovery"), step(110, 30)]).length, 3);
+});
+
+test("a planned ride of a newer Aero isn't a rest day", () => {
+  assert.equal(needsUpdate(library, "gen9-sweet-60-1"), true);
+  assert.equal(needsUpdate(library, "aero-v9-comet-60"), true);
+  assert.equal(needsUpdate(library, library[0].id), false);
+  assert.equal(needsUpdate(library, "gen1-sweet-60-1-3-600-0-91"), false);
+  assert.equal(needsUpdate(library, undefined), false);
 });

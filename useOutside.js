@@ -42,6 +42,11 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
   const go = ready && !!apiKey && (!on || loaded);
 
   async function compare(activity, workout, signal) {
+    if(activity.id?.toString().startsWith("import-")){
+      const samples=activity.samples||[]
+      const streams=Object.fromEntries(["time","watts","heartrate","cadence"].map((k,i)=>[k,samples.map(s=>s[i])]))
+      return asPlanned(activity,streams,workout,setting("profile").ftp)
+    }
     const streams = await api("streams", { key: apiKey, id: activity.id }, signal).catch((e) => {
       if (/HTTP 404/.test(e.message)) return {}; // Without a recording
       throw e;

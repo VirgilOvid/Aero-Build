@@ -91,8 +91,8 @@ test("after two weeks of illness the long ride comes back in steps", () => {
   const after = takeTimeOff({ ...plan, from, to: addDaysStr(from, 13), ill: true });
   const minutes = (n) => at(after.plans[addDaysStr(from, 13 + n)]).durationMin;
   const saturdays = Array.from({ length: 28 }, (_, i) => i + 1).filter((n) => new Date(addDaysStr(from, 13 + n) + "T12:00:00").getDay() === 6);
-  // The long ride of this plan is still building up to 240 minutes.
-  assert.deepEqual(saturdays.map(minutes), [60, 145, 230, 230]);
+  // The recovery steps respect the same 15-minute grid as the scheduled ride.
+  assert.deepEqual(saturdays.map(minutes), [60, 150, 240, 240]);
   assert.deepEqual([after.ill, after.shorter], [true, 2], "Saturday and Sunday of the week after");
   const holiday = takeTimeOff({ ...plan, from, to: addDaysStr(from, 13) });
   assert.deepEqual([holiday.ill, holiday.shorter], [false, 0]);

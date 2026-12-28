@@ -132,7 +132,7 @@ export function DayFields({ plan }) {
           text={span(plan.limits[day])}
           value={plan.limits[day]}
           min={30}
-          max={300}
+          max={240}
           step={15}
           onChange={(minutes) => plan.setLimit(day, minutes)}
         />

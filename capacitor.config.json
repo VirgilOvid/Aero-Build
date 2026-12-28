@@ -6,7 +6,8 @@
   "appendUserAgent": "AeroIndoor",
   "ios": {
     "backgroundColor": "#000000",
-    "allowsLinkPreview": false
+    "allowsLinkPreview": false,
+    "includePlugins": ["@capacitor-community/bluetooth-le", "@capacitor/app"]
   },
   "plugins": {
     "CapacitorHttp": {

@@ -151,7 +151,7 @@ Six people, one for each kind of riding. The first finished ride of their kind b
 
 | Who | Whose rides |
 | --- | --- |
-| Juno, the medic | Recovery |
+| Juno, the medic | Recovery, and endurance in an easy week of the plan |
 | Ines, the navigator | Endurance, and rides without a workout |
 | Otto, the engineer | Sweet spot and tempo |
 | Mika, the pilot | Threshold |

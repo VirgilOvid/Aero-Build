@@ -15,7 +15,7 @@ function mostAfter(day, { to, off, minutes }) {
   const back = daysBetween(to, day);
   const easy = easyDays(off, true);
   if (back <= easy) return back <= Math.ceil(easy / 2) ? 45 : 60;
-  return off >= 7 && back <= easy + 7 ? Math.max(90, Math.round((minutes * 2) / 15) * 5) : minutes;
+  return off >= 7 && back <= easy + 7 ? Math.max(90, Math.round((minutes * 2) / 45) * 15) : minutes;
 }
 
 /** A ride that is still as the plan made it. Plans from an earlier version have no ids. */
@@ -168,7 +168,7 @@ export function replacePlan({ plans, planMeta, library, experience, soon }, prev
 
 /** An easy ride of the same length, or of `most` minutes. */
 export function easyRide({ durationMin }, library, experience, most = Infinity) {
-  const limit = Math.min(durationMin, most);
+  const limit = Math.floor(Math.min(durationMin, most, 240) / 15) * 15;
   const [found] = pickWorkout({
     library,
     fits: (w) => shortest(w) <= limit && !w.isKeyStress,

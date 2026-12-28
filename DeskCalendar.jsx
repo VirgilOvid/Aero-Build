@@ -13,7 +13,7 @@ import { RouteMap } from "./RouteMap.jsx";
 import { effortText } from "./levels.mjs";
 import { feltText } from "./StartSurvey.jsx";
 import { deeds, distance, hasRoute, KINDS } from "./totals.mjs";
-import { findWorkout, rideKcal, workoutKcal } from "./training.mjs";
+import { findWorkout, needsUpdate, rideKcal, UPDATE_HINT, workoutKcal } from "./training.mjs";
 
 const weekday = (key) => (new Date(key + "T12:00:00").getDay() + 6) % 7; // From Monday
 export const monday = (key) => addDaysStr(key, -weekday(key));
@@ -93,7 +93,7 @@ const activityFacts = (a, far) =>
   [a.seconds && [Math.round(a.seconds / 60), "min"], far, a.tss != null && [a.tss, "TSS"], a.kcal && [a.kcal, "kcal"]].filter(Boolean);
 
 function DayPanel({ day, imperial, off, hasPlan, starts, event, today, ftp, menu, outside, onOpen, onStart, onChoose, onMove, onRemove }) {
-  const { key, plan, meta, did, rides, external } = day;
+  const { key, plan, update, meta, did, rides, external } = day;
   const past = key < today;
   const far = (deed) => distance(deed.meters, imperial, deed.kind);
   const map = ({ kind, activity }) => activity && kind !== "indoor" && hasRoute(activity) && <RouteMap id={activity.id} load={outside.track} />;
@@ -161,7 +161,7 @@ function DayPanel({ day, imperial, off, hasPlan, starts, event, today, ftp, menu
           )}
         </>
       )}
-      {!plan && !rides.length && !external.length && key !== event && <p className="sub">{off ? "Paused" : past || !hasPlan ? "No ride" : "Rest day"}</p>}
+      {!plan && !rides.length && !external.length && key !== event && <p className="sub">{update ? UPDATE_HINT : off ? "Paused" : past || !hasPlan ? "No ride" : "Rest day"}</p>}
       {!plan && !past && (
         <button type="button" className="btn" onClick={() => onChoose(key)}>
           Add a ride
@@ -213,6 +213,7 @@ export default function DeskCalendar({
     return {
       key,
       plan: planned.get(key),
+      update: !planned.get(key) && needsUpdate(library, plans[key]),
       meta: planMeta?.dayMeta?.[key],
       did,
       rides: did.flatMap(({ log }) => log ?? []),
@@ -260,7 +261,7 @@ export default function DeskCalendar({
   function about(d) {
     const { plan, ridden, done } = dayShows(d, today);
     const event = d.key === planMeta?.config?.eventDate;
-    const name = plan ? title(plan) : ridden ? title({ ...ridden, name: nameOf(ridden) }) : event && "Event";
+    const name = plan ? title(plan) : ridden ? title({ ...ridden, name: nameOf(ridden) }) : event ? "Event" : d.update && "Update Aero";
     return {
       name,
       plan,

@@ -31,6 +31,7 @@ async function start() {
   if (aero?.riders) {
     const { now, gone, ...rest } = await aero.riders();
     forget(gone);
+    if (gone) await import("idb-keyval").then(m => m.del(gone + ":rider-history-v1")).catch(() => window.alert("Could not clear removed rider history. Check device storage."));
     ownBy(
       now ??
         (await new Promise<string>((onRider) =>

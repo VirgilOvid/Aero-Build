@@ -1,5 +1,5 @@
 // Aero's own catalog. Each workout trains one thing and has a name from space. A row has only
-// its hard part, because Aero builds the ride around it, as long as the rider wants (`rideOf`).
+// its core prescription. The family determines which lengths the Library offers.
 import { enduranceLimit } from "./dose.mjs";
 import { STELLAR } from "./stellar.mjs";
 import { buildIntervals } from "./builder.mjs";
@@ -153,7 +153,7 @@ function easyRide({ kind, pct, style = "steady" }, seconds) {
 export const leastOf = (row) =>
   HARD.includes(row.kind) ? Math.ceil((WARM[0] + total(partOf(row)) + COOL[0]) / 60) : row.kind === "recovery" ? 15 : 20;
 
-const LABELS = {
+export const LABELS = {
   recovery: "Recovery",
   endurance: "Endurance",
   tempo: "Tempo",
@@ -218,7 +218,38 @@ const withPhases = (blocks) => blocks.map(([name, seconds, pct, cadence]) => [
     name === "Recover" ? "taper" : name === "Easy" ? "recovery" : name === "Steady" ? "endurance" : "work",
 ]);
 
-/** The length that the Library shows first: the shortest one that is a quarter of an hour. */
+// The exceptions are keyed by permanent family ID. Changing the theme cannot
+// change a workout's length. Other families stay close to the authored effort.
+const longEndurance = new Set(["aero-galileo", "aero-voyager", "aero-magellan", "aero-rosetta"]);
+const openers = {
+  "aero-spindle-galaxy": [3, 60, 60],
+  "aero-neowise": [3, 30, 120],
+  "aero-hydrids": [3, 10, 120],
+};
+export const maxMinutes = { recovery: 60, endurance: 180, tempo: 180, sweet: 135, threshold: 120, vo2: 75, anaerobic: 60, sprint: 60 };
+
+function lengthRange(row) {
+  const { id, kind, anchor } = row;
+  const least = openers[id] ? 15 : id === "aero-sagitta" ? 30 : HARD.includes(kind) ? anchor : 30;
+  const more = ["sprint", "anaerobic", "vo2"].includes(kind) ? 30 : 45;
+  const longest = longEndurance.has(id) ? 240 :
+    HARD.includes(kind) ? Math.min(maxMinutes[kind], anchor + more) : maxMinutes[kind];
+  return { least, longest };
+}
+
+// A short primer gets its own ramp and complete rests. Never compress a full session.
+function primer(row) {
+  const [sets, seconds, rest] = openers[row.id];
+  const blocks = [...warmUp(360, row.kind)];
+  for (let i = 0; i < sets; i++) {
+    if (i) blocks.push(["Easy", rest, 50]);
+    blocks.push(["Work", seconds, row.pct]);
+  }
+  blocks.push(["Cool-down", 900 - total(blocks), 45]);
+  return { blocks: withPhases(blocks), brief: briefOf({ ...row, sets, minutes: seconds / 60 }) };
+}
+
+/** Default lengths for the two easy categories. */
 const usual = { recovery: 30, endurance: 60 };
 /** The workouts of the catalog, for `workout` in training.mjs. */
 export const FOCUSED = [...ROWS].map(([id, row]) => {
@@ -238,13 +269,14 @@ export const FOCUSED = [...ROWS].map(([id, row]) => {
     tags: [brief],
     description: "",
     brief,
-    least,
+    ...lengthRange(row),
     blocks: withPhases(blocks),
   };
 });
 
 /** The hard blocks, recoveries and power are solved together. Easy rides keep their style. */
 export function rideOf(row, minutes) {
+  if (minutes === 15 && openers[row.id]) return primer(row);
   if (!HARD.includes(row.kind)) {
     const ceiling = Math.floor(100 * enduranceLimit(minutes) + 1e-8);
     const excess = Math.max(0, Math.max(...row.pct) - ceiling);

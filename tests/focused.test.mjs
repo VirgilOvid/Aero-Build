@@ -46,7 +46,7 @@ test("every kind has workouts from easy to very hard", () => {
 
 test("every length fits to the second and rebuilt efforts respect their zone and load", () => {
   for (const w of library)
-    for (let minutes = w.least; minutes <= 300; minutes += minutes < 130 ? 1 : 17) {
+    for (let minutes = w.least; minutes <= w.longest; minutes += 15) {
       const ride = fitWorkout(w, minutes);
       const name = `${w.name} for ${minutes} min`;
       assert.equal(ride.durationSec, minutes * 60, name);
@@ -76,8 +76,8 @@ test("the length goes in quarters of an hour", () => {
   const seen = [w.durationMin];
   while ((w = stepLength(w, 1))) seen.push(w.durationMin);
   assert.deepEqual(seen.slice(0, 4), [45, 60, 75, 90]);
-  assert.equal(seen.at(-1), 300);
-  const odd = fitWorkout(named("Orion"), 50);
+  assert.equal(seen.at(-1), 90);
+  const odd = findWorkout(library, "aero-orion~b1@50");
   assert.equal(stepLength(odd, 1).durationMin, 60);
   assert.equal(stepLength(odd, -1).durationMin, 45);
   assert.equal(stepLength(named("Orion"), -1), null);
@@ -98,7 +98,7 @@ test("a search gives rides of the length that was asked for", () => {
       assert.ok(w.durationMin === minutes || w.least > minutes, `${text}: ${w.name}, ${w.durationMin} min`);
   }
   check(30, "30 min threshold");
-  check(50, "50 min threshold");
+  check(45, "50 min threshold");
   check(90, "90 min sweet spot");
   check(120, "2 hour endurance");
   check(105, "", { duration: { min: 105, max: 105, target: 105 } });

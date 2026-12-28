@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DevicePlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(FilesPlugin.class);
+        registerPlugin(UpdatesPlugin.class);
         registerPlugin(AntUsbPlugin.class);
         registerPlugin(LanPlugin.class);
         super.onCreate(savedInstanceState);
@@ -29,6 +30,8 @@ public class MainActivity extends BridgeActivity {
         long limit = SystemClock.uptimeMillis() + 5000;
         splash.setKeepOnScreenCondition(() -> !ready && SystemClock.uptimeMillis() < limit);
     }
+
+    boolean riding() { return device().isRiding(); }
 
     private DevicePlugin device() {
         return (DevicePlugin) getBridge().getPlugin("AeroDevice").getInstance();

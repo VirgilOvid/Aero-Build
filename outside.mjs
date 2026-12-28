@@ -1,6 +1,7 @@
 // Rides that Aero didn't record, through Intervals.icu: which one is the planned ride of
 // its day, and how hard it was. A road isn't a trainer, so this looks for the planned
 // intervals anywhere in the ride instead of comparing it second by second.
+import {match} from "./riderData.mjs";
 import { kindOf, levelFrom, PROGRESS, riddenLevel, shortfall, workRuns } from "./levels.mjs";
 import { addDaysStr } from "./planner.mjs";
 import { rideSummary } from "./training.mjs";
@@ -55,6 +56,10 @@ export function longestRide(logs, activities, today) {
 /** Whether both are the same ride: one that Aero uploaded, or that a second device saw. */
 export function sameRide(log, activity) {
   if (log.id === outsideId(activity)) return true;
+  if (activity.id?.toString().startsWith("import-")) {
+    if(activity.externalId && activity.source==="Intervals.icu" && log.id===outsideId({id:activity.externalId}))return true;
+    return !activity.separate && Number.isFinite(log.start) && match({...log,start:new Date(log.start).toISOString()},activity)==="same";
+  }
   const at = Date.parse(activity.start);
   const time = (activity.seconds || 0) * 1000;
   const shared = Math.min(at + time, log.start + log.seconds * 1000) - Math.max(at, log.start);

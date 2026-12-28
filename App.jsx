@@ -13,6 +13,14 @@ import { onDay, SideMenu, title, useRemembered } from "./Desk.jsx";
 import DeskCalendar, { weekOf } from "./DeskCalendar.jsx";
 import DeskDevices from "./DeskDevices.jsx";
 import { RideCompleteDialog, ScheduleDialog } from "./DeskDialogs.jsx";
+import {generate,selections} from "./compose.mjs";
+import {styleOf,variants} from "./variety.mjs";
+import {useData,remember,ratings} from "./riderStore.mjs";
+import {reconcile,capability} from "./riderData.mjs";
+import {useDigests} from "./useDigests.js";
+import {BESTS} from "./progress.mjs";
+import {healthDays} from "./sources.mjs";
+import HistoryPanel from "./HistoryPanel.jsx";
 import DeskLibrary from "./DeskLibrary.jsx";
 import DeskSettings from "./DeskSettings.jsx";
 import DeskToday, { Notice } from "./DeskToday.jsx";
@@ -23,6 +31,7 @@ import PlanPage from "./PlanPage.jsx";
 import MobileProfile from "./MobileProfile.jsx";
 import { RideSheet, workoutOf } from "./MobileRideSheet.jsx";
 import MobileDevices from "./MobileDevices.jsx";
+import {useAndroidUpdates} from "./MobileUpdates.jsx";
 import MobileSettings, { CoachSheet, IntervalsSheet } from "./MobileSettings.jsx";
 import MobileToday from "./MobileToday.jsx";
 import Progress from "./Progress.jsx";
@@ -100,6 +109,7 @@ import {
   tcx,
   workout as buildWorkout,
   findWorkout,
+  needsUpdate,
   fitWorkout,
   libraryOf,
 } from "./training.mjs";
@@ -215,6 +225,12 @@ function AeroTrainerApp({ notice, onRestore }) {
 
   // Athlete Profile & Preferences
   const [profile, setProfile] = useSaved("profile");
+  const data=useData()
+  const [historyOpen,openHistory]=useState(false)
+  const [style,setStyle]=useState("")
+  const [enjoyment,setEnjoyment]=useState(null)
+  useEffect(()=>{const open=()=>openHistory(true);window.addEventListener("aero-history",open);return ()=>window.removeEventListener("aero-history",open)},[])
+
   const riders = useRiders(profile);
 
   const [syncMessage, setSyncMessage] = useState("");
@@ -345,13 +361,9 @@ function AeroTrainerApp({ notice, onRestore }) {
     [profile.workoutNames],
   );
   const full = useMemo(() => [...BUILTIN, ...trainerTests, ...catalog].map(buildWorkout), [catalog]);
-  const WORKOUT_LIBRARY = useMemo(() => {
-    const [used, others] = fullCatalog ? [full, focused] : [focused, full];
-    return libraryOf([...used, ...custom.map(buildWorkout)], others);
-  }, [fullCatalog, focused, full, custom]);
-  const CALENDAR_LIBRARY = useMemo(
-    () => libraryOf([...WORKOUT_LIBRARY, createRampTestWorkout(profile.ftp)], WORKOUT_LIBRARY.others),
-    [WORKOUT_LIBRARY, profile.ftp],
+  const styleWorkouts = useMemo(
+    () => variants(buildWorkout).map(w => namedRecipe(w, profile.workoutNames)),
+    [profile.workoutNames],
   );
   async function importFiles(selected = [], remove = "") {
     setImporting(true);
@@ -472,7 +484,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   }, [hardware.synced, loadSynced]);
   // Nothing changes during a ride, and until it is saved.
   useEffect(() => account.pause(!!activeWorkoutSession || !!rpeSummary), [activeWorkoutSession, rpeSummary]);
-  const recounting = useLevels({ ready: archiveReady && !activeWorkoutSession && !rpeSummary, logs, library: WORKOUT_LIBRARY, profile, setProfile });
+
   const [asking, setAsking] = useState(null); // The session that waits for the rider's answer.
   function launch(session) {
     if (!archiveReady) {
@@ -527,18 +539,50 @@ function AeroTrainerApp({ notice, onRestore }) {
   const { time: timeChip, focus: vibeChip } = selectedChips(pref);
   const [swap, setSwap] = useState(false);
   // Rides that only another app has. Aero's own come back from Intervals.icu too.
-  const elsewhere = useMemo(
-    () => activities.filter((a) => !logs.some((log) => sameRide(log, a))),
-    [activities, logs],
-  );
   const past = useOlder(intervalsApiKey, since);
-  const history = useMemo(() => [...activities, ...past.older], [activities, past.older]);
+  const groups=useMemo(()=>reconcile([...past.older,...activities,...Object.values(data.rides)],data.rules),[activities,past.older,data.rides,data.rules])
+  const history=useMemo(()=>groups.filter(g=>g.best).map(g=>g.best),[groups])
+  const elsewhere=useMemo(()=>history.filter(a=>!logs.some(log=>sameRide(log,a))),[history,logs])
+  const {digests:localProfiles,left:profilesLeft}=useDigests(logs)
+  const ability=useMemo(()=>capability([...elsewhere.filter(a=>!data.rules[a.id]?.model),...logs.flatMap(l=>{
+    const best=localProfiles[l.id]?.best
+    return best?.some(p=>p>0)&&Number.isFinite(l.start)?[{start:new Date(l.start).toISOString(),coverage:1,curve:Object.fromEntries(BESTS.map(([s],i)=>[s,best[i]]))}]:[]
+  })]),[elsewhere,data.rules,logs,profilesLeft])
+  const coachProfile=useMemo(()=>({...profile,variety:data.prefs,historyAbility:ability}),[profile,data.prefs,ability])
+  const rideDays = useMemo(() => daysRidden(logs, elsewhere, today), [logs, elsewhere, today]);
+  const lost = useMemo(() => levelsLost(rideDays, profile.levelsDay, today), [rideDays, profile, today]);
+  const levels = useMemo(() => riderLevels(profile, { lost }), [profile, lost]);
+
+  const [batch, setBatch] = useState(null);
+  const generated = useMemo(
+    () => selections(buildWorkout, coachProfile, levels, Math.floor(Date.parse(today) / 86400000)),
+    [coachProfile, levels, today],
+  );
+  function composeBatch({ kind, min, style }) {
+    const seed = (batch?.seed ?? -1) + 1;
+    const options = { kind, min, seed, style, rider: coachProfile, levels };
+    let rows = generate(buildWorkout, { ...options, recent: batch?.rows });
+    if (!rows.length) rows = generate(buildWorkout, options);
+    clearFilters();
+    setBatch({ kind, min, style, rows, seed });
+  }
+  const WORKOUT_LIBRARY = useMemo(() => {
+    const [used, others] = fullCatalog ? [full, focused] : [focused, full];
+    return libraryOf([...used, ...styleWorkouts, ...generated, ...custom.map(buildWorkout)], others);
+  }, [fullCatalog, focused, full, styleWorkouts, generated, custom]);
+  const CALENDAR_LIBRARY = useMemo(
+    () => libraryOf([...WORKOUT_LIBRARY, createRampTestWorkout(profile.ftp)], WORKOUT_LIBRARY.others),
+    [WORKOUT_LIBRARY, profile.ftp],
+  );
+  const recounting = useLevels({ ready: archiveReady && !activeWorkoutSession && !rpeSummary, logs, library: WORKOUT_LIBRARY, profile, setProfile });
+  const manager=historyOpen&&<HistoryPanel data={data} logs={logs} groups={groups} ability={ability} ftp={profile.ftp} android={android} icu={intervalsApiKey} close={()=>openHistory(false)}/>
+  const dailyHealth=useMemo(()=>intervalsOn&&wellness?.day===today?wellness:healthDays(data.wellness,today),[wellness,intervalsOn,data.wellness,today])
   const loadState = useMemo(
     () => ({
-      ...computeLocalLoadState(logs, elsewhere, today, intervalsOn ? wellness : null),
-      ...recoverySigns(intervalsOn ? wellness : null, today),
+      ...computeLocalLoadState(logs, elsewhere, today, dailyHealth),
+      ...recoverySigns(dailyHealth, today),
     }),
-    [logs, elsewhere, today, wellness, intervalsOn],
+    [logs, elsewhere, today,dailyHealth],
   );
   const trafficLight = useMemo(
     () => evaluateReadiness(loadState, recentLogs, tiredToday),
@@ -548,14 +592,19 @@ function AeroTrainerApp({ notice, onRestore }) {
     () => (plans[today] ? findWorkout(CALENDAR_LIBRARY, plans[today]) : null),
     [plans, today, CALENDAR_LIBRARY],
   );
+  const updateToday = needsUpdate(CALENDAR_LIBRARY, plans[today]);
   const rodeToday = recentLogs.some((l) => l.dateLabel === today);
   const riddenToday = !!todayPlannedWorkout && isDone(todayPlannedWorkout, today, recentLogs);
-  const rideDays = useMemo(() => daysRidden(logs, elsewhere, today), [logs, elsewhere, today]);
+
   const findPlanned = useCallback((id) => findWorkout(CALENDAR_LIBRARY, id), [CALENDAR_LIBRARY]);
+  const eligibleActivities = useMemo(
+    () => activities.filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
+    [activities, data.rules],
+  );
   const outside = useOutside({
     ready: archiveReady && !recounting && !activeWorkoutSession && !rpeSummary,
     apiKey: intervalsApiKey,
-    activities, logs, plans, rideDays, today, setProfile,
+    activities: eligibleActivities, logs, plans, rideDays, today, setProfile,
     find: findPlanned,
     onRides(news) {
       setLogs((old) =>
@@ -571,16 +620,16 @@ function AeroTrainerApp({ notice, onRestore }) {
     onForget: (log) => setLogs((old) => old.filter((l) => l.id !== log.id)),
     onError: showToast,
   });
-  const lost = useMemo(() => levelsLost(rideDays, profile.levelsDay, today), [rideDays, profile, today]);
-  const levels = useMemo(() => riderLevels(profile, { lost }), [profile, lost]);
+
+
   const planReady = archiveReady && catalog.length > 0;
   const hasPlan = !!planMeta && !(planMeta.config?.startDate && planOver(planMeta.config, today));
   const planParts = useMemo(
     () => ({
-      plans, planMeta, library: CALENDAR_LIBRARY, levels, experience: profile.experience, rider: profile,
+      plans, planMeta, library: CALENDAR_LIBRARY, levels, experience: profile.experience, rider: coachProfile,
       swapped: replaced?.day === today && !replaced.back ? replaced : null,
     }),
-    [plans, planMeta, CALENDAR_LIBRARY, levels, profile, replaced, today],
+    [plans, planMeta, CALENDAR_LIBRARY, levels, coachProfile, replaced, today],
   );
   // One question at a time: after a break, first how to come back. And with another FTP
   // the plan changes anyway.
@@ -782,12 +831,12 @@ function AeroTrainerApp({ notice, onRestore }) {
       })),
     ], {
       ignoreReadiness,
-      rider: profile,
+      rider: coachProfile,
       levels,
     });
   const coachRec = useMemo(
     () => findWorkouts(pref, override?.pref === pref && override.loadState === loadState),
-    [WORKOUT_LIBRARY, pref, loadState, recentLogs, elsewhere, override, profile],
+    [WORKOUT_LIBRARY, pref, loadState, recentLogs, elsewhere, override, coachProfile],
   );
   // As many as the Library lists.
   const matches = useMemo(() => {
@@ -846,8 +895,13 @@ function AeroTrainerApp({ notice, onRestore }) {
   );
   // A favorite stays in the Library, also from the other catalog.
   const libraryRides = useMemo(
-    () => [...WORKOUT_LIBRARY, ...WORKOUT_LIBRARY.others.filter((w) => !w.isTrainerTest && favorites.includes(w.id))],
-    [WORKOUT_LIBRARY, favorites],
+    () => {
+      if (batch) return batch.rows;
+      const available = new Set(WORKOUT_LIBRARY.map(w => w.id));
+      const pinned = favorites.filter(id => !available.has(id)).map(id => findWorkout(WORKOUT_LIBRARY,id));
+      return [...WORKOUT_LIBRARY, ...pinned.filter(w => w && !w.isTrainerTest)];
+    },
+    [WORKOUT_LIBRARY, favorites, batch],
   );
   const searchResults = useMemo(
     () =>
@@ -860,7 +914,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     [libQuery, libZones, ranges.minutes, ranges.level, libraryRides, levels, profile],
   );
   // A search and the suggestions have their best first. Everything else goes up in level.
-  const usualSort = libQuery || onlyMatches ? "recommended" : "level";
+  const usualSort = batch || libQuery || onlyMatches ? "recommended" : "level";
   const sortedBy = libSort || usualSort;
   const filteredLibrary = useMemo(() => {
     if (alternativeView)
@@ -887,10 +941,10 @@ function AeroTrainerApp({ notice, onRestore }) {
             Number(a.id === primaryWorkout?.id) ||
           (rankOf(a) ?? Infinity) - (rankOf(b) ?? Infinity),
       );
-    if (sortedBy === "recommended" && !fullCatalog && !onlyMatches && !libQuery && !ranges.level) list = byLevel(list, levels);
-    return list;
+    if (!batch && sortedBy === "recommended" && !fullCatalog && !onlyMatches && !libQuery && !ranges.level) list = byLevel(list, levels);
+    return style?list.filter(w=>styleOf(w)===style):list;
   }, [
-    searchResults,
+    batch,style,searchResults,
     alternativeView,
     WORKOUT_LIBRARY,
     libQuery,
@@ -908,8 +962,10 @@ function AeroTrainerApp({ notice, onRestore }) {
   ]);
   useEffect(() => setPage(0), [filteredLibrary]);
   function clearFilters(matches = false) {
+    setBatch(null);
     setAlternativeView(null);
     setRanges({});
+    setStyle("");
     setLibSearch("");
     setLibZones([]);
     setLibFavOnly(false);
@@ -926,6 +982,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           ? "Training logged"
           : "Building history";
   const [saving, setSaving] = useState(false);
+  const updates = useAndroidUpdates(!archiveReady || !!(activeWorkoutSession || pending || rpeSummary || saving || asking));
   const pendingUnfinished =
     pending?.elapsedSec <
     (pending?.intervals ?? pending?.workout.intervals)?.reduce((n, b) => n + b.durationSec, 0);
@@ -942,6 +999,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   function finishRide(summary) {
     if (summary && summary.start !== answered.current) {
       answered.current = summary.start;
+      setEnjoyment(null);
       setSelectedRpe(USUAL_EFFORT);
       setFailureCause("");
     }
@@ -1031,6 +1089,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         log.rampCalculatedFtp = rampResult.calculatedFtp;
       }
       await recordings("finish", id, { samples, workout, log });
+      if(!workout.isTrainerTest&&!workout.isRampTest) remember(workout,enjoyment??0).catch(() => showToast("Could not save enjoyment"));
       const savedRide = await recordings("get", id).catch(() => null);
       let savedLog = savedRide?.log || log;
       // Before the upload: that can take long, and Aero can be closed while it runs.
@@ -1194,7 +1253,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const filterCount =
     Object.keys(ranges).length +
     libZones.length +
-    [source, libFavOnly, onlyMatches, libSort].filter(Boolean).length;
+    [source, libFavOnly, onlyMatches, libSort, style].filter(Boolean).length;
 
   /** Another ride for today. A plan keeps it, and what it had can come back. */
   function rideToday(workout) {
@@ -1330,6 +1389,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       alternates,
       hint,
       event: rest && planMeta.config.eventDate === today,
+      update: rest && updateToday,
       next: rest && coming && { key: coming, workout: find(plans[coming]) },
       scale,
       onStart: () => launch({ workout, scale }),
@@ -1367,6 +1427,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           minutes: plan ? plan.durationMin : ridden?.seconds > 0 ? ridden.seconds / 60 : null,
           done,
           off: !!timeOff && key >= timeOff.from && key <= timeOff.to,
+          update: needsUpdate(CALENDAR_LIBRARY, plans[key]),
         };
       }),
       hasPlan,
@@ -1572,6 +1633,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         openCalendar({ day, view: "month" });
       }}
       profile={profile}
+      historyAbility={ability}
       setProfile={setProfile}
       library={WORKOUT_LIBRARY}
       calendar={CALENDAR_LIBRARY}
@@ -1653,6 +1715,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     const byItself = update.automatic && hw.desktop.config.autoUpdate !== false;
     return (
       <div className="desk app">
+        {manager}
         <SideMenu
           active={activeTab}
           name={profile.name}
@@ -1688,6 +1751,9 @@ function AeroTrainerApp({ notice, onRestore }) {
               rider={profile}
               onRename={(id, name) => setProfile((old) => ({ ...old, workoutNames: rename(old.workoutNames, id, name) }))}
               list={filteredLibrary}
+              batch={batch}
+              onBuild={composeBatch}
+              onCloseBatch={() => clearFilters()}
               ftp={profile.ftp}
               fullCatalog={fullCatalog}
               search={libSearch}
@@ -1698,6 +1764,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 zones: libZones, setZones: setLibZones,
                 sort: sortedBy, sortSet: !!libSort, setSort: (sort) => setLibSort(sort === usualSort ? "" : sort),
                 source, setSource,
+                style, setStyle,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,
                 clear: () => clearFilters(),
@@ -1720,7 +1787,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 leaveAdd();
               }}
               onCancelAdd={leaveAdd}
-              onRide={(workout) => launch({ workout, scale: 100 })}
+              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout, .5).catch(() => {});launch({ workout, scale: 100 })}}
               onSchedule={openSchedule}
             />
           )}
@@ -1812,7 +1879,7 @@ function AeroTrainerApp({ notice, onRestore }) {
             applyFtp={applyRampFtp}
             setApplyFtp={setApplyRampFtp}
             effort={selectedRpe}
-            setEffort={setSelectedRpe}
+            ratings={ratings} enjoyment={enjoyment} setEnjoyment={setEnjoyment} setEffort={setSelectedRpe}
             cause={failureCause}
             setCause={setFailureCause}
             saving={saving}
@@ -1833,6 +1900,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   return (
     <div className="min-h-screen bg-black text-white flex flex-col md:flex-row selection:bg-[#1c67e3]">
 
+      {manager}
       <main className="app-main">
           {ship}
           {!ship && <AppBar
@@ -1856,6 +1924,15 @@ function AeroTrainerApp({ notice, onRestore }) {
           data-page={activeTab}
           className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6"
         >
+          {updates?.visible && activeTab === "today" && (
+            <div className="menu-rows">
+              <button type="button" className="menu-row" onClick={() => openTab("settings")}>
+                <span className="menu-text"><span className="menu-label">Aero {updates.offer.tag} available</span>
+                <span className="menu-note">Review update in Settings</span></span>
+              </button>
+              <button type="button" className="menu-row" onClick={updates.hide}>Later</button>
+            </div>
+          )}
           {pending && (
             <InterruptedRide
               ride={pending}
@@ -1914,6 +1991,9 @@ function AeroTrainerApp({ notice, onRestore }) {
           {activeTab === "library" && (
             <MobileLibrary
               list={filteredLibrary}
+              batch={batch}
+              onBuild={composeBatch}
+              onCloseBatch={() => clearFilters()}
               shown={page * 12 + 12}
               fullCatalog={fullCatalog}
               onMore={() => setPage((p) => p + 1)}
@@ -1927,6 +2007,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 zones: libZones, setZones: setLibZones,
                 sort: sortedBy, sortSet: !!libSort, setSort: (sort) => setLibSort(sort === usualSort ? "" : sort),
                 source, setSource,
+                style, setStyle,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,
                 clear: () => clearFilters(),
@@ -1941,7 +2022,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               favorites={favorites}
               setFavorites={setFavorites}
               ftp={profile.ftp}
-              onRide={(workout) => launch({ workout, scale: 100 })}
+              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout, .5).catch(() => {});launch({ workout, scale: 100 })}}
               addTo={addTo}
               onCancelAdd={leaveAdd}
               onAdd={(workout) => {
@@ -1983,6 +2064,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           )}
           {activeTab === "settings" && (
             <MobileSettings
+              updates={updates}
               profile={profile}
               setProfile={setProfile}
               route={hardware.route}
@@ -2074,7 +2156,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           applyFtp={applyRampFtp}
           setApplyFtp={setApplyRampFtp}
           effort={selectedRpe}
-          setEffort={setSelectedRpe}
+          ratings={ratings} enjoyment={enjoyment} setEnjoyment={setEnjoyment} setEffort={setSelectedRpe}
           cause={failureCause}
           setCause={setFailureCause}
           saving={saving}

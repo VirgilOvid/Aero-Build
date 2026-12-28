@@ -55,6 +55,9 @@ export function RideCompleteDialog({
   setApplyFtp,
   effort,
   setEffort,
+  enjoyment,
+  setEnjoyment,
+  ratings,
   cause,
   setCause,
   saving,
@@ -66,7 +69,7 @@ export function RideCompleteDialog({
   const test = ride.workout.isRampTest;
   const question = causeQuestion(ride);
   const picks = (label, options, value, onPick) => (
-    <div className="picks" role="group" aria-label={label} data-pad-grid>
+    <div className="picks" role="group" aria-label={label} data-pad-grid data-pairs={options.length === 4 || undefined}>
       <span>{label}</span>
       {options.map(([id, name]) => (
         <button key={id} type="button" className="btn" aria-pressed={value === id} onClick={() => onPick(id)}>
@@ -89,6 +92,7 @@ export function RideCompleteDialog({
         ]}
       />
       {picks("Effort", EFFORTS, effort, setEffort)}
+      {!test && ratings && picks("Enjoyment", ratings, enjoyment, (id) => setEnjoyment(id === enjoyment ? null : id))}
       {!test && picks(question.label, question.options, cause, (id) => setCause(cause === id ? "" : id))}
       {test && (
         <div className="menu-rows">

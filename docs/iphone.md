@@ -48,6 +48,7 @@ AltStore reads the same address.
 
 - **Leaving Aero pauses the ride and releases the trainer.** iOS stops the app behind other apps and when the screen locks. Press Play to go on. There is no small window over other apps.
 - **No ANT+.** Sensors and the trainer need Bluetooth. Most have both.
+- **No Health Connect.** Rides from other apps come in as files or from Intervals.icu.
 - **The countdown beeps** follow the iPhone's silent switch.
 
 ## First ride

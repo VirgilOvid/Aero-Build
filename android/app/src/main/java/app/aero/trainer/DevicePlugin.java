@@ -37,7 +37,9 @@ public class DevicePlugin extends Plugin implements RideService.Ride {
     private final Handler main = new Handler(Looper.getMainLooper());
     private RideGuard guard;
     private int textZoom;
-    private boolean riding;
+    private volatile boolean riding;
+
+    boolean isRiding() { return riding; }
     private boolean running;
     private boolean visible = true;
     private boolean closed;
