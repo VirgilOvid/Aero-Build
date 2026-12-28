@@ -24,23 +24,41 @@ export function stepAt(intervals, elapsedSec) {
   throw Error("The workout contains no intervals");
 }
 
-/** What a rider calls an interval. The catalog cuts a slope into many short blocks: up to 15
- * seconds each, and 60 at most. For the clock, the beeps and Skip, it's one. A block that got
- * an extra minute still belongs to it. */
+/** The longest block of a generated slope is 75 seconds, and a rider can add a minute. */
+const MOST_STEP = 135;
+
+/** What a rider calls an interval. A slope is cut into many short blocks, so for the clock, the
+ * beeps and Skip it's one. In the catalog each block is up to 15 seconds, and 60 at most, and all
+ * rise by the same. Generated ones have whole percents, so the target can stay for some blocks.
+ * A block that got an extra minute still belongs to it. */
 export function partsOf(intervals) {
   const same = (a, b) => a.name === b.name && a.cadenceTarget === b.cadenceTarget;
   const short = (b) => (b.durationSec - 1) % 60 < 15;
-  const parts = [];
-  for (let from = 0, start = 0; from < intervals.length; ) {
-    const first = intervals[from];
+  const even = (first, from) => {
     const rise = intervals[from + 1]?.pctFtp - first.pctFtp;
     let next = from + 1;
     while (
       rise && next < intervals.length && same(first, intervals[next]) &&
       Math.abs(intervals[next].pctFtp - intervals[next - 1].pctFtp - rise) < 0.03
     ) next++;
-    let blocks = intervals.slice(from, next);
-    if (blocks.length < 60 && !(blocks.length > 2 && blocks.every(short))) blocks = [first];
+    const blocks = intervals.slice(from, next);
+    return blocks.length >= 60 || (blocks.length > 2 && blocks.every(short)) ? next : from + 1;
+  };
+  // Up or down in small steps. At the top of a wave the next slope begins.
+  const rounded = (first, from) => {
+    let next = from + 1, way = 0;
+    for (; next < intervals.length && same(first, intervals[next]); next++) {
+      const [a, b] = [intervals[next - 1], intervals[next]];
+      const step = b.pctFtp - a.pctFtp;
+      if (Math.max(a.durationSec, b.durationSec) > MOST_STEP || Math.abs(step) > 3 || step * way < 0) break;
+      way ||= step;
+    }
+    return way && next - from > 2 ? next : from + 1;
+  };
+  const parts = [];
+  for (let from = 0, start = 0; from < intervals.length; ) {
+    const first = intervals[from];
+    const blocks = intervals.slice(from, Math.max(even(first, from), rounded(first, from)));
     const durationSec = blocks.reduce((sum, b) => sum + b.durationSec, 0);
     parts.push({ name: first.name, start, end: start + durationSec, durationSec, pct: [first.pctFtp, blocks.at(-1).pctFtp] });
     start += durationSec;
@@ -352,6 +370,10 @@ export function findWorkout(library, id) {
   const ride = rebuild(short, minutes, /~f1@\d+$/.test(id));
   return ride.id === id ? ride : undefined;
 }
+
+/** A newer Aero can plan rides that this one has no steps for. Its day isn't a rest day. */
+export const needsUpdate = (library, id) => /^(gen\d|aero-)/.test(id ?? "") && !findWorkout(library, id);
+export const UPDATE_HINT = "Update Aero to see this ride";
 
 export { preferences, recommend } from "./search.mjs";
 

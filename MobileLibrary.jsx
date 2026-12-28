@@ -10,6 +10,7 @@ import { Choice, Group, Length, Picks, Row, Slide, Switch } from "./Menu.jsx";
 import { shortDay } from "./MobileDialogs.jsx";
 import { libraryId } from "./search.mjs";
 import { workoutKcal } from "./training.mjs";
+import { batchText, STYLES, useBuilder } from "./useBuilder.js";
 
 const kinds = ["Similar", "Different style", "Easier", "Harder", "Shorter", "Longer"];
 const sorts = [
@@ -39,9 +40,7 @@ function Card({ workout, ftp, favorite, addTo, onRide, onSchedule, onFavorite, o
       <p className="menu-note">
         <i className="zone-dot" style={{ background: zone.color }} />
         {w.brief || span(w.durationMin)} • {workoutKcal(w, ftp)} kcal • Level {w.level}
-        {w.effortSummary && <small> · {w.effortSummary}</small>}
       </p>
-      {w.structure&&<p className="menu-note">{w.structure.crossings} surges above FTP · {Math.round(w.structure.density*100)}% work</p>}
       <PowerChart intervals={w.intervals} ftp={ftp} height={112} />
       <div className="card-actions">
         <button type="button" onClick={() => onRide(w)}>
@@ -108,6 +107,7 @@ function Filters({ f, fullCatalog, count, onClose, importing, onFiles }) {
           onPick={(id) => f.setZones((old) => (old.includes(id) ? old.filter((one) => one !== id) : [...old, id]))}
         />
         <Choice label="Sort by" value={f.sort} options={sorts} onChange={f.setSort} />
+        <Choice label="Style" value={f.style} options={STYLES} onChange={f.setStyle} />
         <Choice label="Source" value={f.source} options={fullCatalog ? sources : sources.filter(([id]) => id !== "Domestique")} onChange={f.setSource} />
         <Switch label="Favorites" checked={f.favorites} onChange={f.setFavorites} />
         <Switch label="Suggested today" checked={f.matches} onChange={f.setMatches} />
@@ -139,6 +139,31 @@ function Filters({ f, fullCatalog, count, onClose, importing, onFiles }) {
   );
 }
 
+function Builder({ builder, onBuild, onClose }) {
+  return (
+    <Sheet
+      label="Generate workouts"
+      onClose={onClose}
+      footer={
+        <button
+          onClick={() => {
+            onClose();
+            onBuild(builder.want);
+          }}
+        >
+          Generate
+        </button>
+      }
+    >
+      <div className="menu-rows">
+        {builder.fields.map(([label, value, options, onChange]) => (
+          <Choice key={label} label={label} value={value} options={options} onChange={onChange} />
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
 export default function MobileLibrary({
   list,
   fullCatalog,
@@ -151,7 +176,10 @@ export default function MobileLibrary({
   problem,
   filters,
   filterCount,
-  styleFilter, alternatives,
+  batch,
+  onBuild,
+  onCloseBatch,
+  alternatives,
   onAlternatives,
   onCloseAlternatives,
   importing,
@@ -166,7 +194,8 @@ export default function MobileLibrary({
   onAdd,
   onCancelAdd,
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState("");
+  const builder = useBuilder();
   return (
     <div className="library">
       {addTo && (
@@ -178,7 +207,6 @@ export default function MobileLibrary({
           </Row>
         </div>
       )}
-      {!alternatives && styleFilter}
       {alternatives ? (
         <div className="menu-rows">
           <Row label={"Like " + title(alternatives.anchor)} note={counted(list.length)}>
@@ -193,6 +221,17 @@ export default function MobileLibrary({
             on={(kind) => kind === alternatives.kind}
             onPick={(kind) => onAlternatives(alternatives.anchor, kind)}
           />
+        </div>
+      ) : batch ? (
+        <div className="menu-rows">
+          <Row label={batchText(batch)} note={counted(list.length)}>
+            <button type="button" className="menu-action" onClick={() => onBuild(batch)}>
+              Again
+            </button>
+            <button type="button" className="menu-action" onClick={onCloseBatch}>
+              Back
+            </button>
+          </Row>
         </div>
       ) : (
         <>
@@ -210,14 +249,19 @@ export default function MobileLibrary({
                 placeholder="45 min threshold"
               />
             </label>
-            <button type="button" aria-pressed={filterCount > 0} onClick={() => setOpen(true)}>
+            <button type="button" aria-pressed={filterCount > 0} onClick={() => setOpen("filters")}>
               Filters{filterCount ? " • " + filterCount : ""}
             </button>
           </div>
-          <p className="menu-status" role="status">
-            {importing ? "Loading workouts…" : counted(list.length)}
-            {summary && " • " + summary}
-          </p>
+          <div className="library-count">
+            <p className="menu-status" role="status">
+              {importing ? "Loading workouts…" : counted(list.length)}
+              {summary && " • " + summary}
+            </p>
+            <button type="button" className="menu-action" onClick={() => setOpen("builder")}>
+              Generate
+            </button>
+          </div>
           {message && (
             <p role="status" className="menu-status">
               {message}
@@ -262,12 +306,13 @@ export default function MobileLibrary({
         ))}
       </div>
       {shown < list.length && <MoreOnScroll key={shown} onReach={onMore} />}
-      {open && (
+      {open === "builder" && <Builder builder={builder} onBuild={onBuild} onClose={() => setOpen("")} />}
+      {open === "filters" && (
         <Filters
           f={filters}
           fullCatalog={fullCatalog}
           count={list.length}
-          onClose={() => setOpen(false)}
+          onClose={() => setOpen("")}
           importing={importing}
           onFiles={onFiles}
         />

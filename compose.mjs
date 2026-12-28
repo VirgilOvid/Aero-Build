@@ -1,12 +1,13 @@
 import { stellarTitle } from "./stellarVariants.mjs";
-import { ROWS } from "./focused.mjs";
+import { LABELS, ROWS } from "./focused.mjs";
 import { kindOf } from "./levels.mjs";
 import { MOST_WORK, suitsRider, reserve, RESERVE_FLOOR, withinLoad, easyEnough } from "./dose.mjs";
 import { shape, styleOf, preference, fitEvidence } from "./variety.mjs";
 
 // Version 1. An ID captures every choice needed for playback, including the
-// work dose. Never consult current preferences or the catalog during replay.
-const profiles = [
+// work dose. Never consult current preferences or the catalog during replay. Plans and
+// rides keep the ID alone, so a change to these steps needs a new version (gen2).
+export const profiles = [
   "Sustained",
   "Ramped",
   "Peaking",
@@ -90,7 +91,8 @@ function effort(style, s, i, n, low, high, pattern) {
       return [step(s, mid)];
   }
 }
-function construct(build, kind, min, style, n, seconds, pattern, center) {
+/** `replayed` is for a saved ride. It stays what it was when the load rules change. */
+function construct(build, kind, min, style, n, seconds, pattern, center, replayed) {
   const [label, lo, hi, max, allowed] = objectives[kind];
   if (
     !allowed.includes(style) ||
@@ -165,44 +167,37 @@ function construct(build, kind, min, style, n, seconds, pattern, center) {
   if (spare > 90) blocks.push(step(spare - 90, 62, "endurance"));
   blocks.push(step(cool / 2, 52, "cooldown"), step(cool / 2, 43, "cooldown"));
   const id = ["gen1", kind, min, profiles.indexOf(style), n, seconds, pattern, center].join("-");
-  const span = (s) => (s % 60 ? s + "s" : s / 60 + "m");
+  const unit = short ? 1 : 60;
+  const least = Math.min(...lengths) / unit, most = Math.max(...lengths) / unit;
   const sketch =
-    new Set(lengths).size === 1
-      ? n + " × " + span(lengths[0])
-      : n > 5
-        ? n + " × " + span(Math.min(...lengths)) + "–" + span(Math.max(...lengths))
-        : lengths.map(span).join(" / ");
+    (least === most ? n + "×" + most : n > 4 ? n + "×" + least + "–" + most : lengths.map((s) => s / unit).join("/")) +
+    (short ? " s" : "");
   const w = build({
     id,
     name: stellarTitle(kind, id),
     styleName: style,
-    brief: style + " · " + sketch + " · " + min + " min",
+    brief: LABELS[kind] + " " + sketch + (style === "Sustained" ? "" : ", " + style.toLowerCase()),
     tags: [style, label, "Generated"],
     least: min,
     longest: min,
     blocks,
   });
+  if (w.durationSec !== min * 60) return;
   if (
-    kindOf(w) !== kind ||
-    w.durationSec !== min * 60 ||
-    !(kind === "endurance" ? easyEnough(w) : withinLoad(w.intervals, kind)) ||
-    reserve(w.intervals) < RESERVE_FLOOR
+    !replayed &&
+    (kindOf(w) !== kind ||
+      !(kind === "endurance" ? easyEnough(w) : withinLoad(w.intervals, kind)) ||
+      reserve(w.intervals) < RESERVE_FLOOR)
   )
     return;
   w.structure = shape(w);
-  w.effortSummary =
-    "Work " +
-    (w.structure.work / 60).toFixed(1) +
-    " min · Longest effort " +
-    (w.structure.longest / 60).toFixed(1) +
-    " min";
   return w;
 }
 export function replay(build, id) {
   if (typeof id !== "string" || !/^gen1-[a-z0-9]{3,10}(-[0-9]{1,4}){6}$/.test(id)) return;
   const [_, kind, m, k, n, s, p, c] = id.split("-");
   if (!Object.hasOwn(objectives, kind)) return;
-  const w = construct(build, kind, +m, profiles[k], +n, +s, +p, +c);
+  const w = construct(build, kind, +m, profiles[k], +n, +s, +p, +c, true);
   return w?.id === id ? w : undefined;
 }
 

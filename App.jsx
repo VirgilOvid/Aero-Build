@@ -13,7 +13,6 @@ import { onDay, SideMenu, title, useRemembered } from "./Desk.jsx";
 import DeskCalendar, { weekOf } from "./DeskCalendar.jsx";
 import DeskDevices from "./DeskDevices.jsx";
 import { RideCompleteDialog, ScheduleDialog } from "./DeskDialogs.jsx";
-import WorkoutBuilder from "./WorkoutBuilder.jsx";
 import {generate,selections} from "./compose.mjs";
 import {styleOf,variants} from "./variety.mjs";
 import {useData,remember,ratings} from "./riderStore.mjs";
@@ -110,6 +109,7 @@ import {
   tcx,
   workout as buildWorkout,
   findWorkout,
+  needsUpdate,
   fitWorkout,
   libraryOf,
 } from "./training.mjs";
@@ -558,17 +558,14 @@ function AeroTrainerApp({ notice, onRestore }) {
     () => selections(buildWorkout, coachProfile, levels, Math.floor(Date.parse(today) / 86400000)),
     [coachProfile, levels, today],
   );
-  function composeBatch(kind, min) {
+  function composeBatch({ kind, min, style }) {
     const seed = (batch?.seed ?? -1) + 1;
     const options = { kind, min, seed, style, rider: coachProfile, levels };
     let rows = generate(buildWorkout, { ...options, recent: batch?.rows });
     if (!rows.length) rows = generate(buildWorkout, options);
     clearFilters();
-    setStyle(style);
-    setBatch({ kind, min, rows, seed });
+    setBatch({ kind, min, style, rows, seed });
   }
-  const styleFilter = <WorkoutBuilder style={style} setStyle={value => { setStyle(value); setBatch(null); }} active={batch}
-    onBuild={composeBatch} onClose={() => clearFilters()} />;
   const WORKOUT_LIBRARY = useMemo(() => {
     const [used, others] = fullCatalog ? [full, focused] : [focused, full];
     return libraryOf([...used, ...styleWorkouts, ...generated, ...custom.map(buildWorkout)], others);
@@ -595,6 +592,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     () => (plans[today] ? findWorkout(CALENDAR_LIBRARY, plans[today]) : null),
     [plans, today, CALENDAR_LIBRARY],
   );
+  const updateToday = needsUpdate(CALENDAR_LIBRARY, plans[today]);
   const rodeToday = recentLogs.some((l) => l.dateLabel === today);
   const riddenToday = !!todayPlannedWorkout && isDone(todayPlannedWorkout, today, recentLogs);
 
@@ -1091,7 +1089,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         log.rampCalculatedFtp = rampResult.calculatedFtp;
       }
       await recordings("finish", id, { samples, workout, log });
-      if(!workout.isTrainerTest&&!workout.isRampTest) remember(workout,enjoyment??0).catch(()=>showToast("Could not save style feedback"));
+      if(!workout.isTrainerTest&&!workout.isRampTest) remember(workout,enjoyment??0).catch(() => showToast("Could not save enjoyment"));
       const savedRide = await recordings("get", id).catch(() => null);
       let savedLog = savedRide?.log || log;
       // Before the upload: that can take long, and Aero can be closed while it runs.
@@ -1255,7 +1253,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const filterCount =
     Object.keys(ranges).length +
     libZones.length +
-    [source, libFavOnly, onlyMatches, libSort, style, batch].filter(Boolean).length;
+    [source, libFavOnly, onlyMatches, libSort, style].filter(Boolean).length;
 
   /** Another ride for today. A plan keeps it, and what it had can come back. */
   function rideToday(workout) {
@@ -1391,6 +1389,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       alternates,
       hint,
       event: rest && planMeta.config.eventDate === today,
+      update: rest && updateToday,
       next: rest && coming && { key: coming, workout: find(plans[coming]) },
       scale,
       onStart: () => launch({ workout, scale }),
@@ -1428,6 +1427,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           minutes: plan ? plan.durationMin : ridden?.seconds > 0 ? ridden.seconds / 60 : null,
           done,
           off: !!timeOff && key >= timeOff.from && key <= timeOff.to,
+          update: needsUpdate(CALENDAR_LIBRARY, plans[key]),
         };
       }),
       hasPlan,
@@ -1714,7 +1714,8 @@ function AeroTrainerApp({ notice, onRestore }) {
         .join(" · ");
     const byItself = update.automatic && hw.desktop.config.autoUpdate !== false;
     return (
-      <div className="desk app">{manager}
+      <div className="desk app">
+        {manager}
         <SideMenu
           active={activeTab}
           name={profile.name}
@@ -1749,7 +1750,10 @@ function AeroTrainerApp({ notice, onRestore }) {
               {...connected}
               rider={profile}
               onRename={(id, name) => setProfile((old) => ({ ...old, workoutNames: rename(old.workoutNames, id, name) }))}
-              styleFilter={styleFilter} list={filteredLibrary}
+              list={filteredLibrary}
+              batch={batch}
+              onBuild={composeBatch}
+              onCloseBatch={() => clearFilters()}
               ftp={profile.ftp}
               fullCatalog={fullCatalog}
               search={libSearch}
@@ -1760,6 +1764,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 zones: libZones, setZones: setLibZones,
                 sort: sortedBy, sortSet: !!libSort, setSort: (sort) => setLibSort(sort === usualSort ? "" : sort),
                 source, setSource,
+                style, setStyle,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,
                 clear: () => clearFilters(),
@@ -1782,7 +1787,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 leaveAdd();
               }}
               onCancelAdd={leaveAdd}
-              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout,.5).catch(()=>showToast("Could not save style preference"));launch({ workout, scale: 100 })}}
+              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout, .5).catch(() => {});launch({ workout, scale: 100 })}}
               onSchedule={openSchedule}
             />
           )}
@@ -1895,7 +1900,8 @@ function AeroTrainerApp({ notice, onRestore }) {
   return (
     <div className="min-h-screen bg-black text-white flex flex-col md:flex-row selection:bg-[#1c67e3]">
 
-      {manager}<main className="app-main">
+      {manager}
+      <main className="app-main">
           {ship}
           {!ship && <AppBar
             active={activeTab}
@@ -1984,7 +1990,10 @@ function AeroTrainerApp({ notice, onRestore }) {
 
           {activeTab === "library" && (
             <MobileLibrary
-              styleFilter={styleFilter} list={filteredLibrary}
+              list={filteredLibrary}
+              batch={batch}
+              onBuild={composeBatch}
+              onCloseBatch={() => clearFilters()}
               shown={page * 12 + 12}
               fullCatalog={fullCatalog}
               onMore={() => setPage((p) => p + 1)}
@@ -1998,6 +2007,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 zones: libZones, setZones: setLibZones,
                 sort: sortedBy, sortSet: !!libSort, setSort: (sort) => setLibSort(sort === usualSort ? "" : sort),
                 source, setSource,
+                style, setStyle,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,
                 clear: () => clearFilters(),
@@ -2012,7 +2022,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               favorites={favorites}
               setFavorites={setFavorites}
               ftp={profile.ftp}
-              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout,.5).catch(()=>showToast("Could not save style preference"));launch({ workout, scale: 100 })}}
+              onRide={(workout) => {if(!workout.isTrainerTest&&!workout.isRampTest)remember(workout, .5).catch(() => {});launch({ workout, scale: 100 })}}
               addTo={addTo}
               onCancelAdd={leaveAdd}
               onAdd={(workout) => {

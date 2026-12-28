@@ -4,13 +4,13 @@ The Android app comes from one repository, `VirgilOvid/Aero-Build`. There, a ver
 
 ## In-app updates for GitHub installs
 
-Install the first updater-enabled APK manually over the existing signed app. Leave the previous installation in place. Back up rides first. Open **Settings → App updates**. The default checks GitHub for stable releases at startup. Beta releases are opt-in. Wi-Fi only applies to the APK download. A manual check works even with automatic checks turned off.
+Install the first updater-enabled APK manually over the existing signed app. Leave the previous installation in place. Back up rides first. Open **Settings → App updates**. The default checks GitHub for stable releases at startup. **Test versions** are off. **Only on Wi-Fi** applies to the APK download. A manual check works even with automatic checks turned off.
 
 A new version appears on Today and in Settings. Review the release notes and choose Download update, then Install update. Android may ask you to allow installations from Aero. Return to Aero and tap Install again after granting permission. The system installer handles the final confirmation. Updates are blocked while a ride is in progress or waiting to be saved. A ride starting during a download cancels the transfer. A cancelled installation can be retried.
 
 The app reads the latest 100 GitHub releases. Publish tags as vX.Y.Z or vX.Y.Z-build.N and mark testing builds as prereleases. GitHub supplies the APK size and SHA-256 digest. A missing APK or digest makes the release ineligible. The native plugin verifies size, digest, package, version name, signer and increasing Android version code. Each new test build needs a newer commit minute, since CI derives the version code from that timestamp. Retagging an identical commit cannot produce an installable upgrade.
 
-Before release, exercise a signed upgrade on a device with two successive versions. Verify that declining installation preserves existing rides and retrying succeeds. Check the Beta switch and Wi-Fi setting persist. Confirm Bluetooth pairing, ride history and preferences after restarting. The GitHub self-updater and its install permission must be removed for a future Play-distributed build.
+Before release, exercise a signed upgrade on a device with two successive versions. Verify that declining installation preserves existing rides and retrying succeeds. Check that **Test versions** and **Only on Wi-Fi** stay as set. Confirm Bluetooth pairing, ride history and preferences after restarting. The GitHub self-updater and its install permission must be removed for a future Play-distributed build.
 
 ## A stable signing key
 

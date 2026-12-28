@@ -121,7 +121,9 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
   }, [p.works]);
   return (
     <div className="stack" onBlur={(e) => e.target.matches("input, select") && p.keep()}>
-      <button type="button" className="btn" onClick={()=>window.dispatchEvent(new Event("aero-history"))}>Rider data &amp; workout preferences</button>
+      <div className="menu-rows">
+        <Row label="Rider data" note="Workout styles, rides from other apps" onClick={() => window.dispatchEvent(new Event("aero-history"))} />
+      </div>
       <Group title="Intervals.icu">
         <Switch
           label="Use Intervals.icu"

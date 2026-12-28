@@ -35,10 +35,10 @@ export async function change(fn) {
 export function remember(w, rating) {
   return change((d) => ({ ...d, prefs: learn(d.prefs, w, rating) }));
 }
+/** No choice counts as neither. */
 export const ratings = [
   [-3, "Never again"],
   [-1, "Disliked"],
-  [0, "Okay"],
   [1, "Liked"],
   [3, "Loved"],
 ];

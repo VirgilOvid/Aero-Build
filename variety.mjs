@@ -1,6 +1,8 @@
 import { variantTitle } from "./stellarVariants.mjs";
 import { kindOf } from "./levels.mjs";
 import { withinLoad, reserve, RESERVE_FLOOR, easyEnough } from "./dose.mjs";
+import { LABELS } from "./focused.mjs";
+import { technicalName } from "./names.mjs";
 const step = (seconds, power, phase = "work") => [[phase === "work" ? "Effort" : "Easy", seconds, power, null, phase]];
 const easy = (s, p = 55) => step(s, p, "recovery");
 const repeat = (n, fn, rest = []) => Array.from({ length: n }, (_, i) => [...(i ? rest : []), ...fn(i)]).flat();
@@ -148,21 +150,14 @@ export function variants(build) {
         longest: min,
         source: "Aero",
         tags: [styleName, name],
-        brief: styleName + " · " + min + " min",
       });
       const kind = kindOf(w);
+      w.brief = LABELS[kind] + (styleName === "Sustained" ? "" : ", " + styleName.toLowerCase());
+      w.technicalName = technicalName(w, kind);
       if (min > ({ vo2: 75, anaerobic: 60, sprint: 60 }[kind] ?? 180)) continue;
       if (!(w.zone === 2 ? easyEnough(w) : withinLoad(w.intervals, kind)) || reserve(w.intervals) < RESERVE_FLOOR)
         continue;
       w.structure = shape(w);
-      w.technicalName = w.technicalName.replace(styleName + " · " + min + " min", styleName);
-      w.effortSummary =
-        Object.entries(w.structure.bands)
-          .map(([k, s]) => k + " " + (s / 60).toFixed(1) + " min")
-          .join(" · ") +
-        " · Longest effort " +
-        (w.structure.longest / 60).toFixed(1) +
-        " min";
       // Keep the base level comparable. Only new traces carry a small bounded adjustment.
       if (w.zone >= 4)
         w.level = Math.min(

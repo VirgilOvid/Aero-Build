@@ -2,9 +2,7 @@
 
 Android builds from GitHub can check for updates in Settings. [Android update and installation guide](docs/android-release.md#in-app-updates-for-github-installs)
 
-Generated workouts use stable astronomical names. Effort styles and interval lengths appear in the workout details.
-
-[Workout styles, rider data and import guide](docs/rider-data.md)
+**Library → Generate** makes new workouts for a type, a length and a style. [Workout styles and rides from other apps](docs/rider-data.md)
 
 Aero is an indoor cycling desktop app for Windows, Mac and Linux. Choose a workout, ride with a smart trainer or power meter, and keep Plex on a second display. The desktop app starts and stops the local hardware service. The starter workouts, personalized workout generator, local search and recording work without an account.
 

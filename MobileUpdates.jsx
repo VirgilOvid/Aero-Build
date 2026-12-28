@@ -50,9 +50,9 @@ export function useAndroidUpdates(blocked) {
       const next = chooseUpdate(response.data, current, beta);
       setOffer(next);
       change({ last: Date.now() });
-      say(next ? "" : "No newer verified Android release on this channel.");
+      say(next ? "" : "Up to date");
     } catch {
-      say("Could not check GitHub. Check your connection and retry.");
+      say("Could not check for updates");
     } finally {
       locked.current = false;
       setPhase("");
@@ -86,7 +86,7 @@ export function useAndroidUpdates(blocked) {
       const { tag, hash, size } = offer;
       await native.download({ tag, hash, size, wifi: prefs.wifi !== false });
       setPhase("ready");
-      say("Verified. Android will ask you to confirm installation.");
+      say("");
     } catch (e) {
       say(e.message || "Download failed.");
       setPhase("");
@@ -100,8 +100,8 @@ export function useAndroidUpdates(blocked) {
       const result = await native.install({ tag: offer.tag });
       say(
         result.permissionNeeded
-          ? "Allow installs from Aero, then return here and tap Install again."
-          : "Confirm in Android. If cancelled, tap Install to retry.",
+          ? "Allow installs from Aero, then install again"
+          : "",
       );
     } catch (e) {
       setPhase("");
@@ -133,14 +133,13 @@ export function UpdateSection({ updates: u, version }) {
   return (
     <Group title="App updates">
       <Row
-        label="Installed version"
+        label="Version"
         value={version}
-        note={prefs.last ? "Last checked " + new Date(prefs.last).toLocaleString() : "No successful check yet"}
+        note={prefs.last && "Checked " + new Date(prefs.last).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
       />
-      <Switch label="Check at startup" checked={prefs.auto !== false} onChange={(auto) => u.change({ auto })} />
+      <Switch label="Check at start" checked={prefs.auto !== false} onChange={(auto) => u.change({ auto })} />
       <Switch
-        label="Beta releases"
-        note={prefs.beta ? "Stable and prerelease builds" : "Stable releases only"}
+        label="Test versions"
         checked={!!prefs.beta}
         disabled={disabled}
         onChange={(beta) => {
@@ -149,25 +148,25 @@ export function UpdateSection({ updates: u, version }) {
         }}
       />
       <Switch
-        label="Download on Wi-Fi only"
+        label="Only on Wi-Fi"
         checked={prefs.wifi !== false}
         disabled={phase === "loading"}
         onChange={(wifi) => u.change({ wifi })}
       />
       <Row
-        label={phase === "checking" ? "Checking GitHub…" : "Check for updates"}
+        label={phase === "checking" ? "Checking…" : "Check for updates"}
         onClick={() => u.check()}
         disabled={disabled}
       />
       {offer && (
         <>
-          <Row label={offer.tag} value={(offer.size / 1e6).toFixed(1) + " MB"} note={offer.beta ? "Beta" : "Stable"} />
+          <Row label={offer.tag} value={(offer.size / 1e6).toFixed(1) + " MB"} note={offer.beta && "Test version"} />
           <details style={{ padding: "12px 16px" }}>
             <summary>Release notes</summary>
             <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{offer.notes}</p>
           </details>
           {phase === "loading" ? (
-            <Row label={"Downloading · " + u.percent + "%"} value="Cancel" onClick={u.cancel} />
+            <Row label={"Downloading " + u.percent + "%"} value="Cancel" onClick={u.cancel} />
           ) : phase === "ready" ? (
             <Row label="Install update" disabled={disabled} onClick={u.install} />
           ) : (
@@ -175,7 +174,7 @@ export function UpdateSection({ updates: u, version }) {
           )}
         </>
       )}
-      <Status text={u.blocked ? "Save or finish your ride first." : u.message} />
+      <Status text={u.blocked ? "Save or finish the ride first" : u.message} />
     </Group>
   );
 }

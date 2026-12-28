@@ -11,6 +11,7 @@ import { kindOf } from "./levels.mjs";
 import { response, reserve, RESERVE_FLOOR, withinLoad } from "./dose.mjs";
 import { libraryId } from "./search.mjs";
 import { workoutKcal } from "./training.mjs";
+import { batchText, STYLES, useBuilder } from "./useBuilder.js";
 
 const any = (text) => (text === "Off" ? "Any" : text);
 const SORTS = [
@@ -134,7 +135,6 @@ function Prescription({ w, rider, onRename }) {
         </small>
         {!editing && <button type="button" className="text-btn" onClick={() => setEditing(true)}>Rename</button>}
       </div>
-      {w.structure&&<small>{w.structure.crossings} surges above FTP · {clock(w.structure.above)} above FTP · {clock(w.structure.longest)} longest block · {Math.round(w.structure.density*100)}% work</small>}
       {editing && (
         <form className="line" onSubmit={(e) => { e.preventDefault(); save(e.currentTarget.elements.displayName.value); }}>
           <input autoFocus className="field grow" aria-label="Display name for all lengths" name="displayName" maxLength={48} defaultValue={w.name} />
@@ -146,11 +146,16 @@ function Prescription({ w, rider, onRename }) {
       <details className="prescription">
         <summary>Workout structure and estimates</summary>
         <p>{w.technicalName}</p>
-        {w.effortSummary && <p>{w.effortSummary}</p>}
+        {w.structure && (
+          <p>
+            Longest effort {clock(w.structure.longest)}
+            {w.structure.above > 0 && ` · ${clock(w.structure.above)} above FTP`}
+          </p>
+        )}
         <p>Estimated heart rate by zone (% of max)</p>
         <div className="facts">{hrZoneSec.map((sec, i) => <span key={i}>Z{i + 1} <b>{clock(sec)}</b></span>)}</div>
         <p>Estimated peak VO₂ · {Math.round(peakVo2Pct)}% of max · {clock(vo2At90Sec)} at or above 90%</p>
-        <small>Modeled from power and your profile. Actual heart rate and oxygen uptake can differ.</small>
+        <small>Estimates from power, FTP and weight</small>
       </details>
       {w.zone === 1 && w.durationMin > 60 && <small>Long easy ride. Standalone recovery suggestions stop at 60 minutes.</small>}
       {reserve(w.intervals, rider) < RESERVE_FLOOR
@@ -220,7 +225,10 @@ export default function DeskLibrary({
   reading,
   filters: f,
   filterCount,
-  styleFilter, alternatives,
+  batch,
+  onBuild,
+  onCloseBatch,
+  alternatives,
   onAlternatives,
   onCloseAlternatives,
   favorites,
@@ -242,6 +250,7 @@ export default function DeskLibrary({
   const [shown, setShown] = useState(24);
   const [selected, setSelected] = useState(null);
   const picker = useRef(null);
+  const builder = useBuilder();
   useEffect(() => setShown(24), [list]);
   const workout = selected && list.find((w) => w.id === selected);
   const filtered = filterCount > 0 || !!search.trim();
@@ -259,7 +268,6 @@ export default function DeskLibrary({
           </button>
         </div>
       )}
-      {!alternatives && styleFilter}
       {alternatives ? (
         <div className="line wrap">
           <h2 className="grow similar">
@@ -273,6 +281,16 @@ export default function DeskLibrary({
           />
           <button type="button" className="btn" onClick={onCloseAlternatives}>
             Back to results
+          </button>
+        </div>
+      ) : batch ? (
+        <div className="line wrap">
+          <h2 className="grow similar">{batchText(batch)}</h2>
+          <button type="button" className="btn" onClick={() => onBuild(batch)}>
+            Generate again
+          </button>
+          <button type="button" className="btn" onClick={onCloseBatch}>
+            All workouts
           </button>
         </div>
       ) : (
@@ -309,7 +327,7 @@ export default function DeskLibrary({
             ))}
           </Popover>
           <RangeChip id="level" label="Level" ranges={f.ranges} setRanges={f.setRanges} />
-          <Popover label="More" className={filterClass(f.favorites || f.matches || f.source || f.ranges.tss || f.sortSet)}>
+          <Popover label="More" className={filterClass(f.favorites || f.matches || f.style || f.source || f.ranges.tss || f.sortSet)}>
             {(shut) => (
               <>
                 <button type="button" className="item" aria-pressed={f.favorites} onClick={() => f.setFavorites(!f.favorites)}>
@@ -321,6 +339,7 @@ export default function DeskLibrary({
                   {f.matches && <Check size={17} />}
                 </button>
                 <RangeField id="tss" label="Training load (TSS)" ranges={f.ranges} setRanges={f.setRanges} />
+                <Pick label="Style" value={f.style} options={STYLES} onChange={f.setStyle} />
                 <Pick label="Source" value={f.source} options={fullCatalog ? SOURCES : SOURCES.filter(([id]) => id !== "Domestique")} onChange={f.setSource} />
                 <Pick label="Sort by" value={f.sort} options={SORTS} onChange={f.setSort} />
                 <hr />
@@ -333,6 +352,25 @@ export default function DeskLibrary({
                     picker.current.click();
                   }}
                 />
+              </>
+            )}
+          </Popover>
+          <Popover label="Generate" className="filter">
+            {(shut) => (
+              <>
+                {builder.fields.map(([label, value, options, onChange]) => (
+                  <Pick key={label} label={label} value={value} options={options} onChange={onChange} />
+                ))}
+                <button
+                  type="button"
+                  className="btn go"
+                  onClick={() => {
+                    shut();
+                    onBuild(builder.want);
+                  }}
+                >
+                  Generate workouts
+                </button>
               </>
             )}
           </Popover>
@@ -374,10 +412,8 @@ export default function DeskLibrary({
                 data-workout-seconds={w.durationSec}
                 onClick={() => setSelected(w.id)}
               >
-                <span className="card-head">
-                  <b title={w.name}>{title(w)}</b>
-                  {w.brief && <small>{w.brief}</small>}
-                </span>
+                <b title={w.name}>{title(w)}</b>
+                <small>{w.brief ?? ZONES[w.zone].name}</small>
                 <PowerChart intervals={w.intervals} ftp={ftp} height={76} still />
                 <small>
                   {span(w.durationMin)} · {workoutKcal(w, ftp)} kcal · Level {w.level}

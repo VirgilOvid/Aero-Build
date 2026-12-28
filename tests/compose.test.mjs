@@ -5,6 +5,9 @@ import { findWorkout, workout } from "../training.mjs";
 import { kindOf, intervalEffort } from "../levels.mjs";
 import { suitsRider, withinLoad } from "../dose.mjs";
 import { pickWorkout } from "../planner.mjs";
+import { createHash } from "node:crypto";
+import { profiles } from "../compose.mjs";
+import { variants } from "../variety.mjs";
 test("desktop prescription checks support aerobic work blocks without interval bands", () => {
   const rides = generate(workout, { kind: "endurance", min: 60 });
   assert.ok(rides.length > 0);
@@ -96,4 +99,24 @@ test("every duration and experience respects full trace, correct category, origi
   assert.deepEqual(make({ kind: "sprint", min: 90 }), []);
   assert.deepEqual(make({ kind: "sweet", style: "Microbursts" }), []);
   assert.deepEqual(make({ kind: "vo2", rider: { ftp: 300, cpWatts: 160, wPrime: 1000 } }), []);
+});
+
+// A plan and a ride only keep the ID. If this fails, saved rides changed: make a new version of the ID.
+test("saved rides keep their steps in every later version", () => {
+  const steps = (w) => w.id + w.intervals.map((b) => [b.durationSec, b.pctFtp, b.phase].join()).join(";");
+  const digest = (rows) => createHash("sha256").update(rows.map(steps).join("\n")).digest("hex").slice(0, 16);
+  const saved = Object.entries(objectives).flatMap(([kind, [, low, high, , styles]]) =>
+    styles.flatMap((style) =>
+      Array.from({ length: 12 }, (_, pattern) => {
+        const [sets, seconds] = { vo2: [4, 180], anaerobic: [6, 30], sprint: [6, 15] }[kind] ?? [3, 480];
+        const id = ["gen1", kind, 60, profiles.indexOf(style), sets, seconds, pattern, Math.round((low + high) / 2)].join("-");
+        return findWorkout([], id) ?? [];
+      }).flat(),
+    ),
+  );
+  assert.equal(saved.length, 648);
+  assert.equal(digest(saved), "7c79aadb5a8219c3");
+  const recipes = variants(workout);
+  assert.equal(recipes.length, 39);
+  assert.equal(digest(recipes), "a5ca2bb2cc331607");
 });

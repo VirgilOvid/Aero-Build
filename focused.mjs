@@ -153,7 +153,7 @@ function easyRide({ kind, pct, style = "steady" }, seconds) {
 export const leastOf = (row) =>
   HARD.includes(row.kind) ? Math.ceil((WARM[0] + total(partOf(row)) + COOL[0]) / 60) : row.kind === "recovery" ? 15 : 20;
 
-const LABELS = {
+export const LABELS = {
   recovery: "Recovery",
   endurance: "Endurance",
   tempo: "Tempo",
