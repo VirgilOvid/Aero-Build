@@ -103,6 +103,7 @@ final class ScreensTests: XCTestCase {
         try await app.waitFor("\(shown) > 3500", "true")
         try await app.restart(catalog(false))
         try await app.press("Library")
-        try await app.waitFor("\(shown) > 200 && \(shown) < 300", "true")
+        // Aero's own workouts with the style variants, and rides made for this rider.
+        try await app.waitFor("\(shown) > 298 && \(shown) < 1000", "true")
     }
 }
