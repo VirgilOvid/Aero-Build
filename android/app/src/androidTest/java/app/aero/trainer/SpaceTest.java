@@ -35,17 +35,17 @@ public class SpaceTest {
                 app.space(true);
                 app.waitFor("Boolean(" + TAB + ")", "true");
                 app.run(TAB + ".click()");
-                // 20 minutes of fuel, a seventh of it burnt since, 120 alloy and a third of the week's crystal.
-                app.waitFor(HAS + ".replace(/^\\d+/, '')", "\" 220 223\"", 60);
+                // An hour: 90 fuel, a seventh of it burnt since, 45 alloy and 15 crystal.
+                app.waitFor(HAS + ".replace(/^\\d+/, '')", "\" 145 215\"", 60);
                 app.waitFor(BUILD + "?.disabled", "false");
                 app.run(BUILD + ".click()");
-                app.waitFor(HAS + ".replace(/^\\d+/, '')", "\" 120 133\"");
+                app.waitFor(HAS + ".replace(/^\\d+/, '')", "\" 45 125\"");
                 app.picture("Ship with boosters");
 
                 app.restart("null");
                 app.waitFor("Boolean(" + TAB + ")", "true");
                 app.run(TAB + ".click()");
-                app.waitFor(HAS + ".replace(/^\\d+/, '')", "\" 120 133\"");
+                app.waitFor(HAS + ".replace(/^\\d+/, '')", "\" 45 125\"");
                 // The boosters are there, so the page offers the next part.
                 assertEquals("true", app.run("'part-plane-engine' in JSON.parse(localStorage.getItem('aero:space'))"));
                 assertEquals("\"Wing tanks\"", app.run("document.querySelector('.sp-part h2').textContent"));

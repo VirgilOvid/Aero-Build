@@ -15,32 +15,34 @@ Riding pays for a spaceship and flies it to Alpha Centauri. It's off until the r
 
 | What you do | What it pays |
 | --- | --- |
-| A minute in zones 1 and 2 | 2 fuel |
-| A minute in zone 3 or higher | 3 alloy |
-| A planned ride, finished | Crystal, and power for the outposts. All of a week's rides together pay 70, and nine days of power. |
-| All planned rides of a week | 150 fuel, 40 alloy and 30 crystal |
+| An hour on the bike | 90 fuel, 45 alloy, 15 crystal, and power for the outposts for two and a half days |
+| All planned rides of a week | 150 fuel, 40 alloy and 50 crystal |
 | Reaching a stop | Alloy and crystal |
 
 Fuel flies the ship, past eleven stops: the Moon, Mars, the asteroid belt, Jupiter, Saturn, Uranus, Neptune, Pluto, Voyager 1, the Oort cloud and Alpha Centauri. A ride's fuel burns evenly for seven days, so the ship also flies on rest days. Alloy and crystal build parts. When a ship has all six parts, the next ship opens, and its parts can go up to level 5.
 
-The training plan comes first, so the rules follow it:
+Time on the bike is what counts:
 
-- **Harder never pays more.** Zone 3 and zone 6 pay the same. A ride pays at most the alloy that its workout has, and more effort than that pays like easy riding. So there's no reason to ride above the workout.
-- **More never pays crystal.** Rides beyond the plan give fuel and alloy, and nothing else.
+- **Every ride pays, planned or not.** So does one that was cut short, for its time.
+- **More always pays more.** Every hour pays the same, the tenth of a week as much as the first. Nothing has a limit that makes a ride worthless.
+- **Harder never pays more.** Power makes no difference to anything, so there's no reason to ride above the workout, and an easy week pays like any other.
 - **Easy weeks and the taper pay the full bonus.** The bonus is for doing what the plan says.
+- Time on the bike is every second with power, cadence or speed, and the first minute without. So coasting counts, and a bike that stands still doesn't.
 - **Rest costs nothing.** Nothing decays or runs out. Without rides the ship waits.
-- **The same workout pays every rider the same.** Zones come from the rider's own FTP.
 - Without a plan, three finished workouts are a full week. Finished means 90% of the time.
+- A ride keeps what it paid. Until 0.5.3 easy riding paid fuel, harder riding alloy, and only planned rides crystal. `space/rides.mjs` reads both kinds of entries.
 
-Two years of simulated plans gave these times: the first part after 5 to 10 days, the first ship after 3 to 6 weeks, and the end of the trip after about a year with 3 to 5 hours a week.
+Some things take a number of weeks, like a voyage or a find. Their week is **the rider's own**: the hours of the plan, or without one the average of the last four weeks, and at least three hours. So they take everybody about as long, and riding more than usual gets there sooner. A ride saves its seconds as `sec`, and the minutes of that week as `of`, 5% fewer than planned.
 
-Nobody waits longer than 4 weeks for something new, for 3 years. `tests/space-years.test.mjs` checks it with simulated riders who play by the real rules, also when they skip half of their rides. Somebody with only three rides a week who skips half of them can have a few weeks without any ride, and then it can take 5 or 6. `tests/space-five-years.test.mjs` has the longest wait for the big things: ships, parts, upgrades, stars and outposts. In five years it's 2 weeks with 8 hours or more a week, and 5 or 6 weeks with less. A change may only make these numbers better.
+Simulated riders who do their whole plan have the first ship after 3 to 5 weeks. With 3 hours a week the trip takes about a year, with 5 hours nine months, and with 12 hours five.
+
+Nobody waits longer than 4 weeks for something new, for 3 years. `tests/space-years.test.mjs` checks it with simulated riders who play by the real rules, also when they skip half of their rides. Somebody with only three rides a week who skips half of them can have a few weeks without any ride, and then it can take 5 or 6. `tests/space-five-years.test.mjs` has the longest wait for the big things: ships, parts, upgrades, stars and outposts. In five years it's 4 or 5 weeks. A change may only make these numbers better.
 
 ## The voyages
 
 After Alpha Centauri the rider chooses the next star. There are always three to choose from: 8, 12 and 16 weeks away, like a short, a usual and a long plan. The one that fits the rest of the plan is marked.
 
-- **Only planned rides fly there.** All of a week's rides together are one week of the way, as in the atlas. Length and power change nothing, and rides beyond the plan don't help.
+- **Every ride flies there.** The hours of the rider's own week are one week of the way, as in the atlas, and more of them get there sooner. Power changes nothing.
 - A star pays 25 alloy and 10 crystal for each week of the way, so no length pays better.
 - Rides count from Alpha Centauri on, also while no star is chosen. What is left over after an arrival counts for the next star.
 - Each engine makes voyages 3% faster, because fuel no longer moves the ship. With the best ones, 8 weeks become 6.6.
@@ -65,7 +67,7 @@ The Trip page is a small 3D galaxy in pixels. It has three levels, and the zoom 
 Every month has one: four weeks from its first Monday on, named after a real mission from that month. It has its own patch.
 
 - **The rider's own plan is the goal.** Three of every four planned rides earn the patch, so a missed ride changes nothing, and there's no streak to break. Without a plan it's nine finished workouts.
-- Only rides that were paid crystal count. So length and power change nothing, and neither do rides beyond the plan.
+- Every finished ride counts, so one beyond the plan makes up for one that was missed. Length and power change nothing.
 - A week of holidays inside a training plan asks for nothing. At least four rides are needed.
 - **It pays only the patch.** Nobody should feel that they have to ride because of an event.
 - An expedition comes back every year. The patch gets a silver edge in the second year and a golden one in the third.
@@ -95,7 +97,8 @@ A year on one picture, to share or to keep: rides, hours, what was built and fou
 
 There's one at every stop from the Moon to the Oort cloud, ten in all, and they work day and night. Each has two machines that make cargo, and one that helps the rest of the game. Cargo buys machines and their levels, and nothing else. The first drill on the Moon is free.
 
-- **Only planned rides power them.** All of a week's rides together are nine days of power, as in the atlas: length and effort change nothing, an easy week counts the same, and rides beyond the plan give none. Up to 14 days are kept, so four of five planned rides are enough, and so is a holiday of two weeks.
+- **Every ride powers them.** An hour is two and a half days of power, easy or hard, planned or not, so three hours are enough for a week. Up to 14 days are kept, for a holiday of two weeks.
+- **More riding always makes more.** What doesn't fit into the store is **overtime**: they make the cargo of those days at once. So an hour is always worth the same.
 - **Without power they wait.** Nothing breaks, runs out or gets lost.
 - Every fifth level of a machine doubles what it makes, up to level 50. The machine that helps has five levels.
 - The farther a place, the more its machines make and cost. A new place starts slowly and then overtakes the ones before it.
@@ -111,7 +114,7 @@ There's one at every stop from the Moon to the Oort cloud, ten in all, and they 
 | Asteroid belt | Harpoon, Crusher | Foundry: the Moon and Mars make 40% more |
 | Jupiter | Balloon, Gas works | Fuel scoop: rides fly 3% further, and voyages go 1% faster |
 | Saturn | Ice cutter, Ring mill | Laboratory: the belt and Jupiter make 40% more |
-| Uranus | Pump, Bottling hall | Batteries: two more days of power are kept |
+| Uranus | Pump, Bottling hall | Batteries: rides give 8% more power |
 | Neptune | Kites, Compressor | Wind farm: all outposts make 15% more |
 | Pluto | Sled, Kiln | Cold store: machines cost 3% less |
 | Voyager 1 | Museum, Gift shop | Relay: 1 crystal in every week with a ride |
@@ -119,15 +122,15 @@ There's one at every stop from the Moon to the Oort cloud, ten in all, and they 
 
 - `space/works.mjs` has all of it, with the numbers at the top. The cargo isn't saved: it follows from the rides, the machines and the jobs in the log book, each with its time. So two devices agree, also after both bought something without a connection.
 - A level is the entry `work-<place>-<machine>-<level>`, and a job is `job-<person>-<time>`. That's about 800 levels in five years.
-- Simulated riders buy about 20 levels in the first two weeks after the Moon, 400 in the first year, and 40 in the fifth. A rider with 3 hours a week has nearly the same levels in the end as one with 12. Somebody whose trip was over when the outposts came gets one new place about every week.
+- Simulated riders buy 400 to 700 levels in the first year, and 20 to 60 in the fifth. More hours always get further, but a rider with 3 hours a week has more than 80% of the levels of one with 12. Somebody whose trip was over when the outposts came gets one new place about every week.
 - `space/Works.jsx` has the pages. `space/art/works.py` draws the machines, 48 by 64 pixels each, into `works.png`, and the ground of each place into `worklands.png`.
 
 ## The outposts at the stars
 
 Alpha Centauri and every star after it can have an outpost with five buildings: a landing pad, homes, a garden, a power plant and an observatory. They're under **Stars** on the Outposts page.
 
-- They cost fuel, alloy and crystal. From Alpha Centauri on, **fuel no longer burns** and is kept for them, because it no longer moves the ship. So easy riding stays useful.
-- The first outpost costs 3,900 fuel, 840 alloy and 1,030 crystal in all, and every further one 5% more. Crystal decides how fast it goes, and only planned rides pay that.
+- They cost fuel, alloy and crystal. From Alpha Centauri on, **fuel no longer burns** and is kept for them, because it no longer moves the ship. So it stays useful.
+- The first outpost costs 3,900 fuel, 840 alloy and 1,030 crystal in all, and every further one 5% more. Crystal decides how fast it goes.
 - A finished outpost sends 5 crystal in every week with a ride. It comes in the supply crate.
 - With 24 stars there are 125 buildings. Riders who do all their rides need more than five years for them.
 - `space/outposts.mjs` has the buildings and their prices, and `rules.mjs` the rest. A building is the entry `base-<star>-<building>`.
@@ -138,8 +141,8 @@ Alpha Centauri and every star after it can have an outpost with five buildings: 
 **Paint** on the Ship page opens it. A look has a color, a pattern and flames, and all ships wear it. Tapping a paint shows it on the ship right away, also one that the rider doesn't have yet.
 
 - Paint changes nothing but the look.
-- **Some are for sale**, for 100 to 400 alloy and some crystal. Riders who buy all of them before anything else get their second ship up to 4 weeks later. With 3 hours a week the last ship then comes in week 54 instead of 40, because alloy is short. There's still something new at least every 4 weeks.
-- **The best ones come from training**: hours, planned rides, full weeks, easy weeks done as planned, a finished training plan, and a ramp test that beats an earlier one. None asks for more than the plan does. They're never lost.
+- **Some are for sale**, for 100 to 400 alloy and some crystal. Riders who buy all of them before anything else get their second ship a few weeks later.
+- **The best ones come from training**: hours, finished rides, full weeks, easy weeks done as planned, a finished training plan, and a ramp test that beats an earlier one. None asks for more than the plan does. They're never lost.
 - A training plan is finished after its last day, or with the ride on it, when three of every four rides are done. It has at least four weeks. That's the entry `plan-<last day>`. The rest follows from the log book and the rides, so it also counts what happened before the paint shop.
 - `space/paint.mjs` has the paints, what they ask for, and the painter. The app colors the ships' own pictures when it shows them, so a new paint needs one line there and no drawing. Upgraded parts keep their carbon and gold.
 - `space/art/flames.py` marks the flames in the pictures, or they'd look like the hull. Run it when a ship's picture changes.
@@ -168,7 +171,7 @@ A part starts at level 1. When its ship has all six, each one can go up to level
 
 ## The atlas
 
-Planned rides also scan the sky. All of a week's rides together are one scan, and a full scan finds a real place: a moon, a comet, a star, a galaxy. There are 156, so they last three years of full weeks. Rides beyond the plan scan nothing.
+Rides also scan the sky. The hours of the rider's own week are one scan, and a full scan finds a real place: a moon, a comet, a star, a galaxy. There are 156, so they last three years of full weeks. Riding more finds them sooner.
 
 - `space/finds.mjs` has the 12 sets of 13 finds, each with a name and one fact. A fact is at most 65 characters, true, and not about a record that somebody could break next year.
 - `space/atlas.mjs` has the rule. The order is the same for everybody. A new set starts about every 12 finds, so about three are open at a time, and one is complete every three months.
@@ -189,7 +192,7 @@ Six people, one for each kind of riding. The first finished ride of their kind b
 | Amara, the botanist | VO₂ max |
 | Kit, the scout | Anaerobic and sprint rides, and ramp tests |
 
-- **Every planned ride helps exactly one of them**, an easy one as much as a hard one. Rides beyond the plan help nobody. That's the rule for crystal, so a ride that paid some counts here.
+- **Every finished ride helps exactly one of them**, an easy one as much as a hard one, planned or not.
 - The ranks come after 1, 5, 12, 25, 45, 75 and 120 rides. Each one has its own suit and its own line of story. Somebody whose rides come every week needs about two years for all of them.
 - **They pay nothing**, and at an outpost anybody will do. A plan for long rides has hardly any sprints, and nobody should swap a ride for a reward.
 - `space/crew.mjs` has the people and the rule. A ride saves whose it is, as `crew` in its entry. For rides from before the crew, their log tells.

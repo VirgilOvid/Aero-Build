@@ -1,9 +1,9 @@
 // The crew: six people, one for each kind of riding. Each comes aboard with the first
-// finished ride of their kind and grows with the next ones. Only planned rides count, the
-// same ones that pay crystal, and every one of them counts for somebody, an easy one as
-// much as a hard one. Their ranks aren't in the log book: they follow from the rides, so
+// finished ride of their kind and grows with the next ones. Every finished ride counts for
+// somebody, an easy one as much as a hard one. Their ranks aren't in the log book: they follow from the rides, so
 // rides from before the crew count too, and two devices always agree.
 import { kindOf } from "../levels.mjs";
+import { finished } from "./rides.mjs";
 
 /** With the rides that it takes. The drawings (art/crew.py) have a suit for each one. */
 export const RANKS = [
@@ -142,7 +142,7 @@ export function crew(book, logs, workoutOf) {
   const times = CREW.map(() => []);
   const byId = new Map(logs.map((log) => ["ride-" + log.id, log]));
   for (const [id, ride] of Object.entries(book))
-    if (id.startsWith("ride-") && ride.crystal) times[ride.crew ?? oldSeat(byId.get(id), workoutOf)]?.push(ride.at);
+    if (id.startsWith("ride-") && finished(ride)) times[ride.crew ?? oldSeat(byId.get(id), workoutOf)]?.push(ride.at);
   return CREW.map((member, i) => {
     const rides = times[i].sort((a, b) => a - b);
     const steps = RANKS.filter(([, from]) => rides.length >= from).map(([name, from], r) => ({ name, at: rides[from - 1], story: member.story[r] }));

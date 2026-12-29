@@ -1427,7 +1427,7 @@ try {
   await w.getByRole("dialog", { name: "Ride saved" }).waitFor();
   await shot("space-banked");
   await click("Go to ship");
-  for (const title of ["The ship", "What rides earn", "Full weeks"]) {
+  for (const title of ["The ship", "An hour on the bike", "Full weeks"]) {
     await guide.getByRole("heading", { name: title, exact: true }).waitFor();
     await shot("space-" + title.toLowerCase().replaceAll(" ", "-"));
     await guide.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1468,7 +1468,7 @@ try {
   await click("Build");
   await w.waitForFunction((n) => +document.querySelectorAll(".sp-has .sp-num")[1].textContent === n, alloy - 100);
   await waitText("Built");
-  // From the Moon on there are outposts. Planned rides power them, and the crew works there.
+  // From the Moon on there are outposts. Rides power them, and the crew works there.
   await w.evaluate(async () => {
     const book = JSON.parse(localStorage.getItem("aero:space"));
     const gift = { at: Date.now() - 1000, fuel: 5000, far: 5000, alloy: 500, crystal: 500 };

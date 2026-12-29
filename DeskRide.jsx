@@ -76,7 +76,7 @@ export default function DeskRide({
           <span className="grow ride-prompt" role="status">
             {!ride.isPlaying && message}
           </span>
-          <Earning samples={ride.samples} ftp={ftp} workout={workout} />
+          <Earning samples={ride.samples} />
           {desktop.open && (
             <button
               type="button"

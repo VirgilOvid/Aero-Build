@@ -106,7 +106,7 @@ export default function MobileRide({
             {part.name ? " • " + part.name : ""}
           </p>
         </div>
-        <Earning samples={ride.samples} ftp={ftp} workout={workout} />
+        <Earning samples={ride.samples} />
         <button className="icon-button" aria-label="Mini window" onClick={press("mini")}>
           <PictureInPicture2 size={22} />
         </button>
