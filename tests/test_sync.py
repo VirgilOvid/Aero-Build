@@ -120,8 +120,9 @@ class SyncTests(ServerCase):
         await self.sync.command({"action": "on"})
         self.assertEqual((await self.ask("list"))[0], 401)
         await self.sync.command({"action": "off"})
+        # Without the client: it can still hold the old connection, and hear late that it ended.
         with self.assertRaises(OSError):
-            await self.ask("list")
+            await asyncio.open_connection("127.0.0.1", self.sync.port)
 
     async def test_it_ends_after_what_a_phone_is_saving(self):
         key = await self.pair()
