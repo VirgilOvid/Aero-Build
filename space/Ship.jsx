@@ -272,7 +272,12 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
   const current = state.ships.findLastIndex((ship) => ship.open);
   const [at, setAt] = useState(current);
   const ship = state.ships[at];
-  const [part, setPart] = useState(() => Math.max(0, PARTS.findIndex((_, p) => blocked(state, current, p) === "")));
+  // The first part that can be built now, or else the one to save for.
+  const [part, setPart] = useState(() => {
+    const { levels } = state.ships[current];
+    const ready = PARTS.findIndex((_, p) => blocked(state, current, p) === "");
+    return Math.max(0, ready < 0 ? levels.indexOf(0) : ready);
+  });
   const [preview, setPreview] = useState(false);
   const [spark, setSpark] = useState("");
   const [look, setLook] = useLook();
