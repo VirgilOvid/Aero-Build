@@ -857,7 +857,8 @@ button.sp-eta span {
 }
 .sp-price {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 2px 10px;
   margin-top: 4px;
 }
 .sp-price .sp-amount {

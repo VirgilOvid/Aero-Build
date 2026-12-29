@@ -108,7 +108,7 @@ test("A machine is paid once, and never beyond its best level", () => {
   const after = works(book, now);
   close(before.cargo - after.cargo, before.places[0].machines[1].cost);
   assert.deepEqual(after.places[0].levels, [10, 1, 0]);
-  assert.equal(works({ ...book, ...given(0, 0, 50) }, now).places[0].machines[0].cost, null);
+  assert.equal(works({ ...book, ...given(0, 0, 60) }, now).places[0].machines[0].cost, null);
   assert.deepEqual(upgrade({ ...book, ...given(0, HELP, 5) }, "moon", HELP, false, now), {});
 });
 

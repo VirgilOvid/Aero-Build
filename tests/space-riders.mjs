@@ -1,4 +1,5 @@
 // Simulated riders who play the space game for years, by its real rules.
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { atlas } from "../space/atlas.mjs";
 import { CREW, crew } from "../space/crew.mjs";
 import { BUILDINGS, cost } from "../space/outposts.mjs";
@@ -24,6 +25,8 @@ export const RIDERS = {
 };
 
 const played = new Map();
+/** The book with new entries. Without any it's the same one, and then works() needn't start again. */
+const more = (book, added) => (Object.keys(added).length ? { ...book, ...added } : book);
 /** The rider looks at the outposts and colonies: everybody goes where they help the most, and
  * cargo buys what pays for itself first. What helps comes as soon as there is cargo for it.
  * Of two ways they take the one in `ways`, which has one for each choice of a place. */
@@ -37,7 +40,7 @@ export function visit(book, people, now, note = () => {}, ways = [0, 1, 0]) {
     const who = people.filter((who) => !busy.has(who)).sort((a, b) => spot.times(b) - spot.times(a))[0];
     if (who === undefined) break;
     busy.add(who);
-    book = { ...book, ...send(book, who, spot.id, now) };
+    if (spot.who !== who) book = more(book, send(book, who, spot.id, now));
   }
   for (const { id } of spots)
     for (;;) {
@@ -74,6 +77,13 @@ export function play(rides, share, weeks) {
   if (!played.has(key)) played.set(key, simulate(rides, share, weeks));
   return played.get(key);
 }
+/** The same for a rider in RIDERS on a thread of its own, so that several can play at once. */
+export const playing = (name, share, weeks) =>
+  new Promise((done, failed) => {
+    const thread = new Worker(new URL(import.meta.url), { workerData: { name, share, weeks } });
+    thread.once("message", ({ news, book }) => done(Object.assign(news, { book })));
+    thread.once("error", failed);
+  });
 function simulate(rides, share, weeks) {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -106,22 +116,24 @@ function simulate(rides, share, weeks) {
       // Nothing else happens on a day without a ride. A stop has the time of its arrival.
       if (d < 6 && recent.at(-1)?.day !== day) continue;
       const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, minutesOf: Number, now, today: day });
-      book = { ...book, ...added };
+      book = more(book, added);
       for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-") || id.startsWith("size-")) note(w, id);
+      // The rest is once a week, on Sunday.
+      if (d < 6) continue;
       const { found } = atlas(book);
       for (const find of found.slice(finds)) note(w, `find-${find.id}`);
       finds = found.length;
-      for (const { id, steps } of crew(book, [], () => null)) {
+      const aboard = crew(book, [], () => null);
+      for (const { id, steps } of aboard) {
         if (steps.length > (ranks[id] ?? 0)) note(w, `crew-${id}-${steps.length}`);
         ranks[id] = steps.length;
       }
-      if (d < 6) continue;
       while (salvage(book).find) {
         const { number } = salvage(book);
         note(w, `salvage-${number}`);
         book = { ...book, ...decide(book, number % 2, shipState(book, now).pays, now) };
       }
-      const people = crew(book, [], () => null).flatMap(({ steps }, who) => (steps.length ? [who] : []));
+      const people = aboard.flatMap(({ steps }, who) => (steps.length ? [who] : []));
       book = visit(book, people, now, (name) => note(w, name));
       // They choose the next star on the Sunday after an arrival, each length in turn.
       const choice = voyages(book)?.choice ?? [];
@@ -156,4 +168,10 @@ function simulate(rides, share, weeks) {
 export function waits(news) {
   const weeks = [0, ...[...news.keys()].sort((a, b) => a - b)];
   return { longest: Math.max(...weeks.slice(1).map((w, i) => w - weeks[i])), last: weeks.at(-1) };
+}
+
+if (!isMainThread) {
+  const { name, share, weeks } = workerData;
+  const news = simulate(RIDERS[name], share, weeks);
+  parentPort.postMessage({ news: new Map(news), book: news.book });
 }

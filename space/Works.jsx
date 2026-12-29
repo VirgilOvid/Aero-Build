@@ -188,7 +188,7 @@ export function Place({ works, spot, cargo, now, people, beyond, has, onUpgrade,
   const next = colony && SIZES[spot.size + 1];
   const times = (n) => "×" + +n.toFixed(1);
   const tags = [
-    colony && { name: "Experience " + times(spot.known), note: "From every level at home and at earlier colonies" },
+    colony && spot.known >= 1.05 && { name: "Experience " + times(spot.known), note: "From every level at home and at earlier colonies" },
     colony && spot.ground > 1 && { name: "Rich ground ×" + spot.ground, note: "Far stars have better ground" },
     ...spot.ways.map((way, path) => way !== null && { ...wayOf(path, way, colony), racing: path === 0 && way === 1 && works.race }),
   ].filter(Boolean);

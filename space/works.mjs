@@ -39,8 +39,9 @@ export const HELP = 2;
 
 /** Every fifth level doubles what a machine makes. */
 export const DOUBLE = 5;
-/** The highest level of a machine. */
-export const most = (machine) => (machine === HELP ? 5 : 50);
+/** The highest level of what makes cargo, and of a machine. */
+const TOP = 60;
+export const most = (machine) => (machine === HELP ? 5 : TOP);
 
 /** What the first level makes in an hour and costs, on the Moon. At each further place both
  * are so many times more, and each level costs so many times more than the one before.
@@ -106,7 +107,7 @@ const GROWS = { makes: [16, 60, 220], costs: [600, 3600, 21000, 18000, 90000], m
 export const PLANT = 3;
 export const DISH = 4;
 /** The highest level of a building. */
-export const tallest = (building) => (building === PLANT ? 10 : building === DISH ? 5 : 60);
+export const tallest = (building) => (building === PLANT ? 10 : building === DISH ? 5 : TOP);
 /** What one level of the power plant does for its own colony. */
 const PLANT_HELPS = 0.2;
 /** Every colony has to be built further away from home, so its levels cost more. */
@@ -152,8 +153,9 @@ function story(book) {
   const list = [];
   for (const id in book) {
     const entry = book[id];
-    let known = steps.get(entry);
-    if (known === undefined) steps.set(entry, (known = step(id, entry)));
+    let read = steps.get(entry);
+    if (read?.id !== id) steps.set(entry, (read = { id, known: step(id, entry) }));
+    const { known } = read;
     if (!known) continue;
     // Nothing happens at a star before the arrival, even if the clocks of two devices differ.
     const arrival = STAR_PLACE.has(known.place) ? (book["stop-" + known.place]?.at ?? Infinity) : 0;

@@ -1468,26 +1468,36 @@ try {
   await click("Build");
   await w.waitForFunction((n) => +document.querySelectorAll(".sp-has .sp-num")[1].textContent === n, alloy - 100);
   await waitText("Built");
-  // From the Moon on there are outposts. Rides power them, and the crew works there.
+  // From the Moon on there are outposts. Rides power them, and the crew works there. Pages
+  // come with the first thing on them.
+  const tabs = () => w.locator(".sp-tabs button").allInnerTexts();
+  assert.deepEqual(await tabs(), ["Ship", "Trip", "Patches"]);
   await w.evaluate(async () => {
     const book = JSON.parse(localStorage.getItem("aero:space"));
     const gift = { at: Date.now() - 1000, fuel: 5000, far: 5000, alloy: 500, crystal: 500 };
-    const ride = { ...gift, at: Date.now() - 3000, week: "2026-01-05", fuel: 0, far: 0, alloy: 0, crystal: 70, crew: 2 };
-    const there = { at: Date.now() - 2000 };
-    const space = { ...book, "week-more": gift, "ride-more": ride, "stop-moon": there, "stop-centauri": there };
+    // Four hours between the Moon and Alpha Centauri. The crew finds something on them.
+    const ride = { ...gift, at: Date.now() - 2000, week: "2026-01-05", sec: 14400, of: 240, done: true, fuel: 0, far: 0, alloy: 0, crystal: 0, crew: 2 };
+    const space = { ...book, "week-more": gift, "ride-more": ride, "stop-moon": { at: Date.now() - 3000 }, "stop-centauri": { at: Date.now() - 1000 } };
     localStorage.setItem("aero:space", JSON.stringify(space));
     await window.aero.savePreference("space", space);
   });
   await w.reload();
   await shipPage.click();
+  assert.deepEqual(await tabs(), ["Ship", "Trip", "Outposts", "Colonies", "Atlas", "Crew", "Patches"]);
+  // The first building of a colony is free, and the others cost what the ship has on board.
+  await click("Colonies");
+  const colony = w.getByRole("region", { name: "Colony at Alpha Centauri" });
+  await colony.getByRole("button", { name: "Build Landing pad, free" }).click();
+  await colony.getByRole("button", { name: "Build Homes" }).click();
+  await colony.getByRole("button", { name: /^Upgrade Homes/ }).waitFor();
+  await colony.getByText("Camp").waitFor();
+  await shot("space-colony");
+  // The crew brought something back, and the rider decides.
   await click("Outposts");
-  await click("Stars");
-  await w.getByRole("heading", { name: "Landing pad" }).waitFor();
-  await click("Build");
-  await waitText("1 of 5 built");
-  await shot("space-outpost");
+  await w.getByRole("region", { name: "Crew find" }).getByRole("button", { name: /^Repair it/ }).click();
+  await w.getByRole("region", { name: "Crew find" }).waitFor({ state: "detached" });
+  assert.equal(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["salvage-0-1"].boost), 2);
   // On the Moon the first drill is free, and then it works.
-  await click("Moon");
   await click("Build Drill, free");
   await click("Choose");
   await shot("space-crew-job");
@@ -1499,7 +1509,7 @@ try {
   await w.evaluate(async () => {
     const DAYS = 2 * 86400000;
     const space = JSON.parse(localStorage.getItem("aero:space"));
-    for (const id of Object.keys(space)) if (/^(work|job|stop|ride)-/.test(id)) space[id].at -= DAYS;
+    for (const id of Object.keys(space)) if (/^(work|job|stop|ride|base|salvage)-/.test(id)) space[id].at -= DAYS;
     localStorage.setItem("aero:space", JSON.stringify(space));
     localStorage.setItem("aero:space-seen", Date.now() - DAYS);
     await window.aero.savePreference("space", space);
@@ -1508,10 +1518,27 @@ try {
   await shipPage.click();
   await w.getByRole("heading", { name: "While away" }).waitFor();
   await shot("space-away");
-  await click("Go to outposts");
+  await click("Go to colonies");
+  await colony.waitFor();
+  await click("Outposts");
   await shot("space-moon");
   await click("Upgrade Drill, 230 cargo");
   await waitText("Level 2");
+  // A machine at level 10 lets its place choose one of two ways.
+  await w.evaluate(async () => {
+    const space = JSON.parse(localStorage.getItem("aero:space"));
+    space["work-moon-0-10"] = { at: Date.now() - 1000, paid: { cargo: 0 } };
+    localStorage.setItem("aero:space", JSON.stringify(space));
+    await window.aero.savePreference("space", space);
+  });
+  await w.reload();
+  await shipPage.click();
+  await click("Outposts");
+  await shot("space-choice");
+  await w.getByRole("region", { name: "Choose one" }).getByRole("button", { name: /^Night shift/ }).click();
+  await w.getByRole("region", { name: "Choose one" }).waitFor({ state: "detached" });
+  await waitText("Night shift");
+  assert.ok(await w.evaluate(() => "path-moon-0-0" in JSON.parse(localStorage.getItem("aero:space"))));
   await click("Trip");
   // The next star is chosen on the map.
   const map = w.locator(".sp-map"),
@@ -1539,7 +1566,7 @@ try {
   await zoom.getByRole("button", { name: "Galaxy" }).click();
   await map.getByRole("button", { name: "Home" }).click();
   await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
-  assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["base-centauri-pad"].paid.fuel === 500));
+  assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["base-centauri-homes"].paid.fuel === 700));
   // The ship is drawn in the paint that was bought. The service must allow reading its picture.
   await w.locator(".sp-tabs").getByRole("button", { name: "Ship", exact: true }).click();
   await w.getByRole("button", { name: "Paint", exact: true }).click();

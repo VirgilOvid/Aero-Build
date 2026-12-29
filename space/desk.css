@@ -442,6 +442,7 @@
 }
 .desk .sp-head .sp-num {
   margin-left: auto;
+  white-space: nowrap;
   line-height: 38px;
 }
 .desk .sp-tabs {
@@ -920,6 +921,13 @@
 
 /* Narrow windows. The ride's message gets a line of its own beside the new counter. */
 @media (max-width: 1080px) {
+  .desk .sp-head {
+    gap: 16px;
+  }
+  .desk .sp-tabs button {
+    padding: 0 9px;
+    font-size: 14px;
+  }
   .ride-frame > header {
     flex-wrap: wrap;
     row-gap: 6px;
