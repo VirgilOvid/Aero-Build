@@ -86,8 +86,8 @@ public class LibraryTest {
             String button = "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '%s')";
             app.waitFor("Boolean(" + String.format(button, "Library") + ")", "true");
             app.run(String.format(button, "Library") + ".click()");
-            app.waitFor("Boolean(" + String.format(button, "Filters") + ")", "true");
-            app.run(String.format(button, "Filters") + ".click()");
+            app.waitFor("Boolean(" + String.format(button, "New") + ")", "true");
+            app.run(String.format(button, "New") + ".click()");
             String open = "[...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Import files'))";
             app.waitFor("Boolean(" + open + ") && !" + open + ".disabled", "true");
             app.tap(open);

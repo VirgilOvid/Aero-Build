@@ -1193,9 +1193,9 @@ try {
   // Pointing at an interval shows its averages so far.
   // The buttons lie over the lower part of the chart.
   await w.locator(".ride-frame rect.cursor-crosshair").first().hover({ position: { x: 6, y: 6 } });
-  assert.match(await w.locator(".ride-frame .ridden").innerText(), /^Ridden: \d+ W • 129 bpm$/);
+  assert.match(await w.locator(".ride-frame .ridden").innerText(), /^Ridden: \d+ W • 129 bpm • 81 rpm$/);
   await shot("ride-interval");
-  await w.locator(".ride-frame .axis").hover({ position: { x: 6, y: 6 } });
+  await w.locator(".ride-frame .axis").last().hover({ position: { x: 6, y: 6 } });
   await w.locator(".ride-frame .ridden").waitFor({ state: "detached" });
   await key("Tab", ["shift"]);
   await clickWait(w, "Plex Control");
@@ -1368,16 +1368,66 @@ try {
   // The focused catalog now also includes the daily generated selection.
   const focusedCount = await workouts();
   assert.ok(focusedCount > 0 && focusedCount < fullCount);
-  await click("Generate");
-  await shot("generate");
-  await w.locator(".pop").getByLabel("Type").selectOption("endurance");
+  await click("New");
   await click("Generate workouts");
+  await shot("generate");
+  await w.locator(".dialog").getByLabel("Type").selectOption("endurance");
+  await click("Generate");
   await waitText("Endurance, 60 min");
   await shot("generated");
   await w.locator(".card[data-workout-seconds]").first().click();
   await w.locator(".prescription").waitFor();
   await shut();
   await click("All workouts");
+  // A workout of the rider's own: steps from the buttons, fields and marks in the chart.
+  await click("New");
+  await click("Build workout");
+  await waitText("New workout");
+  const steps = w.locator(".step-row");
+  assert.equal(await steps.count(), 2);
+  await w.locator(".step-adds").getByRole("button", { name: "Intervals" }).click();
+  assert.equal(await steps.count(), 5);
+  await steps.nth(2).click();
+  await w.getByLabel("Length", { exact: true }).fill("2:30");
+  await w.keyboard.press("Enter");
+  await w.getByLabel("Power", { exact: true }).fill("112");
+  await w.keyboard.press("Enter");
+  assert.match(await steps.nth(2).innerText(), /VO₂ max\s+2:30\s+112%/);
+  const markOf = w.locator('.step-mark[data-way="power"]');
+  const markBox = await markOf.boundingBox();
+  const markAt = [markBox.x + markBox.width / 2, markBox.y + markBox.height / 2];
+  await w.mouse.move(...markAt);
+  await w.mouse.down();
+  await w.mouse.move(markAt[0], markAt[1] - 12, { steps: 3 });
+  await w.mouse.up();
+  assert.ok(parseInt(await w.getByLabel("Power", { exact: true }).inputValue()) > 112);
+  await click("Undo");
+  assert.equal(await w.getByLabel("Power", { exact: true }).inputValue(), "112");
+  await shot("workout-editor");
+  await w.getByLabel("Name", { exact: true }).fill("Desk repeats");
+  await click("Save");
+  const made = w.getByRole("dialog", { name: "Desk repeats" });
+  await made.waitFor();
+  await shut();
+  // It's in the files, so it's there at the next start.
+  await w.reload();
+  await waitText("Unfinished ride");
+  await open("library");
+  await click("Custom");
+  await w.locator(".card", { hasText: "Desk repeats" }).click();
+  await made.getByRole("button", { name: "Edit", exact: true }).click();
+  await w.getByRole("button", { name: /^4×/ }).waitFor();
+  await steps.nth(1).click();
+  await w.getByRole("button", { name: "More rounds" }).click();
+  // Leaving asks first.
+  await click("Cancel");
+  await w.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Cancel" }).click();
+  await click("Save");
+  await made.waitFor();
+  await shut();
+  assert.equal(await w.locator(".card").count(), 1); // The old version is gone.
+  await shot("library-custom");
+  await click("All");
   // Rides from another app's file.
   await settings("Connections");
   await w.getByRole("button", { name: "Rider data" }).click();

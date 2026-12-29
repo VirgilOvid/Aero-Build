@@ -2,7 +2,7 @@
 
 ## Generate workouts in the Library
 
-Open **Generate**, choose a type, a length and optionally a style, then **Generate workouts**. This clears the filters and shows up to 24 workouts. **Generate again** tries to avoid the last batch. If nothing new fits a narrow request, earlier workouts can return. Favorite or schedule a ride to keep it. **All workouts** goes back to the catalog.
+Open **New → Generate workouts**, choose a type, a length and optionally a style, then **Generate**. This clears the filters and shows up to 24 workouts. **Generate again** tries to avoid the last batch. If nothing new fits a narrow request, earlier workouts can return. Favorite or schedule a ride to keep it. **All workouts** goes back to the catalog.
 
 Both catalogs include a daily selection for plans and suggestions. The generator supports endurance, tempo, sweet spot, threshold, VO₂ max, anaerobic and sprint. Recovery rides and tests retain their original prescriptions. Available lengths vary by objective. The builder uses focused catalog doses, rider experience and style preferences to choose repetition count, pacing, effort lengths and recovery. It checks full-session load, level, work limits and modeled reserve. It does not guarantee equivalent difficulty between styles. Use the displayed levels and the daily readiness guidance.
 

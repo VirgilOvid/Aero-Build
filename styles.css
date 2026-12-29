@@ -771,10 +771,10 @@ html[data-mini]:not(:has(.ride)) body::after {
   container-type: inline-size;
 }
 .ride-body .ride-tile {
-  padding-inline: 11px;
+  padding-inline: 4px;
 }
 .ride-body .ride-label {
-  font-size: clamp(10.5px, 12cqi, 17px);
+  font-size: clamp(10.5px, 10.5cqi, 17px);
 }
 .ride-value {
   font-size: clamp(20px, min(28cqi, 4.2vh), 48px);
@@ -789,12 +789,17 @@ html[data-mini]:not(:has(.ride)) body::after {
 .ride-time .ride-hours {
   font-size: clamp(20px, min(20cqi, 5.8vh), 76px);
 }
-.ride-heart {
-  position: absolute;
-  top: 9px;
-  right: 10px;
-  color: #fb7185;
-  fill: currentColor;
+/* The color of a line in the workout's chart */
+.chart-key {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 3px;
+  background: #fff;
+  vertical-align: middle;
+}
+.ride-body .chart-key {
+  width: 8px;
 }
 .ride-chart {
   display: flex;
@@ -941,9 +946,6 @@ html[data-mini]:not(:has(.ride)) body::after {
   .ride-body .ride-label {
     font-size: clamp(12px, 1.8vmin, 17px);
     white-space: normal;
-  }
-  .ride-heart {
-    display: none;
   }
   .ride-controls {
     grid-template: "end intensity play steps" 56px / 1fr 1.2fr 1.4fr 1.2fr;

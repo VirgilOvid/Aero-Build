@@ -475,8 +475,16 @@ def import_vectors():
     with patch("storage.record", record):
         for body in requests:
             steps.append([body, json.loads(json.dumps(catalog.local_files(body)))])
-        body = {"remove": steps[1][1]["rows"][0]["id"]}
-        steps.append([body, json.loads(json.dumps(catalog.local_files(body)))])
+        # What the editor sends: a new workout, its next version, and the end of both.
+        ids = ["Local:ae00" + "5" * 20 + version for version in ("6b0a0000", "6b0a0001")]
+        made = {"source": "Local", "name": "Over/under", "description": "", "blocks": [["Warm-up", 600, 55.5, None], ["Over 1", 60, 105, "95"]]}
+        for body in (
+            {"remove": steps[1][1]["rows"][0]["id"]},
+            {"save": {"id": ids[0], **made}, "remove": []},
+            {"save": {"id": ids[1], **made, "name": "Longer"}, "remove": [ids[0]]},
+            {"remove": ids, "files": [], "ftp": 200},
+        ):
+            steps.append([body, json.loads(json.dumps(catalog.local_files(body)))])
     return steps
 
 

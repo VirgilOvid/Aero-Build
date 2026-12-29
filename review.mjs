@@ -36,20 +36,46 @@ function ridden(samples, workout, ftp) {
 
 const settled = (rows) => (rows.length >= 30 ? rows.slice(SETTLE) : rows);
 const round = (value) => (value == null ? null : Math.round(value));
-const heart = (rows) => round(mean(rows.map((row) => row[2]).filter((bpm) => bpm > 40 && bpm < 240)));
+const known = (value) => value != null;
+/** The heart rate of a second, or null if the sensor sent nonsense. */
+const beats = (row) => (row[2] > 40 && row[2] < 240 ? row[2] : null);
+/** The cadence of a second, or null while the rider coasts. */
+const turns = (row) => (row[3] >= 20 ? row[3] : null);
+const heart = (rows) => round(mean(rows.map(beats).filter(known)));
 
-/** The average power, after the first seconds, and the average heart rate of some rows. */
+/** The average power, after the first seconds, and the average heart rate and cadence of some rows. */
 export const averages = (rows) => ({
   watts: round(mean(settled(rows).filter(hasPower).map((row) => row[1]))),
   hr: heart(rows),
+  rpm: round(mean(rows.map(turns).filter(known))),
 });
 
-/** The same between two times of the ride that goes on, from the points of its chart. After
- * going back, only the last time through counts. */
-export function averagesSoFar(points, from, to) {
-  const last = new Map();
-  for (const { t, watts, hr } of points) if (t > from && t <= to) last.set(t, [t, watts, hr]);
-  return averages([...last.values()]);
+/** The seconds of the ride that goes on, from the points of its chart. After going back,
+ * only the last time through counts. */
+export function rowsSoFar(points) {
+  const rows = [];
+  for (const { t, watts, hr, rpm } of points) rows[t - 1] = [t, watts, hr, rpm];
+  return Array.from(rows, (row) => row ?? []);
+}
+
+/** Heart rate and cadence for the chart, each as lines of [second, value]. A point stands for
+ * `step` seconds. Where most of them are unknown, a line ends and a new one starts. */
+export function perMinute(rows, step) {
+  const lines = (read) => {
+    const all = [];
+    let line = null;
+    for (let i = 0; i < rows.length; i += step) {
+      const part = rows.slice(i, i + step);
+      const values = part.map(read).filter(known);
+      if (2 * values.length < part.length) line = null;
+      else {
+        if (!line) all.push((line = []));
+        line.push([i + part.length / 2, mean(values)]);
+      }
+    }
+    return all;
+  };
+  return { hr: lines(beats), rpm: lines(turns) };
 }
 
 /** What the rider did in some rows. `late` is the heart rate at the end, when it has
@@ -63,13 +89,15 @@ function measure(rows, pct, ftp) {
   };
 }
 
-/** The ridden power as [second, watts], in at most 360 points. */
-function lineOf(samples, total) {
-  const step = Math.max(1, Math.ceil(total / 360));
+/** So many seconds are one point of a line, so that it has at most 360. */
+const stepOf = (total) => Math.max(1, Math.ceil(total / 360));
+/** The ridden power as [second, watts], with a point for every `step` seconds. */
+export function powerLine(rows, step) {
   const line = [];
-  for (let i = 0; i < samples.length; i += step) {
-    const part = samples.slice(i, i + step).filter(hasPower);
-    if (part.length) line.push([i + step / 2, mean(part.map((row) => row[1]))]);
+  for (let i = 0; i < rows.length; i += step) {
+    const part = rows.slice(i, i + step);
+    const watts = part.filter(hasPower).map((row) => row[1]);
+    if (watts.length) line.push([i + part.length / 2, mean(watts)]);
   }
   return line;
 }
@@ -107,7 +135,7 @@ function reviewOutside(samples, workout, ftp) {
       : found.length < all.length
         ? `${found.length} of ${all.length} planned intervals found.`
         : `${all.length === 1 ? "Planned interval" : `All ${all.length} planned intervals`} found.`;
-  return { kind, intervals, wanted: all.length, full: found.length, total, ridden: samples.length, chart, line: lineOf(samples, samples.length), did: did(samples), text };
+  return { kind, intervals, wanted: all.length, full: found.length, total, ridden: samples.length, chart, line: powerLine(samples, stepOf(samples.length)), pulse: perMinute(samples, stepOf(samples.length)), did: did(samples), text };
 }
 
 /** `log` only matters for a ride from another app. */
@@ -151,8 +179,8 @@ export function reviewRide({ samples, workout, ftp, log }) {
     const pctFtp = (100 * target) / ftp;
     return { name: "Planned", durationSec: block.seconds, pctFtp, zone: zoneOf(pctFtp, ftp) };
   });
-  const line = lineOf(samples, Math.max(samples.length, total));
-  const review = { kind, intervals, wanted: wanted.length, full: Math.min(full, wanted.length), total, ridden: samples.length, chart: [...chart, ...rest], line, did: did(samples) };
+  const step = stepOf(Math.max(samples.length, total));
+  const review = { kind, intervals, wanted: wanted.length, full: Math.min(full, wanted.length), total, ridden: samples.length, chart: [...chart, ...rest], line: powerLine(samples, step), pulse: perMinute(samples, step), did: did(samples) };
   return { ...review, text: sentence(review, samples, workout, ftp) };
 }
 

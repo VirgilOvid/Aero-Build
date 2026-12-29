@@ -135,6 +135,45 @@ test("a phone and a computer have the same rides, plan, workouts and profile", a
   assert.deepEqual(aero.errors, []);
 });
 
+test("a workout that a rider made is on every device, and so is each change", async () => {
+  // As custom.mjs saves them: the same workout, and the time of its version.
+  const version = (n: number, name: string) => ({
+    id: "Local:ae00" + "4d".repeat(10) + "6b0a000" + n,
+    source: "Local",
+    name,
+    description: "",
+    blocks: [["Warm-up", 150, 46.25, null], ["VO₂ max 1", 180, 115, "95-100"], ["Recovery", 180, 50, null]],
+  });
+  const [first, second, third] = ["Bridge repeats", "Bridge repeats, longer", "Höhenmeter 🚴"].map((name, i) => version(i, name));
+  const phone = device("phone");
+  await create(phone, "maker@example.com");
+  await phone.run("import", { save: first });
+  await phone.run("save", { changes: { plans: { "2026-06-22": first!.id }, favorites: [first!.id] } });
+  await phone.sync();
+
+  const computer = device("computer");
+  await computer.run("signIn", signIn("maker@example.com"));
+  assert.deepEqual(await computer.run("workouts"), [first]);
+
+  // Changed on the computer, with the day that it's planned for.
+  await computer.run("import", { save: second, remove: [first!.id] });
+  await computer.run("save", { changes: { plans: { "2026-06-22": second!.id }, favorites: [second!.id] } });
+  await computer.sync();
+  await phone.sync();
+  assert.deepEqual(await phone.run("workouts"), [second]);
+  const { plans, favorites } = await phone.run("settings");
+  assert.deepEqual([plans, favorites], [{ "2026-06-22": second!.id }, [second!.id]]);
+
+  // And on the phone. A new device has the last version only.
+  await phone.run("import", { save: third, remove: [second!.id] });
+  await phone.sync();
+  const tablet = device("phone");
+  await tablet.run("signIn", signIn("maker@example.com"));
+  await computer.sync();
+  for (const one of [phone, computer, tablet]) assert.deepEqual(await one.run("workouts"), [third]);
+  assert.deepEqual(aero.errors, []);
+});
+
 test("a ride that is uploaded later is marked on every device", async () => {
   const phone = device("phone");
   await phone.run("ride", { ride: ride("later") });

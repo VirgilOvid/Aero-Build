@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 
 from aiohttp import web
 
-from catalog import LIBRARY
+from catalog import LIBRARY, good_workout, number, text
 from storage import BASE, record
 
 PORT = int(os.environ.get("AERO_SYNC_PORT", "18733"))
@@ -61,14 +61,6 @@ def unpack(data):
         raise Refused(400, "Unreadable request") from error
 
 
-def number(value, low=-1e9, high=1e9):
-    return type(value) in (int, float) and math.isfinite(value) and low <= value <= high
-
-
-def text(value, longest=1000):
-    return isinstance(value, str) and len(value) <= longest
-
-
 def good_id(ride_id):
     return isinstance(ride_id, str) and bool(RIDE_ID.fullmatch(ride_id)) and ride_id not in ("pending", "custom")
 
@@ -96,28 +88,6 @@ def good_ride(ride_id, data):
         and number(row[0], 946684800000, 4102444800000)
         and all(v is None or number(v) for v in row[1:7])
         for row in samples
-    )
-
-
-def good_workout(row):
-    if not isinstance(row, dict) or row.get("source") != "Local":
-        return False
-    if not re.fullmatch(r"Local:[0-9a-f]{32}", str(row.get("id"))):
-        return False
-    if not text(row.get("name")) or not text(row.get("description"), 5000):
-        return False
-    blocks = row.get("blocks")
-    if not isinstance(blocks, list) or not 1 <= len(blocks) <= 1500:
-        return False
-    return all(
-        isinstance(b, list)
-        and len(b) == 4
-        and text(b[0])
-        and type(b[1]) is int
-        and 1 <= b[1] <= 43200
-        and number(b[2], 0.01, 400)
-        and (b[3] is None or text(b[3]))
-        for b in blocks
     )
 
 

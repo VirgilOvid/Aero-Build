@@ -1,7 +1,7 @@
 // After the ride: the plan with the power that was ridden on top, a sentence, and a table
 // of the intervals. review.mjs has the rules.
 import React, { useEffect, useMemo, useState } from "react";
-import { IntervalProfileChart } from "./IntervalProfileChart";
+import { IntervalProfileChart, Key } from "./IntervalProfileChart";
 import { intervalRows, reviewRide } from "./review.mjs";
 import { recordings } from "./services.mjs";
 import "./review.css";
@@ -13,13 +13,13 @@ const time = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(secon
 export function RideReview({ ride, height = 110, table, other = null }) {
   const review = useMemo(() => ride && reviewRide(ride), [ride]);
   if (!review) return other;
-  const { chart, line, did, text, intervals } = review;
+  const { chart, line, pulse, did, text, intervals } = review;
   const rows = table ? intervalRows(intervals) : [];
   const beats = rows.some((row) => row.hr);
   return (
     <div className="review">
       {text && <p className="review-text">{text}</p>}
-      <IntervalProfileChart intervals={chart} line={line} did={did} ftp={ride.ftp} height={height} mode="compact" />
+      <IntervalProfileChart intervals={chart} line={line} pulse={pulse} did={did} ftp={ride.ftp} height={height} mode="compact" />
       <p className="review-key">
         {chart.some((block) => !block.free) && (
           <span>
@@ -27,8 +27,18 @@ export function RideReview({ ride, height = 110, table, other = null }) {
           </span>
         )}
         <span>
-          <i /> Ridden
+          <Key /> Ridden
         </span>
+        {pulse.hr.length > 0 && (
+          <span>
+            <Key line="hr" /> Heart rate
+          </span>
+        )}
+        {pulse.rpm.length > 0 && (
+          <span>
+            <Key line="rpm" /> Cadence
+          </span>
+        )}
       </p>
       {rows.length > 0 && (
         <table>
