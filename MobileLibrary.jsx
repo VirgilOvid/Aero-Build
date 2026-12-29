@@ -203,7 +203,7 @@ export default function MobileLibrary({
   // What was just saved comes first.
   const made = found.find((w) => w.id === openAt);
   const list = made ? [made, ...found.filter((w) => w !== made)] : found;
-  const empty = ownOnly && !filterCount && !search.trim() && !alternatives;
+  const empty = ownOnly && !found.length && !filterCount && !search.trim() && !alternatives;
   const builder = useBuilder();
   return (
     <div className="library">
@@ -291,7 +291,7 @@ export default function MobileLibrary({
           )}
         </>
       )}
-      {!list.length && empty && (
+      {empty && (
         <div className="none">
           <p className="menu-status">No custom workouts</p>
           <button type="button" className="big-button" onClick={() => onMake("new")}>

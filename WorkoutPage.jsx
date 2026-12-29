@@ -142,7 +142,7 @@ const StepList = ({ steps, ...rest }) => (
 );
 
 /** A value with its own way to read what is typed, and buttons for a bit less or more. */
-function Value({ label, text, unit, read, onChange, onStep, ...rest }) {
+function Value({ label, text, unit, wide, read, onChange, onStep, ...rest }) {
   const [entry, setEntry] = useState(null); // While somebody types
   function save() {
     const value = entry == null || entry === text ? undefined : read(entry);
@@ -168,7 +168,7 @@ function Value({ label, text, unit, read, onChange, onStep, ...rest }) {
       {onStep && button(-1, "Less", Minus)}
       <span className="menu-entry" data-unit={unit}>
         <input
-          className="menu-input tabular"
+          className={"menu-input tabular" + (wide ? " step-wide" : "")}
           aria-label={label}
           enterKeyHint="done"
           maxLength={12}
@@ -236,7 +236,7 @@ function Fields({ editor, ftp, unit, setUnit, onGone }) {
               options={[[false, "Steady"], [true, "Ramp"]]}
               onChange={(slope) => slope !== ramp && enter({ to: slope ? one.from + (one.from > LIMITS.pct[1] - 20 ? -20 : 20) : one.from })}
             />
-            <Value label="Cadence" unit="rpm" inputMode="text" placeholder="–" text={one.cadence ?? ""} read={readCadence} onChange={(cadence) => enter({ cadence })} />
+            <Value label="Cadence" unit="rpm" wide inputMode="text" placeholder="–" text={one.cadence ?? ""} read={readCadence} onChange={(cadence) => enter({ cadence })} />
           </>
         )}
       </div>

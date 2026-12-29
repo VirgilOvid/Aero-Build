@@ -126,6 +126,7 @@
 /* The steps */
 .step-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 .step-row {
@@ -182,6 +183,7 @@
 }
 .step-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   padding: 2px 0 2px 2px;
   border-left: 2px solid var(--tint);
@@ -281,6 +283,11 @@ html[data-android] .none {
   .step-row > .step-watts {
     display: none;
   }
+  .step-name small {
+    display: block;
+    margin-left: 0;
+    line-height: 1.2;
+  }
   .step-adds button {
     font-size: 12px;
   }
@@ -299,6 +306,9 @@ html[data-android] .none {
 }
 .desk .workout-page .menu-entry[data-unit] > .menu-input {
   padding-right: 40px;
+}
+.workout-page .menu-entry > .menu-input.step-wide {
+  width: 144px;
 }
 .step-adds svg {
   flex: none;
