@@ -19,13 +19,16 @@ import ringA from "./art/ring-a.png";
 import ringB from "./art/ring-b.png";
 import rocketA from "./art/rocket-a.png";
 import rocketB from "./art/rocket-b.png";
+import salvage from "./art/salvage.png";
 import sheet from "./art/sheet.png";
+import skyline from "./art/skyline.png";
 import starNames from "./art/stars.json";
 import stars from "./art/stars.png";
 import lands from "./art/worklands.png";
 import machines from "./art/works.png";
 import { EDGES, EXPEDITIONS } from "./expeditions.mjs";
 import { painter } from "./paint.mjs";
+import { SALVAGE } from "./salvage.mjs";
 
 const SHEET = [780, 826];
 /** [left, top, width, height] on the sheet, and for an animation the number of frames
@@ -162,44 +165,75 @@ export function Face({ index, rank, size = 1 }) {
     />
   );
 }
-/** An outpost with its star. It has a ground and a style of its own, which follow from its
- * number, so that two in a row never look alike. `ghost` is a building that isn't there
- * yet, and `spark` one that was built just now. */
-export function OutpostArt({ base: { id, name, number, built }, ghost, spark, size = 2 }) {
-  const [wide, high] = [48 * size, 64 * size];
-  const style = number % 3;
+/** What the crew brought back (salvage.mjs). */
+export function Salvage({ index, size = 1, className = "" }) {
+  const side = 64 * size;
   return (
-    <span className="sp-outpost" role="img" aria-label={`The outpost at ${name}`} style={{ minHeight: 90 * size }}>
-      <Art name={id === "centauri" ? id : "star-" + id} size={id === "centauri" ? 0.75 * size : size} className={number % 2 ? "sp-left" : ""} />
-      <span
-        className="sp-art"
-        style={{
-          height: 84 * size,
-          backgroundImage: `url(${grounds})`,
-          backgroundSize: `${360 * size}px ${84 * 4 * size}px`,
-          backgroundPosition: `50% ${-(number % 4) * 84 * size}px`,
-        }}
-      />
-      {built.map(
-        (there, i) =>
-          (there || i === ghost) && (
-            <span
-              key={i}
-              className={"sp-art sp-building" + (there ? "" : " sp-plan")}
-              style={{
-                width: wide,
-                height: high,
-                marginLeft: ((i - 2) * 34 - 24) * size,
-                bottom: [9, 10, 7, 10, 8][i] * size,
-                backgroundImage: `url(${bases})`,
-                backgroundSize: `${wide * 5}px ${high * 3}px`,
-                backgroundPosition: `${-i * wide}px ${-style * high}px`,
-              }}
-            >
-              {i === spark && <Art name="build" size={size} />}
-            </span>
-          ),
-      )}
+    <span
+      className={"sp-art " + className}
+      aria-hidden
+      style={{ width: side, height: side, backgroundImage: `url(${salvage})`, backgroundSize: `${side * SALVAGE.length}px ${side}px`, backgroundPosition: `${-index * side}px 0` }}
+    />
+  );
+}
+
+/** One of the five buildings of a colony, in one of three styles that take turns. */
+export function Building({ number, building, size = 1, className = "", style, children }) {
+  const [wide, high] = [48 * size, 64 * size];
+  return (
+    <span
+      className={"sp-art " + className}
+      aria-hidden
+      style={{
+        width: wide,
+        height: high,
+        backgroundImage: `url(${bases})`,
+        backgroundSize: `${wide * 5}px ${high * 3}px`,
+        backgroundPosition: `${-building * wide}px ${-(number % 3) * high}px`,
+        ...style,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A colony with its star, and the town behind its buildings, which grows with it. The ground
+ * and the style follow from its number, so that two in a row never look alike. The rest is as
+ * for an outpost below. */
+export function ColonyArt({ place: { id, name, number, levels, size: grown }, on, spark, size }) {
+  const layer = (picture, high, i, of, bottom = 0) => (
+    <span
+      key={i}
+      className="sp-art"
+      style={{
+        bottom,
+        height: high * size,
+        backgroundImage: `url(${picture})`,
+        backgroundSize: `${360 * size}px ${high * of * size}px`,
+        backgroundPosition: `50% ${-i * high * size}px`,
+      }}
+    />
+  );
+  return (
+    <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The colony at ${name}`}>
+      <Art name={id === "centauri" ? id : "star-" + id} size={id === "centauri" ? 0.75 * size : size} className="sp-above" />
+      {layer(grounds, 84, number % 4, 4)}
+      {/* The tallest are in the back, and the station of the last size is before all. */}
+      {[5, 4, 3, 2, 1, 6].filter((n) => n <= grown).map((n) => layer(skyline, 104, n - 1, 6))}
+      {levels.map((level, i) => (
+        <Building
+          key={i}
+          number={number}
+          building={i}
+          size={size}
+          className={"sp-building" + (level ? "" : " sp-plan")}
+          style={{ marginLeft: ((i - 2) * 34 - 24) * size, bottom: [9, 10, 7, 10, 8][i] * size }}
+        >
+          {on && level > 0 && i < 3 && <Art name="crate" size={size * 0.3} className="sp-made" style={{ animationDelay: `${-1.3 * i}s` }} />}
+          {spark?.machine === i && <Art key={spark.level} name={spark.up ? "levelup" : "build"} size={size * (spark.up ? 0.5 : 1)} />}
+        </Building>
+      ))}
     </span>
   );
 }
@@ -255,7 +289,7 @@ export function WorkArt({ place: { id, name, index, levels }, on, spark, size })
           style={{ marginLeft: ((i - 1) * 62 - 24) * size, bottom: 9 * size }}
         >
           {on && level > 0 && i < 2 && <Art name="crate" size={size * 0.3} className="sp-made" style={{ animationDelay: `${-1.7 * i}s` }} />}
-          {spark?.machine === i && <Art key={spark.level} name={spark.level % 5 ? "build" : "levelup"} size={size * (spark.level % 5 ? 1 : 0.5)} />}
+          {spark?.machine === i && <Art key={spark.level} name={spark.up ? "levelup" : "build"} size={size * (spark.up ? 0.5 : 1)} />}
         </Machine>
       ))}
     </span>

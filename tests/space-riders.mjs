@@ -1,10 +1,12 @@
 // Simulated riders who play the space game for years, by its real rules.
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { atlas } from "../space/atlas.mjs";
 import { CREW, crew } from "../space/crew.mjs";
 import { BUILDINGS, cost } from "../space/outposts.mjs";
 import { affordable, blocked, build, depart, outposts, PARTS, price, settle, settleIn, shipState, voyages } from "../space/rules.mjs";
+import { decide, salvage } from "../space/salvage.mjs";
 import { LENGTHS } from "../space/stars.mjs";
-import { DOUBLE, HELP, send, upgrade, works } from "../space/works.mjs";
+import { choose, DOUBLE, HELP, PLANT, send, upgrade, works } from "../space/works.mjs";
 import { dayKey } from "../training.mjs";
 
 const DAY = 86400000;
@@ -23,34 +25,49 @@ export const RIDERS = {
 };
 
 const played = new Map();
-/** The rider looks at the outposts: everybody goes where they help the most, and cargo buys
- * what pays for itself first. A machine that helps comes as soon as there is cargo for it. */
-export function visit(book, people, now, note = () => {}) {
+/** The book with new entries. Without any it's the same one, and then works() needn't start again. */
+const more = (book, added) => (Object.keys(added).length ? { ...book, ...added } : book);
+/** The rider looks at the outposts and colonies: everybody goes where they help the most, and
+ * cargo buys what pays for itself first. What helps comes as soon as there is cargo for it.
+ * Of two ways they take the one in `ways`, which has one for each choice of a place. */
+export function visit(book, people, now, note = () => {}, ways = [0, 1, 0]) {
   const start = works(book, now);
   if (!start) return book;
   const busy = new Set();
-  const spots = start.places.filter((spot) => spot.open).sort((a, b) => b.rate / b.times(b.who) - a.rate / a.times(a.who));
+  const all = (state) => [...state.places.filter((spot) => spot.open), ...state.colonies];
+  const spots = all(start).sort((a, b) => b.rate / b.times(b.who) - a.rate / a.times(a.who));
   for (const spot of spots) {
     const who = people.filter((who) => !busy.has(who)).sort((a, b) => spot.times(b) - spot.times(a))[0];
     if (who === undefined) break;
     busy.add(who);
-    book = { ...book, ...send(book, who, spot.index, now) };
+    if (spot.who !== who) book = more(book, send(book, who, spot.id, now));
   }
-  for (;;) {
-    const state = works(book, now);
-    const list = state.places
-      .filter((spot) => spot.open)
-      .flatMap((spot) => spot.machines.map((one, machine) => ({ ...one, machine, place: spot.index, wait: machine === HELP ? 0 : one.cost / one.more })))
-      .filter((one) => one.cost !== null)
-      .sort((a, b) => a.wait - b.wait || a.cost - b.cost);
-    // They save for something much better.
-    const next = list.find((one) => one.cost <= state.cargo);
-    if (!next || next.wait > 2 * (list.find((one) => one.machine !== HELP)?.wait ?? Infinity)) return book;
-    // New are a machine, a level of one that helps, and output that doubles.
-    if (!next.level || next.machine === HELP) note(`work-${next.place}-${next.machine}-${next.level + 1}`);
-    else if ((next.level + 1) % DOUBLE === 0) note(`double-${next.place}-${next.machine}-${next.level + 1}`);
-    book = { ...book, ...upgrade(book, next.place, next.machine, now) };
-  }
+  for (const { id } of spots)
+    for (;;) {
+      const state = works(book, now);
+      const spot = all(state).find((spot) => spot.id === id);
+      if (spot.asks !== null) {
+        note(`path-${id}-${spot.asks}`);
+        book = { ...book, ...choose(book, id, ways[spot.asks], now) };
+        continue;
+      }
+      // All outposts share their cargo, so the best buy can be at another one.
+      const own = spot.cargo !== undefined;
+      const list = (own ? [spot] : state.places.filter((spot) => spot.open))
+        .flatMap((spot) => spot.machines.map((one, machine) => ({ ...one, machine, id: spot.id, helps: own ? machine >= PLANT : machine === HELP })))
+        .map((one) => ({ ...one, wait: one.helps ? 0 : one.cost / one.more }))
+        .filter((one) => one.cost !== null)
+        .sort((a, b) => a.wait - b.wait || a.cost - b.cost);
+      // They save for something much better.
+      const next = list.find((one) => one.cost <= (own ? spot : state).cargo);
+      if (!next || next.wait > 2 * (list.find((one) => !one.helps)?.wait ?? Infinity)) break;
+      // New are a machine, a level of one that helps, and output that doubles.
+      const name = `${next.id}-${next.machine}-${next.level + next.many}`;
+      if (!next.level || next.helps) note("work-" + name);
+      else if ((next.level + next.many) % DOUBLE === 0) note("double-" + name);
+      book = { ...book, ...upgrade(book, next.id, next.machine, true, now) };
+    }
+  return book;
 }
 
 /** What is new in each week, as a map from the week (1 is the first) to names.
@@ -60,6 +77,13 @@ export function play(rides, share, weeks) {
   if (!played.has(key)) played.set(key, simulate(rides, share, weeks));
   return played.get(key);
 }
+/** The same for a rider in RIDERS on a thread of its own, so that several can play at once. */
+export const playing = (name, share, weeks) =>
+  new Promise((done, failed) => {
+    const thread = new Worker(new URL(import.meta.url), { workerData: { name, share, weeks } });
+    thread.once("message", ({ news, book }) => done(Object.assign(news, { book })));
+    thread.once("error", failed);
+  });
 function simulate(rides, share, weeks) {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -92,17 +116,24 @@ function simulate(rides, share, weeks) {
       // Nothing else happens on a day without a ride. A stop has the time of its arrival.
       if (d < 6 && recent.at(-1)?.day !== day) continue;
       const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, minutesOf: Number, now, today: day });
-      book = { ...book, ...added };
-      for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-")) note(w, id);
+      book = more(book, added);
+      for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-") || id.startsWith("size-")) note(w, id);
+      // The rest is once a week, on Sunday.
+      if (d < 6) continue;
       const { found } = atlas(book);
       for (const find of found.slice(finds)) note(w, `find-${find.id}`);
       finds = found.length;
-      for (const { id, steps } of crew(book, [], () => null)) {
+      const aboard = crew(book, [], () => null);
+      for (const { id, steps } of aboard) {
         if (steps.length > (ranks[id] ?? 0)) note(w, `crew-${id}-${steps.length}`);
         ranks[id] = steps.length;
       }
-      if (d < 6) continue;
-      const people = crew(book, [], () => null).flatMap(({ steps }, who) => (steps.length ? [who] : []));
+      while (salvage(book).find) {
+        const { number } = salvage(book);
+        note(w, `salvage-${number}`);
+        book = { ...book, ...decide(book, number % 2, shipState(book, now).pays, now) };
+      }
+      const people = aboard.flatMap(({ steps }, who) => (steps.length ? [who] : []));
       book = visit(book, people, now, (name) => note(w, name));
       // They choose the next star on the Sunday after an arrival, each length in turn.
       const choice = voyages(book)?.choice ?? [];
@@ -137,4 +168,10 @@ function simulate(rides, share, weeks) {
 export function waits(news) {
   const weeks = [0, ...[...news.keys()].sort((a, b) => a - b)];
   return { longest: Math.max(...weeks.slice(1).map((w, i) => w - weeks[i])), last: weeks.at(-1) };
+}
+
+if (!isMainThread) {
+  const { name, share, weeks } = workerData;
+  const news = simulate(RIDERS[name], share, weeks);
+  parentPort.postMessage({ news: new Map(news), book: news.book });
 }

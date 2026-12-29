@@ -9,6 +9,7 @@ import { clearest, Galaxy, LEVELS } from "./galaxy.mjs";
 import { SHIPS, STOPS } from "./rules.mjs";
 import { Amount, shortDate } from "./Ship.jsx";
 import { STARS } from "./stars.mjs";
+import { groundOf } from "./works.mjs";
 
 const PLACES = new Map([...STOPS, ...STARS].map((place) => [place.id, place]));
 const upright = () => android && window.innerHeight > window.innerWidth;
@@ -199,6 +200,7 @@ function Place({ place, trip, book, days, fits, flown, children }) {
           <span>Reward</span>
           <Amount name="alloy" value={place.alloy} label="alloy on arrival" />
           <Amount name="crystal" value={place.crystal} label="crystal on arrival" />
+          {groundOf(weeks) > 1 && <span>Colony ×{groundOf(weeks)}</span>}
         </div>
       )}
       {children}

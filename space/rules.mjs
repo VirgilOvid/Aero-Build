@@ -9,10 +9,10 @@
 // so riding more always pays more and riding harder doesn't. docs/space-game.md has more.
 import { dayKey } from "../training.mjs";
 import { EXPEDITIONS, LEAST, NEEDED, WEEKS } from "./expeditions.mjs";
-import { BUILDINGS, cost, PLACES, SUPPLY } from "./outposts.mjs";
+import { BUILDINGS, cost, PLACES, sizePay } from "./outposts.mjs";
 import { finished, hoursOf, share } from "./rides.mjs";
 import { LENGTHS, STARS } from "./stars.mjs";
-import { help } from "./works.mjs";
+import { help, supplies, works } from "./works.mjs";
 
 const DAY = 86400000;
 
@@ -136,10 +136,18 @@ export function weekStart(day) {
 }
 const later = (day, days) => dayKey(days, new Date(day + "T12:00:00").getTime());
 
+/** Entries never change, so each one is read once. */
+const named = new WeakMap();
 export function entries(book, kind) {
   const start = kind + "-";
   const list = [];
-  for (const id in book) if (id.startsWith(start)) list.push({ ...book[id], id: id.slice(start.length) });
+  for (const key in book) {
+    if (!key.startsWith(start)) continue;
+    const id = key.slice(start.length);
+    let entry = named.get(book[key]);
+    if (entry?.id !== id) named.set(book[key], (entry = { ...book[key], id }));
+    list.push(entry);
+  }
   return list;
 }
 
@@ -333,13 +341,14 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     weeks.set(ride.week, week);
   }
   for (const [monday, { done, last }] of weeks) {
+    if (all["crate-" + monday] && all["week-" + monday]) continue;
     const end = new Date(later(monday, 7) + "T00:00:00").getTime();
     if (!all["crate-" + monday]) {
       const radio = power(all, 5, end);
-      const sent = outposts(all, end).filter((base) => base.count === BUILDINGS.length).length;
+      const sent = supplies(all, end);
       const [oort, relay] = [help(all, "oort", end), help(all, "voyager", end)];
       if (radio || sent || oort || relay) {
-        add("crate-" + monday, { at: last, alloy: Math.round(CRATE.alloy * radio) + oort, crystal: Math.round(CRATE.crystal * radio) + SUPPLY * sent + relay });
+        add("crate-" + monday, { at: last, alloy: Math.round(CRATE.alloy * radio) + oort, crystal: Math.round(CRATE.crystal * radio) + sent + relay });
       }
     }
     if (all["week-" + monday]) continue;
@@ -376,11 +385,14 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
 
   for (const stop of STOPS.slice(1)) {
     if (all["stop-" + stop.id]) continue;
-    const at = arrival(all, stop.at, now);
+    const at = arrival(burns(all), stop.at, now);
     if (!at) break;
     add("stop-" + stop.id, { at, alloy: stop.alloy, crystal: stop.crystal });
   }
   for (const star of voyages(all)?.due ?? []) add("stop-" + star.id, { at: star.due, alloy: star.alloy, crystal: star.crystal });
+  if (all["stop-centauri"])
+    for (const { id, sizes, weeks } of works(all, now)?.colonies ?? [])
+      for (const [size, at] of sizes.entries()) if (size) add(`size-${id}-${size}`, { at, ...sizePay(size, weeks) });
   return added;
 }
 
@@ -388,12 +400,12 @@ const burns = (book) => [...entries(book, "ride"), ...entries(book, "week")].fil
 const burnt = (entry, now) => Math.min(1, Math.max(0, (now - entry.at) / BURN));
 
 /** How far the ship is at a moment. */
-export const distance = (book, now) => burns(book).reduce((sum, e) => sum + e.far * burnt(e, now), 0);
+export const distance = (book, now, fires = burns(book)) => fires.reduce((sum, e) => sum + e.far * burnt(e, now), 0);
 
 /** When the ship is that far with what it has on board now, or null. */
-function arrival(book, at, now = Infinity) {
+function arrival(fires, at, now = Infinity) {
   // The speed only changes when a fire starts or ends.
-  const changes = burns(book)
+  const changes = fires
     .flatMap((e) => [[e.at, e.far / BURN], [e.at + BURN, -e.far / BURN]])
     .sort((a, b) => a[0] - b[0]);
   let far = 0;
@@ -493,9 +505,10 @@ export function shipState(book, now = Date.now()) {
   const has = { fuel: 0, alloy: 0, crystal: 0 };
   for (const entry of Object.values(book))
     for (const name of ["alloy", "crystal"]) has[name] += (entry[name] ?? 0) - (entry.paid?.[name] ?? 0);
+  const fires = burns(book);
   // Fuel is what still burns. From Alpha Centauri on, it's kept for the outposts.
   const there = book["stop-centauri"]?.at ?? Infinity;
-  for (const e of burns(book)) has.fuel += e.fuel * (1 - burnt(e, Math.min(now, there)));
+  for (const e of fires) has.fuel += e.fuel * (1 - burnt(e, Math.min(now, there)));
   for (const entry of Object.values(book)) has.fuel -= entry.paid?.fuel ?? 0;
   for (const name of RESOURCES) has[name] = Math.max(0, Math.round(has[name]));
 
@@ -506,15 +519,15 @@ export function shipState(book, now = Date.now()) {
   });
   ships.forEach((ship, i) => (ship.open = i === 0 || ships[i - 1].count === PARTS.length));
 
-  const far = distance(book, now);
+  const far = distance(book, now, fires);
   const next = STOPS.find((stop) => stop.at > far && !book["stop-" + stop.id]) ?? null;
   const last = next ? STOPS[STOPS.indexOf(next) - 1] : STOPS.at(-1);
-  const recent = burns(book).filter((e) => e.at > now - 14 * DAY && e.at <= now);
+  const recent = fires.filter((e) => e.at > now - 14 * DAY && e.at <= now);
   // A ride also stands for the days until the next one, or the first ones would seem to have
   // taken two weeks.
   const since = Math.min(now, ...recent.map((e) => e.at));
   const pace = recent.reduce((sum, e) => sum + e.far, 0) / Math.min(14, (now - since) / DAY + 7 / USUAL);
-  const sure = next && arrival(book, next.at);
+  const sure = next && arrival(fires, next.at);
   return {
     has,
     ships,
@@ -531,7 +544,7 @@ export function shipState(book, now = Date.now()) {
     days: !next ? 0 : sure ? Math.max(1, Math.ceil((sure - now) / DAY)) : pace > 0 ? Math.max(1, Math.ceil((next.at - far) / pace)) : null,
     /** After Alpha Centauri. Null until then. */
     beyond: voyages(book, now),
-    flying: burns(book).some((e) => e.at <= now && burnt(e, now) < 1),
+    flying: fires.some((e) => e.at <= now && burnt(e, now) < 1),
   };
 }
 

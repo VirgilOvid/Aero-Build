@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fromItems, toItems } from "../shared/account.ts";
 import { readItem, readSettings } from "../shared/checks.ts";
-import { BUILDINGS, cost, PLACES, SUPPLY } from "../space/outposts.mjs";
+import { BUILDINGS, cost, PLACES } from "../space/outposts.mjs";
 import { EXPEDITIONS } from "../space/expeditions.mjs";
 import { patches } from "../space/patches.mjs";
 import {
@@ -372,7 +372,7 @@ describe("The trip", () => {
   });
 });
 
-describe("the outposts", () => {
+describe("the colonies", () => {
   const now = at("2026-12-01");
   const there = { ...start, "stop-centauri": { at: at("2026-11-01"), alloy: 0, crystal: 0 } };
   const gift = { "week-gift": { at: at("2026-11-01"), fuel: 20000, alloy: 5000, crystal: 5000, far: 20000 } };
@@ -418,17 +418,18 @@ describe("the outposts", () => {
         for (const name of ["fuel", "alloy", "crystal"]) assert.ok(cost(i, n)[name] >= cost(i, n - 1)[name]);
   });
 
-  test("send crystal once they are finished, in a week with a ride", () => {
+  test("send crystal once they have an observatory, in a week with a ride", () => {
     const crate = (book) => settle(book, { rides: [ride("2026-12-01")], plans: {}, planMeta: null, now, today: "2026-12-01" })["crate-2026-11-30"];
     const book = all({ ...there, ...gift }, "centauri");
     assert.equal(outposts(book)[0].count, 5);
-    assert.deepEqual(crate(book), { at: at("2026-12-01", 19), alloy: 0, crystal: SUPPLY });
+    assert.deepEqual(crate(book), { at: at("2026-12-01", 19), alloy: 0, crystal: 5 });
+    assert.equal(crate({ ...book, "grow-centauri-4-2": { at: 1, paid: { cargo: 1 } } }).crystal, 7);
     const { "base-centauri-dish": _, ...four } = book;
     assert.equal(crate(four), undefined);
     // It comes in the crate of the radio.
     const radio = { "part-plane-comms": { at: 1, paid: {} } };
     assert.deepEqual(crate({ ...four, ...radio }), { at: at("2026-12-01", 19), alloy: 15, crystal: 5 });
-    assert.deepEqual(crate({ ...book, ...radio }), { at: at("2026-12-01", 19), alloy: 15, crystal: 5 + SUPPLY });
+    assert.deepEqual(crate({ ...book, ...radio }), { at: at("2026-12-01", 19), alloy: 15, crystal: 10 });
     // Without a ride nothing comes.
     const resting = settle(book, { rides: [], plans: {}, planMeta: null, now, today: "2026-12-01" });
     assert.deepEqual(Object.keys(resting).filter((id) => id.startsWith("crate-")), []);

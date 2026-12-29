@@ -32,7 +32,7 @@ export const ALL_PARTS = (1 << PARTS.length) - 1;
 const PAYS = [
   ["fuel", "Fuel", "Flies the ship", HOUR.fuel],
   ["alloy", "Alloy", "Builds and upgrades parts", HOUR.alloy],
-  ["crystal", "Crystal", "Builds parts and outposts", HOUR.crystal],
+  ["crystal", "Crystal", "Builds parts and colonies", HOUR.crystal],
   ["power", "Power", "Runs the outposts", 24 * POWER + " h"],
 ];
 

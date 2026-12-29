@@ -6,10 +6,11 @@ import { save, setting, useSaved } from "../saved.mjs";
 import { recordings } from "../services.mjs";
 import { seat } from "./crew.mjs";
 import { buyPaint } from "./paint.mjs";
-import { build, depart, firstDay, GUIDE, HEAD_START, rideTime, settle, settleIn, STOPS, weekGoal, weekStart } from "./rules.mjs";
+import { build, depart, firstDay, GUIDE, HEAD_START, rideTime, settle, settleIn, shipState, STOPS, weekGoal, weekStart } from "./rules.mjs";
+import { decide } from "./salvage.mjs";
 import { STARS } from "./stars.mjs";
 import { dayKey } from "../training.mjs";
-import { send, upgrade } from "./works.mjs";
+import { choose, send, upgrade } from "./works.mjs";
 
 /** A ride as the rules want it. */
 function toRide(log, workout, time, { plans, planMeta }) {
@@ -90,8 +91,10 @@ export function useSpace({ ready, logs, plans, planMeta, today, workoutOf, onArr
     build: (ship, part) => write((book) => build(book, ship, part)),
     depart: (star) => write((book) => depart(book, star)),
     settleIn: (place, building) => write((book) => settleIn(book, place, building)),
-    upgrade: (place, machine) => write((book) => upgrade(book, place, machine)),
+    upgrade: (place, machine, all) => write((book) => upgrade(book, place, machine, all)),
+    choose: (place, way) => write((book) => choose(book, place, way)),
     send: (who, place) => write((book) => send(book, who, place)),
+    decide: (way) => write((book) => decide(book, way, shipState(book).pays)),
     buyPaint: (id) => write((book) => buyPaint(book, id)),
   };
 }
