@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
-import { averagesSoFar } from "./review.mjs";
+import { averages, perMinute, powerLine, rowsSoFar } from "./review.mjs";
 import { partsOf } from "./training.mjs";
 
 /** Whether both are steps of a ramp. The chart has no gap between them. */
@@ -64,6 +64,13 @@ export const ZONES = {
     pctMax: 220,
   },
 };
+/** The lines beside the power, which is white. */
+export const LINES = { hr: "#ff6b62", rpm: "#7cb5ff" };
+/** The mark of such a line, before the name of what it shows. */
+export const Key = ({ line }) => <span className="chart-key" style={{ background: LINES[line] }} aria-hidden="true" />;
+/** The bottom of their axis. They share it, because both are per minute. */
+const SLOW = 40;
+
 /** The watts of a zone. Each starts right after the one before. */
 export function zoneWatts({ id, pctMax }, ftp) {
   const top = (percent) => Math.round((ftp * percent) / 100);
@@ -97,7 +104,8 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
   currentIdx = 0,
   tracePoints = [],
   line = null, // The ridden power after the ride, as [second, watts]
-  did = null, // After the ride: what was ridden between two seconds, as { watts, hr }
+  pulse = null, // The same for heart rate and cadence (perMinute)
+  did = null, // After the ride: what was ridden between two seconds, as { watts, hr, rpm }
   className = "",
 }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
@@ -213,8 +221,21 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
   const steps = part ? enrichedBlocks.filter((b) => b.startSec >= part.start && b.endSec <= part.end) : [];
   const ends = steps.length > 1 ? [steps[0], steps.at(-1)] : steps;
   const range = (key) => [...new Set(ends.map((b) => b[key]))].join("–");
-  const { watts, hr } = !part ? {} : did ? did(part.start, part.end) : averagesSoFar(tracePoints, part.start, part.end);
-  const ridden = [watts != null && watts + " W", hr != null && hr + " bpm"].filter(Boolean).join(" • ");
+  const live = mode === "live";
+  const soFar = useMemo(() => (live ? rowsSoFar(tracePoints) : []), [live, tracePoints]);
+  const { watts, hr, rpm } = !part ? {} : did ? did(part.start, part.end) : averages(soFar.slice(part.start, part.end));
+  const ridden = [watts != null && watts + " W", hr != null && hr + " bpm", rpm != null && rpm + " rpm"].filter(Boolean).join(" • ");
+  // Heart rate and cadence, with their axis on the left. A ride has it from the start, so nothing moves later.
+  const [power, lines] = useMemo(() => {
+    if (!live) return [line, pulse];
+    const step = Math.max(3, Math.ceil((1.5 * totalSec) / plotW));
+    return [powerLine(soFar, step), perMinute(soFar, step)];
+  }, [live, soFar, line, pulse, totalSec, plotW]);
+  const all = lines ? [...lines.hr, ...lines.rpm] : [];
+  const fast = Math.max(200, ...all.flat().map(([, value]) => value + 5));
+  const minuteY = (value) => plotH * (1 - (Math.min(fast, Math.max(SLOW, value)) - SLOW) / (fast - SLOW));
+  const leftAxis = all.length || live ? (plotH < 50 ? [60, 180] : plotH < 150 ? [60, 120, 180] : [60, 90, 120, 150, 180]) : null;
+  const middle = part ? (50 * (part.start + part.end)) / totalSec : 50;
   const playheadX = (elapsedSec / totalSec) * plotW;
   const hoveredYPct = hovered ? 100 - (hovered.watts / maxWatts) * 100 : null;
   const hoveredYPx = hoveredYPct !== null ? (hoveredYPct / 100) * plotH : null;
@@ -227,6 +248,16 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
       // After a touch, browsers can also report a mouse that leaves.
       onMouseLeave={() => hideTimer.current || setHoveredIdx(null)}
     >
+      {leftAxis && (
+        <div className="axis axis-minute relative w-7 shrink-0 mr-1.5 tabular" title="Heart rate and cadence, per minute">
+          {all.length > 0 &&
+            leftAxis.map((value) => (
+              <div key={value} className="absolute right-0 -translate-y-1/2 leading-none text-[10px] font-semibold text-[#A1A7B8]" style={{ top: minuteY(value) }}>
+                {value}
+              </div>
+            ))}
+        </div>
+      )}
       {/* MAIN SVG PLOT AREA (1:1 PIXEL RATIO VIA RESIZEOBSERVER) */}
       <div ref={plotWrapRef} className="relative flex-1 h-full min-h-0">
         {/* The details leave the other intervals in view, to compare them. */}
@@ -234,9 +265,10 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
           <div
             className="pointer-events-none absolute z-30 glass-2 rounded-xl px-3 py-2 shadow-2xl border border-white/25 min-w-[155px] w-max whitespace-nowrap"
             style={{
-              left: `${Math.max(12, Math.min(88, (50 * (part.start + part.end)) / totalSec))}%`,
+              left: middle + "%",
               [mode === "compact" ? "top" : "bottom"]: "calc(100% + 6px)",
-              transform: "translate(-50%, 0)",
+              // Never wider than the chart, so the same part of it is above the interval.
+              transform: `translate(${-middle}%, 0)`,
             }}
           >
             <div className="flex items-baseline justify-between gap-2 tabular">
@@ -354,13 +386,24 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
             />
           )}
 
-          {line && (
+          {/* A dark edge keeps them apart from the intervals behind them. */}
+          {["rpm", "hr"].map((name) => {
+            const d = (lines?.[name] ?? []).map((line) => "M" + line.map(([sec, value]) => `${((sec / totalSec) * plotW).toFixed(1)},${minuteY(value).toFixed(1)}`).join("L")).join("");
+            return (
+              <g key={name} fill="none" strokeLinejoin="round" strokeLinecap="round" className="pointer-events-none">
+                <path d={d} stroke="#000" strokeOpacity={0.55} strokeWidth={4} />
+                <path d={d} stroke={LINES[name]} strokeWidth={1.75} />
+              </g>
+            );
+          })}
+
+          {power && (
             <polyline
               fill="none"
               stroke="#FFFFFF"
-              strokeWidth={line.length > plotW / 2 ? 1.25 : 2}
+              strokeWidth={live ? 2 : power.length > plotW / 2 ? 1.25 : 2}
               strokeLinejoin="round"
-              points={line.map(([sec, watts]) => `${(sec / totalSec) * plotW},${plotH - Math.min(plotH - 1, (watts / maxWatts) * plotH)}`).join(" ")}
+              points={power.map(([sec, watts]) => `${(sec / totalSec) * plotW},${plotH - Math.min(plotH - 1, (watts / maxWatts) * plotH)}`).join(" ")}
               className="pointer-events-none"
             />
           )}
@@ -379,47 +422,6 @@ export const IntervalProfileChart = memo(function IntervalProfileChart({
             />
           )}
 
-          {/* Live Mode Traces & Playhead */}
-          {mode === "live" && tracePoints.length > 1 && (
-            <>
-              <polyline
-                fill="none"
-                stroke="#FACC15"
-                strokeWidth={2.2}
-                strokeLinejoin="round"
-                points={tracePoints
-                  .filter((pt) => pt.watts != null)
-                  .map(
-                    (pt) =>
-                      `${(pt.t / totalSec) * plotW},${plotH - Math.min(plotH - 2, (pt.watts / maxWatts) * plotH)}`,
-                  )
-                  .join(" ")}
-                className="pointer-events-none"
-              />
-              <path
-                fill="none"
-                stroke="#FB7185"
-                strokeWidth={1.8}
-                strokeOpacity={0.85}
-                strokeLinejoin="round"
-                d={tracePoints
-                  .map((pt, i) =>
-                    pt.hrNorm == null
-                      ? ""
-                      : (tracePoints[i - 1]?.hrNorm == null ||
-                        pt.t !== tracePoints[i - 1].t + 1
-                          ? "M"
-                          : "L") +
-                        (pt.t / totalSec) * plotW +
-                        "," +
-                        (plotH -
-                          Math.min(plotH - 4, (pt.hrNorm / 100) * plotH)),
-                  )
-                  .join(" ")}
-                className="pointer-events-none"
-              />
-            </>
-          )}
           {mode === "live" && (
             <line
               x1={playheadX}

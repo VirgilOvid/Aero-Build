@@ -2,9 +2,9 @@
 // styles.css, so turning the phone never restarts anything. WorkoutHUD.jsx
 // keeps all ride state and the desktop layout.
 import React from "react";
-import { Bluetooth, Check, FastForward, Heart, Minus, Pause, PictureInPicture2, Play, Plus, Settings2 } from "lucide-react";
+import { Bluetooth, Check, FastForward, Minus, Pause, PictureInPicture2, Play, Plus, Settings2 } from "lucide-react";
 import { modes } from "./Devices";
-import { formatTime, IntervalProfileChart } from "./IntervalProfileChart";
+import { formatTime, IntervalProfileChart, Key } from "./IntervalProfileChart";
 import { title } from "./Desk.jsx";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
@@ -168,13 +168,11 @@ export default function MobileRide({
       </section>
 
       <section className="ride-body">
-        <Tile label="Heart rate" value={state.hr ?? "–"} unit="bpm" color="#fb7185">
-          <Heart className="ride-heart" size={16} aria-hidden="true" />
-        </Tile>
+        <Tile label={<><Key line="hr" /> Heart rate</>} value={state.hr ?? "–"} unit="bpm" />
         <Tile
           label={
             <>
-              Cadence <span className="whitespace-nowrap">{currentBlock?.cadenceTarget}</span>
+              <Key line="rpm" /> Cadence <span className="whitespace-nowrap">{currentBlock?.cadenceTarget}</span>
             </>
           }
           value={state.rpm ?? "–"}
