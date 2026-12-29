@@ -8,7 +8,8 @@
 // Choosing is the entry `project-<id>-<level>` in the log book, and `built-<id>-<level>` says
 // when it was done. docs/space-game.md has more.
 import { PLACES } from "./outposts.mjs";
-import { share } from "./rides.mjs";
+import { helps, speed } from "./refits.mjs";
+import { plus, share } from "./rides.mjs";
 
 /** The level with which the drawing is complete, and the highest one. */
 export const COMPLETE = 5;
@@ -82,7 +83,7 @@ function read(book, now) {
     const { at } = book[id];
     if (!(at <= now)) continue;
     const [kind, what, level] = id.split("-");
-    if (kind === "ride" && at >= from) rides.push([at, share(book[id])]);
+    if (kind === "ride" && at >= from) rides.push([at, share(book[id]) * plus(book[id], "build")]);
     if (kind === "burn") rides.push([at, 1]);
     if (kind === "project") begun.push({ index: INDEX.get(what), id: what, name: PROJECTS[INDEX.get(what)].name, level: +level, from: at });
   }
@@ -92,6 +93,7 @@ function read(book, now) {
   begun.sort((a, b) => a.from - b.from || a.index - b.index || a.level - b.level);
   /** The weeks that were ridden until a moment, without those that a project already has. */
   const before = (when) => Math.max(ends, (steps.findLast(([at]) => at <= when)?.[1] ?? 0) - BEFORE);
+  const pace = speed(book, "build", now);
   let ends = 0;
   for (const one of begun) {
     const weeks = weeksOf(one.level);
@@ -99,7 +101,7 @@ function read(book, now) {
     ends = start + weeks;
     one.part = Math.min(1, Math.max(0, done - start) / weeks);
     /** Full weeks that are left. */
-    one.left = Math.max(1, Math.ceil((1 - one.part) * weeks - 1e-6));
+    one.left = Math.max(1, Math.ceil(((1 - one.part) * weeks) / pace - 1e-6));
     // As for a voyage, a tiny bit less is enough.
     const there = steps.find(([, weeks]) => weeks > ends - 1e-6);
     one.due = there ? Math.max(there[0], one.from) : null;
@@ -109,7 +111,7 @@ function read(book, now) {
   if (next) {
     while (book[`burn-${next.id}-${next.level}-${burnt + 1}`]) burnt++;
     /** What a week less costs, if it's still that long. */
-    next.fuel = book["stop-centauri"] && (1 - next.part) * weeksOf(next.level) > 1 ? FUEL * (burnt + 1) : null;
+    next.fuel = book["stop-centauri"] && (1 - next.part) * weeksOf(next.level) > 1 ? Math.round((FUEL * (burnt + 1) * (100 - helps(book, "refinery", now))) / 1000) * 10 : null;
     next.burnt = burnt;
   }
   const stars = PLACES.filter(({ id }) => book["stop-" + id]?.at <= now).sort((a, b) => book["stop-" + a.id].at - book["stop-" + b.id].at);

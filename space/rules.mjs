@@ -12,7 +12,8 @@ import { dayKey } from "../training.mjs";
 import { EXPEDITIONS, LEAST, NEEDED, WEEKS } from "./expeditions.mjs";
 import { BUILDINGS, cost, PLACES, sizePay } from "./outposts.mjs";
 import { gain, payable, projects } from "./projects.mjs";
-import { finished, hoursOf, share } from "./rides.mjs";
+import { fleet, flight as fly, gearCost, gearId, helps, mirrored, nameOf, refitCost, refitId, satellites, speed, STEPS, TOP } from "./refits.mjs";
+import { finished, hoursOf, plus, share } from "./rides.mjs";
 import { LENGTHS, STARS } from "./stars.mjs";
 import { help, supplies, works } from "./works.mjs";
 
@@ -321,20 +322,25 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     const week = weekStart(ride.day);
     const end = ride.start + ride.seconds * 1000;
     const hours = ride.time / 3600;
-    const pay = (name) => Math.round(HOUR[name] * hours * better(all, name, end));
+    const of = Math.round(0.95 * weekMinutes(all, week, plans, planMeta, minutesOf));
+    // The ship that flies has a job of its own (refits.mjs).
+    const { ship, plus, pay: times } = fly(all, { start: ride.start, hours, part: ride.time / 60 / of, week });
+    const pay = (name) => Math.round(HOUR[name] * hours * better(all, name, end) * (name === "crystal" ? 1 : times[name]));
     const fuel = pay("fuel");
     add("ride-" + ride.id, {
       at: end,
       week,
       sec: Math.round(ride.time),
       /** The minutes of a full week. A few less than planned are enough. */
-      of: Math.round(0.95 * weekMinutes(all, week, plans, planMeta, minutesOf)),
+      of,
       ...(isFinished(ride.seconds, ride.minutes) && { done: true }),
       fuel,
       alloy: pay("alloy"),
-      crystal: pay("crystal"),
-      far: Math.round(fuel * reach(all, end)),
+      crystal: pay("crystal") + Math.round(times.crystal),
+      far: Math.round(fuel * reach(all, end) * (1 + (plus.way ?? 0) / 100)),
       ...(ride.crew >= 0 && { crew: ride.crew }),
+      ship,
+      ...Object.fromEntries(Object.entries(plus).map(([name, n]) => ["plus_" + name, n])),
     });
   }
 
@@ -351,7 +357,7 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     if (!all["crate-" + monday]) {
       const radio = power(all, 5, end);
       const sent = supplies(all, end);
-      const [oort, relay] = [help(all, "oort", end), help(all, "voyager", end)];
+      const [oort, relay] = [help(all, "oort", end), help(all, "voyager", end) + mirrored(all, end)];
       if (radio || sent || oort || relay) {
         add("crate-" + monday, { at: last, alloy: Math.round(CRATE.alloy * radio) + oort, crystal: Math.round(CRATE.crystal * radio) + sent + relay });
       }
@@ -365,7 +371,7 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     const full = done >= goal;
     const share = full ? 1 : Math.min(1, kept);
     if (share < 0.01) continue;
-    const pay = (n) => Math.round(n * share * (1 + 0.15 * power(all, 3, end)));
+    const pay = (n) => Math.round(n * share * (1 + 0.15 * power(all, 3, end)) * (1 + helps(all, "theater", end) / 100));
     const fuel = pay(WEEK.fuel);
     add("week-" + monday, {
       at: last,
@@ -395,10 +401,13 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     add("stop-" + stop.id, { at, alloy: stop.alloy, crystal: stop.crystal });
   }
   for (const star of voyages(all)?.due ?? []) add("stop-" + star.id, { at: star.due, alloy: star.alloy, crystal: star.crystal });
-  for (const { id, level, due } of projects(all, now)?.due ?? []) add(`built-${id}-${level}`, { at: due });
+  for (const { id, level, due } of projects(all, now)?.due ?? []) {
+    const alloy = helps(all, "prefab", due);
+    add(`built-${id}-${level}`, { at: due, ...(alloy && { alloy }) });
+  }
   if (all["stop-centauri"])
     for (const { id, sizes, weeks } of works(all, now)?.colonies ?? [])
-      for (const [size, at] of sizes.entries()) if (size) add(`size-${id}-${size}`, { at, ...sizePay(size, weeks) });
+      for (const [size, at] of sizes.entries()) if (size) add(`size-${id}-${size}`, { at, ...sizePay(size, weeks, 1 + helps(all, "cradle", at) / 100) });
   return added;
 }
 
@@ -443,7 +452,8 @@ export function voyages(book, now = Date.now()) {
   const steps = entries(book, "ride")
     .filter((ride) => ride.at >= from)
     .sort((a, b) => a.at - b.at)
-    .map((ride) => [ride.at, (flown += share(ride) * pace(ride.at))]);
+    .map((ride) => [ride.at, (flown += share(ride) * pace(ride.at) * plus(ride, "way"))]);
+  const fast = pace(now) * speed(book, "way", now);
   // Two devices without a connection can each have chosen a star. The ship flies to both.
   const chosen = STARS.filter((star) => book["voyage-" + star.id])
     .map((star) => ({ ...star, from: book["voyage-" + star.id].at }))
@@ -459,7 +469,7 @@ export function voyages(book, now = Date.now()) {
       ...star,
       part,
       /** Full weeks that are left. */
-      left: Math.max(1, Math.ceil(((1 - part) * star.weeks) / pace(now) - 1e-6)),
+      left: Math.max(1, Math.ceil(((1 - part) * star.weeks) / fast - 1e-6)),
       /** When the ship gets there, or null. The rider can choose after the rides. */
       due: there ? Math.max(there[0], star.from) : null,
       at: book["stop-" + star.id]?.at ?? null,
@@ -532,10 +542,11 @@ export function shipState(book, now = Date.now()) {
   for (const entry of Object.values(book)) has.fuel -= entry.paid?.fuel ?? 0;
   for (const name of RESOURCES) has[name] = Math.max(0, Math.round(has[name]));
 
+  const paths = fleet(book, now);
   const ships = SHIPS.map((ship, i) => {
     const levels = PARTS.map((_, p) => levelOf(book, i, p));
     const built = levels.reduce((bits, level, p) => bits | (level ? 1 << p : 0), 0);
-    return { ...ship, index: i, levels, built, count: levels.filter(Boolean).length };
+    return { ...ship, index: i, levels, built, count: levels.filter(Boolean).length, ...paths[i], ...(paths[i].form && { name: nameOf(i, paths[i].form) }) };
   });
   ships.forEach((ship, i) => (ship.open = i === 0 || ships[i - 1].count === PARTS.length));
 
@@ -555,7 +566,10 @@ export function shipState(book, now = Date.now()) {
     pays: Object.fromEntries(RESOURCES.map((name) => [name, Math.round(HOUR[name] * better(book, name, now))])),
     /** What the workshop on the Moon saves. */
     off: help(book, "moon", now) / 100,
-    level: 1 + ships.reduce((n, ship) => ship.levels.reduce((sum, level) => sum + level, n), 0),
+    level: 1 + ships.reduce((n, { levels, paths }) => [...levels, ...paths.flatMap(({ gear }) => gear.map(({ level }) => level))].reduce((sum, level) => sum + level, n), 0),
+    /** The ship that flies now. */
+    flyer: ships.find((ship) => ship.flying),
+    satellites: satellites(book).count,
     far,
     last,
     next,
@@ -584,6 +598,39 @@ export function build(book, ship, part, now = Date.now()) {
   if (blocked(state, ship, part)) return {};
   const level = state.ships[ship].levels[part] + 1;
   return { [partId(ship, part, level)]: { at: now, paid: price(ship, part, level, state.off) } };
+}
+
+/** What stands between the rider and a step on a ship's path, or the next level of the gear
+ * that it brought: "" if nothing does, and else "before" (another step comes first),
+ * "built" (it doesn't have all six parts), "weeks" (it has to fly more), "short" or "best". */
+export function refitting(state, ship, path, step) {
+  const { count, paths, needs, weeks, refits } = state.ships[ship];
+  const { step: at, gear } = paths[path];
+  const level = gear[step - 1].level;
+  if (level === TOP) return { why: "best", level };
+  if (count < PARTS.length) return { why: "built", level };
+  if (step > at + 1) return { why: "before", level };
+  const cost = level ? gearCost(gear[step - 1].id, level + 1, state.off) : refitCost(ship, refits, state.off);
+  if (!level && weeks < needs - 1e-6) return { why: "weeks", level, cost };
+  return { why: RESOURCES.some((name) => cost[name] > state.has[name]) ? "short" : "", level, cost };
+}
+/** The entry for a step on a path, or for the next level of its gear. */
+export function refit(book, ship, path, step, now = Date.now()) {
+  if (!(step >= 1 && step <= STEPS)) return {};
+  const state = shipState(book, now);
+  const { why, level, cost } = refitting(state, ship, path, step);
+  if (why) return {};
+  return { [level ? gearId(state.ships[ship].paths[path].gear[step - 1].id, level + 1) : refitId(ship, path, step)]: { at: now, paid: cost } };
+}
+/** The entry for the ship that flies from now on. It needs all of its parts. */
+export function takeOff(book, ship, now = Date.now()) {
+  const one = shipState(book, now).ships[ship];
+  return one.flying || (ship && one.count < PARTS.length) ? {} : { ["fly-" + now]: { at: now, ship } };
+}
+/** The entry for another shape that a ship had already. */
+export function reshape(book, ship, path, step, now = Date.now()) {
+  const { form, paths } = shipState(book, now).ships[ship];
+  return !form || step > paths[path].step || (form.path === path && form.step === step) ? {} : { ["hull-" + now]: { at: now, ship, path, step } };
 }
 
 /** How the rider's week is going. */

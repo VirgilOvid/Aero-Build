@@ -36,10 +36,7 @@ function Way({ seconds, elapsed, moving }) {
 function Hull({ book, moving, style }) {
   const [look] = useLook();
   const canvas = useRef(null);
-  const ship = useMemo(() => {
-    const { ships } = shipState(book);
-    return ships.findLast((one) => one.count) ?? ships[0];
-  }, [book]);
+  const ship = useMemo(() => shipState(book).flyer, [book]);
   useEffect(() => {
     let wanted = true;
     const picture = Object.assign(document.createElement("canvas"), { width: SHIP_SIZE[0], height: SHIP_SIZE[1] });

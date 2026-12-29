@@ -1645,6 +1645,44 @@ try {
   await shot("space-paint");
   await click("Close the paint shop");
   assert.equal(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:profile")).look), "cherry plain flame");
+  // Two finished ships, and three weeks on the first one: it can be refitted, and fly again.
+  await w.evaluate(async () => {
+    const space = JSON.parse(localStorage.getItem("aero:space"));
+    const at = Date.now() - 1000;
+    for (const ship of ["plane", "rocket"])
+      for (const part of ["engine", "tanks", "power", "habitat", "shield", "comms"]) space[`part-${ship}-${part}`] ??= { at, paid: {} };
+    space["ride-flown"] = { at, week: "2026-01-05", sec: 3600, of: 20, fuel: 0, far: 0, alloy: 1000, crystal: 1000, ship: 0 };
+    localStorage.setItem("aero:space", JSON.stringify(space));
+    await window.aero.savePreference("space", space);
+  });
+  await w.reload();
+  await shipPage.click();
+  await click("Previous ship");
+  await w.getByRole("button", { name: "Flying", exact: true, pressed: true }).waitFor();
+  await click("Previous ship");
+  await w.getByRole("button", { name: "Fly", exact: true }).click();
+  await w.getByRole("button", { name: "Flying", exact: true, pressed: true }).waitFor();
+  await w.getByRole("button", { name: "Paths", exact: true }).click();
+  await w.getByRole("group", { name: "Explorer" }).getByRole("button", { name: "Explorer Mk III" }).click();
+  await waitText("After Mk II");
+  await w.getByRole("group", { name: "Racer" }).getByRole("button", { name: "Racer Mk II", exact: true }).click();
+  await waitText("3 of 3 weeks flown");
+  await shot("space-paths");
+  await w.getByRole("button", { name: "Refit", exact: true }).click();
+  await waitText("Level 1 of 10");
+  await w.getByRole("heading", { name: "Racer Mk II" }).waitFor();
+  await w.getByRole("button", { name: "Upgrade", exact: true }).click();
+  await waitText("Level 2 of 10");
+  // In the paint that was bought, too.
+  await w.waitForFunction(() => {
+    const canvas = document.querySelector(".sp-ship canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 75 && data[i + 2] === 64) return true;
+  });
+  await shot("space-refit");
+  const refitted = await w.evaluate(() => Object.entries(JSON.parse(localStorage.getItem("aero:space"))).filter(([id]) => /^(fly|refit|gear)-/.test(id)));
+  assert.deepEqual(refitted.map(([id]) => id.replace(/\d{9,}/, "")).sort(), ["fly-", "gear-afterburner-2", "refit-plane-racer-1"]);
+  assert.equal(refitted.find(([id]) => id.startsWith("fly-"))[1].ship, 0);
   // The year on one picture. It must reach the clipboard and a file whole.
   await click("Patches");
   await w.getByRole("button", { name: /^Flight report/ }).click();

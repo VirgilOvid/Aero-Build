@@ -181,6 +181,8 @@ const FLAME = new Map(
   ].map(([[r, g, b], step]) => [(r << 16) | (g << 8) | b, step]),
 );
 
+export const isFlame = (r, g, b) => FLAME.has((r << 16) | (g << 8) | b);
+
 /** A function that gives the new color of a pixel, or null if it stays. A picture of an
  * upgraded part has its own carbon and gold, so only its trim is painted: `trimOnly`. */
 export function painter(look, ship, trimOnly = false) {

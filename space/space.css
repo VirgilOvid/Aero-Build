@@ -182,7 +182,7 @@ button.sp-has {
 }
 .sp-stage {
   position: relative;
-  flex: 1 1 300px;
+  flex: 1 1 250px;
   min-height: 250px;
   overflow: clip;
   /* Not in the styles: the desktop app only loads pictures from files. */
@@ -260,6 +260,14 @@ button.sp-has {
   align-items: center;
   justify-content: space-between;
 }
+.sp-switch > div {
+  text-align: center;
+}
+.sp-switch p {
+  font-size: 12px;
+  line-height: 16px;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+}
 .sp-switch h2 {
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -314,6 +322,73 @@ button.sp-has {
   width: 8px;
   height: 8px;
   background: var(--red);
+}
+/* The paths: three steps on each, with a small picture of the ship. */
+.sp-paths {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+.sp-paths > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 2px;
+  background: var(--card);
+}
+.sp-paths h3 {
+  grid-column: 1 / -1;
+  padding-top: 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+.sp-paths button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 74px;
+  background: var(--card);
+  font-size: 12px;
+  line-height: 16px;
+}
+.sp-paths .sp-level {
+  gap: 1px;
+  margin-top: 1px;
+}
+.sp-paths .sp-level i {
+  width: 4px;
+}
+/* What isn't there yet has no levels. */
+.sp-paths button:not(.sp-built) {
+  color: var(--dim);
+}
+.sp-paths button:not(.sp-built) .sp-level {
+  visibility: hidden;
+}
+.sp-paths .sp-built {
+  background: var(--line);
+}
+.sp-paths [aria-pressed="true"] {
+  background: var(--blue);
+}
+.sp-paths button[aria-pressed="true"] {
+  color: #fff;
+}
+.sp-small {
+  height: 48px;
+}
+.sp-paths button:not(.sp-built) .sp-small {
+  opacity: 0.55;
+}
+.sp-paths .sp-later .sp-small {
+  filter: brightness(0.35) saturate(0);
+}
+/* A shape that isn't built yet. */
+.sp-plan .sp-ship {
+  filter: grayscale(1) brightness(0.75) sepia(1) hue-rotate(175deg) saturate(5);
+  opacity: 0.8;
 }
 .sp-look {
   align-self: center;
@@ -411,11 +486,18 @@ button.sp-has {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 104px;
   height: 44px;
   padding: 0 14px;
   background: #2e2e32e0;
   font-size: 14px;
   font-weight: 600;
+}
+.sp-to-fly {
+  top: 60px;
+}
+.sp-to-fly[aria-pressed="true"] {
+  background: var(--blue);
 }
 .sp-kinds {
   display: flex;
@@ -431,7 +513,11 @@ button.sp-has {
 .sp-kinds [aria-pressed="true"] {
   background: var(--blue);
 }
-.sp-kinds button:last-child {
+.sp-sides button {
+  position: relative;
+  height: 38px;
+}
+.sp-kinds:not(.sp-sides) button:last-child {
   display: grid;
   flex: 0 0 52px;
   place-items: center;

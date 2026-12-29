@@ -7,7 +7,7 @@ import art from "./art/map.json";
 import picture from "./art/map.png?no-inline";
 import { clearest, Galaxy, LEVELS } from "./galaxy.mjs";
 import { PLACES as COLONIES, WORLDS } from "./outposts.mjs";
-import { SHIPS, STOPS } from "./rules.mjs";
+import { STOPS } from "./rules.mjs";
 import { Amount, shortDate } from "./Ship.jsx";
 import { STARS } from "./stars.mjs";
 import { groundOf } from "./works.mjs";
@@ -43,7 +43,7 @@ export default function Trip({ state, book, planned, onDepart }) {
       part: beyond?.next ? beyond.next.part : state.far ? progress : 0,
       weeks: next?.weeks,
       choice,
-      ship: SHIPS[state.ships.findLastIndex((ship) => ship.open)].id,
+      ship: state.flyer.id,
     }),
     [state],
   );
