@@ -1193,9 +1193,9 @@ try {
   // Pointing at an interval shows its averages so far.
   // The buttons lie over the lower part of the chart.
   await w.locator(".ride-frame rect.cursor-crosshair").first().hover({ position: { x: 6, y: 6 } });
-  assert.match(await w.locator(".ride-frame .ridden").innerText(), /^Ridden: \d+ W • 129 bpm$/);
+  assert.match(await w.locator(".ride-frame .ridden").innerText(), /^Ridden: \d+ W • 129 bpm • 81 rpm$/);
   await shot("ride-interval");
-  await w.locator(".ride-frame .axis").hover({ position: { x: 6, y: 6 } });
+  await w.locator(".ride-frame .axis").last().hover({ position: { x: 6, y: 6 } });
   await w.locator(".ride-frame .ridden").waitFor({ state: "detached" });
   await key("Tab", ["shift"]);
   await clickWait(w, "Plex Control");
@@ -1368,16 +1368,66 @@ try {
   // The focused catalog now also includes the daily generated selection.
   const focusedCount = await workouts();
   assert.ok(focusedCount > 0 && focusedCount < fullCount);
-  await click("Generate");
-  await shot("generate");
-  await w.locator(".pop").getByLabel("Type").selectOption("endurance");
+  await click("New");
   await click("Generate workouts");
+  await shot("generate");
+  await w.locator(".dialog").getByLabel("Type").selectOption("endurance");
+  await click("Generate");
   await waitText("Endurance, 60 min");
   await shot("generated");
   await w.locator(".card[data-workout-seconds]").first().click();
   await w.locator(".prescription").waitFor();
   await shut();
   await click("All workouts");
+  // A workout of the rider's own: steps from the buttons, fields and marks in the chart.
+  await click("New");
+  await click("Build workout");
+  await waitText("New workout");
+  const steps = w.locator(".step-row");
+  assert.equal(await steps.count(), 2);
+  await w.locator(".step-adds").getByRole("button", { name: "Intervals" }).click();
+  assert.equal(await steps.count(), 5);
+  await steps.nth(2).click();
+  await w.getByLabel("Length", { exact: true }).fill("2:30");
+  await w.keyboard.press("Enter");
+  await w.getByLabel("Power", { exact: true }).fill("112");
+  await w.keyboard.press("Enter");
+  assert.match(await steps.nth(2).innerText(), /VO₂ max\s+2:30\s+112%/);
+  const markOf = w.locator('.step-mark[data-way="power"]');
+  const markBox = await markOf.boundingBox();
+  const markAt = [markBox.x + markBox.width / 2, markBox.y + markBox.height / 2];
+  await w.mouse.move(...markAt);
+  await w.mouse.down();
+  await w.mouse.move(markAt[0], markAt[1] - 12, { steps: 3 });
+  await w.mouse.up();
+  assert.ok(parseInt(await w.getByLabel("Power", { exact: true }).inputValue()) > 112);
+  await click("Undo");
+  assert.equal(await w.getByLabel("Power", { exact: true }).inputValue(), "112");
+  await shot("workout-editor");
+  await w.getByLabel("Name", { exact: true }).fill("Desk repeats");
+  await click("Save");
+  const made = w.getByRole("dialog", { name: "Desk repeats" });
+  await made.waitFor();
+  await shut();
+  // It's in the files, so it's there at the next start.
+  await w.reload();
+  await waitText("Unfinished ride");
+  await open("library");
+  await click("Custom");
+  await w.locator(".card", { hasText: "Desk repeats" }).click();
+  await made.getByRole("button", { name: "Edit", exact: true }).click();
+  await w.getByRole("button", { name: /^4×/ }).waitFor();
+  await steps.nth(1).click();
+  await w.getByRole("button", { name: "More rounds" }).click();
+  // Leaving asks first.
+  await click("Cancel");
+  await w.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Cancel" }).click();
+  await click("Save");
+  await made.waitFor();
+  await shut();
+  assert.equal(await w.locator(".card").count(), 1); // The old version is gone.
+  await shot("library-custom");
+  await click("All");
   // Rides from another app's file.
   await settings("Connections");
   await w.getByRole("button", { name: "Rider data" }).click();
@@ -1427,7 +1477,7 @@ try {
   await w.getByRole("dialog", { name: "Ride saved" }).waitFor();
   await shot("space-banked");
   await click("Go to ship");
-  for (const title of ["The ship", "What rides earn", "Full weeks"]) {
+  for (const title of ["The ship", "An hour on the bike", "Full weeks"]) {
     await guide.getByRole("heading", { name: title, exact: true }).waitFor();
     await shot("space-" + title.toLowerCase().replaceAll(" ", "-"));
     await guide.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1468,21 +1518,51 @@ try {
   await click("Build");
   await w.waitForFunction((n) => +document.querySelectorAll(".sp-has .sp-num")[1].textContent === n, alloy - 100);
   await waitText("Built");
-  // At Alpha Centauri there's room for an outpost.
+  // From the Moon on there are outposts. Rides power them, and the crew works there.
   await w.evaluate(async () => {
     const book = JSON.parse(localStorage.getItem("aero:space"));
     const gift = { at: Date.now() - 1000, fuel: 5000, far: 5000, alloy: 500, crystal: 500 };
-    const space = { ...book, "week-more": gift, "stop-centauri": { at: Date.now() - 2000 } };
+    const ride = { ...gift, at: Date.now() - 3000, week: "2026-01-05", fuel: 0, far: 0, alloy: 0, crystal: 70, crew: 2 };
+    const there = { at: Date.now() - 2000 };
+    const space = { ...book, "week-more": gift, "ride-more": ride, "stop-moon": there, "stop-centauri": there };
     localStorage.setItem("aero:space", JSON.stringify(space));
     await window.aero.savePreference("space", space);
   });
   await w.reload();
   await shipPage.click();
-  await click("Trip");
+  await click("Outposts");
+  await click("Stars");
   await w.getByRole("heading", { name: "Landing pad" }).waitFor();
   await click("Build");
   await waitText("1 of 5 built");
   await shot("space-outpost");
+  // On the Moon the first drill is free, and then it works.
+  await click("Moon");
+  await click("Build Drill, free");
+  await click("Choose");
+  await shot("space-crew-job");
+  await w.locator(".sp-hands button").first().click();
+  await waitText("works here");
+  const drill = () => w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["work-moon-0-1"]);
+  assert.deepEqual((await drill()).paid, { cargo: 0 });
+  // Two days later there is cargo from the meantime.
+  await w.evaluate(async () => {
+    const DAYS = 2 * 86400000;
+    const space = JSON.parse(localStorage.getItem("aero:space"));
+    for (const id of Object.keys(space)) if (/^(work|job|stop|ride)-/.test(id)) space[id].at -= DAYS;
+    localStorage.setItem("aero:space", JSON.stringify(space));
+    localStorage.setItem("aero:space-seen", Date.now() - DAYS);
+    await window.aero.savePreference("space", space);
+  });
+  await w.reload();
+  await shipPage.click();
+  await w.getByRole("heading", { name: "While away" }).waitFor();
+  await shot("space-away");
+  await click("Go to outposts");
+  await shot("space-moon");
+  await click("Upgrade Drill, 230 cargo");
+  await waitText("Level 2");
+  await click("Trip");
   // The next star is chosen on the map.
   const map = w.locator(".sp-map"),
     zoom = w.getByRole("group", { name: "Zoom" });
@@ -1491,7 +1571,8 @@ try {
   await map.getByRole("button", { name: "Sirius" }).click();
   await w.getByRole("heading", { name: "Sirius" }).waitFor();
   // A star that's not offered can be read about.
-  await map.getByRole("button", { name: "Vega" }).click();
+  // Another one can be in front of it, but the keyboard finds it.
+  await map.getByRole("button", { name: "Vega" }).press("Enter");
   await w.getByRole("heading", { name: "Vega" }).waitFor();
   assert.equal(await w.getByRole("button", { name: /^Fly to/ }).count(), 0);
   await map.getByRole("button", { name: "Sirius" }).click();

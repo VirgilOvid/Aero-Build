@@ -138,9 +138,9 @@ const commands = {
   /** Without the rider, so without a note for the account. */
   lose: ({ id }) => api("record", { action: "delete", id }),
   delete: ({ id }) => recordings("delete", id),
-  import: async ({ files = [], remove = "" }) => {
+  import: async ({ files = [], remove = "", save }) => {
     const before = await rows();
-    const { rows: after } = await api("import-files", { files, remove, ftp: 200 });
+    const { rows: after } = await api("import-files", { files, remove, save, ftp: 200 });
     noteWorkouts(before, after);
     return after.map((row) => row.id);
   },

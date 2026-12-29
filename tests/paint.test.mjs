@@ -9,7 +9,7 @@ import { settle, shipState } from "../space/rules.mjs";
 const DAY = 86400000;
 const at = (day, hour = 18) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).getTime();
 const start = { "start-2026-11-01": { at: at("2026-11-01") } };
-const ride = (day, extra = {}) => ({ id: "r" + day, day, start: at(day), seconds: 3600, minutes: 60, work: { fuel: 120, alloy: 0 }, ...extra });
+const ride = (day, extra = {}) => ({ id: "r" + day, day, start: at(day), seconds: 3600, minutes: 60, time: 3600, ...extra });
 const log = (id, hours, extra = {}) => ({ id, start: at("2026-11-01") + Number(id.slice(1)) * DAY, seconds: hours * 3600, ...extra });
 const of = (list, id) => list.find((paint) => paint.id === id);
 

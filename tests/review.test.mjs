@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { averagesSoFar, intervalRows, reviewRide } from "../review.mjs";
+import { averages, intervalRows, perMinute, reviewRide, rowsSoFar } from "../review.mjs";
 import { workout } from "../training.mjs";
 
 const FTP = 200;
@@ -46,26 +46,43 @@ test("the sentence says what matters most", () => {
   assert.equal(say(() => ({ hr: null })), "All 3 intervals held.");
 });
 
-test("a highlighted interval has its average power and heart rate", () => {
+test("a highlighted interval has its average power, heart rate and cadence", () => {
   const { did, intervals } = review(LONG, all(LONG, (i) => ({ hr: (second) => 120 + i * 5 + (second < 300 ? 0 : 10) })));
-  assert.deepEqual(did(600, 1200), { watts: 196, hr: 130 });
+  assert.deepEqual(did(600, 1200), { watts: 196, hr: 130, rpm: 90 });
   assert.deepEqual(did(2400, 3000).hr, 150);
   assert.deepEqual(intervals.map(({ hr, late }) => [hr, late]), [[130, 135], [140, 145], [150, 155]], "the table has the same average");
   const early = review(LONG, [[0], [1, 200, { hr: null }]]);
-  assert.deepEqual(early.did(600, 1200), { watts: 196, hr: null });
-  assert.deepEqual(early.did(1500, 2100), { watts: null, hr: null }, "not ridden");
+  assert.deepEqual(early.did(600, 1200), { watts: 196, hr: null, rpm: 90 });
+  assert.deepEqual(early.did(1500, 2100), { watts: null, hr: null, rpm: null }, "not ridden");
 });
 
 test("during the ride it has the seconds so far", () => {
-  const points = Array.from({ length: 90 }, (_, i) => ({ t: i + 1, watts: i < 60 ? 100 : 200, hr: i < 60 ? 120 : 150 }));
-  assert.deepEqual(averagesSoFar(points, 0, 60), { watts: 100, hr: 120 });
-  assert.deepEqual(averagesSoFar(points, 60, 360), { watts: 200, hr: 150 });
-  assert.deepEqual(averagesSoFar(points, 360, 420), { watts: null, hr: null });
+  const averagesSoFar = (points, from, to) => averages(rowsSoFar(points).slice(from, to));
+  const points = Array.from({ length: 90 }, (_, i) => ({ t: i + 1, watts: i < 60 ? 100 : 200, hr: i < 60 ? 120 : 150, rpm: i < 60 ? 80 : 95 }));
+  assert.deepEqual(averagesSoFar(points, 0, 60), { watts: 100, hr: 120, rpm: 80 });
+  assert.deepEqual(averagesSoFar(points, 60, 360), { watts: 200, hr: 150, rpm: 95 });
+  assert.deepEqual(averagesSoFar(points, 360, 420), { watts: null, hr: null, rpm: null });
   // Back to the start of the interval: the second try counts.
-  const again = [...points, ...Array.from({ length: 30 }, (_, i) => ({ t: 61 + i, watts: 210, hr: 160 }))];
-  assert.deepEqual(averagesSoFar(again, 60, 360), { watts: 210, hr: 160 });
-  // A ride saved by an older Aero has no heart rate in its chart.
-  assert.deepEqual(averagesSoFar([{ t: 1, watts: 100, hrNorm: 60 }], 0, 60), { watts: 100, hr: null });
+  const again = [...points, ...Array.from({ length: 30 }, (_, i) => ({ t: 61 + i, watts: 210, hr: 160, rpm: 85 }))];
+  assert.deepEqual(averagesSoFar(again, 60, 360), { watts: 210, hr: 160, rpm: 85 });
+  // A ride saved by an older Aero has no heart rate or cadence in its chart.
+  assert.deepEqual(averagesSoFar([{ t: 3, watts: 100, hrNorm: 60 }], 0, 60), { watts: 100, hr: null, rpm: null });
+});
+
+test("the chart has heart rate and cadence as they are, and gaps where there is none", () => {
+  const row = (hr, rpm) => [0, 200, hr, rpm];
+  const rows = [...Array(20).fill(row(150, 90)), ...Array(20).fill(row(null, 0)), ...Array(20).fill(row(160, 80))];
+  const { hr, rpm } = perMinute(rows, 10);
+  assert.deepEqual(hr, [[[5, 150], [15, 150]], [[45, 160], [55, 160]]]);
+  assert.deepEqual(rpm, [[[5, 90], [15, 90]], [[45, 80], [55, 80]]]);
+  // A few lost seconds are no gap, and neither they nor nonsense change the line.
+  const few = perMinute([...Array(6).fill(row(150, 90)), row(0, 0), row(255, 3), ...Array(4).fill(row(150, 90))], 6);
+  assert.deepEqual([few.hr, few.rpm], [[[[3, 150], [9, 150]]], [[[3, 90], [9, 90]]]]);
+  assert.deepEqual(perMinute([], 5), { hr: [], rpm: [] });
+  // The review after the ride has the same.
+  const { pulse } = review(LONG, all(LONG));
+  assert.ok(pulse.hr.length === 1 && pulse.hr[0].every(([, bpm]) => bpm === 140));
+  assert.ok(pulse.rpm.length === 1 && pulse.rpm[0].every(([, rpm]) => rpm === 90));
 });
 
 test("intervals of a few seconds are finished, not held", () => {

@@ -21,7 +21,7 @@ export function Group({ title, action, children }) {
   );
 }
 
-function Text({ label, note }) {
+export function Text({ label, note }) {
   return (
     <span className="menu-text">
       <span className="menu-label">{label}</span>

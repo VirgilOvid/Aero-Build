@@ -1,12 +1,13 @@
 // The paint shop: colors, patterns and flames for the ship. Some are for sale, and the
 // best ones come from training. Paint changes nothing but the look.
+import { finished } from "./rides.mjs";
 import { entries, RESOURCES, shipState } from "./rules.mjs";
 
-/** What the best paints ask for. None of it is about riding harder or more often than the
- * plan says. `so` is how far the rider is. */
+/** What the best paints ask for. None of it is about riding harder. `so` is how far the
+ * rider is. */
 const GOALS = {
   hours: { how: (n) => `${n.toLocaleString("en-US")} hours ridden`, so: (facts) => facts.hours },
-  rides: { how: (n) => `${n} planned rides`, so: (facts) => facts.rides },
+  rides: { how: (n) => `${n} finished rides`, so: (facts) => facts.rides },
   weeks: { how: (n) => `${n} full weeks`, so: (facts) => facts.weeks },
   easy: { how: (n) => `${n} easy weeks as planned`, so: (facts) => facts.easy },
   plans: { how: () => "One finished plan", so: (facts) => facts.plans },
@@ -70,7 +71,7 @@ function factsOf(book, logs) {
     }
   return {
     hours: Math.floor(logs.reduce((sum, log) => sum + log.seconds, 0) / 3600),
-    rides: entries(book, "ride").filter((ride) => ride.crystal).length,
+    rides: entries(book, "ride").filter(finished).length,
     weeks: weeks.filter((week) => week.full).length,
     easy: weeks.filter((week) => week.easy).length,
     plans: entries(book, "plan").length,

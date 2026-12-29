@@ -6,30 +6,31 @@ import { save, setting, useSaved } from "../saved.mjs";
 import { recordings } from "../services.mjs";
 import { seat } from "./crew.mjs";
 import { buyPaint } from "./paint.mjs";
-import { build, depart, firstDay, GUIDE, HEAD_START, rideWork, settle, settleIn, STOPS, weekGoal, weekStart } from "./rules.mjs";
+import { build, depart, firstDay, GUIDE, HEAD_START, rideTime, settle, settleIn, STOPS, weekGoal, weekStart } from "./rules.mjs";
 import { STARS } from "./stars.mjs";
 import { dayKey } from "../training.mjs";
+import { send, upgrade } from "./works.mjs";
 
 /** A ride as the rules want it. */
-function toRide(log, workout, work, { plans, planMeta }) {
+function toRide(log, workout, time, { plans, planMeta }) {
   // A trainer test isn't training. Without a workout, twenty minutes are a ride.
   const minutes = workout?.isTrainerTest ? Infinity : workout?.isRampTest ? 0 : (workout?.durationMin ?? 20);
   const { easy } = weekGoal(weekStart(log.dateLabel), plans, planMeta);
-  return { id: log.id, day: log.dateLabel, start: log.start, seconds: log.seconds, minutes, work, crew: seat(workout, easy) };
+  return { id: log.id, day: log.dateLabel, start: log.start, seconds: log.seconds, minutes, time, crew: seat(workout, easy) };
 }
 
-export function useSpace({ ready, logs, plans, planMeta, today, ftp, onArrival }) {
+export function useSpace({ ready, logs, plans, planMeta, today, workoutOf, onArrival }) {
   const [book] = useSaved("space");
   const [now, setNow] = useState(Date.now);
   const latest = useRef();
-  latest.current = { logs, plans, planMeta, ftp, onArrival };
+  latest.current = { logs, plans, planMeta, onArrival, minutesOf: (id) => workoutOf(id)?.durationMin ?? 60 };
   const busy = useRef(null);
 
   /** Adds what is missing. Whatever was saved meanwhile stays. */
   const add = useCallback((rides) => {
-    const { plans, planMeta } = latest.current;
+    const { plans, planMeta, minutesOf } = latest.current;
     const old = setting("space");
-    const added = settle(old, { rides, plans, planMeta });
+    const added = settle(old, { rides, plans, planMeta, minutesOf });
     if (Object.keys(added).length) save({ space: { ...old, ...added } });
     return added;
   }, []);
@@ -50,10 +51,8 @@ export function useSpace({ ready, logs, plans, planMeta, today, ftp, onArrival }
     for (const log of latest.current.logs) {
       if (log.dateLabel < from || setting("space")["ride-" + log.id]) continue;
       const ride = await recordings("get", log.id).catch(() => null);
-      const work = ride?.samples?.length && !(log.outside && log.avgWatts == null)
-        ? rideWork(ride.samples, log.ftp || latest.current.ftp, ride.workout)
-        : { fuel: log.seconds / 30, alloy: 0 };
-      rides.push(toRide(log, ride?.workout, work, latest.current));
+      const time = ride?.samples?.length ? rideTime(ride.samples) : log.seconds;
+      rides.push(toRide(log, ride?.workout, time, latest.current));
     }
     const [arrived] = arrivals(add(rides)).slice(-1);
     if (arrived) latest.current.onArrival(arrived);
@@ -81,7 +80,7 @@ export function useSpace({ ready, logs, plans, planMeta, today, ftp, onArrival }
     now: Math.max(now, ...Object.values(book).slice(-1).map((entry) => entry.at ?? 0)),
     /** Pays a ride that just ended. Returns what is new in the log book. */
     bank(log, workout, samples) {
-      const added = add([toRide(log, workout, rideWork(samples, log.ftp || ftp, workout), { plans, planMeta })]);
+      const added = add([toRide(log, workout, rideTime(samples), { plans, planMeta })]);
       setNow(Date.now());
       return added;
     },
@@ -91,6 +90,8 @@ export function useSpace({ ready, logs, plans, planMeta, today, ftp, onArrival }
     build: (ship, part) => write((book) => build(book, ship, part)),
     depart: (star) => write((book) => depart(book, star)),
     settleIn: (place, building) => write((book) => settleIn(book, place, building)),
+    upgrade: (place, machine) => write((book) => upgrade(book, place, machine)),
+    send: (who, place) => write((book) => send(book, who, place)),
     buyPaint: (id) => write((book) => buyPaint(book, id)),
   };
 }

@@ -5,7 +5,7 @@ import React from "react";
 import { Bluetooth, Check, FastForward, PictureInPicture2, Pause, Play, Settings2 } from "lucide-react";
 import { title } from "./Desk.jsx";
 import { modes } from "./Devices";
-import { formatTime, IntervalProfileChart } from "./IntervalProfileChart";
+import { formatTime, IntervalProfileChart, Key } from "./IntervalProfileChart";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
 import { controlLabel } from "./shared/controls";
@@ -76,7 +76,7 @@ export default function DeskRide({
           <span className="grow ride-prompt" role="status">
             {!ride.isPlaying && message}
           </span>
-          <Earning samples={ride.samples} ftp={ftp} workout={workout} />
+          <Earning samples={ride.samples} />
           {desktop.open && (
             <button
               type="button"
@@ -117,7 +117,7 @@ export default function DeskRide({
         </header>
         <div className="ride-mid">
           <div className="ride-boxes">
-            <Box label="Heart rate" title={hrFrom} value={s.hr ?? "–"} unit="bpm">
+            <Box label={<><Key line="hr" /> Heart rate</>} title={hrFrom} value={s.hr ?? "–"} unit="bpm">
               <span className="under">{hrZone}</span>
             </Box>
             <Box
@@ -151,7 +151,7 @@ export default function DeskRide({
             <Box name="time" label={`Step ${part.at} of ${part.of}`} value={formatTime(partLeft)}>
               <span className="under">{part.name}</span>
             </Box>
-            <Box label="Cadence" title={rpmFrom} value={s.rpm ?? "–"} unit="rpm">
+            <Box label={<><Key line="rpm" /> Cadence</>} title={rpmFrom} value={s.rpm ?? "–"} unit="rpm">
               <span className="under">
                 {waiting ? "Waiting for the sensor" : currentBlock.cadenceTarget && "Target " + currentBlock.cadenceTarget}
               </span>

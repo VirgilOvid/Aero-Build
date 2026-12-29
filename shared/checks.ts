@@ -70,8 +70,13 @@ const timeOff: Check = (v) =>
 /** An entry in the log book of the space game (space/rules.mjs). */
 const entry: Check = (v) => {
   if (!object(v)) return false;
-  const { at, week = "2000-01-01", paid = {}, ...rest } = v;
-  return moment(at) && day(week) && map(number(0))(paid) && map((n) => number(0)(n) || flag(n))(rest);
+  const { at, week = "2000-01-01", place = null, paid = {}, ...rest } = v;
+  const { cargo = 0, ...stores } = object(paid) ? paid : { cargo: null };
+  // The best machines of the outposts cost trillions.
+  return (
+    moment(at) && day(week) && optional(text(40))(place) && number(0, 1e30)(cargo) && map(number(0))(stores) &&
+    map((n) => number(0)(n) || flag(n))(rest)
+  );
 };
 
 const readers: Record<string, (value: any) => unknown> = {

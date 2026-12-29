@@ -321,9 +321,6 @@
 .desk svg:has(rect.cursor-crosshair) > :is(polyline, line.pointer-events-none) {
   stroke: #fff;
 }
-.desk svg:has(rect.cursor-crosshair) > path {
-  stroke: #ff6b62;
-}
 
 /* The setup, and the rows it shares with the phone */
 .desk .welcome-card {
@@ -425,9 +422,10 @@
   padding: 0;
   gap: 0;
 }
+/* As high as the window, below the window's buttons. */
 .desk .space:not(.sp-banked, .sp-guide) {
   flex: 1;
-  min-height: 100vh;
+  min-height: 0;
   margin: 0;
 }
 .desk .sp-head {
@@ -538,9 +536,6 @@
 .desk .sp-trip {
   min-height: 440px;
 }
-.desk .sp-trip:not(:last-child) {
-  min-height: max(440px, calc(100vh - 230px));
-}
 .desk .sp-map {
   position: absolute;
   inset: 0;
@@ -589,6 +584,111 @@
 }
 .desk .sp-place .sp-main {
   height: 48px;
+}
+.desk button.sp-has:hover {
+  background: var(--key);
+}
+.desk .sp-cargo {
+  height: 56px;
+  padding: 0 36px;
+}
+.desk .sp-power {
+  font-size: 15px;
+}
+.desk .sp-places {
+  display: flex;
+}
+.desk .sp-places button {
+  flex: 0 1 76px;
+  height: 60px;
+}
+.desk .sp-places button:not([aria-pressed="true"]):hover {
+  background: var(--key-on);
+}
+.desk .sp-work {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.desk .sp-view {
+  position: relative;
+  top: 0;
+  flex: 1 0 312px;
+  /* The picture has the size of this, and not the other way around. */
+  contain: size;
+}
+.desk .sp-outpost > .sp-above:first-child {
+  inset: 12% 8% auto auto;
+  margin: 0;
+}
+.desk .sp-work-name {
+  justify-content: flex-start;
+  padding: 18px 36px 14px;
+}
+.desk .sp-work-name > span {
+  font-size: 15px;
+}
+.desk .sp-machines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+/* Its picture is right above it. */
+.desk .sp-machines li > .sp-art {
+  display: none;
+}
+.desk .sp-machines li {
+  grid-template-columns: minmax(0, 1fr) 104px;
+  min-height: 108px;
+  gap: 0 24px;
+  padding: 16px 20px;
+  border: 0;
+  background: var(--panel);
+}
+.desk .sp-machines li:first-child {
+  padding-left: 36px;
+}
+.desk .sp-machines li:last-child {
+  padding-right: 36px;
+}
+.desk .sp-worker {
+  grid-template-columns: 54px auto auto 1fr;
+  gap: 0 16px;
+  padding: 16px 36px;
+  border: 0;
+}
+.desk .sp-worker > .sp-line-button {
+  margin-left: 24px;
+  padding: 0 20px;
+}
+.desk .sp-hands {
+  grid-template-columns: repeat(6, 132px);
+}
+.desk .sp-buy {
+  background: #dc3025;
+}
+.desk .sp-buy:not(:disabled):hover {
+  background: #c9271d;
+}
+.desk .sp-hands button:not([aria-pressed="true"]):hover {
+  background: var(--key);
+}
+.desk .sp-sum {
+  padding: 24px 36px;
+}
+.desk .sp-away-page {
+  max-width: none;
+  margin: 0;
+  padding: 0 36px 32px;
+}
+.desk .sp-away-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  column-gap: 40px;
+}
+.desk .sp-away-end {
+  position: static;
+  max-width: 480px;
 }
 /* The buildings are beside the picture. */
 .desk .sp-base {
@@ -779,7 +879,7 @@
 /* The ship above the workout during a ride. */
 .desk .sp-flight {
   --fly: 44px;
-  margin: 0 84px 0 0;
+  margin: 0 84px 0 40px;
 }
 @media (max-height: 760px) {
   .desk .sp-flight {

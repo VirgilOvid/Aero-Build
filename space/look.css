@@ -540,7 +540,7 @@ html[data-android] .library > .menu-status {
 html[data-android] svg rect.cursor-crosshair {
   rx: 0;
 }
-html[data-android] :not(.ride-chart > div) > div svg:not(.with-ride) rect.cursor-crosshair {
+html[data-android] svg:not(.with-ride, .ride-chart svg) rect.cursor-crosshair {
   fill-opacity: 1;
 }
 html[data-android] div:has(+ .axis) {
@@ -571,9 +571,6 @@ html[data-android] svg line[stroke-dasharray="3 5"] {
 }
 html[data-android] svg:has(rect.cursor-crosshair) > :is(polyline, line.pointer-events-none) {
   stroke: #fff;
-}
-html[data-android] svg:has(rect.cursor-crosshair) > path {
-  stroke: #ff6b62;
 }
 
 /* ------------------------------------------------------------ Calendar -- */
@@ -902,9 +899,6 @@ html[data-android] .ride-value {
 }
 html[data-android] .ride-body .ride-unit {
   margin-left: 2px;
-}
-html[data-android] .ride-heart {
-  color: #ff6b62;
 }
 html[data-android] .ride-chart {
   padding: 4px 0 0;

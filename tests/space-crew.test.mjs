@@ -44,9 +44,12 @@ test("Rides bring somebody aboard and give them a rank", () => {
   assert.ok(crew(book(3, "ines"), [], none).every((member) => member.id === "ines" || !member.rides));
 });
 
-test("Only rides that count for the week help the crew", () => {
-  const { rides } = find(crew(book(10, "mika", { crystal: 0 }), [], none), "mika");
-  assert.equal(rides, 0);
+test("Only finished rides help the crew, however many there are in a week", () => {
+  const rides = (more) => find(crew(book(10, "mika", more), [], none), "mika").rides;
+  assert.equal(rides({ sec: 3600 }), 0);
+  assert.equal(rides({ sec: 3600, done: true }), 10);
+  // Before, only the planned ones counted.
+  assert.equal(rides({ crystal: 0 }), 0);
 });
 
 test("Rides from before the crew count for the person of their workout", () => {
@@ -56,13 +59,13 @@ test("Rides from before the crew count for the person of their workout", () => {
   assert.deepEqual(people.filter((member) => member.rides).map((member) => [member.id, member.rides]), [["juno", 1], ["ines", 1], ["mika", 1], ["amara", 1], ["kit", 1]]);
 });
 
-test("A ride saves whose it is, and only when it counts", () => {
+test("A ride saves whose it is", () => {
   const ride = (id, day) => ({
-    id, day, start: new Date(day + "T18:00:00").getTime(), seconds: 3600, minutes: 60, work: { fuel: 50, alloy: 20 }, crew: 3,
+    id, day, start: new Date(day + "T18:00:00").getTime(), seconds: 3600, minutes: 60, time: 3600, crew: 3,
   });
   const days = ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07"];
   const added = settle({}, { rides: days.map((day, i) => ride("r" + i, day)), plans: {}, planMeta: null, today: "2027-01-07", now: START + 4 * DAY });
-  assert.deepEqual([0, 1, 2, 3].map((i) => added["ride-r" + i].crew), [3, 3, 3, undefined]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => added["ride-r" + i].crew), [3, 3, 3, 3]);
   assert.deepEqual(readSettings({ space: added }).space, added, "the account keeps it");
 });
 

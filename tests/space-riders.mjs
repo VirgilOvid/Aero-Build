@@ -4,6 +4,7 @@ import { CREW, crew } from "../space/crew.mjs";
 import { BUILDINGS, cost } from "../space/outposts.mjs";
 import { affordable, blocked, build, depart, outposts, PARTS, price, settle, settleIn, shipState, voyages } from "../space/rules.mjs";
 import { LENGTHS } from "../space/stars.mjs";
+import { DOUBLE, HELP, send, upgrade, works } from "../space/works.mjs";
 import { dayKey } from "../training.mjs";
 
 const DAY = 86400000;
@@ -13,15 +14,45 @@ const DAYS = [0, 2, 4, 5, 1, 3];
 /** The kinds of their two hard rides, as most plans have them. They take turns by the week. */
 const HARD = [["threshold", "sweet", "threshold", "sweet"], ["sweet", "vo2", "threshold", "vo2"]];
 const [RECOVERY, LONG, TEMPO] = [["recovery"], ["endurance"], ["tempo", "endurance"]];
-/** Their rides of a week, as [minutes, share of them in zone 3 and up, kinds]. */
+/** Their rides of a week, as [minutes, kinds]. */
 export const RIDERS = {
-  "3 hours": [[60, 0.45, HARD[0]], [60, 0.4, HARD[1]], [60, 0.05, LONG]],
-  "5 hours": [[60, 0.45, HARD[0]], [60, 0.4, HARD[1]], [75, 0.05, RECOVERY], [105, 0.1, LONG]],
-  "8 hours": [[75, 0.45, HARD[0]], [75, 0.4, HARD[1]], [90, 0.05, RECOVERY], [90, 0.2, TEMPO], [150, 0.1, LONG]],
-  "12 hours": [[90, 0.4, HARD[0]], [90, 0.4, HARD[1]], [120, 0.05, RECOVERY], [120, 0.2, TEMPO], [90, 0.05, RECOVERY], [210, 0.1, LONG]],
+  "3 hours": [[60, HARD[0]], [60, HARD[1]], [60, LONG]],
+  "5 hours": [[60, HARD[0]], [60, HARD[1]], [75, RECOVERY], [105, LONG]],
+  "8 hours": [[75, HARD[0]], [75, HARD[1]], [90, RECOVERY], [90, TEMPO], [150, LONG]],
+  "12 hours": [[90, HARD[0]], [90, HARD[1]], [120, RECOVERY], [120, TEMPO], [90, RECOVERY], [210, LONG]],
 };
 
 const played = new Map();
+/** The rider looks at the outposts: everybody goes where they help the most, and cargo buys
+ * what pays for itself first. A machine that helps comes as soon as there is cargo for it. */
+export function visit(book, people, now, note = () => {}) {
+  const start = works(book, now);
+  if (!start) return book;
+  const busy = new Set();
+  const spots = start.places.filter((spot) => spot.open).sort((a, b) => b.rate / b.times(b.who) - a.rate / a.times(a.who));
+  for (const spot of spots) {
+    const who = people.filter((who) => !busy.has(who)).sort((a, b) => spot.times(b) - spot.times(a))[0];
+    if (who === undefined) break;
+    busy.add(who);
+    book = { ...book, ...send(book, who, spot.index, now) };
+  }
+  for (;;) {
+    const state = works(book, now);
+    const list = state.places
+      .filter((spot) => spot.open)
+      .flatMap((spot) => spot.machines.map((one, machine) => ({ ...one, machine, place: spot.index, wait: machine === HELP ? 0 : one.cost / one.more })))
+      .filter((one) => one.cost !== null)
+      .sort((a, b) => a.wait - b.wait || a.cost - b.cost);
+    // They save for something much better.
+    const next = list.find((one) => one.cost <= state.cargo);
+    if (!next || next.wait > 2 * (list.find((one) => one.machine !== HELP)?.wait ?? Infinity)) return book;
+    // New are a machine, a level of one that helps, and output that doubles.
+    if (!next.level || next.machine === HELP) note(`work-${next.place}-${next.machine}-${next.level + 1}`);
+    else if ((next.level + 1) % DOUBLE === 0) note(`double-${next.place}-${next.machine}-${next.level + 1}`);
+    book = { ...book, ...upgrade(book, next.place, next.machine, now) };
+  }
+}
+
 /** What is new in each week, as a map from the week (1 is the first) to names.
  * `share` is how many of the planned rides the rider does. Every fourth week is easy. */
 export function play(rides, share, weeks) {
@@ -38,7 +69,7 @@ function simulate(rides, share, weeks) {
   for (let w = 0; w < weeks; w++)
     for (const d of days) {
       const key = dayKey(w * 7 + d, START);
-      plans[key] = "workout";
+      plans[key] = String(rides[days.indexOf(d)][0]);
       dayMeta[key] = { weekRole: w % 4 === 3 ? "Deload" : "Build" };
     }
 
@@ -54,15 +85,13 @@ function simulate(rides, share, weeks) {
       const now = start + DAY / 12;
       const day = dayKey(0, now);
       if (days.includes(d) && random() < share) {
-        const [minutes, hard, kinds] = rides[days.indexOf(d)];
+        const [minutes, kinds] = rides[days.indexOf(d)];
         const kind = kinds[w % kinds.length];
-        const part = hard * (w % 4 === 3 ? 0.4 : 1);
-        const work = { fuel: minutes * (1 - part) * 2, alloy: minutes * part * 3 };
-        recent = [...recent.slice(-7), { id: `${w}-${d}`, day, start, seconds: minutes * 60, minutes, work, crew: CREW.findIndex((member) => member.kinds.includes(kind)) }];
+        recent = [...recent.slice(-7), { id: `${w}-${d}`, day, start, seconds: minutes * 60, minutes, time: minutes * 60, crew: CREW.findIndex((member) => member.kinds.includes(kind)) }];
       }
       // Nothing else happens on a day without a ride. A stop has the time of its arrival.
       if (d < 6 && recent.at(-1)?.day !== day) continue;
-      const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, now, today: day });
+      const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, minutesOf: Number, now, today: day });
       book = { ...book, ...added };
       for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-")) note(w, id);
       const { found } = atlas(book);
@@ -73,6 +102,8 @@ function simulate(rides, share, weeks) {
         ranks[id] = steps.length;
       }
       if (d < 6) continue;
+      const people = crew(book, [], () => null).flatMap(({ steps }, who) => (steps.length ? [who] : []));
+      book = visit(book, people, now, (name) => note(w, name));
       // They choose the next star on the Sunday after an arrival, each length in turn.
       const choice = voyages(book)?.choice ?? [];
       if (choice.length) {
@@ -87,7 +118,7 @@ function simulate(rides, share, weeks) {
         const parts = ships
           .flatMap((ship) => PARTS.map((_, p) => ({ s: ship.index, p, level: ship.levels[p] + 1 })))
           .filter(({ s, p }) => !blocked({ ships, ...state }, s, p))
-          .map((part) => ({ ...part, alloy: price(part.s, part.p, part.level).alloy, make: () => build(book, part.s, part.p, now) }));
+          .map((part) => ({ ...part, alloy: price(part.s, part.p, part.level, state.off).alloy, make: () => build(book, part.s, part.p, now) }));
         const buildings = outposts(book)
           .flatMap((base) => BUILDINGS.map((_, i) => ({ base, i, level: 2, ...cost(i, base.number), make: () => settleIn(book, base.id, i, now) })))
           .filter(({ base, i }) => !base.built[i] && affordable(state.has, i, base.number));
@@ -98,6 +129,7 @@ function simulate(rides, share, weeks) {
         note(w, Object.keys(added)[0]);
       }
     }
+  news.book = book;
   return news;
 }
 

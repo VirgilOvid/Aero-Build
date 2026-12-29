@@ -125,11 +125,13 @@
   z-index: 3;
   flex: none;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
   gap: 2px;
   background: #000;
 }
 .sp-tabs button {
+  padding: 0;
   height: 44px;
   background: var(--key);
   font-size: 14px;
@@ -152,6 +154,13 @@
   height: 40px;
   padding: 0 16px;
   background: var(--card);
+}
+button.sp-has {
+  width: 100%;
+}
+.sp-has > svg {
+  margin-left: -8px;
+  color: var(--dim);
 }
 .sp-amount {
   display: flex;
@@ -307,6 +316,7 @@
 }
 .sp-look {
   align-self: center;
+  white-space: nowrap;
   margin-left: auto;
   color: var(--dim);
   font-size: 13px;
@@ -477,11 +487,6 @@
   flex-direction: column;
   gap: 2px;
 }
-/* The outposts are below it, so they look out. */
-.sp-trip:not(:last-child) {
-  flex: none;
-  min-height: calc(100dvh - var(--bar) - var(--bottom) - var(--top) - 156px);
-}
 .sp-map {
   position: relative;
   isolation: isolate;
@@ -492,10 +497,6 @@
 }
 .sp-map:active {
   cursor: grabbing;
-}
-/* Up and down, the finger scrolls the page if there's more on it. */
-.sp-trip:not(:last-child) .sp-map {
-  touch-action: pan-y;
 }
 .sp-map canvas {
   position: absolute;
@@ -737,6 +738,276 @@ button.sp-eta span {
   font-size: 13px;
 }
 
+/* The outposts that work */
+.sp-power {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.sp-power.sp-short {
+  color: var(--pink);
+}
+.sp-power svg {
+  flex: none;
+  color: var(--tint);
+}
+.sp-power.sp-short svg {
+  color: inherit;
+}
+.sp-places {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 2px;
+}
+.sp-places button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 52px;
+  background: var(--key);
+}
+.sp-places [aria-pressed="true"] {
+  background: var(--blue);
+}
+.sp-can {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+.sp-view {
+  height: 208px;
+}
+@media (min-width: 640px) {
+  .sp-view {
+    height: 312px;
+  }
+}
+.sp-works {
+  height: 100%;
+  background: url("./art/sky.png?no-inline") 0 0 / 412px 504px;
+  image-rendering: pixelated;
+}
+.sp-works > .sp-art {
+  background-repeat: repeat-x;
+}
+.sp-outpost > .sp-above:first-child {
+  inset: 10px 14px auto auto;
+}
+.sp-works .sp-plan {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+/* Without power, the lights are out. */
+.sp-off .sp-building {
+  filter: brightness(0.45) saturate(0.4);
+}
+.sp-made {
+  position: absolute;
+  bottom: 60%;
+  left: 38%;
+  animation: sp-made 3.4s steps(14) infinite;
+}
+@keyframes sp-made {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  10%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-56px);
+  }
+}
+.sp-work-name {
+  padding: 12px 16px 8px;
+}
+.sp-work-name h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sp-machines li,
+.sp-worker {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 0 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+.sp-machines .sp-plan {
+  opacity: 0.45;
+}
+.sp-machines li > .sp-art {
+  margin: auto;
+}
+.space :is(.sp-machines, .sp-worker) h3 {
+  color: #fff;
+  font: 600 18px/24px Inter, sans-serif;
+  letter-spacing: -0.01em;
+}
+.sp-next {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.sp-next .sp-num {
+  color: var(--soft);
+  font-size: 22px;
+  line-height: 16px;
+}
+.sp-machines .sp-blocks {
+  margin-top: 4px;
+}
+.sp-machines .sp-next .sp-blocks {
+  margin: 0;
+}
+.sp-machines .sp-next {
+  margin-top: 4px;
+}
+.sp-machines .sp-blocks i {
+  height: 10px;
+}
+.space .sp-buy {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  height: 62px;
+  padding: 0;
+  background: var(--red);
+  font-size: 15px;
+  line-height: 18px;
+}
+.space .sp-buy:disabled {
+  background: var(--key);
+  opacity: 1;
+}
+.sp-buy .sp-num {
+  font-size: 24px;
+  line-height: 20px;
+}
+.sp-buy .sp-amount {
+  font-size: 24px;
+  line-height: 20px;
+}
+.sp-top {
+  color: var(--dim);
+  text-align: center;
+}
+.sp-worker {
+  padding-bottom: 20px;
+}
+.sp-worker > .sp-line-button {
+  width: auto;
+  height: 44px;
+  font-size: 15px;
+}
+.sp-hands {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 12px;
+}
+.sp-hands button {
+  display: grid;
+  grid-template-columns: 1fr auto auto 1fr;
+  justify-items: center;
+  align-items: baseline;
+  gap: 2px 6px;
+  width: 100%;
+  height: auto;
+  padding: 8px 4px;
+  background: var(--card);
+}
+.sp-hands [aria-pressed="true"] {
+  background: var(--blue);
+}
+.sp-hands :is(.sp-art, small) {
+  grid-column: 1 / -1;
+}
+.sp-hands b {
+  grid-column: 2;
+}
+.sp-hands .sp-num {
+  font-size: 24px;
+  line-height: 18px;
+}
+.sp-hands small {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* While away */
+.sp-head > .icon-button {
+  margin: 0 -10px 0 8px;
+}
+.sp-head > .sp-num:has(+ .icon-button) {
+  margin-left: auto;
+}
+.space .sp-sum {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: var(--card);
+}
+.sp-sum b {
+  color: #fff;
+  font-size: 64px;
+  line-height: 50px;
+}
+.sp-away-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px 16px;
+}
+.sp-away-list li {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  border-bottom: 1px solid var(--line);
+}
+.sp-away-list li > span {
+  display: grid;
+  place-items: center;
+}
+.sp-away-list .sp-num {
+  font-size: 36px;
+}
+.sp-away-end {
+  position: sticky;
+  bottom: calc(var(--bar) + var(--bottom));
+  padding: 16px 0 4px;
+  background: #000;
+}
+.sp-away-end .sp-line {
+  align-items: center;
+}
+.sp-away-end .sp-line > span {
+  font-size: 14px;
+}
+
 /* Stores and patches */
 .sp-page {
   width: 100%;
@@ -804,19 +1075,6 @@ button.sp-eta span {
 .sp-gains {
   display: flex;
   justify-content: space-between;
-}
-.sp-profile {
-  display: flex;
-  align-items: flex-end;
-  height: 72px;
-  border-bottom: 1px solid #58585b;
-}
-.sp-profile i {
-  flex: 0 1 0;
-  background: var(--blue);
-}
-.sp-profile .sp-hard {
-  background: var(--pink);
 }
 .sp-patches li {
   display: grid;
@@ -1089,6 +1347,18 @@ li.sp-member h2 {
   font-size: 15px;
   line-height: 20px;
 }
+.sp-pays span {
+  display: grid;
+  place-items: center;
+  width: 64px;
+}
+.sp-pays div {
+  flex: 1;
+}
+.sp-pays .sp-num {
+  font-size: 30px;
+  line-height: 26px;
+}
 
 /* Where there's little height, the ship is beside the text. */
 @media (max-height: 700px) and (min-width: 600px) {
@@ -1163,7 +1433,7 @@ html[data-android]:has(.sp-banked) {
   height: 76px;
   border-top: 1px solid var(--line);
 }
-.sp-pay > div,
+.sp-pay h2,
 .sp-extra h2 {
   flex: 1;
 }
@@ -1233,6 +1503,22 @@ html[data-android]:has(.sp-banked) {
     grid-area: stage;
     min-height: 240px;
   }
+  .sp-places {
+    display: flex;
+  }
+  .sp-places button {
+    flex: 0 1 64px;
+  }
+  .sp-work {
+    display: grid;
+    grid-template: "view name" auto "view machines" auto "view worker" 1fr / minmax(0, 1fr) minmax(330px, 1fr);
+  }
+  .sp-work > .sp-view {
+    grid-area: view;
+    position: sticky;
+    top: calc(100px + var(--top));
+    height: 208px;
+  }
   .sp-banked-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(330px, 1fr);
@@ -1258,7 +1544,7 @@ html[data-android]:has(.sp-banked) {
   position: relative;
   flex: none;
   height: calc(var(--fly) + 8px);
-  margin: 2px 70px 4px 0;
+  margin: 2px 70px 4px 34px;
   background: linear-gradient(90deg, var(--line) 50%, transparent 0) 0 50% / 8px 2px repeat-x;
 }
 .sp-flight > i {

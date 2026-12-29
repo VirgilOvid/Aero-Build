@@ -221,9 +221,7 @@ export function useRide({
               t,
               watts,
               hr: data.hr ?? null,
-              hrNorm: data.hr
-                ? Math.min(100, (data.hr / profile.maxHr) * 100)
-                : null,
+              rpm: data.rpm ?? null,
             },
           ];
           s.latest.elapsedSec = t;
