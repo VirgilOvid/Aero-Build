@@ -564,12 +564,6 @@ function AeroTrainerApp({ notice, onRestore }) {
     setToast(null);
     setActiveWorkoutSession(session);
   }
-  const space = useSpace({
-    ready: archiveReady && spaceOn,
-    logs, plans, planMeta, today,
-    ftp: profile.ftp,
-    onArrival: (stop) => space.met && showToast("Reached " + the(stop)),
-  });
   const [reading, setReading] = useState(false); // The game's guide, once more.
   const [banked, setBanked] = useState(null); // What the ride that just ended paid.
   useBack(!!banked, () => setBanked(null));
@@ -647,6 +641,12 @@ function AeroTrainerApp({ notice, onRestore }) {
   const riddenToday = !!todayPlannedWorkout && isDone(todayPlannedWorkout, today, recentLogs);
 
   const findPlanned = useCallback((id) => findWorkout(CALENDAR_LIBRARY, id), [CALENDAR_LIBRARY]);
+  const space = useSpace({
+    ready: archiveReady && spaceOn,
+    logs, plans, planMeta, today,
+    workoutOf: findPlanned,
+    onArrival: (stop) => space.met && showToast("Reached " + the(stop)),
+  });
   const eligibleActivities = useMemo(
     () => activities.filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
     [activities, data.rules],

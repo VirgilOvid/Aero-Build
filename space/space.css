@@ -1076,19 +1076,6 @@ button.sp-eta span {
   display: flex;
   justify-content: space-between;
 }
-.sp-profile {
-  display: flex;
-  align-items: flex-end;
-  height: 72px;
-  border-bottom: 1px solid #58585b;
-}
-.sp-profile i {
-  flex: 0 1 0;
-  background: var(--blue);
-}
-.sp-profile .sp-hard {
-  background: var(--pink);
-}
 .sp-patches li {
   display: grid;
   grid-template-columns: 72px 1fr auto;
@@ -1360,6 +1347,18 @@ li.sp-member h2 {
   font-size: 15px;
   line-height: 20px;
 }
+.sp-pays span {
+  display: grid;
+  place-items: center;
+  width: 64px;
+}
+.sp-pays div {
+  flex: 1;
+}
+.sp-pays .sp-num {
+  font-size: 30px;
+  line-height: 26px;
+}
 
 /* Where there's little height, the ship is beside the text. */
 @media (max-height: 700px) and (min-width: 600px) {
@@ -1434,7 +1433,7 @@ html[data-android]:has(.sp-banked) {
   height: 76px;
   border-top: 1px solid var(--line);
 }
-.sp-pay > div,
+.sp-pay h2,
 .sp-extra h2 {
   flex: 1;
 }

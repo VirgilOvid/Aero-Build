@@ -14,12 +14,12 @@ const DAYS = [0, 2, 4, 5, 1, 3];
 /** The kinds of their two hard rides, as most plans have them. They take turns by the week. */
 const HARD = [["threshold", "sweet", "threshold", "sweet"], ["sweet", "vo2", "threshold", "vo2"]];
 const [RECOVERY, LONG, TEMPO] = [["recovery"], ["endurance"], ["tempo", "endurance"]];
-/** Their rides of a week, as [minutes, share of them in zone 3 and up, kinds]. */
+/** Their rides of a week, as [minutes, kinds]. */
 export const RIDERS = {
-  "3 hours": [[60, 0.45, HARD[0]], [60, 0.4, HARD[1]], [60, 0.05, LONG]],
-  "5 hours": [[60, 0.45, HARD[0]], [60, 0.4, HARD[1]], [75, 0.05, RECOVERY], [105, 0.1, LONG]],
-  "8 hours": [[75, 0.45, HARD[0]], [75, 0.4, HARD[1]], [90, 0.05, RECOVERY], [90, 0.2, TEMPO], [150, 0.1, LONG]],
-  "12 hours": [[90, 0.4, HARD[0]], [90, 0.4, HARD[1]], [120, 0.05, RECOVERY], [120, 0.2, TEMPO], [90, 0.05, RECOVERY], [210, 0.1, LONG]],
+  "3 hours": [[60, HARD[0]], [60, HARD[1]], [60, LONG]],
+  "5 hours": [[60, HARD[0]], [60, HARD[1]], [75, RECOVERY], [105, LONG]],
+  "8 hours": [[75, HARD[0]], [75, HARD[1]], [90, RECOVERY], [90, TEMPO], [150, LONG]],
+  "12 hours": [[90, HARD[0]], [90, HARD[1]], [120, RECOVERY], [120, TEMPO], [90, RECOVERY], [210, LONG]],
 };
 
 const played = new Map();
@@ -69,7 +69,7 @@ function simulate(rides, share, weeks) {
   for (let w = 0; w < weeks; w++)
     for (const d of days) {
       const key = dayKey(w * 7 + d, START);
-      plans[key] = "workout";
+      plans[key] = String(rides[days.indexOf(d)][0]);
       dayMeta[key] = { weekRole: w % 4 === 3 ? "Deload" : "Build" };
     }
 
@@ -85,15 +85,13 @@ function simulate(rides, share, weeks) {
       const now = start + DAY / 12;
       const day = dayKey(0, now);
       if (days.includes(d) && random() < share) {
-        const [minutes, hard, kinds] = rides[days.indexOf(d)];
+        const [minutes, kinds] = rides[days.indexOf(d)];
         const kind = kinds[w % kinds.length];
-        const part = hard * (w % 4 === 3 ? 0.4 : 1);
-        const work = { fuel: minutes * (1 - part) * 2, alloy: minutes * part * 3 };
-        recent = [...recent.slice(-7), { id: `${w}-${d}`, day, start, seconds: minutes * 60, minutes, work, crew: CREW.findIndex((member) => member.kinds.includes(kind)) }];
+        recent = [...recent.slice(-7), { id: `${w}-${d}`, day, start, seconds: minutes * 60, minutes, time: minutes * 60, crew: CREW.findIndex((member) => member.kinds.includes(kind)) }];
       }
       // Nothing else happens on a day without a ride. A stop has the time of its arrival.
       if (d < 6 && recent.at(-1)?.day !== day) continue;
-      const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, now, today: day });
+      const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, minutesOf: Number, now, today: day });
       book = { ...book, ...added };
       for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-")) note(w, id);
       const { found } = atlas(book);

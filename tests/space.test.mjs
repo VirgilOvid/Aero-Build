@@ -7,16 +7,18 @@ import { BUILDINGS, cost, PLACES, SUPPLY } from "../space/outposts.mjs";
 import { EXPEDITIONS } from "../space/expeditions.mjs";
 import { patches } from "../space/patches.mjs";
 import {
-  affordable, blocked, build, BURN, distance, expedition, expeditions, GUIDE, LEVELS, outposts, PARTS, perk, price, rideWork, settle, settleIn, SHIPS,
+  affordable, blocked, build, BURN, distance, expedition, expeditions, GUIDE, HOUR, LEVELS, outposts, PARTS, perk, price, rideTime, settle, settleIn, SHIPS,
   shipState, STOPS, weekGoal, weekStart, weekState,
 } from "../space/rules.mjs";
+import { finished, share } from "../space/rides.mjs";
 import { dayKey } from "../training.mjs";
 
 const DAY = 86400000;
 const at = (day, hour = 18) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).getTime();
-const watts = (...parts) => parts.flatMap(([minutes, power]) => Array.from({ length: minutes * 60 }, (_, i) => [i, power, 140, 90]));
-const easyHour = { fuel: 120, alloy: 0 };
-const ride = (day, extra = {}) => ({ id: "r" + day, day, start: at(day), seconds: 3600, minutes: 60, work: easyHour, ...extra });
+const rows = (...parts) => parts.flatMap(([minutes, power, cadence = power && 90, speed = null]) => Array.from({ length: minutes * 60 }, (_, i) => [i, power, 140, cadence, speed]));
+/** A ride with this time on the bike. */
+const hours = (n) => ({ time: n * 3600 });
+const ride = (day, extra = {}) => ({ id: "r" + day, day, start: at(day), seconds: 3600, minutes: 60, time: 3600, ...extra });
 /** A plan with these days, as planner.mjs makes it. */
 const plan = (days, weekRole = "Build") => ({
   plans: Object.fromEntries(days.map((day) => [day, "w"])),
@@ -29,90 +31,92 @@ const after = { now: at("2026-11-08"), today: "2026-11-08" };
 const parts = (...ids) => Object.fromEntries(ids.map((id) => ["part-plane-" + id, { at: at("2026-11-01"), paid: { fuel: 0, alloy: 0, crystal: 0 } }]));
 
 describe("What riding pays", () => {
-  test("the same workout pays every rider the same", () => {
-    const paid = [120, 200, 340].map((ftp) => rideWork(watts([10, ftp * 0.55], [20, ftp * 0.9], [10, ftp * 0.5]), ftp));
-    assert.deepEqual(paid[1], paid[0]);
-    assert.deepEqual(paid[2], paid[0]);
-    assert.equal(Math.round(paid[0].fuel), 40);
-    assert.equal(Math.round(paid[0].alloy), 60);
+  const paid = (extra, options = after, book = start) => {
+    const { fuel, alloy, crystal } = play(book, [ride(WEEK[0], extra)], options)["ride-r" + WEEK[0]];
+    return { fuel, alloy, crystal };
+  };
+
+  test("only the time counts, not the watts", () => {
+    for (const power of [30, 120, 200, 400, null]) assert.equal(rideTime(rows([60, power])), 3600, `${power} W`);
+    assert.equal(rideTime(rows([10, 100], [20, 260], [10, 100])), 2400);
+    assert.deepEqual(paid(hours(1)), HOUR);
   });
 
-  test("riding harder than the workout pays nothing extra", () => {
-    const pay = (part) => rideWork(watts([30, 200 * part]), 200);
-    assert.deepEqual(pay(0.75), pay(0.5));
-    for (const part of [0.95, 1.1, 1.6]) assert.deepEqual(pay(part), pay(0.8));
+  test("an hour more always pays the same amount more", () => {
+    for (const n of [0.5, 2, 5])
+      for (const [name, amount] of Object.entries(paid(hours(n)))) assert.ok(Math.abs(amount - n * HOUR[name]) <= 0.5, `${n} hours: ${amount} ${name}`);
   });
 
-  test("riding harder than the workout pays like easy riding", () => {
-    const block = (minutes, pctFtp) => ({ durationSec: minutes * 60, pctFtp });
-    const easy = { intervals: [block(60, 65)] };
-    const hard = { intervals: [block(10, 50), block(20, 90), block(10, 50)] };
-    const asWritten = watts([10, 100], [20, 180], [10, 100]);
-    assert.deepEqual(rideWork(watts([60, 170]), 200, easy), rideWork(watts([60, 130]), 200, easy));
-    assert.deepEqual(rideWork(asWritten, 200, hard), rideWork(asWritten, 200));
-    const more = rideWork(watts([40, 180]), 200, hard);
-    assert.equal(Math.round(more.alloy), 60);
-    assert.equal(Math.round(more.fuel), 40);
-    // Less of it still pays what was ridden.
-    assert.equal(Math.round(rideWork(watts([10, 100], [10, 180], [20, 100]), 200, hard).alloy), 30);
+  test("rides beyond the plan pay as much as planned ones", () => {
+    const days = [...WEEK, "2026-11-03", "2026-11-05"];
+    const book = play(start, days.map((day) => ride(day)), { ...plan(WEEK), ...after });
+    for (const day of days) {
+      const { fuel, alloy, crystal } = book["ride-r" + day];
+      assert.deepEqual({ fuel, alloy, crystal }, HOUR, day);
+    }
   });
 
-  test("coasting pays nothing, and a ride without power counts as easy", () => {
-    assert.deepEqual(rideWork(watts([30, 0]), 200), { fuel: 0, alloy: 0 });
-    assert.equal(Math.round(rideWork(watts([30, null]), 200).fuel), 60);
+  test("a ride that was cut short pays its time, but isn't finished", () => {
+    const short = play(start, [ride(WEEK[0], { seconds: 1800, ...hours(0.5) })], { ...plan(WEEK), ...after })["ride-r" + WEEK[0]];
+    assert.deepEqual([short.fuel, short.done], [45, undefined]);
   });
 
-  test("one hard push isn't an effort", () => {
-    const samples = watts([5, 120]);
-    for (let i = 60; i < 300; i += 60) samples[i][1] = 400;
-    assert.equal(rideWork(samples, 200).alloy, 0);
+  test("coasting counts, and a bike that stands still doesn't", () => {
+    assert.equal(rideTime(rows([10, 0])), 60);
+    assert.equal(rideTime(rows([1, 0], [1, 100], [1, 0], [1, 100])), 240);
+    assert.equal(rideTime(rows([10, 0, 0, 38])), 600, "downhill");
+    assert.equal(rideTime(rows([10, 0, 70])), 600, "a meter without power");
+  });
+
+  test("a ride from before keeps what it paid", () => {
+    const old = { "ride-r2026-11-02": { at: at("2026-11-02", 19), week: "2026-11-02", fuel: 60, alloy: 90, crystal: 0, far: 60 } };
+    assert.deepEqual(settle({ ...start, ...old }, { rides: [ride("2026-11-02")], plans: {}, planMeta: null, ...after }), {});
   });
 });
 
-describe("What the plan pays", () => {
-  test("crystal is for the rides of the plan, not for more", () => {
-    const four = play(start, WEEK.map((day) => ride(day)), { ...plan(WEEK), ...after });
-    const five = play(start, [...WEEK, "2026-11-08"].map((day) => ride(day)), { ...plan(WEEK), now: at("2026-11-08", 22), today: "2026-11-08" });
-    assert.equal(five["ride-r2026-11-08"].crystal, 0);
-    assert.equal(five["ride-r2026-11-08"].fuel, 120);
-    assert.equal(shipState(five, after.now).has.crystal, shipState(four, after.now).has.crystal);
+describe("The rider's own week", () => {
+  const week = (days, options, minutesOf) => {
+    const book = play(start, days.map((day) => ride(day)), { ...options, minutesOf, ...after });
+    return days.reduce((sum, day) => sum + share(book["ride-r" + day]), 0);
+  };
+
+  test("is what the plan has, and more rides are more than a week", () => {
+    assert.ok(week(WEEK, plan(WEEK)) >= 1 && week(WEEK, plan(WEEK)) < 1.06);
+    assert.ok(week([...WEEK, "2026-11-03", "2026-11-05"], plan(WEEK)) > 1.5);
+    assert.ok(Math.abs(week(WEEK, plan(WEEK), () => 120) - 0.5) < 0.03);
   });
 
-  test("a week pays as much crystal with three rides as with six", () => {
-    const crystal = (days) => {
-      const book = play(start, days.map((day) => ride(day)), { ...plan(days), ...after });
-      return days.reduce((sum, day) => sum + book["ride-r" + day].crystal, 0);
-    };
-    const all = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07"];
-    assert.ok(Math.abs(crystal(all) - crystal(all.slice(0, 3))) <= 3);
+  test("has at least three hours, unless the plan is shorter", () => {
+    const { plans, planMeta } = plan(WEEK.slice(0, 1));
+    const with_ = (config) => week(WEEK.slice(0, 1), { plans, planMeta: { ...planMeta, config } });
+    assert.ok(with_({ dayMinutes: { 1: 60 } }) >= 1);
+    assert.ok(with_({ weeklyHours: 1 }) >= 1);
+    // A longer plan that lost its other rides doesn't make this one more.
+    assert.ok(with_({ dayMinutes: { 1: 60, 3: 60, 5: 60, 6: 60 } }) < 0.36);
+    assert.ok(with_(undefined) < 0.36);
   });
 
-  test("a plan with one or two days pays as much crystal in a week as any other", () => {
-    const crystal = (days, config, done = days) => {
-      const { plans, planMeta } = plan(days);
-      const book = play(start, done.map((day) => ride(day)), { plans, planMeta: { ...planMeta, config }, ...after });
-      return done.reduce((sum, day) => sum + book["ride-r" + day].crystal, 0);
-    };
-    assert.equal(crystal(WEEK.slice(0, 2), { dayMinutes: { 1: 60, 3: 60 } }), 70);
-    assert.equal(crystal(WEEK.slice(0, 1), { rideDays: [1], weeklyHours: 1 }), 70);
-    // A longer plan that lost its other rides doesn't pay more for the one that is left.
-    assert.equal(crystal(WEEK.slice(0, 1), { dayMinutes: { 1: 60, 3: 60, 5: 60, 6: 60 } }), 23);
-    // Plans from before don't say.
-    assert.equal(crystal(WEEK.slice(0, 1), undefined), 23);
+  test("is the average of the last four without a plan", () => {
+    const days = Array.from({ length: 5 }, (_, w) => [0, 1, 2, 3, 4].map((d) => dayKey(w * 7 + d, at("2026-11-02")))).flat();
+    const book = play(start, days.map((day) => ride(day, hours(2))), { now: at("2026-12-20"), today: "2026-12-20" });
+    const of = (w) => days.slice(5 * w, 5 * w + 5).reduce((sum, day) => sum + share(book["ride-r" + day]), 0);
+    assert.ok(of(0) > 3, "the first one");
+    for (const w of [1, 2, 3, 4]) assert.ok(Math.abs(of(w) - 1) < 0.06, `week ${w + 1}: ${of(w)}`);
   });
 
+  test("of a ride from before follows from its crystal", () => {
+    assert.deepEqual([14, 23, 70, 0].map((crystal) => share({ fuel: 60, alloy: 0, crystal })), [1 / 5, 1 / 3, 1, 0]);
+    assert.deepEqual([14, 0].map((crystal) => finished({ crystal })), [true, false]);
+  });
+});
+
+describe("A full week", () => {
   test("an easy week pays the whole bonus", () => {
     const week = (role) => play(start, WEEK.map((day) => ride(day)), { ...plan(WEEK, role), ...after })["week-2026-11-02"];
     const { easy, ...bonus } = week("Deload");
     assert.equal(easy, true);
     assert.deepEqual(bonus, week("Build"));
     assert.equal(bonus.full, true);
-  });
-
-  test("a ride that was cut short pays its riding, but no crystal", () => {
-    const book = play(start, [ride(WEEK[0], { seconds: 1800, work: { fuel: 60, alloy: 0 } })], { ...plan(WEEK), ...after });
-    assert.equal(book["ride-r2026-11-02"].fuel, 60);
-    assert.equal(book["ride-r2026-11-02"].crystal, 0);
   });
 
   test("without a plan, three workouts are a week", () => {
@@ -233,15 +237,17 @@ describe("Parts", () => {
   });
 
   test("engine, tanks and power raise what rides pay", () => {
-    const work = { fuel: 100, alloy: 50 };
     const pay = (...ids) => {
-      const { fuel, alloy, far } = play({ ...start, ...parts(...ids) }, [ride(WEEK[0], { work })], after)["ride-r2026-11-02"];
+      const book = play({ ...start, ...parts(...ids) }, [ride(WEEK[0], hours(2))], after);
+      const { fuel, alloy, far } = book["ride-r2026-11-02"];
+      const { pays } = shipState(book, after.now);
+      assert.deepEqual([2 * pays.fuel, 2 * pays.crystal], [fuel, 2 * HOUR.crystal], "what the screen says");
       return [fuel, alloy, far];
     };
-    assert.deepEqual(pay(), [100, 50, 100]);
-    assert.deepEqual(pay("engine"), [100, 50, 110]);
-    assert.deepEqual(pay("tanks"), [110, 50, 110]);
-    assert.deepEqual(pay("power"), [100, 55, 100]);
+    assert.deepEqual(pay(), [180, 90, 180]);
+    assert.deepEqual(pay("engine"), [180, 90, 198]);
+    assert.deepEqual(pay("tanks"), [198, 90, 198]);
+    assert.deepEqual(pay("power"), [180, 99, 180]);
   });
 
   test("cost what the screen says, once, and open the next ship", () => {
@@ -288,10 +294,9 @@ describe("Upgrades", () => {
   });
 
   test("each make a part a fifth better", () => {
-    const work = { fuel: 1000, alloy: 1000 };
-    const pay = (book) => settle({ ...start, ...book }, { rides: [ride(WEEK[0], { work })], plans: {}, planMeta: null, ...after })["ride-r2026-11-02"];
-    assert.deepEqual([pay(whole).fuel, pay(buy(whole, 0, 1)).fuel, pay(buy(buy(whole, 0, 1), 0, 1)).fuel], [1100, 1120, 1140]);
-    assert.equal(pay(buy(whole, 0, 2)).alloy, 1120);
+    const pay = (book) => settle({ ...start, ...book }, { rides: [ride(WEEK[0], hours(100))], plans: {}, planMeta: null, ...after })["ride-r2026-11-02"];
+    assert.deepEqual([pay(whole).fuel, pay(buy(whole, 0, 1)).fuel, pay(buy(buy(whole, 0, 1), 0, 1)).fuel], [9900, 10080, 10260]);
+    assert.equal(pay(buy(whole, 0, 2)).alloy, 5040);
     assert.equal(perk(0, 1), "Fly 10% further per ride");
     assert.equal(perk(0, 1, 2), "Fly 10 → 12% further per ride");
     assert.equal(perk(5, 5), "27 alloy and 9 crystal every week with a ride");
@@ -319,7 +324,7 @@ describe("Upgrades", () => {
     assert.deepEqual(settle({ ...book, ...late }, { rides, ...plan(WEEK), ...now }), {});
     // A ride that comes from another device later is paid as on its day.
     const tanks = { "part-plane-tanks": { at: at("2026-11-19") } };
-    assert.equal(play({ ...start, ...tanks }, rides, { ...plan(WEEK), ...now })["ride-r2026-11-02"].fuel, 120);
+    assert.equal(play({ ...start, ...tanks }, rides, { ...plan(WEEK), ...now })["ride-r2026-11-02"].fuel, HOUR.fuel);
   });
 
   test("two devices can upgrade the same part, and an entry can be late", () => {
@@ -343,15 +348,15 @@ describe("Upgrades", () => {
 
 describe("The trip", () => {
   test("a stop pays once, at the moment of the arrival", () => {
-    const book = play(start, [ride("2026-11-02", { work: { fuel: 600, alloy: 0 } })], { now: at("2026-11-30"), today: "2026-11-30" });
+    const book = play(start, [ride("2026-11-02", hours(600 / HOUR.fuel))], { now: at("2026-11-30"), today: "2026-11-30" });
     const arrived = book["stop-moon"].at;
     assert.ok(Math.abs(arrived - (at("2026-11-02", 19) + BURN / 2)) < 1000);
     assert.equal(shipState(book, at("2026-11-30")).next.id, "mars");
-    assert.equal(shipState(book, at("2026-11-30")).has.alloy, STOPS[1].alloy);
+    assert.equal(shipState(book, at("2026-11-30")).has.alloy, STOPS[1].alloy + (600 / HOUR.fuel) * HOUR.alloy);
   });
 
   test("a stop that is new on the way pays a rider who is already past it", () => {
-    const before = play(start, [ride("2026-11-02", { work: { fuel: 32000, alloy: 0 } })], { now: at("2026-12-01"), today: "2026-12-01" });
+    const before = play(start, [ride("2026-11-02", hours(32000 / HOUR.fuel))], { now: at("2026-12-01"), today: "2026-12-01" });
     const { "stop-uranus": uranus, ...book } = before;
     assert.equal(shipState(book, at("2026-12-01")).next.id, "pluto");
     const added = settle(book, { rides: [], plans: {}, planMeta: null, now: at("2026-12-02"), today: "2026-12-02" });
@@ -360,7 +365,7 @@ describe("The trip", () => {
   });
 
   test("ends at Alpha Centauri", () => {
-    const book = play(start, [ride("2026-11-02", { work: { fuel: 50000, alloy: 0 } })], { now: at("2026-12-01"), today: "2026-12-01" });
+    const book = play(start, [ride("2026-11-02", hours(50000 / HOUR.fuel))], { now: at("2026-12-01"), today: "2026-12-01" });
     const state = shipState(book, at("2026-12-01"));
     assert.deepEqual([state.next, state.last.id, state.progress, state.days], [null, "centauri", 1, 0]);
     assert.equal(patches(book, []).find((p) => p.id === "centauri").at > 0, true);
@@ -497,19 +502,19 @@ describe("Expeditions", () => {
     assert.deepEqual(expeditions(twelve).map((one) => one.times.length), [1, ...Array(11).fill(0)]);
   });
 
-  test("it pays nothing, and harder or longer rides don't help", () => {
+  test("it pays nothing, and longer rides don't help", () => {
     const planned = plan(four());
     const done = four().slice(0, 12);
-    const [easy, hard] = [easyHour, { fuel: 0, alloy: 180 }].map((work) => live(from2027, done, planned, { work })["expedition-2027-01"]);
-    assert.deepEqual(easy, hard);
-    assert.deepEqual(Object.keys(easy), ["at"]);
+    const [short, long] = [1, 5].map((n) => live(from2027, done, planned, hours(n))["expedition-2027-01"]);
+    assert.deepEqual(short, long);
+    assert.deepEqual(Object.keys(short), ["at"]);
   });
 
-  test("rides beyond the plan and unfinished ones don't count", () => {
+  test("rides beyond the plan make up for missed ones, and unfinished ones don't count", () => {
     const planned = plan(days("2027-01-04", 4, [1, 3]));
-    const more = live(from2027, days("2027-01-04", 2, [0, 1, 2, 3, 4, 5]), planned);
-    assert.equal(expedition(more, planned.plans, planned.planMeta, "2027-01-17").done, 4);
-    assert.equal(more["expedition-2027-01"], undefined);
+    const more = live(from2027, days("2027-01-04", 1, [0, 1, 2, 3, 4, 5]), planned);
+    assert.equal(expedition(more, planned.plans, planned.planMeta, "2027-01-10").goal, 6);
+    assert.ok(more["expedition-2027-01"]);
     const short = live(from2027, four(), plan(four()), { seconds: 1800 });
     assert.equal(short["expedition-2027-01"], undefined);
   });
@@ -537,7 +542,9 @@ describe("Expeditions", () => {
     const planned = plan(four());
     const show = (today) => expedition(from2027, planned.plans, planned.planMeta, today);
     assert.deepEqual([show("2027-01-11").name, show("2027-01-11").open], ["Huygens", true]);
-    assert.deepEqual([show("2027-01-18").name, show("2027-01-18").on], ["Perseverance", false]);
+    // Two weeks are enough for twelve rides, and eleven days aren't.
+    assert.deepEqual([show("2027-01-20").name, show("2027-01-20").on], ["Huygens", true]);
+    assert.deepEqual([show("2027-01-21").name, show("2027-01-21").on], ["Perseverance", false]);
   });
 
   test("it comes back every year, and the patch keeps the years", () => {

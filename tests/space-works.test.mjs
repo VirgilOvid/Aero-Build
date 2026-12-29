@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CREW } from "../space/crew.mjs";
 import { price, settle, settleIn, shipState, STOPS } from "../space/rules.mjs";
+import { readItem } from "../shared/checks.ts";
 import { DOUBLE, HELP, help, helps, makes, most, POWER, priceOf, send, short, STAR, STORE, upgrade, works, WORKS } from "../space/works.mjs";
 
 const HOUR = 3600000;
@@ -39,30 +40,42 @@ test("The outposts start at the Moon, and the first drill is free", () => {
   assert.equal(works(book, START + DAY - 1).rate, 0);
 });
 
-test("Only planned rides are power, and how long or hard they are changes nothing", () => {
+test("Every hour on the bike is power, easy or hard, planned or not", () => {
   const until = (book) => works({ ...moon, ...book }, START + 6 * DAY).until;
-  const week = (more) => ({ ...ride(0, 24, more), ...ride(2, 23, more), ...ride(4, 23, more) });
-  assert.equal(until(week()), START + POWER * DAY);
-  assert.equal(until(week({ fuel: 900, alloy: 500 })), until(week()), "Longer and harder");
-  assert.equal(until({ ...week(), ...ride(5, 0, { fuel: 900, alloy: 500 }) }), until(week()), "Rides beyond the plan");
-  assert.equal(until({ ...ride(0, 35), ...ride(4, 35) }), until(week()), "An easy week with fewer rides");
+  const hour = (day, more) => ride(day, 15, { sec: 3600, of: 171, ...more });
+  assert.equal(until(hour(0)), START + POWER * DAY);
+  assert.equal(until(hour(0, { fuel: 900, alloy: 500, done: true })), until(hour(0)));
+  assert.equal(until({ ...hour(0), ...hour(1) }), START + 2 * POWER * DAY);
+  assert.equal(until(hour(0, { sec: 7200 })), START + 2 * POWER * DAY);
+  // Three hours are enough for a week.
+  assert.ok(3 * POWER > 7);
 });
 
-test("Four of five planned rides keep the outposts on, and there's a store for holidays", () => {
-  let book = { ...moon };
-  for (let w = 0; w < 8; w++) for (const d of [0, 2, 4, 6]) book = { ...book, ...ride(w * 7 + d, 14) };
-  // In the first week there's nothing in store yet.
-  for (let h = 168; h < 8 * 168; h += 5) assert.ok(works(book, START + 60000 + h * HOUR).on, `Off after ${h} hours`);
-  let full = { ...moon };
-  for (let w = 0; w < 20; w++) for (const d of [0, 2, 4, 5, 6]) full = { ...full, ...ride(w * 7 + d, 14) };
-  const last = START + (19 * 7 + 6) * DAY;
-  assert.equal(works(full, last).until, last + STORE * DAY);
-  assert.equal(works({ ...full, ...everywhere, ...given(5, HELP, 2) }, last).until, last + (STORE + 4) * DAY);
+test("A ride from before is power as it was then", () => {
+  const until = (book) => works({ ...moon, ...book }, START + 6 * DAY).until;
+  assert.equal(until({ ...ride(0, 24), ...ride(2, 23), ...ride(4, 23) }), START + 9 * DAY);
+  assert.equal(until({ ...ride(0, 70), ...ride(5, 0, { fuel: 900, alloy: 500 }) }), START + 9 * DAY);
+});
+
+test("Two weeks can be kept, and what is more than that is made at once", () => {
+  const base = { ...moon, ...given(0, 0, 3) };
+  const ridden = (hours) => ({ ...base, ...ride(1, 15, { sec: 3600 * hours, of: 171 }) });
+  const [some, full, more] = [4, STORE / POWER, 10].map((hours) => works(ridden(hours), START + DAY));
+  assert.equal(some.until, START + DAY + 4 * POWER * DAY);
+  assert.equal(full.until, START + DAY + STORE * DAY);
+  assert.deepEqual([more.until, full.cargo], [full.until, 0]);
+  close(more.cargo, (10 * POWER - STORE) * 24 * makes(0, 0, 3));
+  // So an hour more is always worth the same, sooner or later.
+  const end = START + 90 * DAY;
+  const all = [2, 4, 8, 16].map((hours) => works(ridden(hours), end).cargo / hours);
+  for (const one of all) close(one, POWER * 24 * makes(0, 0, 3));
+  close(works(ridden(10), START + DAY, START).places[0].made, more.cargo);
+  close(works({ ...ridden(4), ...everywhere, ...given(5, HELP, 2) }, START + 2 * DAY).until, START + DAY + 4 * POWER * 1.16 * DAY);
 });
 
 test("Without power the outposts wait, and nothing is lost", () => {
   const book = { ...moon, ...ride(0, 70), ...given(0, 0, 3) };
-  const there = works(book, START + POWER * DAY).cargo;
+  const there = works(book, START + 9 * DAY).cargo;
   const later = works(book, START + 60 * DAY);
   close(later.cargo, there);
   assert.equal(later.on, false);
@@ -154,7 +167,7 @@ test("The machines that help do what they say", () => {
 
 test("The relay and the lighthouse send something with every week that had a ride", () => {
   const plans = {};
-  const rides = [{ id: "a", day: "2027-01-05", start: START, seconds: 3600, minutes: 60, work: { fuel: 60, alloy: 0 } }];
+  const rides = [{ id: "a", day: "2027-01-05", start: START, seconds: 3600, minutes: 60, time: 3600 }];
   const week = (book) => Object.entries(settle(book, { rides, plans, planMeta: null }, START + 21 * DAY)).filter(([id]) => id.startsWith("crate-"));
   assert.deepEqual(week(everywhere), []);
   const [[, crate], ...rest] = week({ ...everywhere, ...given(8, HELP, 2), ...given(9, HELP, 1) });
@@ -177,6 +190,15 @@ test("What was made since the last visit adds up", () => {
   close(made, works(book, now).cargo - works(book, then).cargo);
   // After the power ran out nothing more is made.
   close(works(book, START + 90 * DAY, START + 30 * DAY).places[0].made, 0);
+});
+
+test("The account and a backup keep who works where, and machines for trillions", () => {
+  let book = { ...everywhere, ...ride(0, 70), ...given(0, 0, 1), "work-oort-1-40": { at: START, paid: { cargo: 5e13 } } };
+  book = { ...book, ...send(book, 2, 0, START + DAY) };
+  book = { ...book, ...send(book, 1, 0, START + 2 * DAY) };
+  assert.equal(Object.keys(book).filter((id) => id.startsWith("job-")).length, 3);
+  for (const [id, entry] of Object.entries(book)) assert.deepEqual(readItem("space/" + id, JSON.parse(JSON.stringify(entry))), entry, id);
+  assert.equal(readItem("space/job-1-1", { at: START, who: 1, place: { x: 1 } }), undefined);
 });
 
 test("Large numbers are short, and never more than there is", () => {

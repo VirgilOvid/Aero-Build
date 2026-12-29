@@ -3,17 +3,19 @@
 // an entry in the log book (rules.mjs), and the cargo follows from the entries. So two
 // devices always agree. docs/space-game.md has more.
 //
-// Only planned rides power them. All of a week's rides together are power for nine days,
-// however long or hard they are, and an easy week is worth the same. So a ride can move to
-// another day, and what is left over is kept for a holiday. Without power they wait, and
-// nothing is lost.
-import { share, WHOLE } from "./atlas.mjs";
+// Every ride powers them, by its time and not by its watts: an hour is power for two and a
+// half days, so three hours are enough for a week. What is left over is kept for a holiday.
+// Once nothing more can be kept, they work overtime, so more riding always makes more.
+// Without power they wait, and nothing is lost.
+import { hoursOf, share } from "./rides.mjs";
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
-/** The days of power from a full week of rides, and how many can be kept. */
-export const POWER = 9;
+/** The days of power from an hour on the bike, and how many can be kept. */
+export const POWER = 2.5;
 export const STORE = 14;
+/** Until 0.5.3 all planned rides of a week gave so many together. */
+const WEEK = 9;
 
 /** The places in the order of the trip. Each one has two machines that make cargo, and one
  * that helps the rest of the game. `home` are the two of the crew (their places in CREW)
@@ -58,7 +60,7 @@ const HELPS = {
   belt: { each: 40, say: (n) => `Moon & Mars +${n}%` },
   jupiter: { each: 3, say: (n) => `Rides fly ${n}% further`, beyond: [1, (n) => `Voyages ${n}% faster`] },
   saturn: { each: 40, say: (n) => `Belt & Jupiter +${n}%` },
-  uranus: { each: 2, say: (n) => `Power store +${n} days` },
+  uranus: { each: 8, say: (n) => `Rides give ${n}% more power` },
   neptune: { each: 15, say: (n) => `All outposts +${n}%` },
   pluto: { each: 3, say: (n) => `Machines ${n}% cheaper` },
   voyager: { each: 1, say: (n) => `+${n} crystal a week` },
@@ -90,7 +92,7 @@ const PLACE = new Map(WORKS.map(({ id }, i) => [id, i]));
 
 /** The entry as a step of the story below, or null if it doesn't matter here. */
 function step(id, entry) {
-  if (id.startsWith("ride-")) return entry.crystal ? { at: entry.at, power: share(entry) / WHOLE } : null;
+  if (id.startsWith("ride-")) return { at: entry.at, power: entry.sec === undefined ? WEEK * share(entry) : POWER * hoursOf(entry) };
   if (id.startsWith("base-")) return { at: entry.at, star: true };
   if (id.startsWith("job-")) return { at: entry.at, who: entry.who, place: PLACE.get(entry.place) };
   if (!id.startsWith("work-")) return null;
@@ -143,26 +145,31 @@ export function works(book, now = Date.now(), since = now) {
   // What a place makes by itself, and how many times more with everything that helps.
   const alone = WORKS.map(() => 0);
   const more = WORKS.map(() => 1);
+  const make = (hours, late) => {
+    const sum = rates.reduce((a, b) => a + b, 0) * hours;
+    cargo += sum;
+    all += sum;
+    if (late) rates.forEach((n, place) => (made[place] += n * hours));
+  };
   /** Lets them work until a moment. */
   const work = (to) => {
     const end = Math.min(to, until);
-    if (end > from) {
-      const hours = (end - from) / HOUR;
-      const late = Math.max(0, end - Math.max(from, since)) / HOUR;
-      const sum = rates.reduce((a, b) => a + b, 0) * hours;
-      cargo += sum;
-      all += sum;
-      if (late) rates.forEach((n, place) => (made[place] += n * late));
-    }
+    const middle = Math.max(from, Math.min(end, since));
+    if (middle > from) make((middle - from) / HOUR, false);
+    if (end > middle) make((end - middle) / HOUR, true);
     from = to;
   };
 
   for (const step of story(book)) {
     if (step.at > now) break;
     work(step.at);
-    if (step.power) {
-      const store = STORE + HELPS.uranus.each * levels[PLACE.get("uranus")][HELP];
-      until = Math.min(Math.max(until, step.at) + POWER * DAY * step.power, step.at + store * DAY);
+    if (step.power !== undefined) {
+      until = Math.max(until, step.at) + DAY * step.power * helped("uranus");
+      const over = until - (step.at + STORE * DAY);
+      if (over > 0) {
+        until -= over;
+        make(over / HOUR, step.at >= since);
+      }
       continue;
     }
     if (step.level) {

@@ -23,25 +23,27 @@ test("There are 156 finds in 12 sets, and every one has a drawing and a short fa
   }
 });
 
-test("A full week is one find, however many rides the plan has", () => {
+test("A full week is one find, however many hours the plan has", () => {
   for (let rides = 1; rides <= 14; rides++) {
     let log = {};
     const plans = {};
+    const dayMeta = {};
     for (let week = 0; week < 20; week++) {
       const days = Array.from({ length: rides }, (_, i) => ({ day: week * 7 + (i % 7), at: START + (week * 7 + (i % 7)) * DAY + (i >= 7 ? 7200000 : 0) }));
-      for (const { day } of days) plans[dayKey(day, START)] = "workout";
-      const done = days.map(({ day, at }, i) => ({ id: `${week}-${i}`, day: dayKey(day, START), start: at, seconds: 3600, minutes: 60, work: { fuel: 100, alloy: 20 } }));
+      for (const { day } of days) (plans[dayKey(day, START)] = "workout"), (dayMeta[dayKey(day, START)] = {});
+      const done = days.map(({ day, at }, i) => ({ id: `${week}-${i}`, day: dayKey(day, START), start: at, seconds: 3600, minutes: 60, time: 3600 }));
       const now = START + (week * 7 + 6) * DAY + 14400000;
-      log = { ...log, ...settle(log, { rides: done, plans, planMeta: { dayMeta: {} }, now, today: dayKey(0, now) }) };
+      log = { ...log, ...settle(log, { rides: done, plans, planMeta: { dayMeta }, now, today: dayKey(0, now) }) };
     }
     const { found, part } = atlas(log);
-    // With fewer than 3 rides a week, a find takes 3 rides.
-    const total = Math.min(rides, 7) >= 3 ? 20 : (20 * rides) / 3;
-    assert.ok(Math.abs(found.length + part - total) < 0.02, `${rides} rides a week: ${found.length + part} finds`);
+    // Only one ride a day is planned, and more than that finds more. With fewer than 3 hours
+    // a week, a find takes 3 hours. A few minutes less are enough.
+    const total = (20 * rides) / Math.max(3, Math.min(rides, 7)) / 0.95;
+    assert.ok(Math.abs(found.length + part - total) < 0.1, `${rides} rides a week: ${found.length + part} finds`);
   }
 });
 
-test("Rides beyond the plan find nothing, and neither do parts and stops", () => {
+test("Parts and stops find nothing, and neither do rides beyond the plan from before", () => {
   const extra = { "ride-x": ride(START, 0), "part-plane-engine": { at: START, alloy: -60, crystal: -20 }, "stop-moon": { at: START, crystal: 40 }, "week-2027-01-04": { at: START, crystal: 30 } };
   assert.deepEqual(atlas(extra), { found: [], all: false, part: 0 });
   assert.deepEqual(atlas({ ...book(7), ...extra }), atlas(book(7)));

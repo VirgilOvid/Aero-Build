@@ -5,8 +5,9 @@ import { useBack } from "../back.mjs";
 import { android } from "../platform.mjs";
 import Setup, { Points } from "../Setup.jsx";
 import { Art, ShipArt } from "./Art.jsx";
-import { PARTS, shipState } from "./rules.mjs";
+import { HOUR, PARTS, shipState } from "./rules.mjs";
 import { useLook } from "./Paint.jsx";
+import { POWER } from "./works.mjs";
 import { ahead, Amount, Eta, useScale, Week } from "./Ship.jsx";
 
 /** The ship in front of the stars. `ghost` shows it with these parts, on and off. */
@@ -29,9 +30,10 @@ export function Hero({ ship = "plane", built = 0, levels, ghost, ahead = "moon",
 export const ALL_PARTS = (1 << PARTS.length) - 1;
 
 const PAYS = [
-  ["fuel", "Fuel", "From easy riding. Flies the ship."],
-  ["alloy", "Alloy", "From harder riding. Builds and upgrades parts."],
-  ["crystal", "Crystal", "From finished workouts. Builds parts."],
+  ["fuel", "Fuel", "Flies the ship", HOUR.fuel],
+  ["alloy", "Alloy", "Builds and upgrades parts", HOUR.alloy],
+  ["crystal", "Crystal", "Builds parts and outposts", HOUR.crystal],
+  ["power", "Power", "Runs the outposts", 24 * POWER + " h"],
 ];
 
 /** `onDone` hears whether to go to the ship. */
@@ -55,26 +57,32 @@ export default function Guide({ space, week, onDone }) {
       ),
     },
     {
-      title: "What rides earn",
+      title: "An hour on the bike",
       body: (
-        <ul className="sp-pays">
-          {PAYS.map(([name, title, note]) => (
-            <li key={name}>
-              <Art name={name} size={2} />
-              <div>
-                <h3>{title}</h3>
-                <p>{note}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="sp-pays">
+            {PAYS.map(([name, title, note, amount]) => (
+              <li key={name}>
+                <span>
+                  <Art name={name} size={name === "power" ? 1.5 : 2} />
+                </span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{note}</p>
+                </div>
+                <b className="sp-num">+{amount}</b>
+              </li>
+            ))}
+          </ul>
+          <p>Easy or hard, planned or not</p>
+        </>
       ),
     },
     {
       title: "Full weeks",
       body: (
         <>
-          <Points items={["Finish the week’s rides for a bonus", "Easy weeks count the same", "The ship flies on rest days too", "Planned rides power the outposts"]} />
+          <Points items={["Finish the week’s rides for a bonus", "Easy weeks count the same", "The ship flies on rest days too"]} />
           <Week week={week} />
         </>
       ),

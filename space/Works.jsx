@@ -61,7 +61,7 @@ const Cargo = ({ value, size = 0.7, low }) => (
 const Power = ({ works, now }) => (
   <span className={"sp-power" + (works.on ? "" : " sp-short")}>
     <Zap size={16} fill="currentColor" aria-hidden />
-    {works.on ? "Until " + untilWhen(works.until, now) : "Off until the next workout"}
+    {works.on ? "Until " + untilWhen(works.until, now) : "Off until the next ride"}
   </span>
 );
 
@@ -299,7 +299,7 @@ export function Away({ works, since, now, week, onOutposts, onClose }) {
         <div className="sp-away-end">
           <div className="sp-line">
             <span>
-              {week.done} of {week.goal} {week.byPlan ? "planned rides" : "workouts"}
+              {week.done} of {week.goal} rides this week
             </span>
             <Power works={works} now={now} />
           </div>
