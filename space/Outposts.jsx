@@ -1,4 +1,4 @@
-// The outposts on the Trip page: one of them large, with its buildings, and below it all
+// The outposts at the stars, on the Outposts page: one of them large, with its buildings, and below it all
 // the stars that the rider has reached, the latest one first.
 import React, { useEffect, useRef, useState } from "react";
 import { haptic } from "../platform.mjs";
@@ -6,6 +6,7 @@ import { Art, count, OutpostArt } from "./Art.jsx";
 import { BUILDINGS, cost, SUPPLY } from "./outposts.mjs";
 import { affordable, RESOURCES } from "./rules.mjs";
 import { Amount, shortDate } from "./Ship.jsx";
+import { STAR } from "./works.mjs";
 
 const finished = (base) => base.count === BUILDINGS.length;
 
@@ -74,6 +75,7 @@ export default function Outposts({ bases, has, onBuild }) {
                 {RESOURCES.map((name) => (
                   <Amount key={name} name={name} value={price[name]} short={price[name] > has[name]} />
                 ))}
+                <span className="sp-look">Outposts +{STAR}%</span>
               </div>
               <div className="sp-acts">
                 <button

@@ -4,6 +4,7 @@ import { CREW, crew } from "../space/crew.mjs";
 import { BUILDINGS, cost } from "../space/outposts.mjs";
 import { affordable, blocked, build, depart, outposts, PARTS, price, settle, settleIn, shipState, voyages } from "../space/rules.mjs";
 import { LENGTHS } from "../space/stars.mjs";
+import { DOUBLE, HELP, send, upgrade, works } from "../space/works.mjs";
 import { dayKey } from "../training.mjs";
 
 const DAY = 86400000;
@@ -22,6 +23,36 @@ export const RIDERS = {
 };
 
 const played = new Map();
+/** The rider looks at the outposts: everybody goes where they help the most, and cargo buys
+ * what pays for itself first. A machine that helps comes as soon as there is cargo for it. */
+export function visit(book, people, now, note = () => {}) {
+  const start = works(book, now);
+  if (!start) return book;
+  const busy = new Set();
+  const spots = start.places.filter((spot) => spot.open).sort((a, b) => b.rate / b.times(b.who) - a.rate / a.times(a.who));
+  for (const spot of spots) {
+    const who = people.filter((who) => !busy.has(who)).sort((a, b) => spot.times(b) - spot.times(a))[0];
+    if (who === undefined) break;
+    busy.add(who);
+    book = { ...book, ...send(book, who, spot.index, now) };
+  }
+  for (;;) {
+    const state = works(book, now);
+    const list = state.places
+      .filter((spot) => spot.open)
+      .flatMap((spot) => spot.machines.map((one, machine) => ({ ...one, machine, place: spot.index, wait: machine === HELP ? 0 : one.cost / one.more })))
+      .filter((one) => one.cost !== null)
+      .sort((a, b) => a.wait - b.wait || a.cost - b.cost);
+    // They save for something much better.
+    const next = list.find((one) => one.cost <= state.cargo);
+    if (!next || next.wait > 2 * (list.find((one) => one.machine !== HELP)?.wait ?? Infinity)) return book;
+    // New are a machine, a level of one that helps, and output that doubles.
+    if (!next.level || next.machine === HELP) note(`work-${next.place}-${next.machine}-${next.level + 1}`);
+    else if ((next.level + 1) % DOUBLE === 0) note(`double-${next.place}-${next.machine}-${next.level + 1}`);
+    book = { ...book, ...upgrade(book, next.place, next.machine, now) };
+  }
+}
+
 /** What is new in each week, as a map from the week (1 is the first) to names.
  * `share` is how many of the planned rides the rider does. Every fourth week is easy. */
 export function play(rides, share, weeks) {
@@ -73,6 +104,8 @@ function simulate(rides, share, weeks) {
         ranks[id] = steps.length;
       }
       if (d < 6) continue;
+      const people = crew(book, [], () => null).flatMap(({ steps }, who) => (steps.length ? [who] : []));
+      book = visit(book, people, now, (name) => note(w, name));
       // They choose the next star on the Sunday after an arrival, each length in turn.
       const choice = voyages(book)?.choice ?? [];
       if (choice.length) {
@@ -87,7 +120,7 @@ function simulate(rides, share, weeks) {
         const parts = ships
           .flatMap((ship) => PARTS.map((_, p) => ({ s: ship.index, p, level: ship.levels[p] + 1 })))
           .filter(({ s, p }) => !blocked({ ships, ...state }, s, p))
-          .map((part) => ({ ...part, alloy: price(part.s, part.p, part.level).alloy, make: () => build(book, part.s, part.p, now) }));
+          .map((part) => ({ ...part, alloy: price(part.s, part.p, part.level, state.off).alloy, make: () => build(book, part.s, part.p, now) }));
         const buildings = outposts(book)
           .flatMap((base) => BUILDINGS.map((_, i) => ({ base, i, level: 2, ...cost(i, base.number), make: () => settleIn(book, base.id, i, now) })))
           .filter(({ base, i }) => !base.built[i] && affordable(state.has, i, base.number));
@@ -98,6 +131,7 @@ function simulate(rides, share, weeks) {
         note(w, Object.keys(added)[0]);
       }
     }
+  news.book = book;
   return news;
 }
 

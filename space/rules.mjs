@@ -12,6 +12,7 @@ import { share, WHOLE } from "./atlas.mjs";
 import { EXPEDITIONS, LEAST, NEEDED, WEEKS } from "./expeditions.mjs";
 import { BUILDINGS, cost, PLACES, SUPPLY } from "./outposts.mjs";
 import { LENGTHS, STARS } from "./stars.mjs";
+import { help } from "./works.mjs";
 
 const DAY = 86400000;
 
@@ -62,13 +63,14 @@ export const SHIPS = [
   { id: "hauler", name: "Cargo hauler", times: 3.4, parts: ["Quad drive", "Side tanks", "Solar wings", "Crew cabins", "Front plate", "Dish and beacon"] },
   { id: "ring", name: "Ring ship", times: 4.6, parts: ["Fusion drive", "Six-pack tanks", "Solar cross", "Second ring", "Dust shield", "Long-range dish"] },
 ];
-/** What a level of a part costs. Level 1 is the part itself. */
-export const price = (ship, part, level = 1) => {
+/** What a level of a part costs. Level 1 is the part itself. `off` is the part of the alloy
+ * that the workshop on the Moon saves. */
+export const price = (ship, part, level = 1, off = 0) => {
   const round = (n, to) => Math.round(n / to) * to;
   const [alloy, crystal] = PRICES[part].map((n) => round(n * SHIPS[ship].times, 10));
-  if (level === 1) return { fuel: 0, alloy, crystal };
+  if (level === 1) return { fuel: 0, alloy: Math.round(alloy * (1 - off)), crystal };
   const more = round(alloy * LEVELS[level - 1].alloy, 10);
-  return { fuel: 0, alloy: more, crystal: round(more * SHARE, 5) };
+  return { fuel: 0, alloy: Math.round(more * (1 - off)), crystal: round(more * SHARE, 5) };
 };
 
 /** How far each stop is from Earth, and what waits there. */
@@ -155,22 +157,29 @@ const later = (day, days) => dayKey(days, new Date(day + "T12:00:00").getTime())
 
 export function entries(book, kind) {
   const start = kind + "-";
-  return Object.keys(book)
-    .filter((id) => id.startsWith(start))
-    .map((id) => ({ ...book[id], id: id.slice(start.length) }));
+  const list = [];
+  for (const id in book) if (id.startsWith(start)) list.push({ ...book[id], id: id.slice(start.length) });
+  return list;
 }
 
-const partId = (ship, part, level) =>
-  (level === 1 ? "part-" : `up${level}-`) + `${SHIPS[ship].id}-${PARTS[part].id}`;
+const PART_IDS = SHIPS.map((ship) =>
+  PARTS.map((part) => LEVELS.map((_, i) => (i ? `up${i + 1}-` : "part-") + `${ship.id}-${part.id}`)),
+);
+const partId = (ship, part, level) => PART_IDS[ship][part][level - 1];
 /** The level of a part: 0 until it's built. Nothing is lost if one entry is late. */
 const levelOf = (book, ship, part) =>
   book[partId(ship, part, 1)] ? LEVELS.filter((_, i) => book[partId(ship, part, i + 1)]).length : 0;
 /** What this part was worth at a moment on all ships together, in new ones. */
 function power(book, part, when) {
-  const had = (ship, level) => book[partId(ship, part, level)]?.at <= when;
-  const levels = SHIPS.map((_, ship) => (had(ship, 1) ? LEVELS.filter((_, i) => had(ship, i + 1)).length : 0));
-  return levels.reduce((sum, level) => sum + worth(level), 0);
+  let sum = 0;
+  for (const parts of PART_IDS) {
+    const levels = parts[part];
+    if (book[levels[0]]?.at <= when) sum += worth(levels.filter((id) => book[id]?.at <= when).length);
+  }
+  return sum;
 }
+/** How much further a ride flies the ship: the engines, and the fuel scoop at Jupiter. */
+const reach = (book, when) => 1 + 0.1 * power(book, 0, when) + help(book, "jupiter", when) / 100;
 
 /** The rides of a usual week, up to three. A plan with one or two days has fewer. Not the
  * rides that this week still has, or whoever takes some out gets more for the others. */
@@ -320,7 +329,7 @@ export function settle(book, { rides, plans, planMeta, now = Date.now(), today =
       fuel,
       alloy: Math.round(ride.work.alloy * (1 + 0.1 * power(all, 2, end))),
       crystal: counts ? Math.round(RIDES.crystal / Math.max(goal, usual)) : 0,
-      far: Math.round(fuel * (1 + 0.1 * power(all, 0, end))),
+      far: Math.round(fuel * reach(all, end)),
       ...(counts && ride.crew >= 0 && { crew: ride.crew }),
     });
   }
@@ -337,8 +346,9 @@ export function settle(book, { rides, plans, planMeta, now = Date.now(), today =
     if (!all["crate-" + monday]) {
       const radio = power(all, 5, end);
       const sent = outposts(all, end).filter((base) => base.count === BUILDINGS.length).length;
-      if (radio || sent) {
-        add("crate-" + monday, { at: last, alloy: Math.round(CRATE.alloy * radio), crystal: Math.round(CRATE.crystal * radio) + SUPPLY * sent });
+      const [oort, relay] = [help(all, "oort", end), help(all, "voyager", end)];
+      if (radio || sent || oort || relay) {
+        add("crate-" + monday, { at: last, alloy: Math.round(CRATE.alloy * radio) + oort, crystal: Math.round(CRATE.crystal * radio) + SUPPLY * sent + relay });
       }
     }
     if (all["week-" + monday]) continue;
@@ -357,7 +367,7 @@ export function settle(book, { rides, plans, planMeta, now = Date.now(), today =
       fuel,
       alloy: pay(WEEK.alloy),
       crystal: pay(WEEK.crystal),
-      far: Math.round(fuel * (1 + 0.1 * power(all, 0, end))),
+      far: Math.round(fuel * reach(all, end)),
       ...(full && { full: true }),
       ...(full && easy && { easy: true }),
     });
@@ -418,7 +428,8 @@ function arrival(book, at, now = Infinity) {
 export function voyages(book, now = Date.now()) {
   const from = book["stop-centauri"]?.at;
   if (!from) return null;
-  const pace = (when) => 1 + (VOYAGE / 100) * power(book, 0, when);
+  // The scoop makes them a third as much faster as the first trip.
+  const pace = (when) => 1 + (VOYAGE / 100) * power(book, 0, when) + help(book, "jupiter", when) / 300;
   let flown = 0;
   const steps = entries(book, "ride")
     .filter((ride) => ride.at >= from)
@@ -516,6 +527,8 @@ export function shipState(book, now = Date.now()) {
   return {
     has,
     ships,
+    /** What the workshop on the Moon saves. */
+    off: help(book, "moon", now) / 100,
     level: 1 + ships.reduce((n, ship) => ship.levels.reduce((sum, level) => sum + level, n), 0),
     far,
     last,
@@ -535,7 +548,7 @@ export function blocked(state, ship, part) {
   if (levels[part] === LEVELS.length) return "best";
   if (levels[part] && count < PARTS.length) return "built";
   if (!open) return "locked";
-  const cost = price(ship, part, levels[part] + 1);
+  const cost = price(ship, part, levels[part] + 1, state.off);
   return RESOURCES.some((name) => cost[name] > state.has[name]) ? "short" : "";
 }
 
@@ -544,7 +557,7 @@ export function build(book, ship, part, now = Date.now()) {
   const state = shipState(book, now);
   if (blocked(state, ship, part)) return {};
   const level = state.ships[ship].levels[part] + 1;
-  return { [partId(ship, part, level)]: { at: now, paid: price(ship, part, level) } };
+  return { [partId(ship, part, level)]: { at: now, paid: price(ship, part, level, state.off) } };
 }
 
 /** How the rider's week is going. */

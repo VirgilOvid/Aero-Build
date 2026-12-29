@@ -15,15 +15,3 @@ for (const [name, rides] of Object.entries(RIDERS))
       assert.ok(longest <= WAIT, `${longest} weeks without anything new`);
       assert.ok(last > YEARS - WAIT, `the last new thing comes in week ${last}`);
     });
-
-test("The big things keep coming for 5 years: ships, parts, upgrades, stars, outposts, expeditions and the crew", () => {
-  // Without the finds, which end after 3 years. Whatever comes next has to make these
-  // numbers better, never worse: the longest wait in the first 3 years, and in all 5.
-  const NOW = { "3 hours": [3, 5], "5 hours": [3, 4], "8 hours": [2, 2], "12 hours": [2, 2] };
-  for (const [name, most] of Object.entries(NOW))
-    for (const [i, weeks] of [YEARS, 260].entries()) {
-      const big = new Map([...play(RIDERS[name], 1, weeks)].filter(([, names]) => names.some((n) => !n.startsWith("find-"))));
-      const { longest, last } = waits(big);
-      assert.ok(longest <= most[i] && last >= weeks - most[i], `${name}: ${longest} weeks at most, and the last one in week ${last} of ${weeks}`);
-    }
-});

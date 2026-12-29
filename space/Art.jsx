@@ -22,6 +22,8 @@ import rocketB from "./art/rocket-b.png";
 import sheet from "./art/sheet.png";
 import starNames from "./art/stars.json";
 import stars from "./art/stars.png";
+import lands from "./art/worklands.png";
+import machines from "./art/works.png";
 import { EDGES, EXPEDITIONS } from "./expeditions.mjs";
 import { painter } from "./paint.mjs";
 
@@ -201,6 +203,65 @@ export function OutpostArt({ base: { id, name, number, built }, ghost, spark, si
     </span>
   );
 }
+/** A machine of an outpost that works (works.mjs): a row for each place on their sheet. */
+export function Machine({ place, machine, size = 1, className = "", style, children }) {
+  const [wide, high] = [48 * size, 64 * size];
+  return (
+    <span
+      className={"sp-art " + className}
+      aria-hidden
+      style={{
+        width: wide,
+        height: high,
+        backgroundImage: `url(${machines})`,
+        backgroundSize: `${wide * 3}px auto`,
+        backgroundPosition: `${-machine * wide}px ${-place * high}px`,
+        ...style,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** What is in the sky over a place, if it isn't the place itself: from the Moon one sees Earth. */
+const ABOVE = { moon: "earth", mars: "phobos", pluto: "charon" };
+
+/** An outpost with its machines, those that aren't built yet as an outline. While it has
+ * power, crates come out of those that make cargo. `spark` is the machine that was just
+ * built. WORK_SIZE is what has to be seen of it. */
+export const WORK_SIZE = [190, 104];
+export function WorkArt({ place: { id, name, index, levels }, on, spark, size }) {
+  const above = ABOVE[id] ?? id;
+  return (
+    <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The outpost at ${name}`}>
+      {DRAWINGS[above] ? <Art name={above} size={size / 2} className="sp-above" /> : <Find id={above} size={size} className="sp-above" />}
+      <span
+        className="sp-art"
+        style={{
+          height: 84 * size,
+          backgroundImage: `url(${lands})`,
+          backgroundSize: `${720 * size}px auto`,
+          backgroundPosition: `calc(50% + ${180 * size}px) ${-index * 84 * size}px`,
+        }}
+      />
+      {levels.map((level, i) => (
+        <Machine
+          key={i}
+          place={index}
+          machine={i}
+          size={size}
+          className={"sp-building" + (level ? "" : " sp-plan")}
+          style={{ marginLeft: ((i - 1) * 62 - 24) * size, bottom: 9 * size }}
+        >
+          {on && level > 0 && i < 2 && <Art name="crate" size={size * 0.3} className="sp-made" style={{ animationDelay: `${-1.7 * i}s` }} />}
+          {spark?.machine === i && <Art key={spark.level} name={spark.level % 5 ? "build" : "levelup"} size={size * (spark.level % 5 ? 1 : 0.5)} />}
+        </Machine>
+      ))}
+    </span>
+  );
+}
+
 export const artSize = (name) => DRAWINGS[name].slice(2, 4);
 
 const SHIPS = {

@@ -1,4 +1,5 @@
-// The Ship tab: the ship, the trip, the atlas, the crew, the stores and the patches. rules.mjs has the rules.
+// The Ship tab: the ship, the trip, the outposts, the atlas, the crew, the stores and the patches.
+// rules.mjs has the rules.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Paintbrush, X } from "lucide-react";
 import { title } from "../Desk.jsx";
@@ -7,7 +8,6 @@ import { Art, Blocks, count, Expedition, Face, Find, Sample, SHIP_SIZE, ShipArt 
 import { atlas, FINDS, scanned } from "./atlas.mjs";
 import { CREW, crew, promoted } from "./crew.mjs";
 import { SETS } from "./finds.mjs";
-import Outposts from "./Outposts.jsx";
 import { BUILDINGS } from "./outposts.mjs";
 import { KINDS, newPaints, readLook } from "./paint.mjs";
 import Paint, { useLook } from "./Paint.jsx";
@@ -17,6 +17,8 @@ import { firstYear, years } from "./report.mjs";
 import { affordable, blocked, expedition, expeditions, LEVELS, outposts, PARTS, perk, price, shipState, SHIPS, STOPS, voyages, weekState } from "./rules.mjs";
 import { STARS } from "./stars.mjs";
 import Trip from "./Trip.jsx";
+import { short, works } from "./works.mjs";
+import Works, { Away, news, untilWhen, useAway } from "./Works.jsx";
 import "./space.css";
 
 export const the = (stop) => (["moon", "belt", "oort"].includes(stop.id) ? "the " : "") + stop.name;
@@ -25,13 +27,15 @@ export const shortDate = (at) => {
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year });
 };
 
+/** The amounts on the Ship page open Stores, and the outposts start at the Moon. */
 export const PAGES = [
   ["ship", "Ship"],
   ["trip", "Trip"],
+  ["outposts", "Outposts"],
   ["atlas", "Atlas"],
   ["crew", "Crew"],
-  ["stores", "Stores"],
   ["patches", "Patches"],
+  ["stores", "Stores"],
 ];
 
 export default function Ship({ space, logs, plans, planMeta, today, workoutOf, onGuide, notify }) {
@@ -44,10 +48,19 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
   const sky = useMemo(() => atlas(book), [book]);
   const people = useMemo(() => crew(book, logs, workoutOf), [book, logs]);
   const bases = useMemo(() => outposts(book), [book]);
+  const [since, seen] = useAway(now);
+  const work = useMemo(() => works(book, now, since ?? now), [book, now, since]);
+  // Who can work: everybody aboard.
+  const hands = people.flatMap(({ steps }, who) => (steps.length ? [{ who, rank: steps.length }] : []));
+  const made = !!since && !!work?.places.some((spot) => spot.made >= 1);
+  useEffect(() => {
+    if (since && !made) seen();
+  }, [since]);
   const canSettle = bases.some((base) => BUILDINGS.some((_, i) => !base.built[i] && affordable(state.has, i, base.number)));
   const aside = {
     ship: "Level " + state.level,
     trip: state.beyond ? `${state.beyond.reached.length} of ${STARS.length} stars` : `Stop ${STOPS.indexOf(state.last) + 1} of ${STOPS.length}`,
+    outposts: work && short(work.rate) + "/h",
     atlas: `${sky.found.length} of ${FINDS.length}`,
     crew: `${people.filter((member) => member.rides).length} of ${CREW.length}`,
     stores: "",
@@ -61,19 +74,33 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
   }
   const tabs = (
     <nav className="sp-tabs" aria-label="Ship" data-pad-grid>
-      {PAGES.map(([id, name]) => (
+      {PAGES.filter(([id]) => id !== "stores" && (work || id !== "outposts")).map(([id, name]) => (
         <button
           key={id}
           type="button"
-          aria-current={page === id ? "page" : undefined}
+          aria-current={page === id || (page === "stores" && id === "ship") ? "page" : undefined}
           onClick={() => open(id)}
         >
           {name}
-          {id === "trip" && (!!state.beyond?.choice.length || canSettle) && <i className="sp-ready" />}
+          {id === "trip" && !!state.beyond?.choice.length && <i className="sp-ready" />}
+          {id === "outposts" && (canSettle || news(work, hands)) && <i className="sp-ready" />}
         </button>
       ))}
     </nav>
   );
+  const week = weekState(book, plans, planMeta, today);
+  if (made)
+    return (
+      <Away
+        {...{ since, now, week }}
+        works={work}
+        onClose={seen}
+        onOutposts={() => {
+          seen();
+          open("outposts");
+        }}
+      />
+    );
   return (
     <div className="space" data-pad-content={android ? undefined : ""}>
       <header className="sp-head">
@@ -82,17 +109,25 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
         <span className="sp-num">{aside[page]}</span>
       </header>
       {android && tabs}
-      {page === "ship" && <Yard state={state} book={book} logs={logs} onBuild={space.build} onBuyPaint={space.buyPaint} onTrip={() => open("trip")} />}
+      {page === "ship" && <Yard state={state} book={book} logs={logs} onBuild={space.build} onBuyPaint={space.buyPaint} onTrip={() => open("trip")} onStores={() => open("stores")} />}
       {page === "trip" && <Trip state={state} book={book} planned={planWeeks(planMeta, today)} onDepart={space.depart} />}
-      {page === "trip" && !!bases.length && (
-        <div className="sp-page sp-bases">
-          <Outposts bases={bases} has={state.has} onBuild={space.settleIn} />
-        </div>
+      {page === "outposts" && work && (
+        <Works
+          {...{ now, bases }}
+          works={work}
+          people={hands}
+          beyond={state.beyond}
+          has={state.has}
+          settled={canSettle}
+          onUpgrade={space.upgrade}
+          onSend={space.send}
+          onSettle={space.settleIn}
+        />
       )}
       {page === "atlas" && <Atlas sky={sky} />}
       {page === "crew" && <Crew people={people} />}
       {page === "stores" && (
-        <Stores state={state} week={weekState(book, plans, planMeta, today)} book={book} logs={logs} workoutOf={workoutOf} onGuide={onGuide} />
+        <Stores state={state} week={week} book={book} logs={logs} workoutOf={workoutOf} onGuide={onGuide} />
       )}
       {page === "patches" &&
         (reporting ? (
@@ -124,15 +159,15 @@ export function Amount({ name, value, short, label }) {
 }
 
 /** How large the ship can be: whole pixels of the screen for every pixel of the drawing.
- * `below` is what the page needs under it. */
-export function useScale(stage, below = 0) {
+ * `below` is what the page needs under it. The pictures have some room above and below the
+ * ship. */
+export function useScale(stage, below = 0, [wide, high] = [SHIP_SIZE[0], SHIP_SIZE[1] - 26]) {
   const [size, setSize] = useState(0);
   useLayoutEffect(() => {
     const measure = () => {
       const { width, height } = stage.current.getBoundingClientRect();
       const dots = window.devicePixelRatio || 1;
-      // The pictures have some room above and below the ship.
-      const fits = Math.min(width / SHIP_SIZE[0], (height - below) / (SHIP_SIZE[1] - 26));
+      const fits = Math.min(width / wide, (height - below) / high);
       setSize(Math.max(1, Math.floor(fits * dots)) / dots);
     };
     measure();
@@ -195,7 +230,7 @@ export function Eta({ state, onTrip }) {
   );
 }
 
-function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip }) {
+function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
   const current = state.ships.findLastIndex((ship) => ship.open);
   const [at, setAt] = useState(current);
   const ship = state.ships[at];
@@ -215,7 +250,7 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip }) {
   const size = useScale(stage, android ? 0 : 64); // As in desk.css
   const why = blocked(state, at, part);
   const level = ship.levels[part];
-  const cost = why === "best" ? {} : price(at, part, level + 1);
+  const cost = why === "best" ? {} : price(at, part, level + 1, state.off);
   // Another ship may have something that can be built.
   const ready = (from, to) => state.ships.slice(from, to).some((s) => PARTS.some((_, p) => !blocked(state, s.index, p)));
   const missing = ["alloy", "crystal"].find((name) => cost[name] > state.has[name]);
@@ -227,11 +262,12 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip }) {
   };
   return (
     <div className={"sp-yard" + (painting ? " sp-painting" : "")}>
-      <div className="sp-has">
+      <button type="button" className="sp-has" aria-label="Stores" onClick={onStores}>
         {["fuel", "alloy", "crystal"].map((name) => (
           <Amount key={name} name={name} value={state.has[name]} />
         ))}
-      </div>
+        <ChevronRight size={18} />
+      </button>
       <div className="sp-stage" ref={stage}>
         {(state.next || state.beyond?.next) && <Art name={ahead(state)} size={2} className="sp-ahead" />}
         {!!size && (
@@ -377,7 +413,7 @@ function Stores({ state, week, book, logs, workoutOf, onGuide }) {
     .filter(({ ship, p }) => ["", "short"].includes(blocked(state, ship.index, p)));
   const parts = all.filter((g) => !g.level);
   const goal = (parts.length ? parts : all)
-    .map((g) => ({ ...g, cost: price(g.ship.index, g.p, g.level + 1) }))
+    .map((g) => ({ ...g, cost: price(g.ship.index, g.p, g.level + 1, state.off) }))
     .map((g) => ({ ...g, left: Math.max(0, g.cost.alloy - state.has.alloy) + Math.max(0, g.cost.crystal - state.has.crystal) }))
     .sort((a, b) => a.left - b.left)[0];
   const store = (name, title, note, part, aim) => (
@@ -666,6 +702,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
   const arrived = STOPS.filter((stop) => added["stop-" + stop.id]);
   const beyond = useMemo(() => voyages({ ...book, ...added }), [book, added]);
   const stars = STARS.filter((star) => added["stop-" + star.id]);
+  const power = useMemo(() => works({ ...book, ...added }), [book, added]);
   const row = (name, title, note) => (
     <div className="sp-pay">
       <span className="sp-picked">
@@ -758,6 +795,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
           {bonus && extra(<Art name="cheering" />, bonus.easy ? "Easy week done" : "Full week", bonus)}
           {crate && extra(<Art name="crate" />, "Supply crate", crate)}
           {arrived.map((stop) => extra(<Art name={stop.id} size={0.4} />, "Reached " + the(stop), stop))}
+          {power?.on && ride.crystal > 0 && extra(<Art name="power" />, "Outposts run until " + untilWhen(power.until), {})}
           {beyond?.next && ride.crystal > 0 && (
             <div className="sp-extra sp-scanned">
               <h2>To {beyond.next.name}</h2>
