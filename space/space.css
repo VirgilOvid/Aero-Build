@@ -632,16 +632,7 @@ button.sp-eta span {
   gap: 2px;
   font-weight: 400;
 }
-.sp-bases {
-  display: grid;
-  gap: 16px;
-}
-/* An outpost: the star, the ground before it, and the buildings on it. */
-.sp-base {
-  margin: 0 -16px;
-  scroll-margin-top: calc(100px + var(--top));
-  background: var(--card);
-}
+/* An outpost or a colony: what is in the sky, the ground before it, and the buildings on it. */
 .sp-outpost {
   position: relative;
   display: block;
@@ -657,10 +648,6 @@ button.sp-eta span {
 .sp-outpost > .sp-art:first-child {
   left: auto;
 }
-.sp-outpost > .sp-left:first-child {
-  right: auto;
-  left: 0;
-}
 .sp-outpost > .sp-building {
   right: auto;
   left: 50%;
@@ -671,44 +658,10 @@ button.sp-eta span {
 .sp-building > .sp-art {
   margin: auto;
 }
-.sp-base > .sp-line {
-  padding: 12px 16px;
-}
-.sp-base > .sp-line h2 {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.sp-base .sp-parts {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.sp-base .sp-parts button {
-  position: relative;
-  height: 44px;
-  background: var(--key);
-  font-size: 14px;
-}
-.sp-base .sp-parts .sp-built {
-  background: var(--line);
-}
-.sp-base .sp-parts [aria-pressed="true"] {
-  background: var(--blue);
-}
-.sp-base .sp-part:not(.sp-finished) {
-  height: 194px;
-}
-.sp-base .sp-finished {
-  height: auto;
-}
-.space .sp-supply {
-  margin-top: 8px;
-  color: var(--dim);
-  font-size: 13px;
-}
 .sp-reached button {
   position: relative;
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 72px 1fr;
   align-items: center;
   gap: 16px;
   width: 100%;
@@ -725,13 +678,12 @@ button.sp-eta span {
 .sp-reached b {
   font: 600 18px/24px Inter, sans-serif;
 }
+.sp-reached .sp-num {
+  color: var(--soft);
+  font-size: 24px;
+}
 .sp-reached [aria-pressed="true"] b {
   color: var(--tint);
-}
-.sp-reached .sp-fact {
-  display: block;
-  color: var(--soft);
-  font-size: 14px;
 }
 .sp-reached small {
   color: var(--dim);
@@ -831,6 +783,99 @@ button.sp-eta span {
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+/* How far a colony has grown, and which ways the rider chose. */
+.sp-grows {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 12px;
+}
+.sp-grows b {
+  font: 600 15px/20px Inter, sans-serif;
+}
+.sp-grows span:last-child {
+  color: var(--dim);
+  font-size: 14px;
+}
+.sp-took {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 16px 12px;
+}
+.sp-took span {
+  padding: 2px 8px;
+  background: var(--key);
+}
+.sp-took .sp-on {
+  background: var(--blue);
+  color: #fff;
+}
+/* Two ways */
+.sp-two {
+  padding: 14px 16px 16px;
+  background: var(--card);
+}
+.sp-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 12px;
+}
+.sp-ways button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  height: auto;
+  min-height: 72px;
+  padding: 12px;
+  background: var(--blue);
+  text-align: left;
+}
+.sp-ways b {
+  font-size: 17px;
+  line-height: 22px;
+}
+.sp-ways span {
+  font: 400 14px/18px "Public Sans", sans-serif;
+}
+.sp-ways .sp-num {
+  font: 400 26px/22px "Jersey 10", monospace;
+}
+.sp-brought {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.sp-brought h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.sp-price {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.sp-price .sp-amount {
+  gap: 2px;
+  font-size: 22px;
+  line-height: 20px;
+}
+.sp-price .sp-art {
+  zoom: 0.625;
+}
+.sp-many {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
 }
 .sp-machines li,
 .sp-worker {

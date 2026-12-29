@@ -6,13 +6,13 @@ import { play, RIDERS, waits } from "./space-riders.mjs";
 import { HELP, works } from "../space/works.mjs";
 
 const YEARS = [156, 260];
-/** Without the finds, which end after 3 years, and machines that double. Whatever comes next has to make these numbers
+/** Without what comes by itself: the finds of the atlas and of the crew, and machines that double. Whatever comes next has to make these numbers
  * better, never worse: the longest wait in the first 3 years, and in all 5. */
-const NOW = { "3 hours": [3, 4], "5 hours": [3, 5], "8 hours": [4, 5], "12 hours": [5, 5] };
+const NOW = { "3 hours": [2, 3], "5 hours": [3, 4], "8 hours": [3, 4], "12 hours": [4, 5] };
 
 for (const [name, most] of Object.entries(NOW))
   test(`The big things keep coming for 5 years with ${name} a week: ships, parts, upgrades, stars, outposts, expeditions and the crew`, () => {
-    const news = [...play(RIDERS[name], 1, 260)].filter(([, names]) => names.some((n) => !/^(find|double)-/.test(n)));
+    const news = [...play(RIDERS[name], 1, 260)].filter(([, names]) => names.some((n) => !/^(find|double|salvage)-/.test(n)));
     for (const [i, weeks] of YEARS.entries()) {
       const { longest, last } = waits(new Map(news.filter(([week]) => week <= weeks)));
       assert.ok(longest <= most[i] && last >= weeks - most[i], `${longest} weeks at most, and the last one in week ${last} of ${weeks}`);

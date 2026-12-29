@@ -9,10 +9,10 @@
 // so riding more always pays more and riding harder doesn't. docs/space-game.md has more.
 import { dayKey } from "../training.mjs";
 import { EXPEDITIONS, LEAST, NEEDED, WEEKS } from "./expeditions.mjs";
-import { BUILDINGS, cost, PLACES, SUPPLY } from "./outposts.mjs";
+import { BUILDINGS, cost, PLACES, sizePay } from "./outposts.mjs";
 import { finished, hoursOf, share } from "./rides.mjs";
 import { LENGTHS, STARS } from "./stars.mjs";
-import { help } from "./works.mjs";
+import { help, supplies, works } from "./works.mjs";
 
 const DAY = 86400000;
 
@@ -336,10 +336,10 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     const end = new Date(later(monday, 7) + "T00:00:00").getTime();
     if (!all["crate-" + monday]) {
       const radio = power(all, 5, end);
-      const sent = outposts(all, end).filter((base) => base.count === BUILDINGS.length).length;
+      const sent = supplies(all, end);
       const [oort, relay] = [help(all, "oort", end), help(all, "voyager", end)];
       if (radio || sent || oort || relay) {
-        add("crate-" + monday, { at: last, alloy: Math.round(CRATE.alloy * radio) + oort, crystal: Math.round(CRATE.crystal * radio) + SUPPLY * sent + relay });
+        add("crate-" + monday, { at: last, alloy: Math.round(CRATE.alloy * radio) + oort, crystal: Math.round(CRATE.crystal * radio) + sent + relay });
       }
     }
     if (all["week-" + monday]) continue;
@@ -381,6 +381,9 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     add("stop-" + stop.id, { at, alloy: stop.alloy, crystal: stop.crystal });
   }
   for (const star of voyages(all)?.due ?? []) add("stop-" + star.id, { at: star.due, alloy: star.alloy, crystal: star.crystal });
+  if (all["stop-centauri"])
+    for (const { id, sizes, weeks } of works(all, now)?.colonies ?? [])
+      for (const [size, at] of sizes.entries()) if (size) add(`size-${id}-${size}`, { at, ...sizePay(size, weeks) });
   return added;
 }
 
