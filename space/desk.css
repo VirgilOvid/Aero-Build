@@ -961,9 +961,19 @@
 }
 
 /* Narrow windows. The ride's message gets a line of its own beside the new counter. */
+@media (max-width: 1240px) {
+  .desk .sp-tabs button {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+}
 @media (max-width: 1080px) {
   .desk .sp-head {
-    gap: 16px;
+    gap: 12px;
+    padding: 22px 24px 20px;
+  }
+  .desk .sp-head h1 {
+    min-width: 0;
   }
   .desk .sp-tabs button {
     padding: 0 7px;
