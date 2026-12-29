@@ -29,7 +29,7 @@ async function start() {
   });
   w = await app.firstWindow({ timeout: 15000 });
   w.on("pageerror", (error) => errors.push(error.message));
-  w.setDefaultTimeout(6000);
+  w.setDefaultTimeout(process.env.CI ? 20000 : 6000);
 }
 const button = (name, exact = true) => w.getByRole("button", { name, exact }).first();
 const click = (name, exact) => button(name, exact).click();

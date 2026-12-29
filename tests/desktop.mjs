@@ -72,7 +72,8 @@ try {
       httpFailures.push([new URL(res.url()).pathname, res.status()]);
   });
   await w.waitForLoadState("domcontentloaded");
-  w.setDefaultTimeout(5500);
+  // The Macs on GitHub can take several times as long as a computer at home.
+  w.setDefaultTimeout(process.env.CI ? 20000 : 5500);
   const shot = async (name) => {
     if (process.env.AERO_SHOTS)
       await w.screenshot({ path: join(process.env.AERO_SHOTS, name + ".png") });
