@@ -10,11 +10,12 @@
 }
 .review-key {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   color: var(--dim, #94a3b8);
   font-size: 13px;
 }
-.review-key span {
+.review-key > span {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -24,10 +25,6 @@
   height: 10px;
   border-radius: 2px;
   background: #64748b;
-}
-.review-key span:last-child i {
-  height: 2px;
-  background: #fff;
 }
 .review table {
   width: 100%;

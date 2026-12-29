@@ -1654,6 +1654,9 @@
 .desk .axis {
   width: 78px;
 }
+.desk .axis-minute {
+  width: 34px;
+}
 .desk .axis > .leading-none {
   color: var(--soft);
   font-size: 14px;

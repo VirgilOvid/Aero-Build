@@ -1544,7 +1544,7 @@ html[data-android]:has(.sp-banked) {
   position: relative;
   flex: none;
   height: calc(var(--fly) + 8px);
-  margin: 2px 70px 4px 0;
+  margin: 2px 70px 4px 34px;
   background: linear-gradient(90deg, var(--line) 50%, transparent 0) 0 50% / 8px 2px repeat-x;
 }
 .sp-flight > i {
