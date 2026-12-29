@@ -206,7 +206,7 @@ Rides also scan the sky. The hours of the rider's own week are one scan, and a f
 
 - `space/finds.mjs` has the 12 sets of 13 finds, each with a name and one fact. A fact is at most 65 characters, true, and not about a record that somebody could break next year.
 - `space/atlas.mjs` has the rule. The order is the same for everybody. A new set starts about every 12 finds, so about three are open at a time, and one is complete every three months.
-- Nothing of it is in the log book: it follows from the crystal that each ride was paid. So rides from before the atlas count, two devices agree, and no find is ever lost.
+- Nothing of it is in the log book: it follows from the rides that are. So rides from before the atlas count, two devices agree, and no find is ever lost.
 - `space/art/finds.py` draws them, 48 by 48 pixels each, into `finds.png`. `finds.json` has their order there.
 - **Only add finds at the end of the order.** A new set gets the next `turn`, so nobody's atlas changes.
 
