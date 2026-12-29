@@ -1,7 +1,10 @@
-// The desktop's Library: one row of filters, cards, and one workout over them.
+// The desktop's Library: one row of filters, cards, and one workout over them. New workouts
+// are made in WorkoutPage.jsx.
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Heart, Play, Search } from "lucide-react";
-import { Connected, Dialog, Facts, Head, Item, longDay, onDay, Popover, span, Tabs, title } from "./Desk.jsx";
+import { Check, Heart, Play, Search, X } from "lucide-react";
+import { useAccount } from "./account.mjs";
+import { canEdit, isOwn } from "./custom.mjs";
+import { Connected, Dialog, Head, Item, longDay, onDay, Popover, span, Tabs, title } from "./Desk.jsx";
 import { ask } from "./Ask.jsx";
 import { atPosition, offPosition, rangeText, sliderPosition, sliders } from "./filters.mjs";
 import { ZONES } from "./IntervalProfileChart";
@@ -13,6 +16,7 @@ import { libraryId } from "./search.mjs";
 import { workoutKcal } from "./training.mjs";
 import { batchText, STYLES, useBuilder } from "./useBuilder.js";
 
+const counted = (n) => `${n.toLocaleString()} ${n === 1 ? "workout" : "workouts"}`;
 const any = (text) => (text === "Off" ? "Any" : text);
 const SORTS = [
   ["level", "Lowest level"],
@@ -26,7 +30,6 @@ const SOURCES = [
   ["Aero", "Aero"],
   ["Domestique", "Domestique"],
   ["Trainer tests", "Trainer tests"],
-  ["Local", "Imported"],
 ];
 
 /** A slider for a length, a level or a load, and its exact limits. */
@@ -165,7 +168,7 @@ function Prescription({ w, rider, onRename }) {
   );
 }
 
-function Details({ workout, rider, onRename, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onRemove, onClose }) {
+function Details({ workout, rider, onRename, ftp, day, favorite, onFavorite, onRide, onAdd, onSchedule, onSimilar, onEdit, onRemove, onClose }) {
   const [w, setLength] = useState(workout);
   return (
     <Dialog label={title(w)} wide onClose={onClose}>
@@ -180,7 +183,12 @@ function Details({ workout, rider, onRename, ftp, day, favorite, onFavorite, onR
           </p>
         </div>
       ) : (
-        <Facts workout={w} ftp={ftp} />
+        <p className="facts">
+          <span><b>{span(w.durationMin)}</b></span>
+          <span><b>{workoutKcal(w, ftp)}</b> kcal</span>
+          {w.source === "Local" && <span>Level <b>{w.level}</b></span>}
+          {w.source === "Local" && <span><b>{w.tss}</b> TSS</span>}
+        </p>
       )}
       {w.least && <Prescription w={w} rider={rider} onRename={onRename} />}
       <div className="line">
@@ -205,16 +213,64 @@ function Details({ workout, rider, onRename, ftp, day, favorite, onFavorite, onR
           <Heart size={16} fill={favorite ? "currentColor" : "none"} />
         </button>
       </div>
-      {w.source === "Local" && (
-        <button type="button" className="text-btn" onClick={() => onRemove(w)}>
-          Remove from Library
-        </button>
+      {(canEdit(w) || w.source === "Local") && (
+        <div className="line">
+          {canEdit(w) && (
+            <button type="button" className="text-btn" onClick={() => onEdit(isOwn(w.id) ? "edit" : "copy", w)}>
+              {isOwn(w.id) ? "Edit" : "Edit a copy"}
+            </button>
+          )}
+          {w.source === "Local" && (
+            <button type="button" className="text-btn" onClick={() => onRemove(w)}>
+              Remove
+            </button>
+          )}
+        </div>
       )}
     </Dialog>
   );
 }
 
+function Generate({ onBuild, onClose }) {
+  const builder = useBuilder();
+  return (
+    <Dialog label="Generate workouts" onClose={onClose}>
+      <div className="stack generate">
+        {builder.fields.map(([label, value, options, onChange]) => (
+          <Pick key={label} label={label} value={value} options={options} onChange={onChange} />
+        ))}
+      </div>
+      <button
+        type="button"
+        className="btn go"
+        onClick={() => {
+          onClose();
+          onBuild(builder.want);
+        }}
+      >
+        Generate
+      </button>
+    </Dialog>
+  );
+}
+
+/** Where the rider's own workouts are kept. */
+function Kept({ onAccount }) {
+  const { on, busy, problem } = useAccount();
+  if (on) return <small>{busy ? "Syncing…" : problem ? "Not synced" : "Saved to account"}</small>;
+  return (
+    <button type="button" className="text-btn" onClick={onAccount}>
+      Sign in to sync
+    </button>
+  );
+}
+
 export default function DeskLibrary({
+  ownOnly,
+  setOwnOnly,
+  openAt,
+  onMake,
+  onAccount,
   list,
   rider,
   onRename,
@@ -248,16 +304,57 @@ export default function DeskLibrary({
   open,
 }) {
   const [shown, setShown] = useState(24);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(openAt);
+  const [generating, setGenerating] = useState(false);
   const picker = useRef(null);
-  const builder = useBuilder();
   useEffect(() => setShown(24), [list]);
   const workout = selected && list.find((w) => w.id === selected);
   const filtered = filterCount > 0 || !!search.trim();
+  const note = [alternatives ? counted(list.length) : reading, message, problem].filter(Boolean).join(" · ");
   const favorite = (id) => setFavorites((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id]));
   return (
     <>
       <Head title="Library">
+        <Tabs
+          label="Workouts"
+          value={alternatives || batch ? "" : ownOnly ? "own" : "all"}
+          options={[["all", "All"], ["own", "Custom"]]}
+          onChange={(which) => setOwnOnly(which === "own")}
+        />
+        <Popover label="New">
+          {(shut) => (
+            <>
+              <Item label="Build workout" onClick={() => onMake("new")} />
+              <Item
+                label="Generate workouts"
+                onClick={() => {
+                  shut();
+                  setGenerating(true);
+                }}
+              />
+              <Item
+                label={importing ? "Importing…" : "Import files"}
+                note="ZWO, ERG or MRC"
+                disabled={importing}
+                onClick={() => {
+                  shut();
+                  picker.current.click();
+                }}
+              />
+            </>
+          )}
+        </Popover>
+        <input
+          type="file"
+          accept=".zwo,.erg,.mrc"
+          multiple
+          hidden
+          ref={picker}
+          onChange={(e) => {
+            if (e.target.files.length) onFiles([...e.target.files]);
+            e.target.value = "";
+          }}
+        />
         <Connected count={connected} issue={issue} onClick={() => open("devices")} />
       </Head>
       {addTo && (
@@ -305,6 +402,7 @@ export default function DeskLibrary({
               placeholder="Try “45 min threshold” or “3×10”"
               onKeyDown={(e) => e.key === "Escape" && setSearch("")}
             />
+            <small role="status">{counted(list.length)}</small>
           </label>
           <RangeChip id="minutes" label="Length" ranges={f.ranges} setRanges={f.setRanges} />
           <Popover
@@ -327,8 +425,8 @@ export default function DeskLibrary({
             ))}
           </Popover>
           <RangeChip id="level" label="Level" ranges={f.ranges} setRanges={f.setRanges} />
-          <Popover label="More" className={filterClass(f.favorites || f.matches || f.style || f.source || f.ranges.tss || f.sortSet)}>
-            {(shut) => (
+          <Popover label="More" className={filterClass(f.favorites || f.matches || f.style || (f.source && !ownOnly) || f.ranges.tss || f.sortSet)}>
+            {() => (
               <>
                 <button type="button" className="item" aria-pressed={f.favorites} onClick={() => f.setFavorites(!f.favorites)}>
                   <span className="grow">Favorites</span>
@@ -340,66 +438,24 @@ export default function DeskLibrary({
                 </button>
                 <RangeField id="tss" label="Training load (TSS)" ranges={f.ranges} setRanges={f.setRanges} />
                 <Pick label="Style" value={f.style} options={STYLES} onChange={f.setStyle} />
-                <Pick label="Source" value={f.source} options={fullCatalog ? SOURCES : SOURCES.filter(([id]) => id !== "Domestique")} onChange={f.setSource} />
+                {!ownOnly && <Pick label="Source" value={f.source} options={fullCatalog ? SOURCES : SOURCES.filter(([id]) => id !== "Domestique")} onChange={f.setSource} />}
                 <Pick label="Sort by" value={f.sort} options={SORTS} onChange={f.setSort} />
-                <hr />
-                <Item
-                  label={importing ? "Importing…" : "Import workout files"}
-                  note="ZWO, ERG or MRC"
-                  disabled={importing}
-                  onClick={() => {
-                    shut();
-                    picker.current.click();
-                  }}
-                />
               </>
             )}
           </Popover>
-          <Popover label="Generate" className="filter">
-            {(shut) => (
-              <>
-                {builder.fields.map(([label, value, options, onChange]) => (
-                  <Pick key={label} label={label} value={value} options={options} onChange={onChange} />
-                ))}
-                <button
-                  type="button"
-                  className="btn go"
-                  onClick={() => {
-                    shut();
-                    onBuild(builder.want);
-                  }}
-                >
-                  Generate workouts
-                </button>
-              </>
-            )}
-          </Popover>
-          <input
-            type="file"
-            accept=".zwo,.erg,.mrc"
-            multiple
-            hidden
-            ref={picker}
-            onChange={(e) => {
-              if (e.target.files.length) onFiles([...e.target.files]);
-              e.target.value = "";
-            }}
-          />
+          {filtered && (
+            <button type="button" className="filter" onClick={f.clear} aria-label="Clear filters" title="Clear filters">
+              <X size={17} />
+            </button>
+          )}
         </div>
       )}
-      <div className="line" role="status">
-        <small className="grow">
-          {list.length.toLocaleString()} {list.length === 1 ? "workout" : "workouts"}
-          {!alternatives && reading && " · " + reading}
-          {message && " · " + message}
-          {problem && " · " + problem}
-        </small>
-        {!alternatives && filtered && (
-          <button type="button" className="text-btn" onClick={f.clear}>
-            Clear filters
-          </button>
-        )}
-      </div>
+      {(note || ownOnly) && (
+        <div className="line" role="status">
+          <small className="grow">{note}</small>
+          {ownOnly && <Kept onAccount={onAccount} />}
+        </div>
+      )}
       <div>
         <div>
           <div className="cards" data-pad-grid>
@@ -421,9 +477,17 @@ export default function DeskLibrary({
               </button>
             ))}
           </div>
-          {!list.length && (
-            <p className="sub">{alternatives ? "Nothing similar" : "Nothing fits"}</p>
-          )}
+          {!list.length &&
+            (ownOnly && !filtered && !alternatives ? (
+              <div className="none">
+                <p className="sub">No custom workouts</p>
+                <button type="button" className="btn go" onClick={() => onMake("new")}>
+                  Build workout
+                </button>
+              </div>
+            ) : (
+              <p className="sub">{alternatives ? "Nothing similar" : "Nothing fits"}</p>
+            ))}
           {list.length > shown && (
             <button type="button" className="btn more" onClick={() => setShown(shown + 24)}>
               Show more
@@ -446,6 +510,7 @@ export default function DeskLibrary({
               setSelected(null);
               onAlternatives(w);
             }}
+            onEdit={onMake}
             onRemove={async (w) =>
               (await ask("Remove this workout and its dates?\n\nRides stay.", "Remove")) && onRemove(w.id)
             }
@@ -453,6 +518,7 @@ export default function DeskLibrary({
           />
         )}
       </div>
+      {generating && <Generate onBuild={onBuild} onClose={() => setGenerating(false)} />}
     </>
   );
 }

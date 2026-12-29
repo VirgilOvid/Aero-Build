@@ -35,7 +35,7 @@ another rider's account takes them over, Aero asks.
 | `favorite` | workout | `true` |
 | `plan` | rider (`current`) | The plan's settings and phases |
 | `day` | date | The workout, and its place in the plan |
-| `workout` | imported workout | The whole workout |
+| `workout` | custom or imported workout | The whole workout. An edited one has a new id (`custom.mjs`) |
 | `ride` | finished ride | The summary. Its recording is a separate file |
 
 The login to Intervals.icu, its API key, syncs too, but apart from the items. See below.

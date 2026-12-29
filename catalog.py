@@ -1,9 +1,42 @@
 """Reads workout files: ZWO, ERG and MRC."""
 
 import itertools
+import math
+import re
 import threading
 from pathlib import PurePosixPath
 from xml.etree import ElementTree as ET
+
+
+def number(value, low=-1e9, high=1e9):
+    return type(value) in (int, float) and math.isfinite(value) and low <= value <= high
+
+
+def text(value, longest=1000):
+    return isinstance(value, str) and len(value) <= longest
+
+
+def good_workout(row):
+    """A row of the library, for the screens and the other devices. shared/checks.ts checks the same."""
+    if not isinstance(row, dict) or row.get("source") != "Local":
+        return False
+    if not re.fullmatch(r"Local:[0-9a-f]{32}", str(row.get("id"))):
+        return False
+    if not text(row.get("name")) or not text(row.get("description"), 5000):
+        return False
+    blocks = row.get("blocks")
+    if not isinstance(blocks, list) or not 1 <= len(blocks) <= 1500:
+        return False
+    return all(
+        isinstance(b, list)
+        and len(b) == 4
+        and text(b[0])
+        and type(b[1]) is int
+        and 1 <= b[1] <= 43200
+        and number(b[2], 0.01, 400)
+        and (b[3] is None or text(b[3]))
+        for b in blocks
+    )
 
 
 def parse_zwo(data, key, source="Domestique"):
@@ -178,8 +211,15 @@ def change_files(body):
             rows[row["id"]] = row
         except (ValueError, OverflowError, TypeError, KeyError, ET.ParseError):
             skipped.append(name[:80])
-    if body.get("remove"):
-        rows.pop(body["remove"], None)
-    if files or body.get("remove"):
+    # A workout that was made here (custom.mjs). An older version of it can go at once.
+    saved = body.get("save")
+    if saved:
+        if not good_workout(saved) or sum(block[1] for block in saved["blocks"]) > 43200:
+            raise ValueError("This workout can’t be saved")
+        rows[saved["id"]] = {key: saved[key] for key in ("id", "source", "name", "description", "blocks")}
+    remove = body.get("remove") or []
+    for key in [remove] if isinstance(remove, str) else remove:
+        rows.pop(key, None)
+    if files or saved or remove:
         record({"id": "custom", "action": "put", "data": rows})
     return {"rows": list(rows.values()), "added": added, "skipped": skipped}

@@ -85,6 +85,8 @@ import { FileSheet } from "./Files.jsx";
 import { pressBack, useBack } from "./back.mjs";
 import { account } from "./account.mjs";
 import { AccountSheet } from "./Account.jsx";
+import { familyOf, newId, replaceIn, versions } from "./custom.mjs";
+import WorkoutPage, { PAGE_TITLE } from "./WorkoutPage.jsx";
 import { newRider, noteRides, noteWorkouts, reload, useSaved } from "./saved.mjs";
 import { android } from "./platform.mjs";
 import { listed } from "./filters.mjs";
@@ -167,7 +169,20 @@ function AeroTrainerApp({ notice, onRestore }) {
   const profileFrom = useRef("today");
   const devicesFrom = useRef("today");
   const [planEdit, setPlanEdit] = useState(""); // "edit", "new" or "again" (PlanPage)
+  const [making, setMaking] = useState(null); // The workout editor in the Library: { how, from } (WorkoutPage.jsx)
+  const [openAt, setOpenAt] = useState(""); // The workout to show in the Library after it
+  async function leaveMaking() {
+    if (!(await leaveUnsaved())) return;
+    if (!android) setOpenAt(making.from?.id ?? "");
+    setMaking(null);
+  }
+  function makeWorkout(how, from) {
+    scrolls.current.library = window.scrollY;
+    setOpenAt("");
+    setMaking({ how, from });
+  }
   async function openTab(id) {
+    if (id === "library" && making) return leaveMaking();
     if (id === activeTab) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -180,6 +195,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     setActiveTab(id);
   }
   const goUp = () => {
+    if (making) return leaveMaking();
     if (activeTab === "planner" && planEdit) return setPlanEdit("");
     openTab(
       ["settings", "progress"].includes(activeTab)
@@ -194,11 +210,15 @@ function AeroTrainerApp({ notice, onRestore }) {
   useBack(android && activeTab !== "today", goUp, true);
   useEffect(() => {
     if (activeTab !== "planner") setPlanEdit("");
+    if (activeTab !== "library") {
+      setMaking(null);
+      setOpenAt("");
+    }
     if (android && activeTab !== "calendar") setCalendarAt(null);
   }, [activeTab]);
   useEffect(() => {
-    window.scrollTo(0, (android && scrolls.current[activeTab]) || 0);
-  }, [activeTab, planEdit]);
+    window.scrollTo(0, (android && !making && scrolls.current[activeTab]) || 0);
+  }, [activeTab, planEdit, making]);
   useEffect(() => {
     if (android) window.aero.ready();
   }, []);
@@ -289,6 +309,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     if (activeTab !== "library") setAddTo("");
   }, [activeTab]);
   useBack(!!addTo && activeTab === "library", leaveAdd);
+  useBack(!!making, leaveMaking);
   useBack(!!scheduleModalWorkout, () => setScheduleModalWorkout(null));
 
   // Active Live Workout Session & Post-Ride RPE Modal
@@ -365,6 +386,32 @@ function AeroTrainerApp({ notice, onRestore }) {
     () => variants(buildWorkout).map(w => namedRecipe(w, profile.workoutNames)),
     [profile.workoutNames],
   );
+  /** Saves a workout from the editor. An edited one is a new version (custom.mjs), which the
+   * coming days and the favorites change to. */
+  async function saveWorkout(values, before) {
+    const id = newId(before);
+    const row = { id, source: "Local", ...values };
+    const rides = new Set(logs.map((log) => libraryId(log.workoutId)));
+    const old = before ? imported.current.map((r) => r.id).filter((r) => familyOf(r) === familyOf(before) && !rides.has(r)) : [];
+    const data = await api("import-files", { save: row, remove: old });
+    showImported(data.rows, true);
+    if (before) {
+      const same = (one) => (one && familyOf(libraryId(one.id)) === familyOf(before) ? { ...one, id } : one);
+      const ridden = new Set(logs.filter((log) => log.workoutId === plans[log.dateLabel]).map((log) => log.dateLabel));
+      const next = replaceIn({ plans, favorites }, before, id, ridden, today);
+      setPlans(next.plans);
+      setFavorites(next.favorites);
+      setChosen(same);
+      if (replaced) setReplaced(same(replaced));
+    }
+    clearFilters();
+    setSource("Local");
+    setCustomMessage("");
+    scrolls.current.library = 0;
+    setOpenAt(id);
+    setMaking(null);
+    showToast("Workout saved");
+  }
   async function importFiles(selected = [], remove = "") {
     setImporting(true);
     try {
@@ -375,7 +422,8 @@ function AeroTrainerApp({ notice, onRestore }) {
       );
       const data = await api("import-files", {
         files,
-        remove,
+        // With its older versions
+        remove: remove && imported.current.map((row) => row.id).filter((id) => familyOf(id) === familyOf(remove)),
         ftp: profile.ftp,
       });
       showImported(data.rows, true);
@@ -393,10 +441,11 @@ function AeroTrainerApp({ notice, onRestore }) {
         );
       }
       if (remove) {
-        setFavorites((old) => old.filter((id) => id !== remove));
+        const others = (id) => familyOf(libraryId(id)) !== familyOf(remove); // Also in other lengths
+        setFavorites((old) => old.filter(others));
         setPlans((old) =>
           Object.fromEntries(
-            Object.entries(old).filter(([, id]) => libraryId(id) !== remove), // Also in other lengths
+            Object.entries(old).filter(([, id]) => others(id)),
           ),
         );
         setCustomMessage("Workout removed");
@@ -568,7 +617,8 @@ function AeroTrainerApp({ notice, onRestore }) {
   }
   const WORKOUT_LIBRARY = useMemo(() => {
     const [used, others] = fullCatalog ? [full, focused] : [focused, full];
-    return libraryOf([...used, ...styleWorkouts, ...generated, ...custom.map(buildWorkout)], others);
+    const { rows, older } = versions(custom);
+    return libraryOf([...used, ...styleWorkouts, ...generated, ...rows.map(buildWorkout)], [...others, ...older.map(buildWorkout)]);
   }, [fullCatalog, focused, full, styleWorkouts, generated, custom]);
   const CALENDAR_LIBRARY = useMemo(
     () => libraryOf([...WORKOUT_LIBRARY, createRampTestWorkout(profile.ftp)], WORKOUT_LIBRARY.others),
@@ -1253,7 +1303,25 @@ function AeroTrainerApp({ notice, onRestore }) {
   const filterCount =
     Object.keys(ranges).length +
     libZones.length +
-    [source, libFavOnly, onlyMatches, libSort, style].filter(Boolean).length;
+    [source !== "Local" && source, libFavOnly, onlyMatches, libSort, style].filter(Boolean).length;
+  /** What both Libraries have for custom workouts and the filters. */
+  const shelf = {
+    ownOnly: source === "Local",
+    setOwnOnly(on) {
+      setAlternativeView(null);
+      setBatch(null);
+      setSource(on ? "Local" : "");
+    },
+    clear() {
+      clearFilters();
+      if (source === "Local") setSource("Local");
+    },
+    openAt,
+    onMake: makeWorkout,
+  };
+  const workoutPage = making && (
+    <WorkoutPage desk={!android} {...making} ftp={profile.ftp} onSave={saveWorkout} onLeave={leaveMaking} />
+  );
 
   /** Another ride for today. A plan keeps it, and what it had can come back. */
   function rideToday(workout) {
@@ -1745,9 +1813,12 @@ function AeroTrainerApp({ notice, onRestore }) {
         </SideMenu>
         <main data-pad-content data-page={activeTab}>
           {activeTab === "today" && <DeskToday {...connected} {...deskToday()} onDayOpen={(day) => openCalendar({ day, view: "month" })} />}
-          {activeTab === "library" && (
+          {activeTab === "library" && workoutPage}
+          {activeTab === "library" && !making && (
             <DeskLibrary
               {...connected}
+              {...shelf}
+              onAccount={() => openSettings("account")}
               rider={profile}
               onRename={(id, name) => setProfile((old) => ({ ...old, workoutNames: rename(old.workoutNames, id, name) }))}
               list={filteredLibrary}
@@ -1767,7 +1838,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 style, setStyle,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,
-                clear: () => clearFilters(),
+                clear: shelf.clear,
               }}
               filterCount={filterCount}
               alternatives={alternativeView}
@@ -1905,7 +1976,11 @@ function AeroTrainerApp({ notice, onRestore }) {
           {ship}
           {!ship && <AppBar
             active={activeTab}
-            inside={activeTab === "planner" && { edit: "Edit plan", new: "Replace plan", again: "New plan" }[planEdit]}
+            inside={
+              making
+                ? PAGE_TITLE[making.how]
+                : activeTab === "planner" && { edit: "Edit plan", new: "Replace plan", again: "New plan" }[planEdit]
+            }
             profile={profile}
             ready={!readiness(hardware)}
             status={
@@ -1988,8 +2063,11 @@ function AeroTrainerApp({ notice, onRestore }) {
           )}
           {activeTab === "planner" && planPage}
 
-          {activeTab === "library" && (
+          {activeTab === "library" && workoutPage}
+          {activeTab === "library" && !making && (
             <MobileLibrary
+              {...shelf}
+              onAccount={() => setSheet("account")}
               list={filteredLibrary}
               batch={batch}
               onBuild={composeBatch}
@@ -2010,7 +2088,7 @@ function AeroTrainerApp({ notice, onRestore }) {
                 style, setStyle,
                 favorites: libFavOnly, setFavorites: setLibFavOnly,
                 matches: onlyMatches, setMatches: setOnlyMatches,
-                clear: () => clearFilters(),
+                clear: shelf.clear,
               }}
               filterCount={filterCount}
               alternatives={alternativeView}

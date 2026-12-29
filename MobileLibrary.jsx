@@ -1,12 +1,15 @@
-// The Library screen of the Android app: search, filters and short cards.
+// The Library screen of the Android app: search, filters and short cards. New workouts are made
+// in WorkoutPage.jsx.
 import React, { useRef, useState } from "react";
-import { CalendarPlus, Heart, Search, Shuffle, Trash2 } from "lucide-react";
+import { CalendarPlus, Ellipsis, Heart, Plus, Search } from "lucide-react";
+import { useAccount } from "./account.mjs";
+import { canEdit, isOwn } from "./custom.mjs";
 import { MoreOnScroll, Sheet } from "./AndroidShell";
 import { span, title } from "./Desk.jsx";
 import { atPosition, offPosition, rangeText, sliderPosition, sliders } from "./filters.mjs";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
-import { Choice, Group, Length, Picks, Row, Slide, Switch } from "./Menu.jsx";
+import { Choice, Length, Picks, Row, Slide, Switch } from "./Menu.jsx";
 import { shortDay } from "./MobileDialogs.jsx";
 import { libraryId } from "./search.mjs";
 import { workoutKcal } from "./training.mjs";
@@ -25,12 +28,16 @@ const sources = [
   ["Aero", "Aero"],
   ["Domestique", "Domestique"],
   ["Trainer tests", "Trainer tests"],
-  ["Local", "Imported"],
 ];
 
-function Card({ workout, ftp, favorite, addTo, onRide, onSchedule, onFavorite, onAlternatives, onRemove }) {
+function Card({ workout, ftp, favorite, addTo, onRide, onSchedule, onFavorite, onAlternatives, onEdit, onRemove }) {
   const [w, setLength] = useState(workout);
+  const [more, setMore] = useState(false);
   const zone = ZONES[w.zone];
+  const then = (action) => () => {
+    setMore(false);
+    action(w);
+  };
   return (
     <article className="workout-card" data-workout-seconds={w.durationSec}>
       <div className="card-head">
@@ -51,9 +58,6 @@ function Card({ workout, ftp, favorite, addTo, onRide, onSchedule, onFavorite, o
             <CalendarPlus size={20} />
           </button>
         )}
-        <button type="button" className="round-button" aria-label={"Workouts like " + title(w)} onClick={() => onAlternatives(w)}>
-          <Shuffle size={20} />
-        </button>
         <button
           type="button"
           className="round-button"
@@ -63,12 +67,19 @@ function Card({ workout, ftp, favorite, addTo, onRide, onSchedule, onFavorite, o
         >
           <Heart size={20} fill={favorite ? "currentColor" : "none"} />
         </button>
-        {onRemove && (
-          <button type="button" className="round-button" aria-label={"Remove " + title(w)} onClick={onRemove}>
-            <Trash2 size={20} />
-          </button>
-        )}
+        <button type="button" className="round-button" aria-label={"More for " + title(w)} onClick={() => setMore(true)}>
+          <Ellipsis size={20} />
+        </button>
       </div>
+      {more && (
+        <Sheet label={title(w)} onClose={() => setMore(false)}>
+          <div className="menu-rows">
+            <Row label="Similar workouts" onClick={then(onAlternatives)} />
+            {canEdit(w) && <Row label={isOwn(w.id) ? "Edit" : "Edit a copy"} onClick={then(() => onEdit(isOwn(w.id) ? "edit" : "copy", w))} />}
+            {onRemove && <Row label="Remove" tone="danger" onClick={then(onRemove)} />}
+          </div>
+        </Sheet>
+      )}
     </article>
   );
 }
@@ -76,8 +87,7 @@ function Card({ workout, ftp, favorite, addTo, onRide, onSchedule, onFavorite, o
 const toggled = (list, id) => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id]);
 const counted = (n) => n + (n === 1 ? " workout" : " workouts");
 
-function Filters({ f, fullCatalog, count, onClose, importing, onFiles }) {
-  const picker = useRef(null);
+function Filters({ f, ownOnly, fullCatalog, count, onClose }) {
   return (
     <Sheet label="Filters" onClose={onClose} footer={<button onClick={onClose}>Show {counted(count)}</button>}>
       <div className="menu-rows">
@@ -108,33 +118,11 @@ function Filters({ f, fullCatalog, count, onClose, importing, onFiles }) {
         />
         <Choice label="Sort by" value={f.sort} options={sorts} onChange={f.setSort} />
         <Choice label="Style" value={f.style} options={STYLES} onChange={f.setStyle} />
-        <Choice label="Source" value={f.source} options={fullCatalog ? sources : sources.filter(([id]) => id !== "Domestique")} onChange={f.setSource} />
+        {!ownOnly && <Choice label="Source" value={f.source} options={fullCatalog ? sources : sources.filter(([id]) => id !== "Domestique")} onChange={f.setSource} />}
         <Switch label="Favorites" checked={f.favorites} onChange={f.setFavorites} />
         <Switch label="Suggested today" checked={f.matches} onChange={f.setMatches} />
         <Row label="Clear filters" tone="danger" onClick={f.clear} />
       </div>
-      <Group title="Add workouts">
-        <Row
-          label="Import files"
-          note="ZWO, ERG or MRC"
-          disabled={importing}
-          onClick={() => picker.current.click()}
-        />
-        {/* Android has no file type for these, so its picker would grey them out. */}
-        <input
-          type="file"
-          multiple
-          hidden
-          ref={picker}
-          onChange={(e) => {
-            if (!e.target.files.length) return;
-            // The result shows in the library, behind this sheet.
-            onFiles([...e.target.files]);
-            onClose();
-            e.target.value = "";
-          }}
-        />
-      </Group>
     </Sheet>
   );
 }
@@ -164,8 +152,24 @@ function Builder({ builder, onBuild, onClose }) {
   );
 }
 
+/** Where the rider's own workouts are kept. */
+function Kept({ onAccount }) {
+  const { on, busy, problem } = useAccount();
+  if (on) return <p className="menu-status">{busy ? "Syncing…" : problem ? "Not synced" : "Saved to account"}</p>;
+  return (
+    <button type="button" className="quiet-button" onClick={onAccount}>
+      Sign in to sync
+    </button>
+  );
+}
+
 export default function MobileLibrary({
-  list,
+  ownOnly,
+  setOwnOnly,
+  openAt,
+  onMake,
+  onAccount,
+  list: found,
   fullCatalog,
   shown,
   onMore,
@@ -195,6 +199,11 @@ export default function MobileLibrary({
   onCancelAdd,
 }) {
   const [open, setOpen] = useState("");
+  const picker = useRef(null);
+  // What was just saved comes first.
+  const made = found.find((w) => w.id === openAt);
+  const list = made ? [made, ...found.filter((w) => w !== made)] : found;
+  const empty = ownOnly && !filterCount && !search.trim() && !alternatives;
   const builder = useBuilder();
   return (
     <div className="library">
@@ -254,14 +263,22 @@ export default function MobileLibrary({
             </button>
           </div>
           <div className="library-count">
+            <span className="segments" role="group" aria-label="Workouts">
+              {[[false, "All"], [true, "Custom"]].map(([own, name]) => (
+                <button key={name} type="button" aria-pressed={ownOnly === own} onClick={() => setOwnOnly(own)}>
+                  {name}
+                </button>
+              ))}
+            </span>
             <p className="menu-status" role="status">
-              {importing ? "Loading workouts…" : counted(list.length)}
-              {summary && " • " + summary}
+              {importing ? "Loading…" : counted(list.length)}
             </p>
-            <button type="button" className="menu-action" onClick={() => setOpen("builder")}>
-              Generate
+            <button type="button" className="menu-action" onClick={() => setOpen("new")}>
+              <Plus size={17} aria-hidden /> New
             </button>
           </div>
+          {summary && <p className="menu-status">{summary}</p>}
+          {ownOnly && !empty && <Kept onAccount={onAccount} />}
           {message && (
             <p role="status" className="menu-status">
               {message}
@@ -274,7 +291,16 @@ export default function MobileLibrary({
           )}
         </>
       )}
-      {!list.length && (
+      {!list.length && empty && (
+        <div className="none">
+          <p className="menu-status">No custom workouts</p>
+          <button type="button" className="big-button" onClick={() => onMake("new")}>
+            Build workout
+          </button>
+          <Kept onAccount={onAccount} />
+        </div>
+      )}
+      {!list.length && !empty && (
         <p className="menu-status">
           {alternatives ? "None" : "No matches"}
           {!alternatives && filterCount > 0 && (
@@ -296,6 +322,7 @@ export default function MobileLibrary({
             onSchedule={onSchedule}
             onAlternatives={onAlternatives}
             onFavorite={() => setFavorites((old) => toggled(old, libraryId(w.id)))}
+            onEdit={onMake}
             onRemove={
               w.source === "Local" &&
               (() => {
@@ -310,13 +337,40 @@ export default function MobileLibrary({
       {open === "filters" && (
         <Filters
           f={filters}
+          ownOnly={ownOnly}
           fullCatalog={fullCatalog}
           count={list.length}
           onClose={() => setOpen("")}
-          importing={importing}
-          onFiles={onFiles}
         />
       )}
+      {open === "new" && (
+        <Sheet label="New" onClose={() => setOpen("")}>
+          <div className="menu-rows">
+            <Row label="Build workout" onClick={() => onMake("new")} />
+            <Row label="Generate workouts" onClick={() => setOpen("builder")} />
+            <Row
+              label="Import files"
+              note="ZWO, ERG or MRC"
+              disabled={importing}
+              onClick={() => {
+                setOpen("");
+                picker.current.click();
+              }}
+            />
+          </div>
+        </Sheet>
+      )}
+      {/* Android has no file type for these, so its picker would grey them out. */}
+      <input
+        type="file"
+        multiple
+        hidden
+        ref={picker}
+        onChange={(e) => {
+          if (e.target.files.length) onFiles([...e.target.files]);
+          e.target.value = "";
+        }}
+      />
     </div>
   );
 }
