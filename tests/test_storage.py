@@ -159,3 +159,12 @@ class Recordings(unittest.TestCase):
         self.assertEqual(local_files({})["rows"], [erg, mrc])
         with self.assertRaisesRegex(ValueError, "50 files"):
             local_files({"ftp": 200, "files": [files[0]] * 51})
+
+    def test_workout_from_the_editor(self):
+        row = {"id": "Local:" + "a" * 32, "source": "Local", "name": "Mine", "description": "", "blocks": [["Work", 600, 90, None]]}
+        self.assertEqual(local_files({"save": {**row, "extra": 1}})["rows"], [row])
+        self.assertEqual(local_files({})["rows"], [row])
+        for wrong in ({"id": "Aero:1"}, {"blocks": []}, {"blocks": [["Work", 600, 0, None]]}, {"blocks": [["Work", 43200, 50, None]] * 2}):
+            with self.assertRaisesRegex(ValueError, "can’t be saved"):
+                local_files({"save": {**row, **wrong}})
+        self.assertEqual(local_files({"remove": [row["id"], "Local:gone"]})["rows"], [])

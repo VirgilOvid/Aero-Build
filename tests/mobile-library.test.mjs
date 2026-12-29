@@ -51,6 +51,16 @@ describe("workout files read like catalog.py", () => {
     const files = Array(51).fill({ name: "a.zwo", text: ZWO });
     await assert.rejects(call({ files }), /50 files at most/);
   });
+
+  test("a workout from the editor", async () => {
+    const call = createCatalog(memoryStore(), { parse });
+    const row = { id: "Local:" + "a".repeat(32), source: "Local", name: "Mine", description: "", blocks: [["Work", 600, 90, null]] };
+    assert.deepEqual((await call({ save: { ...row, extra: 1 } })).rows, [row]);
+    assert.deepEqual((await call({})).rows, [row]);
+    for (const wrong of [{ id: "Aero:1" }, { blocks: [] }, { blocks: [["Work", 600, 0, null]] }, { blocks: Array(2).fill(["Work", 43200, 50, null]) }])
+      await assert.rejects(call({ save: { ...row, ...wrong } }), /can’t be saved/);
+    assert.deepEqual((await call({ remove: [row.id, "Local:gone"] })).rows, []);
+  });
 });
 
 test("rides move out of localStorage once, and none is lost", async () => {

@@ -1,4 +1,5 @@
 // ZWO, ERG and MRC files from the phone, ported from catalog.py.
+import { readWorkout } from "../shared/checks.ts";
 import { pyRound, pyRoundTo } from "./pymath.ts";
 import type { Store } from "./store.ts";
 import { Refusal } from "./trainer.ts";
@@ -224,8 +225,15 @@ export function createCatalog(store: Store, { parse = domParser }: { parse?: Par
         skipped.push(slice(name, 80));
       }
     }
-    if (body.remove) delete rows[body.remove];
-    if (files.length || body.remove)
+    // A workout that was made here (custom.mjs). An older version of it can go at once.
+    if (body.save) {
+      const row = readWorkout(body.save);
+      if (!row) throw new Refusal("This workout can’t be saved");
+      rows[row.id!] = row;
+    }
+    const remove: string[] = [body.remove || []].flat();
+    for (const id of remove) delete rows[id];
+    if (files.length || body.save || remove.length)
       await store.write([{ table: "library", key: "Local", value: rows }]);
     return { rows: Object.values(rows), added, skipped };
   }
