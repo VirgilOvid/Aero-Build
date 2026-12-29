@@ -124,14 +124,15 @@
   top: calc(56px + var(--top));
   z-index: 3;
   flex: none;
-  display: grid;
-  grid-auto-columns: auto;
-  grid-auto-flow: column;
+  display: flex;
   gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
   background: #000;
 }
 .sp-tabs button {
-  padding: 0;
+  flex: 1 0 auto;
+  padding: 0 11px;
   height: 44px;
   background: var(--key);
   font-size: 14px;
@@ -588,6 +589,23 @@ button.sp-has {
   background: var(--blue);
   font: 600 12px/16px Inter, sans-serif;
 }
+/* What the world there looks like, and what is better on it. */
+.sp-far .sp-place-top > span {
+  height: 80px;
+}
+.sp-world {
+  height: 60px;
+}
+.space .sp-land p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  color: #fff;
+}
+.sp-land b {
+  font-weight: 600;
+}
 .sp-place .sp-has {
   height: auto;
   padding: 0;
@@ -647,6 +665,9 @@ button.sp-eta span {
 }
 .sp-outpost > .sp-art:first-child {
   left: auto;
+}
+.sp-world > .sp-art:first-child {
+  left: 0;
 }
 .sp-outpost > .sp-building {
   right: auto;
@@ -995,6 +1016,78 @@ button.sp-eta span {
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The projects. The next level fills from below. */
+.sp-project {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.sp-outpost > .sp-project {
+  position: absolute;
+}
+.sp-project > .sp-art {
+  position: absolute;
+  inset: 0;
+}
+.sp-project > .sp-spark {
+  inset: 0;
+  margin: auto;
+  rotate: none;
+}
+.sp-project > .sp-builder {
+  inset: auto auto 0 2%;
+}
+/* A flag for each golden level. */
+.sp-flag {
+  position: absolute;
+  bottom: 0;
+  width: calc(8 * var(--dot));
+  height: calc(17 * var(--dot));
+  background:
+    linear-gradient(#ffecb2 50%, #c98f2c 0) var(--dot) 0 / calc(7 * var(--dot)) calc(6 * var(--dot)) no-repeat,
+    linear-gradient(#e6e6e6, #e6e6e6) 0 0 / var(--dot) 100% no-repeat;
+}
+.sp-stock .sp-num {
+  font-size: 24px;
+}
+.sp-does {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 0 16px 14px;
+}
+.space .sp-does {
+  color: #fff;
+  font-size: 15px;
+}
+.sp-does span {
+  color: var(--dim);
+}
+.sp-begin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px;
+  align-items: center;
+  gap: 16px;
+  min-height: 86px;
+  padding: 12px 16px;
+  background: var(--card);
+}
+.sp-begin > :only-child {
+  grid-column: 1 / -1;
+}
+.sp-begin p {
+  margin-top: 6px;
+}
+.sp-begin .sp-price {
+  margin: 0;
+}
+.space .sp-begin .sp-buy .sp-art {
+  zoom: 0.625;
+}
+.sp-sites button {
+  grid-template-columns: 90px 1fr;
 }
 
 /* While away */

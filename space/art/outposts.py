@@ -2,10 +2,10 @@
 
     python space/art/outposts.py        (needs Pillow)
 
-grounds.png has four kinds of ground below each other, 360 by 84 pixels, with a dark sky
-above. outposts.png has the five buildings beside each other, 48 by 64 pixels each, and a
-row for each of the three styles. Colors and helpers come from draw.py. The light comes
-from the top left, as everywhere.
+grounds.png has the ground of each kind of world (WORLDS) below each other, 360 by 84 pixels,
+with a dark sky above. outposts.png has the five buildings beside each other, 48 by 64 pixels
+each, and a row for each of the three styles. Colors and helpers come from draw.py. The light
+comes from the top left, as everywhere.
 """
 import math
 import random
@@ -304,34 +304,34 @@ def power(style):
     return d
 
 
+def bowl(d, cx, cy, r, turn, tones, trim):
+    """An antenna that looks to the upper left or right. `turn` is its direction."""
+    ax, ay = math.cos(turn), math.sin(turn)
+    for y in range(math.floor(cy - r), math.ceil(cy + r) + 1):
+        for x in range(math.floor(cx - r), math.ceil(cx + r) + 1):
+            u = (x - cx) * ax + (y - cy) * ay
+            v = -(x - cx) * ay + (y - cy) * ax
+            if abs(v) > r:
+                continue
+            rim = 0.34 * math.sqrt(r * r - v * v)
+            back = -0.62 * math.sqrt(r * r - v * v)
+            if abs(u) <= rim:
+                # The inside
+                edge = abs(u) > rim - 1.2 or abs(v) > r - 1.2
+                d.dot(x, y, trim if edge else tones[3 if u * 0.8 - v * 0.5 > r * 0.12 else 2])
+            elif back <= u < 0:
+                d.dot(x, y, tones[0 if (x - cx) * 0.6 + (y - cy) * 0.6 < -r * 0.3 else 1 if (x - cx) < r * 0.3 else 2])
+    d.line(cx, cy, cx + ax * r * 0.8, cy + ay * r * 0.8, PALE)
+    d.fill(cx + ax * r * 0.8 - 0.5, cy + ay * r * 0.8 - 0.5, cx + ax * r * 0.8 + 0.5, cy + ay * r * 0.8 + 0.5, RED)
+
+
 def dish(style):
     d = Drawing()
-
-    def bowl(cx, cy, r, turn, tones, trim):
-        """An antenna that looks to the upper left or right. `turn` is its direction."""
-        ax, ay = math.cos(turn), math.sin(turn)
-        for y in range(math.floor(cy - r), math.ceil(cy + r) + 1):
-            for x in range(math.floor(cx - r), math.ceil(cx + r) + 1):
-                u = (x - cx) * ax + (y - cy) * ay
-                v = -(x - cx) * ay + (y - cy) * ax
-                if abs(v) > r:
-                    continue
-                rim = 0.34 * math.sqrt(r * r - v * v)
-                back = -0.62 * math.sqrt(r * r - v * v)
-                if abs(u) <= rim:
-                    # The inside
-                    edge = abs(u) > rim - 1.2 or abs(v) > r - 1.2
-                    d.dot(x, y, trim if edge else tones[3 if u * 0.8 - v * 0.5 > r * 0.12 else 2])
-                elif back <= u < 0:
-                    d.dot(x, y, tones[0 if (x - cx) * 0.6 + (y - cy) * 0.6 < -r * 0.3 else 1 if (x - cx) < r * 0.3 else 2])
-        d.line(cx, cy, cx + ax * r * 0.8, cy + ay * r * 0.8, PALE)
-        d.fill(cx + ax * r * 0.8 - 0.5, cy + ay * r * 0.8 - 0.5, cx + ax * r * 0.8 + 0.5, cy + ay * r * 0.8 + 0.5, RED)
-
     if style == 0:
         d.tube(15, 44, 31, 62, HULL, wide_top=9)
         d.fill(14, 57, 32, 57, lambda x, y: PAINT["red"][1 if x < 25 else 2])
         d.window(22, 50, 3, 3)
-        bowl(22, 32, 17, -0.75, HULL, WHITE)
+        bowl(d, 22, 32, 17, -0.75, HULL, WHITE)
     elif style == 1:
         # A dome with a gap for the telescope
         d.fill(7, 44, 41, 62, lambda x, y: HULL[1 if x < 9 else 0 if x < 17 else 1 if x < 29 else 2 if x < 38 else 3])
@@ -354,19 +354,15 @@ def dish(style):
                 d.fill(24 - half, y, 24 + half, y, GRAY)
             d.dot(24 - half + (y % 6) / 5 * 2 * half, y, SLATE)
         d.lamp(24, 4, GOLD[0]), d.line(24, 5, 24, 8, GRAY)
-        bowl(17, 25, 8.5, math.pi + 0.7, METAL, GOLD[1]), bowl(33, 34, 9.5, -0.6, METAL, GOLD[1]), bowl(15, 45, 7.5, math.pi + 0.5, METAL, GOLD[1])
+        bowl(d, 17, 25, 8.5, math.pi + 0.7, METAL, GOLD[1]), bowl(d, 33, 34, 9.5, -0.6, METAL, GOLD[1]), bowl(d, 15, 45, 7.5, math.pi + 0.5, METAL, GOLD[1])
         d.box(17, 54, 31, 62, HULL), d.window(20, 57, 3, 3), d.window(26, 57, 3, 3)
     d.shade(8, 40)
     return d
 
 
-# Sun side, usual, shade, deep
-GROUNDS = [
-    ("moon", [PALE, GRAY, STONE, SLATE, COAL]),
-    ("rust", [(255, 150, 140), EMBER, RUST, (140, 14, 8), WINE]),
-    ("ice", [WHITE, ICE, MIST, SKY, NAVY]),
-    ("coal", [GRAY, SLATE, (48, 48, 54), COAL, BLACK]),
-]
+SAND = [(255, 240, 196), (244, 204, 120), (206, 152, 66), (138, 94, 38), (78, 50, 24)]
+ROSE = [(255, 226, 232), (255, 164, 178), (232, 92, 116), (150, 40, 66), (72, 18, 38)]
+SEA = [ICE, SKY, BLUE, NAVY, DEEP]
 
 
 def ground(index, tones):
@@ -396,13 +392,165 @@ def ground(index, tones):
     for _ in range(26):
         x, y = rnd.randrange(WIDE), rnd.randrange(74, 83)
         d.fill(x, y, x + rnd.choice((1, 1, 2)), y, tones[0]), d.fill(x, y + 1, x + 2, y + 1, tones[3])
-    if index == 3:
-        # Glowing cracks
-        for _ in range(7):
-            x, y = rnd.randrange(WIDE), rnd.randrange(75, 82)
-            for n in range(rnd.randrange(8, 20)):
-                d.dot(x + n, y + round(1.3 * wave(n / 3, x / 10, 1)), RED if n % 5 else (255, 170, 160))
     return d
+
+
+def glow(d, color, high=26, base=64):
+    """Light above the horizon, before everything else is drawn."""
+    rnd = random.Random(7)
+    for y in range(base - high, base + 6):
+        for x in range(WIDE):
+            if rnd.random() < ((y - base + high) / high) ** 2 * 0.62:
+                d.dot(x, y, color)
+
+
+def behind(back, front):
+    """The first drawing with the second one before it."""
+    back.image.alpha_composite(front.image)
+    return back
+
+
+def rocky():
+    return ground(0, [PALE, GRAY, STONE, SLATE, COAL])
+
+
+def ocean():
+    """A sandbank, and water all around it."""
+    d = Drawing(WIDE, HIGH)
+    glow(d, (12, 44, 100))
+    rnd = random.Random(3)
+    for _ in range(60):
+        d.dot(rnd.randrange(WIDE), rnd.randrange(44), rnd.choice((STONE, GRAY, NAVY, WHITE)))
+    for y in range(62, HIGH):
+        d.fill(0, y, WIDE - 1, y, SEA[3] if y < 66 else SEA[2])
+    d.fill(0, 62, WIDE - 1, 62, SEA[1])
+    for cx, wide, high in ((34, 26, 7), (322, 34, 9), (262, 14, 4)):
+        for x in range(cx - wide, cx + wide + 1):
+            up = high * (1 - ((x - cx) / wide) ** 2)
+            d.fill(x, 62 - up, x, 62, LEAF[3] if x > cx else LEAF[2])
+    for _ in range(230):
+        x, y = rnd.randrange(WIDE), rnd.randrange(64, HIGH)
+        d.fill(x, y, x + rnd.randrange(2, 5 + (y - 60) // 4), y, rnd.choice((SEA[1], SEA[3], SEA[3], SEA[2], ICE if y > 74 else SEA[1])))
+    wave = noise(80)
+    for x in range(26, 335):
+        edge = min(1, (x - 26) / 30, (334 - x) / 30)
+        top, low = 73 - 2 * edge + 0.8 * wave(x / 6, 3, 5), 74 + 6 * edge + 1.4 * wave(x / 5, 9, 4)
+        d.fill(x, low, x, low + 1, WHITE if x % 7 else ICE)
+        for y in range(math.floor(top), math.floor(low)):
+            d.dot(x, y, SAND[0] if y < top + 1 else SAND[1] if (y - top) / (low - top) + 0.4 * wave(x / 5, y / 2, 2) < 0.6 else SAND[2])
+    return d
+
+
+def tree(d, x, base, high, tones):
+    for y in range(high):
+        half = (y % max(4, high // 3)) * 0.55 + y * 0.16
+        d.fill(x - half, base - high + y, x + half, base - high + y, lambda a, b: tones[0] if a < x - half * 0.3 else tones[1])
+    d.fill(x, base, x, base + 1, SAND[4])
+
+
+def forest():
+    d = Drawing(WIDE, HIGH)
+    glow(d, (12, 52, 38))
+    d = behind(d, ground(1, [LEAF[0], LEAF[1], LEAF[2], LEAF[3], (10, 40, 28)]))
+    rnd = random.Random(5)
+    for n in range(74):
+        x = n * 5 + rnd.randrange(-2, 3)
+        tree(d, x, 66 + rnd.randrange(3), rnd.randrange(9, 19), [LEAF[3], (12, 48, 33)])
+    for n in range(26):
+        x = round(n * 14.4) + rnd.randrange(-4, 5)
+        tree(d, x, 71 + rnd.randrange(2), rnd.randrange(14, 25), [LEAF[2], LEAF[3]])
+    for _ in range(90):
+        x, y = rnd.randrange(WIDE), rnd.randrange(74, 83)
+        d.dot(x, y, LEAF[0]), d.dot(x, y - 1, LEAF[1])
+    for _ in range(18):
+        d.dot(rnd.randrange(WIDE), rnd.randrange(75, 83), rnd.choice((RED, WHITE, GOLD[1])))
+    return d
+
+
+def desert():
+    d = Drawing(WIDE, HIGH)
+    glow(d, (74, 44, 16))
+    # Flat mountains far away
+    for cx, wide, high in ((22, 26, 22), (86, 18, 15), (276, 30, 25), (338, 18, 17), (222, 12, 9)):
+        for x in range(cx - wide, cx + wide + 1):
+            up = min(high, (wide - abs(x - cx)) * 2.4)
+            for y in range(math.floor(68 - up), 74):
+                d.dot(x, y, SAND[3] if x < cx + wide * 0.35 and (y // 3) % 3 else SAND[4])
+    wave = noise(61)
+    for x in range(WIDE):
+        dune = 69 - 4.5 * wave(x / 9, 2, 6)
+        d.fill(x, dune, x, HIGH - 1, SAND[3] if wave((x + 3) / 9, 2, 6) > wave((x - 3) / 9, 2, 6) else SAND[2])
+        near = 73 + 1.2 * wave(x / 6, 40, 7)
+        for y in range(math.floor(near), HIGH):
+            low = (y - near) / (HIGH - near) + 0.5 * wave(x / 14, y / 1.3, 1.6)
+            d.dot(x, y, SAND[0] if y < near + 1 else SAND[1] if low < 0.55 else SAND[2] if low < 0.95 else SAND[3])
+    rnd = random.Random(9)
+    for x in (58, 128, 246, 306):
+        d.line(x, 60, x, 72, LEAF[2], 2), d.line(x - 3, 64, x - 3, 67, LEAF[1]), d.line(x - 3, 67, x, 67, LEAF[2]), d.line(x + 4, 62, x + 4, 66, LEAF[3]), d.line(x + 2, 66, x + 4, 66, LEAF[3])
+    for _ in range(45):
+        d.dot(rnd.randrange(WIDE), rnd.randrange(38), rnd.choice((STONE, GRAY, WHITE)))
+    return d
+
+
+def lava():
+    d = Drawing(WIDE, HIGH)
+    glow(d, (86, 12, 8), 34)
+    # Volcanoes
+    for cx, high, wide in ((52, 34, 40), (300, 42, 46), (232, 18, 26)):
+        for y in range(68 - high, 72):
+            half = 5 + (y - 68 + high) / high * (wide - 5) * (0.55 + 0.45 * (y - 68 + high) / high)
+            d.fill(cx - half, y, cx + half, y, lambda x, b: SLATE if x < cx - half * 0.35 else COAL if x < cx + half * 0.4 else NIGHT)
+        d.fill(cx - 5, 68 - high, cx + 5, 69 - high, GOLD[0]), d.fill(cx - 4, 70 - high, cx + 4, 70 - high, RED)
+        for n in range(high - 8):
+            x = cx + 3 * math.sin(n / 4.5) + n * 0.12
+            d.fill(x, 70 - high + n, x + 1, 70 - high + n, GOLD[1] if n < 6 else RED if n % 7 else EMBER)
+        rnd = random.Random(cx)
+        for _ in range(26):
+            up = rnd.uniform(1, 15)
+            d.dot(cx + rnd.gauss(0, 1 + up * 0.32), 67 - high - up, rnd.choice((RED, GOLD[1], EMBER)))
+    d = behind(d, ground(3, [GRAY, SLATE, (48, 48, 54), COAL, BLACK]))
+    rnd, wave = random.Random(12), noise(63)
+    for _ in range(20):
+        x, y = rnd.randrange(WIDE), rnd.randrange(75, 83)
+        for n in range(rnd.randrange(10, 30)):
+            d.dot(x + n, y + round(1.3 * wave(n / 3, x / 10, 1)), GOLD[1] if n % 6 == 2 else RED if n % 3 else EMBER)
+    return d
+
+
+def ice():
+    d = Drawing(WIDE, HIGH)
+    glow(d, (22, 52, 96))
+    for cx, high, wide in ((30, 26, 24), (66, 15, 15), (330, 30, 28), (286, 19, 18), (118, 10, 12), (236, 12, 14)):
+        for y in range(70 - high, 74):
+            t = (y - 70 + high) / high
+            left, right = cx - wide * t, cx + wide * 0.7 * t
+            d.fill(left, y, right, y, lambda x, b: WHITE if x < left + 1.5 else ICE if x < cx - wide * 0.1 * t else MIST if x < cx + wide * 0.22 * t else SKY)
+    return behind(d, ground(2, [WHITE, ICE, MIST, SKY, NAVY]))
+
+
+def crystal():
+    d = Drawing(WIDE, HIGH)
+    glow(d, (60, 14, 40))
+    rnd = random.Random(21)
+
+    def shard(x, base, high, lean, wide):
+        for n in range(high):
+            t = n / high
+            half = wide * (min(1, (1 - t) * 3.2)) / 2
+            mid = x + lean * n
+            d.fill(mid - half, base - n, mid + half, base - n, lambda a, b: ROSE[0] if a < mid - half + 1 else ROSE[1] if a < mid - half * 0.1 else ROSE[2] if a < mid + half * 0.55 else ROSE[3])
+
+    for x in (14, 40, 72, 104, 236, 262, 296, 318, 346):
+        for lean in (-0.42, 0.4, -0.05):
+            shard(x + rnd.randrange(-3, 4), 73, rnd.randrange(12, 24) + (12 if abs(lean) < 0.1 else 0), lean, rnd.randrange(5, 9))
+    d = behind(d, ground(4, [(150, 152, 190), (92, 94, 134), (62, 62, 98), (42, 40, 70), (26, 24, 46)]))
+    for _ in range(26):
+        x, y = rnd.randrange(WIDE), rnd.randrange(76, 83)
+        d.line(x, y - 3, x, y, ROSE[1]), d.line(x + 1, y - 2, x + 1, y, ROSE[2])
+    return d
+
+
+WORLDS = [rocky, ocean, forest, desert, lava, ice, crystal]
 
 
 if __name__ == "__main__":
@@ -411,7 +559,7 @@ if __name__ == "__main__":
         for i, building in enumerate((pad, homes, garden, power, dish)):
             sheet.paste(building(style).image, (i * W, style * H))
     sheet.save(HERE / "outposts.png", optimize=True)
-    lands = Image.new("RGBA", (WIDE, HIGH * len(GROUNDS)))
-    for i, (_, tones) in enumerate(GROUNDS):
-        lands.paste(ground(i, tones).image, (0, i * HIGH))
+    lands = Image.new("RGBA", (WIDE, HIGH * len(WORLDS)))
+    for i, world in enumerate(WORLDS):
+        lands.paste(world().image, (0, i * HIGH))
     lands.save(HERE / "grounds.png", optimize=True)

@@ -29,6 +29,8 @@ export const SIZES = [
   { name: "Metropolis", from: 85, alloy: 160, crystal: 80 },
   { name: "Capital", from: 110, alloy: 200, crystal: 100 },
   { name: "Hub", from: 135, alloy: 240, crystal: 120 },
+  { name: "Star port", from: 160, alloy: 280, crystal: 140 },
+  { name: "Wonder", from: 190, alloy: 320, crystal: 160 },
 ];
 export const sizeOf = (levels) => SIZES.findLastIndex(({ from }) => levels >= from);
 /** What a size pays at a star that is so many weeks away. That's by the week, as for the
@@ -38,11 +40,35 @@ export const sizePay = (size, weeks = 12) => {
   return { alloy: Math.round((alloy * weeks) / 12), crystal: Math.round((crystal * weeks) / 12) };
 };
 
-/** Where there can be a colony, by the id of its stop. */
+/** What kind of world there is at a star, in the order of the drawings (art/outposts.py), and
+ * what is better there: `times` a building makes more, the power plant helps or the
+ * observatory sends, or levels are cheaper by the part `off`. So no colony grows like the one
+ * before. */
+export const WORLDS = [
+  { id: "rocky", name: "Rocky world" },
+  { id: "ocean", name: "Ocean world", note: "Homes ×3", times: { homes: 3 } },
+  { id: "forest", name: "Forest world", note: "Garden ×3", times: { garden: 3 } },
+  { id: "desert", name: "Desert world", note: "Landing pad ×10", times: { pad: 10 } },
+  { id: "lava", name: "Lava world", note: "Power plant ×2", times: { power: 2 } },
+  { id: "ice", name: "Ice world", note: "Levels cost 30% less", off: 0.3 },
+  { id: "crystal", name: "Crystal world", note: "Observatory ×3", times: { dish: 3 } },
+];
+/** The stars of each kind. Only the stars are real. */
+const KINDS = {
+  ocean: ["ross154", "ross128", "tauceti", "vega", "trappist"],
+  forest: ["ross248", "cygni61", "gliese581", "altair"],
+  desert: ["lalande", "epseridani", "kapteyn", "arcturus"],
+  lava: ["wolf359", "procyon", "pollux"],
+  ice: ["barnard", "lacaille", "epsindi", "pegasi51"],
+  crystal: ["luyten726", "sirius", "fomalhaut", "capella"],
+};
+/** Where there can be a colony, by the id of its stop, with the place of its world in WORLDS. */
 export const PLACES = [
   { id: "centauri", name: "Alpha Centauri", lightYears: 4, fact: "Three stars, and the closest ones to the Sun." },
   ...STARS,
-];
+].map((place) => ({ ...place, world: Math.max(0, WORLDS.findIndex(({ id }) => KINDS[id]?.includes(place.id))) }));
+/** How many times more a building does at a kind of world. */
+export const better = (world, building) => WORLDS[world].times?.[BUILDINGS[building].id] ?? 1;
 
 const round = (n) => Math.round(n / 10) * 10;
 /** What a building costs at the colony with this number. The first one is 0. */

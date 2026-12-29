@@ -15,6 +15,8 @@ import ringLevels from "./art/levels-ring.png";
 import rocketLevels from "./art/levels-rocket.png";
 import planeA from "./art/plane-a.png";
 import planeB from "./art/plane-b.png";
+import works from "./art/projects.png";
+import rows from "./art/projects.json";
 import ringA from "./art/ring-a.png";
 import ringB from "./art/ring-b.png";
 import rocketA from "./art/rocket-a.png";
@@ -27,8 +29,11 @@ import stars from "./art/stars.png";
 import lands from "./art/worklands.png";
 import machines from "./art/works.png";
 import { EDGES, EXPEDITIONS } from "./expeditions.mjs";
+import { SIZES, WORLDS } from "./outposts.mjs";
 import { painter } from "./paint.mjs";
+import { COMPLETE, PROJECTS } from "./projects.mjs";
 import { SALVAGE } from "./salvage.mjs";
+import { WORKS } from "./works.mjs";
 
 const SHEET = [780, 826];
 /** [left, top, width, height] on the sheet, and for an animation the number of frames
@@ -198,29 +203,17 @@ export function Building({ number, building, size = 1, className = "", style, ch
   );
 }
 
-/** A colony with its star, and the town behind its buildings, which grows with it. The ground
- * and the style follow from its number, so that two in a row never look alike. The rest is as
+/** A colony with its star, and the town behind its buildings, which grows with it. The style
+ * of the buildings follows from its number, so that two in a row never look alike. The rest is as
  * for an outpost below. */
-export function ColonyArt({ place: { id, name, number, levels, size: grown }, on, spark, size }) {
-  const layer = (picture, high, i, of, bottom = 0) => (
-    <span
-      key={i}
-      className="sp-art"
-      style={{
-        bottom,
-        height: high * size,
-        backgroundImage: `url(${picture})`,
-        backgroundSize: `${360 * size}px ${high * of * size}px`,
-        backgroundPosition: `50% ${-i * high * size}px`,
-      }}
-    />
-  );
+export function ColonyArt({ place: { id, name, number, world, levels, size: grown }, on, spark, size }) {
   return (
     <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The colony at ${name}`}>
-      <Art name={id === "centauri" ? id : "star-" + id} size={id === "centauri" ? 0.75 * size : size} className="sp-above" />
-      {layer(grounds, 84, number % 4, 4)}
-      {/* The tallest are in the back, and the station of the last size is before all. */}
-      {[5, 4, 3, 2, 1, 6].filter((n) => n <= grown).map((n) => layer(skyline, 104, n - 1, 6))}
+      <StarView {...{ id, world, size }} />
+      {/* The tallest are in the back, and the golden towers and the station before all. */}
+      {[7, 5, 4, 3, 2, 1, 8, 6].filter((n) => n <= grown).map((n) => (
+        <Strip key={n} picture={skyline} high={104} i={n - 1} of={SIZES.length - 1} size={size} />
+      ))}
       {levels.map((level, i) => (
         <Building
           key={i}
@@ -258,17 +251,28 @@ export function Machine({ place, machine, size = 1, className = "", style, child
   );
 }
 
-/** What is in the sky over a place, if it isn't the place itself: from the Moon one sees Earth. */
+/** What is in the sky over a colony, and the ground of its world. */
+const StarView = ({ id, world, size }) => (
+  <>
+    <Art name={id === "centauri" ? id : "star-" + id} size={id === "centauri" ? 0.75 * size : size} className="sp-above" />
+    <Strip picture={grounds} high={84} i={world} of={WORLDS.length} size={size} />
+  </>
+);
+/** One of the wide pictures below each other. */
+const Strip = ({ picture, high, i, of, size }) => (
+  <span
+    className="sp-art"
+    style={{ height: high * size, backgroundImage: `url(${picture})`, backgroundSize: `${360 * size}px ${high * of * size}px`, backgroundPosition: `50% ${-i * high * size}px` }}
+  />
+);
+
+/** What is in the sky over an outpost, if it isn't the place itself: from the Moon one sees Earth. */
 const ABOVE = { moon: "earth", mars: "phobos", pluto: "charon" };
 
-/** An outpost with its machines, those that aren't built yet as an outline. While it has
- * power, crates come out of those that make cargo. `spark` is the machine that was just
- * built. WORK_SIZE is what has to be seen of it. */
-export const WORK_SIZE = [190, 104];
-export function WorkArt({ place: { id, name, index, levels }, on, spark, size }) {
+function PlaceView({ id, index, size }) {
   const above = ABOVE[id] ?? id;
   return (
-    <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The outpost at ${name}`}>
+    <>
       {DRAWINGS[above] ? <Art name={above} size={size / 2} className="sp-above" /> : <Find id={above} size={size} className="sp-above" />}
       <span
         className="sp-art"
@@ -279,6 +283,18 @@ export function WorkArt({ place: { id, name, index, levels }, on, spark, size })
           backgroundPosition: `calc(50% + ${180 * size}px) ${-index * 84 * size}px`,
         }}
       />
+    </>
+  );
+}
+
+/** An outpost with its machines, those that aren't built yet as an outline. While it has
+ * power, crates come out of those that make cargo. `spark` is the machine that was just
+ * built. WORK_SIZE is what has to be seen of it. */
+export const WORK_SIZE = [190, 104];
+export function WorkArt({ place: { id, name, index, levels }, on, spark, size }) {
+  return (
+    <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The outpost at ${name}`}>
+      <PlaceView {...{ id, index, size }} />
       {levels.map((level, i) => (
         <Machine
           key={i}
@@ -292,6 +308,52 @@ export function WorkArt({ place: { id, name, index, levels }, on, spark, size })
           {spark?.machine === i && <Art key={spark.level} name={spark.up ? "levelup" : "build"} size={size * (spark.up ? 0.5 : 1)} />}
         </Machine>
       ))}
+    </span>
+  );
+}
+
+/** The landscape of a kind of world. */
+export const World = ({ index }) => (
+  <span className="sp-outpost sp-world" aria-hidden>
+    <Strip picture={grounds} high={84} i={index} of={WORLDS.length} size={1} />
+  </span>
+);
+
+/** A project by itself, with the levels that it has. `part` is how much of the next one stands. */
+export const PROJECT_SIZE = [180, 100];
+export function Project({ index, level, part, size = 1, className = "", style, children }) {
+  const [wide, high] = PROJECT_SIZE.map((n) => n * size);
+  const layer = (n, more) => (
+    <span
+      key={n + (more ? "+" : "")}
+      className="sp-art"
+      style={{ width: wide, height: high, backgroundImage: `url(${works})`, backgroundSize: `${wide * PROJECTS.length}px ${high * COMPLETE}px`, backgroundPosition: `${-index * wide}px ${-n * high}px`, ...more }}
+    />
+  );
+  const drawn = Math.min(level, COMPLETE);
+  const [top, bottom] = rows[index][Math.min(drawn, COMPLETE - 1)];
+  return (
+    <span className={"sp-project " + className} aria-hidden style={{ width: wide, height: high, ...style }}>
+      {Array.from({ length: drawn }, (_, n) => layer(n))}
+      {/* The next level is a plan, and the rides fill it from below. */}
+      {level < COMPLETE && layer(level, { opacity: 0.22, filter: "grayscale(1)" })}
+      {level < COMPLETE && part > 0 && layer(level, { clipPath: `inset(${Math.round(bottom - part * (bottom - top)) * size}px 0 0)` })}
+      {Array.from({ length: Math.max(0, level - COMPLETE) }, (_, n) => (
+        <i key={n} className="sp-flag" style={{ left: (62 + n * 13) * size, "--dot": size + "px" }} />
+      ))}
+      {children}
+    </span>
+  );
+}
+/** A project where it stands: at an outpost, or at a colony with its number. */
+export function ProjectArt({ project: { index, name, level, site, running }, size, spark }) {
+  return (
+    <span className="sp-outpost sp-works" role="img" aria-label={name}>
+      {site.number === undefined ? <PlaceView id={site.id} index={WORKS.findIndex(({ id }) => id === site.id)} size={size} /> : <StarView {...site} size={size} />}
+      <Project index={index} level={level} part={running?.part} size={size} className="sp-building" style={{ marginLeft: -90 * size, bottom: 4 * size }}>
+        {running && <Art name="repairing" size={size * 0.5} className="sp-builder" />}
+        {spark && <Art key={spark} name="levelup" size={size * 0.7} className="sp-spark" />}
+      </Project>
     </span>
   );
 }

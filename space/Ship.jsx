@@ -1,4 +1,4 @@
-// The Ship tab: the ship, the trip, the outposts, the colonies, the atlas, the crew, the stores and the patches.
+// The Ship tab: the ship, the trip, the outposts, the projects, the colonies, the atlas, the crew, the stores and the patches.
 // rules.mjs has the rules.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Paintbrush, X } from "lucide-react";
@@ -13,6 +13,8 @@ import { SETS } from "./finds.mjs";
 import { KINDS, newPaints, readLook } from "./paint.mjs";
 import Paint, { useLook } from "./Paint.jsx";
 import { patches } from "./patches.mjs";
+import Projects, { Built, canBegin } from "./Projects.jsx";
+import { projects } from "./projects.mjs";
 import Report from "./Report.jsx";
 import { firstYear, years } from "./report.mjs";
 import { blocked, expedition, expeditions, LEVELS, PARTS, perk, price, shipState, SHIPS, STOPS, voyages, weekState } from "./rules.mjs";
@@ -35,6 +37,7 @@ export const PAGES = [
   ["ship", "Ship"],
   ["trip", "Trip"],
   ["outposts", "Outposts"],
+  ["projects", "Projects"],
   ["colonies", "Colonies"],
   ["atlas", "Atlas"],
   ["crew", "Crew"],
@@ -67,6 +70,7 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
   const finds = useMemo(() => salvage(book), [book]);
   const [since, seen] = useAway(now);
   const work = useMemo(() => works(book, now, since ?? now), [book, now, since]);
+  const sites = useMemo(() => projects(book, now), [book, now]);
   // Who can work: everybody aboard.
   const hands = people.flatMap(({ steps }, who) => (steps.length ? [{ who, rank: steps.length }] : []));
   const made = !!since && !!work && madeBy(work).length > 0;
@@ -74,18 +78,20 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
     if (since && !made) seen();
   }, [since]);
   const medals = earned.filter((p) => p.at).length + flown.filter((e) => e.times.length).length;
-  const there = { outposts: work, colonies: work?.colonies.length, atlas: sky.found.length, crew: hands.length, patches: medals, stores: false };
+  const there = { outposts: work, projects: sites, colonies: work?.colonies.length, atlas: sky.found.length, crew: hands.length, patches: medals, stores: false };
   const shown = PAGES.filter(([id]) => there[id] ?? !(id in there));
   const [isNew, opened] = useNew(shown.map(([id]) => id));
   const ready = {
     trip: state.beyond?.choice.length,
     outposts: news(work, hands, finds),
+    projects: canBegin(sites, { ...state.has, cargo: work?.cargo }),
     colonies: work?.colonies.some((colony) => freshColony(work, colony, hands, state.has)),
   };
   const aside = {
     ship: "Level " + state.level,
     trip: state.beyond ? `${state.beyond.reached.length} of ${STARS.length} stars` : `Stop ${STOPS.indexOf(state.last) + 1} of ${STOPS.length}`,
     outposts: work && short(work.rate) + "/h",
+    projects: sites && "Level " + sites.list.reduce((sum, { level }) => sum + level, 0),
     colonies: work && `${work.colonies.length} of ${STARS.length + 1}`,
     atlas: `${sky.found.length} of ${FINDS.length}`,
     crew: `${people.filter((member) => member.rides).length} of ${CREW.length}`,
@@ -99,8 +105,14 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
     setReporting(false);
     window.scrollTo(0, 0);
   }
+  // On a narrow phone they don't all fit.
+  const bar = useRef(null);
+  useEffect(() => {
+    const [nav, tab] = [bar.current, bar.current?.querySelector("[aria-current]")];
+    if (tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [page, made]);
   const tabs = (
-    <nav className="sp-tabs" aria-label="Ship" data-pad-grid>
+    <nav className="sp-tabs" aria-label="Ship" data-pad-grid ref={bar}>
       {shown.map(([id, name]) => (
         <button
           key={id}
@@ -149,6 +161,9 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
           onChoose={space.choose}
           onSend={space.send}
         />
+      )}
+      {page === "projects" && sites && (
+        <Projects projects={sites} works={work} now={now} has={state.has} onBegin={space.begin} onBurn={space.burn} />
       )}
       {page === "colonies" && !!work?.colonies.length && (
         <Colonies
@@ -735,6 +750,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
   }, [book, added]);
   const overtime = useMemo(() => (works({ ...book, ...added }, ride.at)?.all ?? 0) - (works(before, ride.at)?.all ?? 0), [before]);
   const brought = useMemo(() => salvage({ ...book, ...added }), [before]);
+  const sites = useMemo(() => projects({ ...book, ...added }), [before]);
   const row = (name, title) => (
     <div className="sp-pay">
       <span className="sp-picked">
@@ -814,6 +830,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
                 </div>
               ),
           )}
+          {sites && ride.sec > 0 && <Built projects={sites} added={added} />}
           {row("fuel", "Fuel")}
           {row("alloy", "Alloy")}
           {row("crystal", "Crystal")}

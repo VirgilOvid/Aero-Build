@@ -108,7 +108,7 @@ test("A machine is paid once, and never beyond its best level", () => {
   const after = works(book, now);
   close(before.cargo - after.cargo, before.places[0].machines[1].cost);
   assert.deepEqual(after.places[0].levels, [10, 1, 0]);
-  assert.equal(works({ ...book, ...given(0, 0, 60) }, now).places[0].machines[0].cost, null);
+  assert.equal(works({ ...book, ...given(0, 0, most(0)) }, now).places[0].machines[0].cost, null);
   assert.deepEqual(upgrade({ ...book, ...given(0, HELP, 5) }, "moon", HELP, false, now), {});
 });
 
@@ -289,8 +289,8 @@ test("Every colony grows faster than the one before", () => {
   for (let n = 1; n < PLACES.length; n++) assert.ok(growthOf(0, 9, n) > growthOf(0, 9, n - 1));
 });
 
-test("A colony grows from a camp to a hub, and each size pays once", () => {
-  assert.deepEqual([0, 9, 10, 30, 60, 85, 110, 135, 195].map(sizeOf), [0, 0, 1, 2, 3, 4, 5, 6, 6]);
+test("A colony grows from a camp to a wonder, and each size pays once", () => {
+  assert.deepEqual([0, 9, 10, 30, 60, 85, 110, 135, 160, 190, 310].map(sizeOf), [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8]);
   const now = START + 5 * DAY;
   const pays = (book) => Object.entries(settle(book, { rides: [], plans: {}, planMeta: null, now, today: "2027-01-09" })).filter(([id]) => id.startsWith("size-"));
   const small = { ...everywhere, ...ride(0, 70), ...grown("centauri", 0, 9) };
@@ -375,4 +375,5 @@ test("Large numbers are short, and never more than there is", () => {
   assert.deepEqual([0, 950.9, 1000, 1290, 34000, 99999, 123456, 5.6e6, 1.2e13].map((n) => short(n)), ["0", "950", "1k", "1.2k", "34k", "99.9k", "123k", "5.6M", "12T"]);
   for (let n = 10; n < 100; n++) assert.equal(short(n * 100), n / 10 + "k");
   assert.equal(short(5612345, 3), "5.612M");
+  assert.deepEqual([4e15, 5e18, 6e21, 7e24, 8e27, 9e31].map((n) => short(n)), ["4Q", "5Qi", "6Sx", "7Sp", "8Oc", "90000Oc"]);
 });

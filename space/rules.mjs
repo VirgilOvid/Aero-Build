@@ -2,14 +2,16 @@
 //
 // Everything that happens is one entry in a log book: a ride that was paid, a full
 // week, a supply crate, a stop that was reached, a star that was chosen, a part that was
-// built or upgraded, an expedition that was flown. Entries are only ever added, and what the rider has is their sum. So
-// two devices can both add some while they are offline, and nothing is lost or counted twice.
+// built or upgraded, a project, an expedition that was flown. Entries are only ever added, and
+// what the rider has is their sum. So two devices can both add some while they are offline,
+// and nothing is lost or counted twice.
 //
 // Time on the bike is what counts. Every minute pays the same, easy or hard, planned or not,
 // so riding more always pays more and riding harder doesn't. docs/space-game.md has more.
 import { dayKey } from "../training.mjs";
 import { EXPEDITIONS, LEAST, NEEDED, WEEKS } from "./expeditions.mjs";
 import { BUILDINGS, cost, PLACES, sizePay } from "./outposts.mjs";
+import { gain, payable, projects } from "./projects.mjs";
 import { finished, hoursOf, share } from "./rides.mjs";
 import { LENGTHS, STARS } from "./stars.mjs";
 import { help, supplies, works } from "./works.mjs";
@@ -167,6 +169,8 @@ function power(book, part, when) {
   }
   return sum;
 }
+/** How many times more a ride pays of something: its part on each ship, and the ring station. */
+const better = (book, name, when) => 1 + 0.1 * power(book, PAID_BY[name], when) + gain(book, "station", when) / 100;
 /** How much further a ride flies the ship: the engines, and the fuel scoop at Jupiter. */
 const reach = (book, when) => 1 + 0.1 * power(book, 0, when) + help(book, "jupiter", when) / 100;
 
@@ -317,7 +321,8 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     const week = weekStart(ride.day);
     const end = ride.start + ride.seconds * 1000;
     const hours = ride.time / 3600;
-    const fuel = Math.round(HOUR.fuel * hours * (1 + 0.1 * power(all, PAID_BY.fuel, end)));
+    const pay = (name) => Math.round(HOUR[name] * hours * better(all, name, end));
+    const fuel = pay("fuel");
     add("ride-" + ride.id, {
       at: end,
       week,
@@ -326,8 +331,8 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
       of: Math.round(0.95 * weekMinutes(all, week, plans, planMeta, minutesOf)),
       ...(isFinished(ride.seconds, ride.minutes) && { done: true }),
       fuel,
-      alloy: Math.round(HOUR.alloy * hours * (1 + 0.1 * power(all, PAID_BY.alloy, end))),
-      crystal: Math.round(HOUR.crystal * hours),
+      alloy: pay("alloy"),
+      crystal: pay("crystal"),
       far: Math.round(fuel * reach(all, end)),
       ...(ride.crew >= 0 && { crew: ride.crew }),
     });
@@ -390,6 +395,7 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
     add("stop-" + stop.id, { at, alloy: stop.alloy, crystal: stop.crystal });
   }
   for (const star of voyages(all)?.due ?? []) add("stop-" + star.id, { at: star.due, alloy: star.alloy, crystal: star.crystal });
+  for (const { id, level, due } of projects(all, now)?.due ?? []) add(`built-${id}-${level}`, { at: due });
   if (all["stop-centauri"])
     for (const { id, sizes, weeks } of works(all, now)?.colonies ?? [])
       for (const [size, at] of sizes.entries()) if (size) add(`size-${id}-${size}`, { at, ...sizePay(size, weeks) });
@@ -500,6 +506,20 @@ export function settleIn(book, place, building, now = Date.now()) {
   return { [baseId(place, building)]: { at: now, paid: cost(building, base.number) } };
 }
 
+/** The entry for the next level of a project. One is built at a time. */
+export function begin(book, id, now = Date.now()) {
+  const state = projects(book, now);
+  const one = state?.list.find((one) => one.id === id);
+  if (!one || state.next || !payable(one.cost, { ...shipState(book, now).has, cargo: works(book, now).cargo })) return {};
+  return { [`project-${id}-${one.level + 1}`]: { at: now, paid: one.cost } };
+}
+/** The entry for fuel that makes the current one a week shorter. */
+export function burn(book, now = Date.now()) {
+  const next = projects(book, now)?.next;
+  if (!next?.fuel || next.fuel > shipState(book, now).has.fuel) return {};
+  return { [`burn-${next.id}-${next.level}-${next.burnt + 1}`]: { at: now, paid: { fuel: next.fuel } } };
+}
+
 /** What the screens show. */
 export function shipState(book, now = Date.now()) {
   const has = { fuel: 0, alloy: 0, crystal: 0 };
@@ -532,7 +552,7 @@ export function shipState(book, now = Date.now()) {
     has,
     ships,
     /** What an hour on the bike pays now. */
-    pays: Object.fromEntries(RESOURCES.map((name) => [name, Math.round(HOUR[name] * (1 + 0.1 * power(book, PAID_BY[name], now)))])),
+    pays: Object.fromEntries(RESOURCES.map((name) => [name, Math.round(HOUR[name] * better(book, name, now))])),
     /** What the workshop on the Moon saves. */
     off: help(book, "moon", now) / 100,
     level: 1 + ships.reduce((n, ship) => ship.levels.reduce((sum, level) => sum + level, n), 0),

@@ -2,10 +2,11 @@
 // star is chosen here too.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { android, haptic } from "../platform.mjs";
-import { Art, Blocks, count } from "./Art.jsx";
+import { Art, Blocks, count, World } from "./Art.jsx";
 import art from "./art/map.json";
 import picture from "./art/map.png?no-inline";
 import { clearest, Galaxy, LEVELS } from "./galaxy.mjs";
+import { PLACES as COLONIES, WORLDS } from "./outposts.mjs";
 import { SHIPS, STOPS } from "./rules.mjs";
 import { Amount, shortDate } from "./Ship.jsx";
 import { STARS } from "./stars.mjs";
@@ -162,6 +163,7 @@ export default function Trip({ state, book, planned, onDepart }) {
 function Place({ place, trip, book, days, fits, flown, children }) {
   const { id, name, fact, lightYears, weeks } = place;
   const done = trip.reached.includes(id);
+  const kind = COLONIES.find((one) => one.id === id)?.world;
   const at = book["stop-" + id]?.at;
   const when =
     id === "earth"
@@ -194,6 +196,14 @@ function Place({ place, trip, book, days, fits, flown, children }) {
         <p>
           {fact} {lightYears} light-years from home.
         </p>
+      )}
+      {kind > 0 && (
+        <div className="sp-land">
+          <World index={kind} />
+          <p>
+            <b>{WORLDS[kind].name}</b> {WORLDS[kind].note}
+          </p>
+        </div>
       )}
       {!done && place.alloy > 0 && (
         <div className="sp-has">

@@ -3,8 +3,7 @@
 import React, { useRef, useState } from "react";
 import { haptic } from "../platform.mjs";
 import { Art } from "./Art.jsx";
-import { SIZES } from "./outposts.mjs";
-import { shortDate } from "./Ship.jsx";
+import { SIZES, WORLDS } from "./outposts.mjs";
 import { Cargo, exact, freshColony, Place, Power, useCargo } from "./Works.jsx";
 import { short } from "./works.mjs";
 
@@ -43,7 +42,7 @@ export default function Colonies({ works, now, people, has, onBuild, ...actions 
                     <span className="sp-num">{short(star.rate)}/h</span>
                   </span>
                   <small>
-                    {SIZES[star.size].name} · {shortDate(star.at)}
+                    {SIZES[star.size].name} · {WORLDS[star.world].name}
                   </small>
                 </span>
                 {isFresh(star) && <i className="sp-ready" />}
