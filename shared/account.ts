@@ -20,6 +20,8 @@ export type Local = {
   rides: Record<string, Data>;
   /** The log book of the space game (space/rules.mjs), by id. */
   space?: Record<string, Data>;
+  /** The runs and swims of the plan (sports.mjs), by id. */
+  sessions?: Record<string, Data>;
 };
 
 /** By "kind/id". */
@@ -50,6 +52,8 @@ const PROFILE = [
   ["maxHr"],
   ["restingHr"],
   ["lthr"],
+  ["runPace"],
+  ["swimPace"],
   ["wPrime"],
   ["workoutNames"],
   ["experience"],
@@ -74,7 +78,7 @@ const text = (value: unknown) =>
   );
 export const same = (a: unknown, b: unknown) => a === b || text(a) === text(b);
 
-export function toItems({ profile, favorites, plans, planMeta, workouts, rides, space }: Local): Items {
+export function toItems({ profile, favorites, plans, planMeta, workouts, rides, space, sessions }: Local): Items {
   const items: Items = {};
   for (const fields of PROFILE) {
     const value = pick(profile, fields);
@@ -93,6 +97,7 @@ export function toItems({ profile, favorites, plans, planMeta, workouts, rides, 
   for (const [id, workout] of Object.entries(workouts)) items["workout/" + id] = workout;
   for (const [id, log] of Object.entries(rides)) items["ride/" + id] = omit(log, HERE);
   for (const [id, entry] of Object.entries(space ?? {})) items["space/" + id] = entry;
+  for (const [id, session] of Object.entries(sessions ?? {})) items["session/" + id] = session;
   return items;
 }
 
@@ -140,6 +145,12 @@ export function fromItems(items: Items, local: Local): Local {
       }),
     ),
     ...(local.space && { space: Object.fromEntries(of("space")) }),
+    // As with the days of a plan that another one replaced.
+    ...(local.sessions && {
+      sessions: Object.fromEntries(
+        of("session").filter(([, s]) => s.done || s.by || (plan && (s.plan === plan.createdAt || s.day < (plan.config?.startDate ?? "")))),
+      ),
+    }),
   };
 }
 
@@ -286,7 +297,7 @@ export async function syncAccount(device: Device) {
     const kept = toItems(next);
     // The days that are left of a plan that another one replaced.
     for (const key of Object.keys(items))
-      if (key.startsWith("day/") && !same(items[key], kept[key])) edited[key] = device.now();
+      if (/^(day|session)\//.test(key) && !same(items[key], kept[key])) edited[key] = device.now();
     return { local: next, state: { version, known, edited } };
   });
 
@@ -354,8 +365,9 @@ export function saveSettings(storage: Kept, changes: Data, now = Date.now()): Da
         plans: values.plans ?? {},
         planMeta: values.planMeta ?? null,
         space: values.space ?? {},
+        sessions: values.sessions ?? {},
       });
-    const names = ["profile", "favorites", "plans", "planMeta", "space"];
+    const names = ["profile", "favorites", "plans", "planMeta", "space", "sessions"];
     const before = Object.fromEntries(names.map((key) => [key, load(storage, key)]));
     const state = { ...newState(), edited: account.edited };
     const { edited } = note(state, items(before), items({ ...before, ...changes }), now);

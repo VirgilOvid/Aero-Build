@@ -2,12 +2,18 @@
 import React, { useState } from "react";
 import { useBack } from "./back.mjs";
 import { Group } from "./Menu.jsx";
-import { DayFields, dayNames, FitnessFields, GoalFields, Phases, ReplaceField, shortDate, span, weekTime } from "./PlanFields.jsx";
+import { DayFields, dayNames, FitnessFields, GoalFields, Phases, ReplaceField, shortDate, span, SportFields, weekTime } from "./PlanFields.jsx";
 import { PlanWeeks } from "./PlanPage.jsx";
 import Setup from "./Setup.jsx";
+import { runDaysFor } from "./sports.mjs";
+
+function runText(runDays, shape) {
+  const { long, hard } = runDays.length ? runDaysFor(runDays, shape) : {};
+  return [long != null && "Long run " + dayNames([long]), hard != null && "Harder run " + dayNames([hard])];
+}
 
 /** What the chosen days make of a week. */
-function weekText({ days, preview }) {
+function weekText({ days, preview, runDays }) {
   if (!days.length) return "Choose a day.";
   const { long, hard } = preview.shape;
   const [from, to] = preview.growth.long;
@@ -16,6 +22,7 @@ function weekText({ days, preview }) {
     long.length > 0 &&
       (long.length > 1 ? "Long rides " : "Long ride ") + dayNames(long) + (from < to ? ` from ${span(from)} to ${span(to)}` : ""),
     hard.length > 0 && (hard.length > 1 ? "Harder rides " : "Harder ride ") + dayNames(hard),
+    ...runText(runDays, preview.shape),
     days.length === 7 && "No rest day",
   ];
   return parts.filter(Boolean).join(" • ");
@@ -53,9 +60,14 @@ export default function PlanSetup({ plan, profile, importedFtp, busy, only, onLe
     },
     {
       body: (
-        <Group>
-          <DayFields plan={plan} />
-        </Group>
+        <>
+          <Group>
+            <DayFields plan={plan} />
+          </Group>
+          <Group>
+            <SportFields plan={plan} />
+          </Group>
+        </>
       ),
       status: weekText(plan),
       main: next(!plan.days.length),
@@ -71,7 +83,7 @@ export default function PlanSetup({ plan, profile, importedFtp, busy, only, onLe
     {
       body: (
         <>
-          <PlanWeeks weeks={plan.weeks} ftp={plan.ftp} />
+          <PlanWeeks weeks={plan.weeks} ftp={plan.ftp} paces={plan.paces} />
           {plan.conflicts > 0 && (
             <Group>
               <ReplaceField plan={plan} />

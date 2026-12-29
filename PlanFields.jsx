@@ -14,6 +14,7 @@ import {
 } from "./Menu.jsx";
 import { shortDate as dayOf } from "./Chart.jsx";
 import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
+import { paceText, shownPace } from "./sports.mjs";
 import { dayKey } from "./training.mjs";
 
 export const PHASES = [
@@ -96,6 +97,55 @@ export function GoalFields({ plan, all }) {
   );
 }
 
+/** The days to run and to swim, with the most time for a week. The first weeks have less. */
+export function SportFields({ plan }) {
+  if (!plan.sports) return <Row label="Add runs or swims" onClick={plan.askSports} />;
+  const time = (label, hours, days, most, onChange) =>
+    days.length > 0 && (
+      <Slide
+        label={label}
+        text={"Up to " + span(hours * 60) + " a week"}
+        value={hours}
+        min={Math.max(0.5, days.length / 2)}
+        max={days.length * most}
+        step={0.5}
+        onChange={onChange}
+      />
+    );
+  return (
+    <>
+      <Days label="Run on" names={DAY_NAMES} value={plan.runDays} onToggle={plan.toggleRun} />
+      {time("Run time", plan.runHours, plan.runDays, 2, plan.setRunHours)}
+      <Days label="Swim on" names={DAY_NAMES} value={plan.swimDays} onToggle={plan.toggleSwim} />
+      {time("Swim time", plan.swimHours, plan.swimDays, 1.5, plan.setSwimHours)}
+    </>
+  );
+}
+
+/** A pace as "4:45", in the units of the rider. Saved in seconds a km or 100 m. */
+export function PaceField({ sport, label, note, value, imperial, onChange }) {
+  const [unit, by] = [shownPace(sport, 1, imperial)[1], shownPace(sport, 1, imperial)[0]];
+  const [low, high] = sport === "run" ? [120, 900] : [40, 400];
+  const [wrong, setWrong] = React.useState(0); // Shows the last good one again
+  return (
+    <Field
+      key={wrong}
+      type="text"
+      inputMode="numeric"
+      label={label}
+      note={note}
+      unit={unit}
+      value={value ? paceText(value * by) : ""}
+      onChange={(text) => {
+        const [, min, sec] = /^(\d{1,2})[:.,](\d\d)$/.exec(text) ?? [];
+        const seconds = Math.round((min * 60 + +sec) / by);
+        if (seconds >= low && seconds <= high) onChange(seconds);
+        else setWrong(wrong + 1);
+      }}
+    />
+  );
+}
+
 /** The days to ride, with a length for each or the time of a week. */
 export function DayFields({ plan }) {
   const byWeek = plan.timeMode === "week";
@@ -149,6 +199,12 @@ export function DayFields({ plan }) {
 export function FitnessFields({ plan, profile, importedFtp }) {
   return (
     <>
+      {plan.runDays.length > 0 && (
+        <PaceField sport="run" label="Run pace" note="Best for 1 hour" value={plan.runPace} imperial={profile.imperial} onChange={plan.setRunPace} />
+      )}
+      {plan.swimDays.length > 0 && (
+        <PaceField sport="swim" label="Swim pace" note="Best for 1500 m" value={plan.swimPace} imperial={profile.imperial} onChange={plan.setSwimPace} />
+      )}
       <Field
         label="FTP"
         note={plan.ftp !== profile.ftp && "Now " + profile.ftp + " W"}

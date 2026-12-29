@@ -7,6 +7,10 @@ import { useBack } from "./back.mjs";
 import { android } from "./platform.mjs";
 import { Head, inShort, Shape, shortDay, title } from "./Desk.jsx";
 import { Group, Row } from "./Menu.jsx";
+import { SportIcon } from "./ActivityTotals.jsx";
+import { inBrief } from "./Sessions.jsx";
+import { paceText, shownPace } from "./sports.mjs";
+import { withSports } from "./sessions.mjs";
 import { dayNames, PHASES, ReplaceField, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
 import PlanSetup, { STEPS } from "./PlanSetup.jsx";
 import { addDaysStr, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
@@ -16,10 +20,17 @@ import { usePlan } from "./usePlan.js";
 import "./plan.css";
 
 const isEasy = (week) => week.weekRole === "Deload";
+/** "Olympic Triathlon (Bike)" is all of it with runs and swims. */
+const nameFor = (name = "", sports) => (sports ? name.replace(/ \(Bike\)$| Bike(?=\)$)/, "") : name);
+/** The time of a week: all of it, or each sport if there is more than one. */
+const timeOf = ({ totalMin, minutes = {} }) =>
+  minutes.run || minutes.swim
+    ? [["ride", "Ride"], ["run", "Run"], ["swim", "Swim"]].filter(([id]) => minutes[id]).map(([id, name]) => `${name} ${span(minutes[id])}`)
+    : totalMin > 0 && [span(totalMin)];
 const colorOf = (week) => (isEasy(week) ? COLORS.easy : PHASES.find(([name]) => name === week.phase)?.[2] || COLORS.easy);
 
 /** Every week as a bar, as high as its training load, and the rides of one of them. */
-export function PlanWeeks({ weeks, current, ftp, openDay }) {
+export function PlanWeeks({ weeks, current, ftp, paces, openDay }) {
   const [first, last] = [weeks[0].week, weeks.at(-1).week]; // An edited plan starts with the week of today.
   const [week, setWeek] = useState(Math.min(last, Math.max(first, current || 1)));
   const top = Math.max(1, ...weeks.map((w) => w.totalTss));
@@ -60,7 +71,7 @@ export function PlanWeeks({ weeks, current, ftp, openDay }) {
           <h2>
             Week {shown.week}
             <small>
-              {[weekLabel(shown), shown.totalMin > 0 && span(shown.totalMin), `${shown.totalTss} TSS`].filter(Boolean).join(" • ")}
+              {[weekLabel(shown), ...(timeOf(shown) || []), `${shown.totalTss} TSS`].filter(Boolean).join(" • ")}
             </small>
           </h2>
           <button type="button" aria-label="Previous week" disabled={shown.week === first} onClick={() => setWeek(shown.week - 1)}>
@@ -72,18 +83,21 @@ export function PlanWeeks({ weeks, current, ftp, openDay }) {
         </div>
         <ul className="plan-rides">
           {shown.days
-            .filter((d) => d.workout)
-            .map(({ date, workout: w }) => {
+            .flatMap(({ date, workout, sports = [] }) => [...(workout ? [{ date, workout }] : []), ...sports.map((s) => ({ date, workout: s.workout, s }))])
+            .map(({ date, workout: w, s }, i, all) => {
+              const first = all[i - 1]?.date !== date;
               const Ride = openDay ? "button" : "div";
               return (
-                <li key={date}>
+                <li key={s?.id ?? date} data-same={!first || undefined}>
                   <Ride {...(openDay && { type: "button", onClick: () => openDay(date) })}>
-                    <small>{shortDay(date)}</small>
+                    <small aria-hidden={!first || undefined}>{first && shortDay(date)}</small>
                     <Shape workout={w} />
                     <span>
-                      {title(w)}
+                      <span className="session-head">
+                        {s && <SportIcon sport={s.sport} size={17} />} {s ? w.name : title(w)}
+                      </span>
                       <small>
-                        {inShort(w, ftp, !android)}
+                        {s ? inBrief(s, paces) : inShort(w, ftp, !android)}
                       </small>
                     </span>
                   </Ride>
@@ -96,12 +110,12 @@ export function PlanWeeks({ weeks, current, ftp, openDay }) {
   );
 }
 
-function Current({ desk, activePlanMeta: meta, plans, calendar, profile, today, rode, timeOff, onTimeOff, setEditing, openDay }) {
+function Current({ sessionDays, desk, activePlanMeta: meta, plans, calendar, profile, today, rode, timeOff, onTimeOff, setEditing, openDay }) {
   const { config } = meta;
-  const weeks = useMemo(() => planWeeks(meta, plans, calendar), [meta, plans, calendar]);
+  const weeks = useMemo(() => withSports(planWeeks(meta, plans, calendar), config.startDate, sessionDays), [meta, plans, calendar, sessionDays]);
   const week = weekAt(config, today);
   const over = planOver(config, today) || today === config.eventDate;
-  const name = config.disciplineName || "Plan";
+  const name = nameFor(config.disciplineName, config.runDays || config.swimDays) || "Plan";
   const line = [
     over
       ? today === config.eventDate ? "Event today" : "Finished"
@@ -139,17 +153,17 @@ function Current({ desk, activePlanMeta: meta, plans, calendar, profile, today, 
         </div>
       )}
       {desk && <p className="sub under-head">{line}</p>}
-      <PlanWeeks weeks={weeks} current={week} ftp={profile.ftp} openDay={openDay} />
+      <PlanWeeks weeks={weeks} current={week} ftp={profile.ftp} paces={profile} openDay={openDay} />
     </div>
   );
 }
 
 /** One row for each step of the setup, and what the plan becomes. */
-function Edit({ desk, plan, meta, plans, calendar, today, profile, importedFtp, busy, onLeave: leave }) {
+function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, importedFtp, busy, onLeave: leave }) {
   const [step, setStep] = useState(-1);
   const { preview, changed } = plan;
   useBack(step < 0, leave);
-  const old = useMemo(() => planWeeks(meta, plans, calendar), [meta, plans, calendar]);
+  const old = useMemo(() => withSports(planWeeks(meta, plans, calendar), meta.config.startDate, sessionDays), [meta, plans, calendar, sessionDays]);
   if (step >= 0)
     return (
       <Steps desk={desk} title="Edit plan">
@@ -164,15 +178,25 @@ function Edit({ desk, plan, meta, plans, calendar, today, profile, importedFtp, 
         />
       </Steps>
     );
-  const goal = DISCIPLINES.find((d) => d.id === plan.disciplineId)?.name;
+  const goal = nameFor(DISCIPLINES.find((d) => d.id === plan.disciplineId)?.name, plan.runDays.length || plan.swimDays.length);
   const notes = [
     [
       goal,
       plan.lengthMode === "event" && plan.eventDate ? "Event " + shortDate(plan.eventDate) : plan.totalWeeks + " weeks",
       plan.startDate > today && "Starts " + shortDate(plan.startDate),
     ].filter(Boolean).join(" • "),
-    plan.days.length ? `${dayNames(plan.days)} • ${weekTime(preview)}` : "",
-    `FTP ${plan.ftp} W`,
+    [
+      plan.days.length > 0 && `${dayNames(plan.days)} • ${weekTime(preview)}`,
+      plan.runDays.length > 0 && "Run " + dayNames(plan.runDays),
+      plan.swimDays.length > 0 && "Swim " + dayNames(plan.swimDays),
+    ].filter(Boolean).join(" • "),
+    [
+      `FTP ${plan.ftp} W`,
+      ...[["run", "Run", plan.runDays, plan.runPace], ["swim", "Swim", plan.swimDays, plan.swimPace]].flatMap(([sport, name, days, pace]) => {
+        const [seconds, unit] = shownPace(sport, pace, profile.imperial);
+        return days.length && pace ? `${name} ${paceText(seconds)} ${unit}` : [];
+      }),
+    ].join(" • "),
   ];
   const save = (
     <button
@@ -211,7 +235,7 @@ function Edit({ desk, plan, meta, plans, calendar, today, profile, importedFtp, 
           {plan.error}
         </p>
       )}
-      <PlanWeeks weeks={changed ? plan.weeks : old} current={weekAt(changed ? preview.config : meta.config, today)} ftp={plan.ftp} />
+      <PlanWeeks weeks={changed ? plan.weeks : old} current={weekAt(changed ? preview.config : meta.config, today)} ftp={plan.ftp} paces={plan.paces} />
       {!desk && <div className="menu-foot">{save}</div>}
     </div>
   );

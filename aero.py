@@ -155,6 +155,13 @@ def athlete_profile(data):
                     add("eFtp", model.get("ftp"), 50, 600)
                     add("wPrime", model.get("wPrime"), 1, 200000)
     add("ftp", data.get("icu_ftp"), 50, 600)
+    # Threshold paces come in meters a second. Aero has seconds a km, and for 100 m.
+    for field, kind, meters, low, high in (("runPace", "Run", 1000, 120, 900), ("swimPace", "Swim", 100, 40, 400)):
+        for sport in sports if isinstance(sports, list) else ():
+            types = sport.get("types") if isinstance(sport, dict) else None
+            speed = sport.get("threshold_pace") if isinstance(types, list) and kind in types else None
+            if type(speed) in (int, float) and speed > 0:
+                add(field, int(meters / speed + 0.5), low, high)
     return profile
 
 

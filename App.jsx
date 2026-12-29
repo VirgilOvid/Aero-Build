@@ -48,6 +48,9 @@ import { useSpaceOn } from "./space/on.jsx";
 import Ship, { RideBanked, the } from "./space/Ship.jsx";
 import { expedition, weekState } from "./space/rules.mjs";
 import { useSpace } from "./space/useSpace.js";
+import { byHand } from "./sessions.mjs";
+import { pauseSessions, recentSport, replaceSessions } from "./sports.mjs";
+import { useSessions } from "./useSessions.js";
 import { useLevels } from "./useLevels.js";
 import { useOlder } from "./useOlder.js";
 import { useOutside } from "./useOutside.js";
@@ -621,12 +624,30 @@ function AeroTrainerApp({ notice, onRestore }) {
   const recounting = useLevels({ ready: archiveReady && !activeWorkoutSession && !rpeSummary, logs, library: WORKOUT_LIBRARY, profile, setProfile });
   const manager=historyOpen&&<HistoryPanel data={data} logs={logs} groups={groups} ability={ability} ftp={profile.ftp} android={android} icu={intervalsApiKey} close={()=>openHistory(false)}/>
   const dailyHealth=useMemo(()=>intervalsOn&&wellness?.day===today?wellness:healthDays(data.wellness,today),[wellness,intervalsOn,data.wellness,today])
+  const sessions = useSessions({ activities: history, since: archiveReady ? since : "", today, profile });
+  const sportList = {
+    today,
+    profile,
+    sessions: {
+      ...sessions,
+      remove(id) {
+        sessions.remove(id);
+        showToast("Removed", () => sessions.remove(id, false));
+      },
+    },
+    onMove: (s) => openSchedule({ ...s.workout, session: s.id }, s.day),
+  };
+  // Without Intervals.icu nobody knows how much somebody runs.
+  const recentSports = useMemo(
+    () => (since ? { run: recentSport(history, "run", today), swim: recentSport(history, "swim", today) } : {}),
+    [since, history, today],
+  );
   const loadState = useMemo(
     () => ({
-      ...computeLocalLoadState(logs, elsewhere, today, dailyHealth),
+      ...computeLocalLoadState(logs, [...elsewhere, ...byHand(sessions.all, profile)], today, dailyHealth),
       ...recoverySigns(dailyHealth, today),
     }),
-    [logs, elsewhere, today,dailyHealth],
+    [logs, elsewhere, sessions.all, today,dailyHealth],
   );
   const trafficLight = useMemo(
     () => evaluateReadiness(loadState, recentLogs, tiredToday),
@@ -681,11 +702,13 @@ function AeroTrainerApp({ notice, onRestore }) {
     }),
     [plans, planMeta, CALENDAR_LIBRARY, levels, coachProfile, replaced, today],
   );
+  // Who runs and swims for the plan isn't away without a ride.
+  const lastDay = [rideDays.at(-1), ...Object.values(sessions.all).flatMap((s) => (s.by || s.done ? (s.on ?? s.day) : []))].filter(Boolean).sort().at(-1);
   // One question at a time: after a break, first how to come back. And with another FTP
   // the plan changes anyway.
   const away = useMemo(
-    () => (planReady && !syncing ? daysAway({ plans, planMeta, lastRide: rideDays.at(-1), today }) : null),
-    [planReady, syncing, plans, planMeta, rideDays, today],
+    () => (planReady && !syncing ? daysAway({ plans, planMeta, lastRide: lastDay, today }) : null),
+    [planReady, syncing, plans, planMeta, lastDay, today],
   );
   // The time off that isn't over. A break that the rider rode on after is none.
   const timeOff = planMeta?.timeOff && !planMeta.timeOff.kept && planMeta.timeOff.to >= today ? planMeta.timeOff : null;
@@ -709,9 +732,11 @@ function AeroTrainerApp({ notice, onRestore }) {
   );
   const [showTimeOff, setShowTimeOff] = useState(false);
   const awayNote = away && `${daysBetween(away.from, away.to) + 1} days off`;
-  function savePlan(next, note) {
+  /** Runs and swims go along with a time off, or `others` are the new ones. */
+  function savePlan(next, note, others) {
     setPlans(next.plans);
     setPlanMeta(next.planMeta);
+    sessions.save(pauseSessions(others ?? sessions.all, others ? undefined : planMeta?.timeOff, next.planMeta.timeOff));
     setShowTimeOff(false);
     if (note) showToast(note);
   }
@@ -740,13 +765,13 @@ function AeroTrainerApp({ notice, onRestore }) {
     setShowChange(false);
   }
   const swapHint = trafficLight.state !== "GREEN" && !!todayPlannedWorkout?.isKeyStress;
-  function applyGeneratedPlan(preview, replaceFuture, soon) {
+  function applyGeneratedPlan(preview, replaceFuture, soon, runsAndSwims) {
     const { added, ...next } = replacePlan({ ...planParts, soon }, preview, replaceFuture);
     if (!added) {
       showToast("These days already have workouts");
       return false;
     }
-    savePlan(next);
+    savePlan(next, "", replaceSessions(sessions.all, runsAndSwims, preview.from));
     setReplaced(null);
     setPlanEdit("");
     if (planEdit === "edit") {
@@ -755,7 +780,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     }
     setMonthly(true);
     openCalendar({ view: "month", day: Object.keys(preview.planMap).sort()[0] });
-    showToast(added + " workouts added");
+    showToast(added + Object.keys(runsAndSwims).length + " workouts added");
     return true;
   }
   const syncRequest = useRef(null);
@@ -920,6 +945,10 @@ function AeroTrainerApp({ notice, onRestore }) {
       setPlans((old) => ({ ...old, [from]: plans[from], [to]: plans[to] }));
       setPlanMeta(planMeta);
     });
+  }
+  function moveSession(id, from, to) {
+    sessions.move(id, to);
+    showToast("Moved to " + shortDay(to), () => sessions.move(id, from));
   }
   /** With another FTP, the rider's levels and the watts of every ride change. The coming
    * rides of the plan follow at once, as the rider has already said yes. */
@@ -1496,8 +1525,10 @@ function AeroTrainerApp({ notice, onRestore }) {
           done,
           off: !!timeOff && key >= timeOff.from && key <= timeOff.to,
           update: needsUpdate(CALENDAR_LIBRARY, plans[key]),
+          sports: sessions.days[key] ?? [],
         };
       }),
+      sports: { list: sessions.days[today] ?? [], ...sportList },
       hasPlan,
       trainNow:
         planned || ride.rest || ride.done
@@ -1713,6 +1744,9 @@ function AeroTrainerApp({ notice, onRestore }) {
       lost={lost}
       recent={recentMinutes(logs, elsewhere, today)}
       longest={longestRide(logs, elsewhere, today)}
+      sports={recentSports}
+      sessions={sessions.all}
+      sessionDays={sessions.days}
       timeOff={timeOff}
       onTimeOff={() => setShowTimeOff(true)}
     />
@@ -1864,6 +1898,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           )}
           {activeTab === "calendar" && (
             <DeskCalendar
+              sports={sportList}
               at={calendarAt}
               today={today}
               ftp={profile.ftp}
@@ -1933,11 +1968,12 @@ function AeroTrainerApp({ notice, onRestore }) {
             workout={scheduleModalWorkout}
             from={moveFrom}
             today={today}
-            plans={plans}
+            plans={scheduleModalWorkout.session ? {} : plans}
             library={CALENDAR_LIBRARY}
             onClose={() => setScheduleModalWorkout(null)}
             onAdd={(key) => {
-              if (moveFrom) movePlan(moveFrom, key, scheduleModalWorkout);
+              if (scheduleModalWorkout.session) moveSession(scheduleModalWorkout.session, moveFrom, key);
+              else if (moveFrom) movePlan(moveFrom, key, scheduleModalWorkout);
               else scheduleOn(key, scheduleModalWorkout);
               setScheduleModalWorkout(null);
             }}
@@ -2019,6 +2055,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           )}
           {activeTab === "today" && (
             <MobileToday
+              sports={{ list: sessions.days[today] ?? [], ...sportList }}
               ride={rideOfToday()}
               coach={coachRec}
               matches={matches}
@@ -2113,6 +2150,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           )}
           {activeTab === "calendar" && (
             <MobileCalendar
+              sports={sportList}
               openAt={calendarAt?.day}
               today={today}
               monthly={monthly}
@@ -2217,11 +2255,12 @@ function AeroTrainerApp({ notice, onRestore }) {
           workout={scheduleModalWorkout}
           from={moveFrom}
           today={today}
-          plans={plans}
+          plans={scheduleModalWorkout.session ? {} : plans}
           library={CALENDAR_LIBRARY}
           onClose={() => setScheduleModalWorkout(null)}
           onAdd={(key) => {
-            if (moveFrom) movePlan(moveFrom, key, scheduleModalWorkout);
+            if (scheduleModalWorkout.session) moveSession(scheduleModalWorkout.session, moveFrom, key);
+            else if (moveFrom) movePlan(moveFrom, key, scheduleModalWorkout);
             else scheduleOn(key, scheduleModalWorkout);
             setScheduleModalWorkout(null);
           }}

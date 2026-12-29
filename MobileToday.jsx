@@ -6,6 +6,7 @@ import { Sheet } from "./AndroidShell";
 import { inShort, nextDay, onDay, Shape, title } from "./Desk.jsx";
 import { ftpReason } from "./ftp.mjs";
 import { ZONES } from "./IntervalProfileChart";
+import { SessionRows } from "./Sessions.jsx";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Picks, Row } from "./Menu.jsx";
 import { COLORS } from "./space/colors.js";
@@ -82,11 +83,11 @@ function Workout({ ride, backup, ftp, mode, onSwap, onChange }) {
   );
 }
 
-function RestDay({ kicker, event, update, next }) {
+function RestDay({ kicker, event, update, next, other }) {
   return (
     <section className="today-hero today-rest">
       {kicker && <p>{kicker}</p>}
-      <h2>{update ? UPDATE_HINT : event ? "Event day" : "Rest day"}</h2>
+      <h2>{update ? UPDATE_HINT : event ? "Event day" : other ? "No ride" : "Rest day"}</h2>
       {next && (
         <>
           <p className="menu-note">
@@ -133,6 +134,7 @@ function ChangeSheet({ ride, ftp, onAlternatives, onClose }) {
 }
 
 export default function MobileToday({
+  sports, // The runs and swims of today: { list, today, profile, sessions, onMove }
   ride,
   coach,
   matches,
@@ -256,9 +258,14 @@ export default function MobileToday({
             onChange={() => setChanging(true)}
           />
         ) : rest ? (
-          <RestDay kicker={ride.kicker} event={ride.event} update={ride.update} next={ride.next} />
+          <RestDay kicker={ride.kicker} event={ride.event} update={ride.update} next={ride.next} other={sports.list.length > 0} />
         ) : (
           <p className="menu-status">No workout fits</p>
+        )}
+        {sports.list.length > 0 && (
+          <Group title={workout ? "Also today" : "Today"}>
+            <SessionRows {...sports} />
+          </Group>
         )}
         {planned && hint && (
           <div className="menu-rows">

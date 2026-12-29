@@ -295,6 +295,14 @@ def athlete_vectors():
             row["mmp_model"] = rng.choice([None, model, model, "FFT"])
         return row
 
+    def paced():
+        """Runs and swims have a threshold pace, in meters a second."""
+        speeds = [None, True, "3.5", 0, -2, 0.2, 0.8, 0.95, 1.25, 1.6, 2, 2.6667, 3.508772, 3.9, 5.5, 9, 40]
+        return {
+            "types": rng.choice([None, "Run", ["Run", "TrailRun"], ["Run"], ["Swim", "OpenWaterSwim"], ["Swim"], ["Other"]]),
+            "threshold_pace": rng.choice(speeds),
+        }
+
     rows = []
     for _ in range(80):
         data = {
@@ -305,6 +313,9 @@ def athlete_vectors():
                 data[k] = rng.choice(numbers)
         sports = [rng.choice([None, sport(), sport(), sport()]) for _ in range(rng.randint(0, 4))]
         data["sportSettings"] = rng.choice([None, sports, sports, sports])
+        rows.append([data, athlete_profile(data)])
+    for _ in range(80):
+        data = {"sportSettings": [rng.choice([None, sport(), paced(), paced(), paced()]) for _ in range(rng.randint(1, 5))]}
         rows.append([data, athlete_profile(data)])
     return rows
 

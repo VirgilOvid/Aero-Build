@@ -11,6 +11,8 @@ import {
   startWarning,
   weekAt,
 } from "./planner.mjs";
+import { calendarOf, withSports } from "./sessions.mjs";
+import { isTriathlon, planSports, replaceSessions, usualHours } from "./sports.mjs";
 import { replacePlan, spanOf } from "./timeoff.mjs";
 import { dayKey, findWorkout } from "./training.mjs";
 
@@ -27,6 +29,8 @@ export function usePlan({
   rode, // Something today, so a plan starts tomorrow
   recent = null, // Minutes a week that the rider rode lately (recentMinutes)
   longest = 0, // Minutes of the longest of these rides (longestRide)
+  sports = {}, // Runs and swims of the last weeks (recentSport), as far as they are known
+  sessions = {}, // The planned ones
   lost = 0, // Levels that a break has cost (levelsLost)
   fresh, // Starts without the choices of the plan before.
 }) {
@@ -88,6 +92,23 @@ export function usePlan({
   const weeklyHours = Math.max(minHours, Math.min(maxHours, wanted));
   const [replaceFuture, setReplaceFuture] = useState(false);
 
+  // Runs and swims around the rides (sports.mjs). A triathlon asks for them.
+  const [runDays, setRunDays] = useState(saved?.runDays ?? []);
+  const [swimDays, setSwimDays] = useState(saved?.swimDays ?? []);
+  const [runTime, setRunHours] = useState(saved?.runHours);
+  const [swimTime, setSwimHours] = useState(saved?.swimHours);
+  const [asked, askSports] = useState(false);
+  const toggle = (set) => (day) => set((old) => (old.includes(day) ? old.filter((d) => d !== day) : [...old, day]));
+  const usual = usualHours(disciplineId);
+  const between = (hours, days, most) => Math.max(0.5, days.length / 2, Math.min(days.length * most, hours));
+  const runHours = between(runTime ?? usual.run, runDays, 2);
+  const swimHours = between(swimTime ?? usual.swim, swimDays, 1.5);
+  // The ones from Intervals.icu can come while this is open.
+  const [typedRun, setRunPace] = useState(null);
+  const [typedSwim, setSwimPace] = useState(null);
+  const runPace = typedRun ?? profile.runPace ?? null;
+  const swimPace = typedSwim ?? profile.swimPace ?? null;
+
   // Of a plan that runs, there has to be something left to ride.
   const minWeeks = Math.max(4, startDate ? weekAt({ startDate }, from) : 0);
   const minEvent = startDate && [addDaysStr(startDate, 28), addDaysStr(soon, 1)].sort()[1];
@@ -126,6 +147,8 @@ export function usePlan({
         retest,
         ftp,
         weightKg,
+        ...(runDays.length > 0 && { runDays, runHours }),
+        ...(swimDays.length > 0 && { swimDays, swimHours }),
       },
       library,
       levels,
@@ -151,10 +174,17 @@ export function usePlan({
     retest,
     ftp,
     weightKg,
+    runDays,
+    runHours,
+    swimDays,
+    swimHours,
     library,
     profile,prefs,historyAbility,
     lost,
   ]);
+
+  const paces = { runPace, swimPace, imperial: profile.imperial };
+  const planned = useMemo(() => planSports(preview, { history: sports, paces }), [preview, sports.run, sports.swim, runPace, swimPace]);
 
   const validFtp = Number.isInteger(ftp) && ftp >= 50 && ftp <= 600;
   const error = dateError || (days.length ? "" : "Choose at least one day.");
@@ -164,7 +194,7 @@ export function usePlan({
     : "";
   const choices = JSON.stringify([
     ftp, powerSource, retest, experience, mastersMode, disciplineId, baseStyle, lengthMode, totalWeeks,
-    eventDate, startDate, days, limits, timeMode, hours, longDays,
+    eventDate, startDate, days, limits, timeMode, hours, longDays, runDays, runTime, swimDays, swimTime, typedRun, typedSwim,
   ]);
   const [unchanged] = useState(choices);
   const changed = choices !== unchanged;
@@ -173,10 +203,11 @@ export function usePlan({
     const parts = { plans, planMeta: activePlanMeta, library: calendar, experience, soon };
     const { kept } = replacePlan(parts, preview, false);
     const after = replacePlan(parts, preview, replaceFuture);
-    return { kept, weeks: planWeeks(after.planMeta, after.plans, calendar) };
-  }, [plans, preview, activePlanMeta, calendar, experience, replaceFuture]);
+    const days = calendarOf(replaceSessions(sessions, planned, preview.from), paces, today);
+    return { kept, weeks: withSports(planWeeks(after.planMeta, after.plans, calendar), preview.config.startDate, days) };
+  }, [plans, preview, planned, activePlanMeta, calendar, experience, replaceFuture]);
   function handleApply() {
-    if (!validFtp || error || !onApplyPlan(preview, replaceFuture, soon)) return;
+    if (!validFtp || error || !onApplyPlan(preview, replaceFuture, soon, planned)) return;
     setProfile({
       ...profile,
       ftp: Math.max(50, Math.min(600, Number(ftp) || profile.ftp)),
@@ -184,6 +215,8 @@ export function usePlan({
       mastersMode,
       progressionLevels: riderLevels(profile, { ftp, weightKg, experience, lost }),
       levelsFtp: ftp,
+      ...(runPace && { runPace }),
+      ...(swimPace && { swimPace }),
       ...(lost > 0 && { levelsDay: today }),
       // With a ramp test, an estimated FTP stays an estimate until then.
       saved: profile.saved || powerSource !== "ramp" || ftp !== profile.ftp,
@@ -209,6 +242,21 @@ export function usePlan({
     minHours,
     maxHours,
     longDays: longDays.filter((day) => days.includes(day)),
+    sports: isTriathlon(disciplineId) || runDays.length > 0 || swimDays.length > 0 || asked,
+    askSports: () => askSports(true),
+    runDays,
+    runHours,
+    swimDays,
+    swimHours,
+    runPace,
+    swimPace,
+    paces,
+    toggleRun: toggle(setRunDays),
+    toggleSwim: toggle(setSwimDays),
+    setRunHours,
+    setSwimHours,
+    setRunPace,
+    setSwimPace,
     replaceFuture,
     changed,
     setPowerSource,

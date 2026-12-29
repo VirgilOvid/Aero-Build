@@ -787,6 +787,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     retest = false, // A ramp test in easy weeks
     ftp = 200,
     weightKg = 75,
+    runDays = [], // The runs are in sports.mjs.
   } = config;
 
   const experience = MOST_WORK[chosen] ? chosen : "intermediate";
@@ -817,7 +818,9 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   const weeklyHours = weekMinutes / 60;
   const isPolarized = baseStyle === "polarized";
 
-  const maxKeySessions = isMastersOrBeginner || days.length <= 4 || weeklyHours <= 4 ? 2 : 3;
+  // With two runs or more, one of them is a hard day for the legs too.
+  const forLegs = (isMastersOrBeginner ? 2 : 3) - (runDays.length > 1 ? 1 : 0);
+  const maxKeySessions = Math.min(forLegs, days.length <= 4 || weeklyHours <= 4 ? 2 : 3);
   let long = [];
   if (days.length > 1) {
     // The longest day. The weekend goes first when two are equal.

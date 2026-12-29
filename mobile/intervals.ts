@@ -72,6 +72,11 @@ export function athleteProfile(data: any): Record<string, string | number> {
       add("wPrime", sport.mmp_model?.wPrime, 1, 200000);
     }
   add("ftp", data.icu_ftp, 50, 600);
+  // Threshold paces come in meters a second. Aero has seconds a km, and for 100 m.
+  for (const [field, kind, meters, low, high] of [["runPace", "Run", 1000, 120, 900], ["swimPace", "Swim", 100, 40, 400]] as const)
+    for (const sport of sports)
+      if (Array.isArray(sport?.types) && sport.types.includes(kind) && typeof sport.threshold_pace === "number" && sport.threshold_pace > 0)
+        add(field, Math.round(meters / sport.threshold_pace), low, high);
   return profile;
 }
 
