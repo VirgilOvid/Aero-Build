@@ -131,7 +131,8 @@ export function calendarOf(sessions, profile, today) {
 export const notShown = (list, did) => list.filter((s) => !s.by || !did.some(({ activity }) => activity && s.by.split(" ").includes(String(activity.id))));
 export const isChecked = (s) => (!!s.by || !!s.done) && s.state !== "short";
 
-/** The weeks of a plan (planWeeks) with its runs and swims. */
+/** The weeks of a plan (planWeeks) with its runs and swims. They also know the phase of a week
+ * without a ride. */
 export function withSports(weeks, startDate, days) {
   const next = weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, sports: [] })), minutes: { ride: w.totalMin } }));
   for (const [date, list] of Object.entries(days)) {
@@ -140,6 +141,7 @@ export function withSports(weeks, startDate, days) {
     let day = week.days.find((d) => d.date === date);
     if (!day) week.days.push((day = { date, workout: null }));
     day.sports = list;
+    if (!week.weekRole) Object.assign(week, { phase: list[0].phase ?? week.phase, weekRole: list[0].weekRole ?? "" });
     for (const { sport, workout } of list) {
       week.minutes[sport] = (week.minutes[sport] ?? 0) + workout.durationMin;
       week.totalTss += workout.tss;
@@ -147,6 +149,20 @@ export function withSports(weeks, startDate, days) {
   }
   for (const week of next) week.days.sort((a, b) => (a.date < b.date ? -1 : 1));
   return next;
+}
+
+/** The next one after today that is still to do, or undefined */
+export const nextSession = (days, today) => {
+  const key = Object.keys(days).filter((day) => day > today && days[day].some((s) => !s.by && !s.done)).sort()[0];
+  return key && days[key].find((s) => !s.by && !s.done);
+};
+
+/** The runs and swims of the last weeks that no list of activities has: those checked off by
+ * hand, and those that another device found. */
+export function onlyHere(sessions, profile, activities) {
+  const known = new Set(activities.map((a) => String(a.id)));
+  const found = Object.values(sessions).filter((s) => s.by && s.seconds > 0 && !s.by.split(" ").some((id) => known.has(id)));
+  return [...byHand(sessions, profile), ...found.map((s) => ({ day: s.on ?? s.day, type: SPORTS[sportOf(s)], seconds: s.seconds }))];
 }
 
 /** Sessions that the athlete checked off, and that no other app has. Their planned load

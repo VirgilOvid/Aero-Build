@@ -7,10 +7,15 @@ import { account as own, useAccount } from "./account.mjs";
 import { useBack } from "./back.mjs";
 import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
 import { ExperienceField, Field, Row, UnitsField, WeightField } from "./Menu.jsx";
+import { SportIcon } from "./ActivityTotals.jsx";
+import { CALLED, PaceField, SPORT_NAMES } from "./PlanFields.jsx";
+import { paceText, shownPace } from "./sports.mjs";
 import { guessFtp } from "./planner.mjs";
 import { coaches } from "./Providers";
 import Setup, { Points } from "./Setup.jsx";
 import { ALL_PARTS, Hero } from "./space/Guide.jsx";
+
+const SPORT_ICONS = { ride: ["indoor"], run: ["run"], tri: ["swim", "indoor", "run"] };
 
 /** `newRider` is the profile that nobody has filled in. `trainer` is true when
  * a ramp test can start, and `onDone` hears whether to go on to one. With `onClose`,
@@ -85,13 +90,22 @@ export default function Welcome({
     // Pounds without a choice would be read as kilograms.
     imperial: profile.imperial ?? /-(US|LR|MM)\b/.test(navigator.language),
     experience: profile.experience,
+    sport: profile.sport ?? "ride",
+    runPace: profile.runPace,
     ...typed,
   };
+  // Who only runs has no use for an FTP. The easy rides start from an estimate.
+  const runner = rider.sport === "run";
+  const [pace, paceUnit] = shownPace("run", rider.runPace || 0, rider.imperial);
   const type = (name) => (value) => setTyped((old) => ({ ...old, [name]: value }));
   function keepRider() {
     const { ftp, ...about } = rider;
+    about.name ||= CALLED[rider.sport];
     const given = Object.entries(about).filter(([, value]) => value != null);
-    setProfile((old) => ({ ...old, ...Object.fromEntries(given) }));
+    setProfile((old) => {
+      const next = { ...old, ...Object.fromEntries(given) };
+      return runner && !old.saved ? { ...next, ftp: guessFtp(next.weightKg, next.experience) } : next;
+    });
     go(step + 1);
   }
   const guess = guessFtp(profile.weightKg, profile.experience);
@@ -178,6 +192,7 @@ export default function Welcome({
               <Points
                 items={[
                   "Loads profile, fitness and sleep",
+                  "Runs, swims and rides from a watch",
                   "Uploads rides",
                 ]}
               />
@@ -186,13 +201,34 @@ export default function Welcome({
             other: { label: "No thanks", run: () => use("useIntervals", false) },
           },
     !met && {
-      title: "Rider",
+      title: "Which sport?",
+      body: (
+        <div className="menu-rows">
+          {SPORT_NAMES.map(([id, name]) => (
+            <button key={id} type="button" className="menu-row sport-row" aria-pressed={rider.sport === id} onClick={() => type("sport")(id)}>
+              <span className="menu-text">
+                <span className="menu-label">{name}</span>
+              </span>
+              {SPORT_ICONS[id].map((sport) => (
+                <SportIcon key={sport} sport={sport} size={24} />
+              ))}
+            </button>
+          ))}
+        </div>
+      ),
+      main: next,
+    },
+    !met && {
+      title: CALLED[rider.sport],
       body: (
         <div className="menu-rows">
           <UnitsField imperial={rider.imperial} onChange={type("imperial")} />
           <Field label="Name" type="text" live value={rider.name} onChange={type("name")} />
           <WeightField live imperial={rider.imperial} value={rider.weightKg} onChange={type("weightKg")} />
-          <ExperienceField value={rider.experience} onChange={type("experience")} />
+          {!runner && <ExperienceField value={rider.experience} onChange={type("experience")} />}
+          {rider.sport !== "ride" && (
+            <PaceField sport="run" label="Run pace" note="Optional: the best for 1 hour" value={rider.runPace} imperial={rider.imperial} onChange={type("runPace")} />
+          )}
           <Field
             label="Max heart rate"
             note="Optional"
@@ -221,7 +257,7 @@ export default function Welcome({
       main: { label: "Continue", run: keepRider, disabled: rider.weightKg == null },
       other: rider.weightKg == null && { label: "Later", run: keepRider },
     },
-    !met && {
+    !met && !runner && {
       title: "FTP",
       body: (
         <div className="menu-rows">
@@ -302,7 +338,7 @@ export default function Welcome({
         : { label: "Turn it on", run: () => setProfile((old) => ({ ...old, useSpace: true })) },
       other: { ...off("useSpace"), ...(!inSpace && { label: "No thanks" }) },
     },
-    !profile.saved
+    !profile.saved && !runner
       ? {
           title: "Ramp test",
           body: (
@@ -322,7 +358,8 @@ export default function Welcome({
           title: "All set",
           body: (
             <div className="menu-rows">
-              <Row label="FTP" value={profile.ftp + " W"} />
+              {!runner && <Row label="FTP" value={profile.ftp + " W"} />}
+              {runner && rider.runPace && <Row label="Run pace" value={`${paceText(pace)} ${paceUnit}`} />}
               <Row
                 label="Intervals.icu"
                 value={profile.useIntervals === false ? "Off" : icu ? "Connected" : "Not connected"}
@@ -333,10 +370,10 @@ export default function Welcome({
               />
               <Row label="Space game" value={inSpace ? "On" : "Off"} />
               <Row label="Aero account" value={account.on ? "On" : "Off"} />
-              <Row label="Workouts" value={workouts.toLocaleString()} />
+              {!runner && <Row label="Workouts" value={workouts.toLocaleString()} />}
             </div>
           ),
-          main: { label: "Let’s ride", run: () => onDone(false) },
+          main: { label: "Let’s go", run: () => onDone(false) },
         },
   ].filter(Boolean);
 

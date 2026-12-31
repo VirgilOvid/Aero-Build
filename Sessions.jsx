@@ -65,10 +65,11 @@ function Steps({ workout, profile }) {
   );
 }
 
+const planned = (workout, imperial) => [[workout.durationMin, "min"], far(workout, imperial), [workout.tss, "TSS"]].filter(Boolean);
 export const Plan = ({ workout, profile }) => (
   <>
     <PaceChart workout={workout} profile={profile} />
-    <Numbers rows={[[workout.durationMin, "min"], far(workout, profile.imperial), [workout.tss, "TSS"]].filter(Boolean)} />
+    <Numbers rows={planned(workout, profile.imperial)} />
     <Steps workout={workout} profile={profile} />
   </>
 );
@@ -170,6 +171,27 @@ export function SessionDialog({ s, today, profile, sessions, onMove, onClose }) 
       <Plan workout={s.workout} profile={profile} />
       {!s.by && <SessionButtons s={s} today={today} sessions={sessions} onMove={onMove} />}
     </Dialog>
+  );
+}
+
+/** The run of today, on a day without a ride. Both builds have it where the ride would be. */
+export function TodayRun({ desk, s, today, profile, sessions, children }) {
+  return (
+    <>
+      <Numbers large rows={s.by ? actual(s, profile.imperial) : planned(s.workout, profile.imperial)} />
+      <PaceChart workout={s.workout} profile={profile} height={desk ? 200 : 150} />
+      <Steps workout={s.workout} profile={profile} />
+      {(!s.by || children) && (
+        <div className={desk ? "line" : "today-actions"}>
+          {!s.by && (
+            <button type="button" className={desk ? (s.done ? "btn big" : "btn go big") : "today-start" + (s.done ? " quiet" : "")} data-pad-first onClick={() => sessions.check(s.id, !s.done)}>
+              {!s.done && <Check size={20} strokeWidth={3} />} {s.done ? "Not done" : "Mark as done"}
+            </button>
+          )}
+          {children}
+        </div>
+      )}
+    </>
   );
 }
 

@@ -137,7 +137,7 @@ export default function MobileCalendar({
       {d.update && <Row label={UPDATE_HINT} />}
       {d.off && !d.plan && !d.update && <Row label="Paused" />}
       {!d.off && !d.plan && d.key >= today && <Row icon={Plus} label={d.sessions.length ? "Add a ride" : "Add a workout"} onClick={() => onAdd(d.key)} />}
-      {!d.off && !d.plan && d.key < today && !d.rides.length && !d.other.length && !d.sessions.length && <Row label="No rides" />}
+      {!d.off && !d.plan && d.key < today && !d.rides.length && !d.other.length && !d.sessions.length && <Row label={sports.profile.sport === "run" ? "No workout" : "No rides"} />}
     </>
   );
 

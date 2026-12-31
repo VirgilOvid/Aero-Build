@@ -152,6 +152,18 @@ try {
   assert.ok(await setup.getByRole("button", { name: "Connect", exact: true }).isDisabled());
   await next("Back");
   await next("No thanks");
+  // The sport. A runner has no FTP and no ramp test.
+  await setup.getByRole("heading", { name: "Which sport?" }).waitFor();
+  await next("Running");
+  await shot("setup-sport");
+  await next("Continue");
+  await setup.getByRole("heading", { name: "Runner" }).waitFor();
+  await setup.getByLabel("Run pace").waitFor();
+  assert.match(await setup.innerText(), /Step 4 of 7/);
+  await next("Back");
+  await next("Cycling");
+  await next("Continue");
+  assert.match(await setup.innerText(), /Step 4 of 8/);
   // The rider profile. Nothing looks filled in before the rider did it.
   const go = setup.getByRole("button", { name: "Continue", exact: true });
   const weight = setup.getByLabel("Weight");
@@ -225,7 +237,7 @@ try {
   await next("Turn off");
   assert.match(await setup.innerText(), /Space game\s+Off/);
   assert.match(await setup.innerText(), /Intervals\.icu\s+Off\s+AI coach\s+Not set up/);
-  await next("Let’s ride");
+  await next("Let’s go");
   await setup.waitFor({ state: "detached" });
   const seen = async () => await w.locator("main").innerText();
   assert.doesNotMatch(await seen(), /HRV|Sleep/);
