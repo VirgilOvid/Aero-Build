@@ -91,10 +91,10 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
   );
 }
 
-function Rides({ profile, setProfile, route, fitDir, notify }) {
+function Rides({ hw, profile, setProfile, route, fitDir, notify }) {
   return (
     <div className="menu-rows">
-      <RideOptions profile={profile} setProfile={setProfile} route={route} />
+      <RideOptions hw={hw} profile={profile} setProfile={setProfile} route={route} />
       <CatalogField profile={profile} setProfile={setProfile} />
       <SpaceSwitch profile={profile} setProfile={setProfile} />
       <Row

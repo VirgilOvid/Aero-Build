@@ -50,7 +50,7 @@ import { resolveDisplays, uniqueSize } from "../shared/displays";
 import { keyPages } from "../shared/keys";
 import { HTPC, playerPath, serviceCommand } from "./htpc";
 import { serviceTrustStore } from "./certificates";
-import { besides, LEAST, MINI, miniBounds } from "./mini";
+import { LEAST, MINI, miniBounds, opacityPercent } from "./mini";
 import { createPlayer, badge, control } from "./plex";
 
 const testing = !!process.env.AERO_TEST;
@@ -85,6 +85,7 @@ let config = {
   autoOpen: false,
   diagnostics: true,
   autoUpdate: true,
+  miniOpacity: 95,
   mini: undefined as Electron.Rectangle | undefined, // Where the small window was last
   version: "", // That ran last
   rider: "", // Who rode last, if there are several (riders.ts)
@@ -93,6 +94,7 @@ try {
   Object.assign(config, JSON.parse(fs.readFileSync(file, "utf8")));
 } catch {}
 Object.assign(config, loadControls(config));
+config.miniOpacity = opacityPercent(config.miniOpacity);
 const diagnostic = new Diagnostics(store, () => config.diagnostics !== false);
 let main: BrowserWindow;
 let mini: BrowserWindow | null = null;
@@ -243,7 +245,7 @@ function place(win: BrowserWindow, media: boolean) {
   });
   const widthFit = media && single ? Math.floor(width * 0.7) : width;
   const heightFit = media && single ? Math.floor(height * 0.7) : height;
-  const bounds = (media && besideMini()) || {
+  const bounds = {
     x: x + Math.floor((width - widthFit) / 2),
     y: y + Math.floor((height - heightFit) / 2),
     width: widthFit,
@@ -378,7 +380,7 @@ async function placeNative(
     native === instance &&
     !quitting &&
     !main.isDestroyed();
-  const ok = await instance.place(target(true), fullscreen, besideMini()).catch(() => false);
+  const ok = await instance.place(target(true), fullscreen).catch(() => false);
   if (!current()) return;
   diagnostic.log("placement", {
     role: "htpc",
@@ -401,10 +403,6 @@ async function placeNative(
 function makeRoom() {
   if (riding && !mini && screen.getAllDisplays().length === 1) send({ type: "ride", action: "mini" });
 }
-/** On the only screen: what the small window leaves of it, for Plex. */
-function besideMini() {
-  if (mini && screen.getAllDisplays().length === 1) return besides(mini.getBounds(), target(true).workArea);
-}
 /** The page has opened its small window. */
 function showMini(win: BrowserWindow) {
   mini = win;
@@ -422,8 +420,7 @@ function showMini(win: BrowserWindow) {
     main.once("leave-full-screen", hide);
     main.setFullScreen(false);
   } else hide();
-  if (player && besideMini()) void place(player, true);
-  if (besideMini()) void placeNative();
+  // Observe native movement only. Moving this window must never resize it or another app.
   const moved = () => void (config.mini = win.getBounds());
   win.on("move", moved);
   win.on("resize", moved);
@@ -796,7 +793,8 @@ function handlers() {
     }
     const turnedOffPlex = config.plexEnabled !== false && next.plexEnabled === false;
     const turnedOnUpdates = config.autoUpdate === false && next.autoUpdate !== false;
-    config = { ...next, ...loadControls(next), version: config.version, rider: config.rider, mini: config.mini };
+    config = { ...next, ...loadControls(next), miniOpacity: opacityPercent(next.miniOpacity), version: config.version, rider: config.rider, mini: config.mini };
+    if (config.miniOpacity !== saved.miniOpacity) mini?.setOpacity(config.miniOpacity / 100);
     if (config.padCombo !== pads.combo.join("+")) pads.clear();
     pads.combo = config.padCombo.split("+");
     fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600 });
@@ -1021,7 +1019,14 @@ app
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
-          ...miniBounds(config.mini, screen.getDisplayMatching(main.getBounds()).workArea),
+          ...miniBounds(
+            config.mini,
+            screen.getDisplayMatching(main.getBounds()).workArea,
+            screen.getAllDisplays().map((d) => d.workArea),
+          ),
+          opacity: config.miniOpacity / 100,
+          movable: true,
+          resizable: true,
           minWidth: LEAST.width,
           minHeight: LEAST.height,
           frame: false,
@@ -1029,7 +1034,7 @@ app
           maximizable: false,
           fullscreenable: false,
           title: "Aero",
-          backgroundColor: "#000",
+          backgroundColor: "#090b0e",
           icon: path.join(root, "icon.png"),
         },
       };

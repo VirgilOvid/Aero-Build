@@ -1117,7 +1117,7 @@ try {
       const opened = app.waitForEvent("window");
       await open();
       const page = await opened;
-      await page.getByText("Heart rate").waitFor();
+      await page.locator(".mini-bpm").waitFor();
       for (let tries = 0; (await shown())["Aero Trainer"].seen; tries++) {
         assert.ok(tries < 40, "Aero's own window is still there");
         await page.waitForTimeout(50);
@@ -1134,19 +1134,24 @@ try {
     };
     await w.mouse.move(300, 300);
     // A Mac's Dock grows a little once the small window is open, and takes that from the area.
-    const { area } = (await shown())["Aero Trainer"];
+    const beforeMini = await shown();
+    const { area } = beforeMini["Aero Trainer"];
     let mini = await small(() => click("Mini"));
     const place = await shown();
     assert.ok(place.Aero.over);
     assert.ok(place.Aero.top + place.Aero.height <= area.y + area.height + 1);
-    if (desk.displays.length === 1) assert.ok(place["Aero Media"].top + place["Aero Media"].height <= place.Aero.top + 1, "Plex lies under the small window");
-    const left = () => mini.locator(".mini-foot > span:not(.mini-plot)").innerText();
+    if (desk.displays.length === 1) {
+      for (const field of ["left", "top", "width", "height"])
+        assert.equal(place["Aero Media"][field], beforeMini["Aero Media"][field], "Mini moved the media window");
+    }
+    const left = () => mini.locator(".mini-total b").innerText();
     const before = await left();
-    await mini.waitForFunction((was) => document.querySelector(".mini-foot > span:not(.mini-plot)").innerText !== was, before);
+    await mini.waitForFunction((was) => document.querySelector(".mini-total b").innerText !== was, before);
     // A blank page can't load the fonts itself.
     await mini.waitForFunction(() => ["Inter", "DM Mono", "Public Sans"].every((name) => [...document.fonts].some((font) => font.family.includes(name) && font.status === "loaded")));
     if (process.env.AERO_SHOTS) await mini.screenshot({ path: join(process.env.AERO_SHOTS, "mini.png") });
     const easy = calls.at(-1);
+    await mini.getByRole("button", { name: "Adjust intensity" }).click();
     await mini.getByRole("button", { name: "5% harder" }).click();
     // The click closes its own window, sometimes before Playwright hears that it worked.
     const expand = async () => {
@@ -1161,15 +1166,16 @@ try {
       await mini.waitForTimeout(50);
     }
     await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).click();
+    await mini.getByRole("button", { name: "Close intensity controls" }).click();
     await mini.getByRole("button", { name: "Pause" }).click();
     await mini.getByRole("button", { name: "Resume" }).waitFor();
     assert.equal(calls.at(-1), null);
     await mini.getByRole("button", { name: "Resume" }).click();
     await mini.getByRole("button", { name: "Pause" }).waitFor();
-    // Without input only the numbers and the picture stay.
-    await mini.locator('[data-bars="rest"]').waitFor();
-    await mini.mouse.move(200, 40);
-    await mini.mouse.move(220, 40);
+    // The controls and the workout now have separate space, including at rest.
+    await mini.waitForTimeout(4100);
+    await mini.getByRole("button", { name: "Add one minute" }).waitFor();
+    assert.equal(await mini.locator(".mini-grip").evaluate((el) => getComputedStyle(el).webkitAppRegion), "drag");
     await expand();
     // It opens where it was left.
     mini = await small(() => key("M"));
