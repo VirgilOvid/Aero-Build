@@ -120,7 +120,10 @@ export function calendarOf(sessions, profile, today) {
   for (const [day, list] of Object.entries(byDay(sessions))) {
     const rows = list.flatMap((s) => {
       const workout = sportWorkout(s.workout, profile);
-      return workout ? [{ ...s, sport: workout.sport, workout, state: stateOf(s, today) }] : [];
+      if (!workout) return [];
+      // Not after an illness, when it's a short one, and strides have a name of their own.
+      if (s.mediumLong && workout.kind === "easy" && !s.wasId) workout.name = "Medium-long run";
+      return [{ ...s, sport: workout.sport, workout, state: stateOf(s, today) }];
     });
     if (rows.length) days[day] = rows;
   }
