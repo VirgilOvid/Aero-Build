@@ -95,7 +95,7 @@ jobs:
 
   # A version tag makes a draft release. Aero offers the update after someone publishes it.
   release:
-    if: !cancelled()
+    if: ${{ !cancelled() }}
     needs: [test-and-package, apple-chip, android]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
