@@ -1,13 +1,14 @@
 // Desktop mini player. The main HUD owns the ride and all hardware commands.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bluetooth, Check, ChevronsRight, GripVertical, Heart, Maximize2, Pause, Play } from "lucide-react";
+import { Bluetooth, Check, ChevronsRight, GripVertical, Heart, Maximize2, Minus, Pause, Play, Plus } from "lucide-react";
 import { Bars } from "./Desk.jsx";
 import { formatTime } from "./IntervalProfileChart";
 import { miniLayout, miniTimeline } from "./miniLayout.mjs";
 import { Logo } from "./space/look.jsx";
 import { MiniShip } from "./space/Flight.jsx";
 import { wattsOf } from "./training.mjs";
+import { useHeld } from "./useHeld.js";
 import "./mini.css";
 
 function Brand() {
@@ -77,6 +78,8 @@ function Mini(props) {
   const step = part.at + "/" + part.of;
   const stepName = part.name ? part.name + " · " : "";
   const brief = size.mode === "stack" || size.mode === "chart";
+  const less = useHeld(() => act("less"), intensityPct <= 50);
+  const more = useHeld(() => act("more"), intensityPct >= 150);
   const action = (label, content, run, disabled = false) => (
     <button type="button" aria-label={label} title={label} onClick={run} disabled={disabled}>{content}</button>
   );
@@ -124,9 +127,9 @@ function Mini(props) {
       <button type="button" className="mini-expand" title="Expand" aria-label="Expand" onClick={onClose}><Maximize2 /></button>
       {adjust && (
         <div className="mini-adjust" role="group" aria-label="Workout intensity">
-          {action("5% easier", "−5%", () => act("down"), intensityPct <= 50)}
+          <button type="button" aria-label="Less intensity" title="Less intensity" {...less}><Minus /></button>
           {action("Intensity " + intensityPct + "%, back to 100%", intensityPct + "%", () => act("reset"))}
-          {action("5% harder", "+5%", () => act("up"), intensityPct >= 150)}
+          <button type="button" aria-label="More intensity" title="More intensity" {...more}><Plus /></button>
           {action("Close intensity controls", <Check />, () => setAdjust(false))}
         </div>
       )}

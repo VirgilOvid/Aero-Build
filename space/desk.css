@@ -385,9 +385,6 @@
   padding-inline: 0;
   background: none;
 }
-.desk .ride-frame > footer {
-  gap: 2px;
-}
 .desk .ride-frame > footer .go {
   font-size: 20px;
 }
