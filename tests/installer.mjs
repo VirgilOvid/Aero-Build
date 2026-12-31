@@ -106,7 +106,7 @@ if (windows) {
 stop();
 console.log("Installed", exe);
 
-// A newer release, which is the same file. So it doesn't know its tag, unless CI built it for one.
+// A newer release, which is the same file. If CI built it for a release, it goes by that name.
 let tag = `v${version}-build.99`;
 const repo = JSON.parse(fs.readFileSync(join(resources, "package.json"), "utf8")).releases || "VirgilOvid/Aero-Build";
 const bytes = fs.readFileSync(update);
@@ -196,6 +196,7 @@ try {
   await until("Aero to close", () => !running());
 
   // It is not offered again.
+  tag = JSON.parse(fs.readFileSync(join(resources, "package.json"), "utf8")).release || tag;
   app = await launch();
   w = await app.firstWindow();
   w.setDefaultTimeout(pause);
