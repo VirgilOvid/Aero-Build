@@ -33,6 +33,12 @@ function Way({ seconds, elapsed, moving }) {
   );
 }
 
+// The small chart has its own time scale. Reuse the rider's ship without the map.
+export function MiniShip({ moving }) {
+  const [book] = useSaved("space");
+  return <Hull book={book} moving={moving} />;
+}
+
 function Hull({ book, moving, style }) {
   const [look] = useLook();
   const canvas = useRef(null);
