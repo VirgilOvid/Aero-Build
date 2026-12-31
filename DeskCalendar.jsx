@@ -1,6 +1,7 @@
 // The desktop's Calendar: a month, a week, or the rides that were recorded.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MoreHorizontal, Play } from "lucide-react";
+import { Years } from "./Years.jsx";
 import { ActivityTotals, amounts, Done } from "./ActivityTotals.jsx";
 import { Bars, Facts, Head, Item, longDay, Numbers, onDay, Popover, shortDay, span, Tabs, title, useRemembered } from "./Desk.jsx";
 import { RideDialog } from "./DeskDialogs.jsx";
@@ -168,7 +169,7 @@ function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, f
         </>
       )}
       {sessions.map((s, i) => (
-        <DeskSession key={s.id} s={s} first={!i && !(plan && !rides.length)} today={today} profile={sports.profile} sessions={sports.sessions} onMove={sports.onMove} />
+        <DeskSession key={s.id} s={s} first={!i && !(plan && !rides.length)} today={today} profile={sports.profile} sessions={sports.sessions} onMove={sports.onMove} onPick={sports.onPick} />
       ))}
       {!plan && !rides.length && !external.length && !sessions.length && key !== event && <p className="sub">{update ? UPDATE_HINT : off ? "Paused" : past || !hasPlan ? (sports.profile.sport === "run" ? "No workout" : "No ride") : "Rest day"}</p>}
       {!plan && !past && (
@@ -181,7 +182,7 @@ function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, f
 }
 
 export default function DeskCalendar({
-  sports, // Runs and swims: { profile, sessions, onMove }
+  sports, // Runs and swims: { profile, sessions, onMove, onPick }
   at,
   today,
   ftp,
@@ -193,7 +194,6 @@ export default function DeskCalendar({
   logs,
   activities,
   since,
-  reach,
   library,
   fitness,
   onStart,
@@ -247,10 +247,6 @@ export default function DeskCalendar({
       ? weekOf(selected)
       : Array.from({ length: new Date(year, month, 0).getDate() }, (_, i) => addDaysStr(first, i))
   ).map(day);
-  const from = days[0].key;
-  useEffect(() => {
-    if (view !== "rides") void reach(from);
-  }, [view, from, reach]);
   const move = (by) =>
     select(
       view === "week"
@@ -263,6 +259,8 @@ export default function DeskCalendar({
   const heading =
     view === "rides"
       ? "Rides"
+      : view === "years"
+      ? "Years"
       : view === "week"
         ? `${onDay(days[0].key, { month: "short", day: "numeric" })} – ${onDay(days[6].key, { month: "short", day: "numeric" })}`
         : onDay(first, { month: "long", year: "numeric" });
@@ -294,7 +292,7 @@ export default function DeskCalendar({
   return (
     <>
       <Head title={heading}>
-        {view !== "rides" && (
+        {["month", "week"].includes(view) && (
           <>
             <button type="button" className="btn" aria-label={"Previous " + view} onClick={() => move(-1)}>
               <ChevronLeft size={17} />
@@ -313,12 +311,18 @@ export default function DeskCalendar({
           options={[
             ["month", "Month"],
             ["week", "Week"],
+            ["years", "Years"],
             ["rides", "Rides"],
           ]}
           onChange={setView}
         />
       </Head>
-      {view === "rides" ? (
+      {view === "years" ? (
+        <Years logs={logs} activities={activities} today={today} onOpen={(month) => {
+          select(today.startsWith(month) ? today : month + "-01");
+          setView("month");
+        }} />
+      ) : view === "rides" ? (
         <>
           <div className="line">
             <p className="sub grow">
@@ -456,7 +460,7 @@ export default function DeskCalendar({
             <p className="sub totals">
               {load} TSS planned · {done} done
             </p>
-            <ActivityTotals imperial={imperial} logs={logs} activities={activities} since={since} from={from} to={days.at(-1).key} />
+            <ActivityTotals imperial={imperial} logs={logs} activities={activities} since={since} from={days[0].key} to={days.at(-1).key} />
           </div>
           <DayPanel
             key={selected}

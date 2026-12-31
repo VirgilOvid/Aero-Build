@@ -88,8 +88,11 @@ html[data-android] .today-hero .today-start.quiet {
   padding-top: 0;
   border-top: 0;
 }
+.desk .session > .line:has(> .btn) {
+  flex-wrap: wrap;
+}
 .desk .session > .line > .btn {
-  flex: 1;
+  flex: 1 1 auto;
   padding-inline: 8px;
 }
 .desk .session h2 .lucide-check,
@@ -212,4 +215,11 @@ html[data-android] .facts {
   .desk .today-sessions > div {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.desk .session-recordings {
+  display: grid;
+  margin-inline: -12px;
+}
+.desk .session-recordings .item > small {
+  flex: none;
 }

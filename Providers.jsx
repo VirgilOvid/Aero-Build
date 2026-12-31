@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { account } from "./account.mjs";
+import { past } from "./pastStore.mjs";
 import { api } from "./services.mjs";
 
 /** "Local" means that no provider is set up. */
@@ -39,6 +40,7 @@ export function useProviders(notify) {
           const { data, saved } = latest.current;
           const next = { ...(saved ?? initial), intervals: key };
           intervals.current = key;
+          if (!key) void past.clear();
           // Another key can be half typed.
           update(data === saved || data === initial ? next : (old) => ({ ...old, intervals: key }));
           setShared(key);
@@ -158,6 +160,7 @@ export function useProviders(notify) {
     if (changed) {
       setShared("");
       account.loginChanged(!key);
+      void (key ? past.again() : past.clear());
     }
     try {
       if (await window.aero.save(next)) setSaved(next);

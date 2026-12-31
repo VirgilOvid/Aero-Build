@@ -71,7 +71,7 @@ const timeOff: Check = (v) =>
 const session: Check = (v) =>
   map(plain)(v) && day(v.day) && text(60)(v.workout) && /^(run|swim)\./.test(v.workout) && moment(v.plan) &&
   number(0, 200)(v.week) && [v.on, v.was].every((d) => d === undefined || day(d)) &&
-  [v.by, v.not, v.wasId, v.phase, v.weekRole].every((t) => t === undefined || text()(t)) &&
+  [v.by, v.not, v.pick, v.wasId, v.phase, v.weekRole].every((t) => t === undefined || text()(t)) &&
   [v.part, v.seconds, v.meters, v.tss].every((n) => n === undefined || number(0)(n));
 
 /** An entry in the log book of the space game (space/rules.mjs). */
@@ -185,6 +185,10 @@ export function readSettings(source: any): Record<string, any> {
   return result;
 }
 
+/** An activity in the history: its id, its day and when it began come first (past.mjs). */
+const activity: Check = (row) =>
+  Array.isArray(row) && row.length >= 3 && row.length <= 40 && row.slice(0, 3).every(text(60)) && day(row[1]) && !Number.isNaN(Date.parse(row[2])) && row.every(plain);
+
 /** Not rides: the unfinished one, and the desktop's imported workouts (storage.py). */
 const HELD = ["pending", "custom"];
 const sample: Check = (row) =>
@@ -273,6 +277,10 @@ export function readItem(key: string, value: any): unknown {
       return mine(readWorkout(value));
     case "ride":
       return mine(readLog(value));
+    case "past": {
+      const rows = object(value) && Array.isArray(value.rows) ? value.rows.filter(activity).slice(0, 2000) : [];
+      return /^\d{4}-\d\d$/.test(id) && rows.length ? { rows } : undefined;
+    }
     case "space":
       return (readers.space({ [id]: value }) as Record<string, unknown>)[id];
   }

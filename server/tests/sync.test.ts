@@ -472,6 +472,25 @@ test("an account can't take up more than its share", async () => {
   await small.stop();
 });
 
+test("twenty years of activities take a small part of an account", async () => {
+  const { list: [phone, computer], key } = await devices(aero, 2);
+  const past: Record<string, unknown[][]> = {};
+  // Two a day, and no two are the same.
+  for (let i = 0; i < 14_600; i++) {
+    const start = new Date(Date.UTC(2006, 11, 31, 5) + i * 432e5 + ((i * 7919) % 3600) * 1000).toISOString();
+    (past[start.slice(0, 7)] ??= []).push([
+      "i" + (1e7 + ((i * 48271) % 9e7)), start.slice(0, 10), start, `Morning Run, ${i % 9} x ${i % 7} min @ threshold ${(i * 7919).toString(36)}`,
+      "Run", "GARMIN_CONNECT", 900 + ((i * 131) % 9000), 2000 + ((i * 977) % 30000) + 0.4, 20 + (i % 180), i % 3 ? null : i % 10, 55.5 + (i % 40), 300 + (i % 900), null, 1,
+    ]);
+  }
+  phone!.edit((l) => void (l.past = past));
+  await phone!.sync();
+  const { used, quota } = await aero.good("GET", "/v1/account", undefined, key);
+  assert.ok(used < quota * 0.02, `${used} of ${quota} bytes`);
+  await computer!.sync();
+  assert.deepEqual(computer!.local.past, past);
+});
+
 test("a large account arrives in pages, deleted items included", async () => {
   const { list: [phone, computer], key } = await devices(aero, 2);
   phone!.edit((l) => {

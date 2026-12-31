@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTIN } from "../builtin.mjs";
 import { addDaysStr, daysBetween, generateTrainingPlan, riderLevels } from "../planner.mjs";
-import { byHand, matchSessions, stateOf } from "../sessions.mjs";
+import { readItem } from "../shared/checks.ts";
+import { byHand, calendarOf, matchSessions, recordingsFor, stateOf } from "../sessions.mjs";
 import {
   aimOf, byDay, linesOf, partsOf, pauseSessions, planSports, recentSport, replaceSessions, sportOf, sportWorkout,
 } from "../sports.mjs";
@@ -314,6 +315,42 @@ test("What the athlete says goes first", () => {
   assert.equal(byHand(both, paces).length, 0);
   // Deleted on Intervals.icu
   assert.deepEqual(match(both, []), hand);
+});
+
+test("The recording that the athlete chose counts, whatever its day and length", () => {
+  const plan = { a: session("2027-01-05", "run.easy.40", { pick: "i3" }), b: session("2027-01-08", "run.long.60") };
+  const runs = [run("i1", "2027-01-05", 40), run("i3", "2027-01-08", 58)];
+  const { a, b } = match(plan, runs);
+  assert.deepEqual([a.by, a.on, a.part], ["i3", "2027-01-08", 145]);
+  // The other one that would have it takes what is left.
+  assert.equal(b.by, undefined);
+  assert.equal(match(plan, [...runs, run("i4", "2027-01-08", 61, { start: "2027-01-08T18:00:00" })]).b.by, "i4");
+  const again = match(plan, runs);
+  assert.equal(match(again, runs), again);
+  // Of a run from two watches, the chosen one stays.
+  const twin = run("i5", "2027-01-08", 60, { start: "2027-01-08T06:59:00" });
+  assert.deepEqual([match(plan, [...runs, twin]).a.by, match(plan, [...runs, twin]).b.by], ["i3", undefined]);
+  // Deleted on Intervals.icu, it's as if nobody had chosen.
+  assert.equal(match(again, [runs[0]]).a.by, "i1");
+  // But one that is older than the list stays.
+  const old = { a: session("2027-01-02", "run.easy.40", { pick: "i0", by: "i0", on: "2026-12-30", part: 100, seconds: 2400 }) };
+  assert.equal(match(old, [run("i1", "2027-01-02", 40)]), old);
+  const saved = { ...plan.a, plan: Date.parse("2027-01-01") };
+  assert.deepEqual(readItem("session/a", saved), saved);
+});
+
+test("The recordings to choose from are of the sport and the days around it", () => {
+  const plan = { a: session("2027-01-05", "run.easy.40"), b: session("2027-01-07", "run.easy.40") };
+  const runs = [
+    run("i1", "2027-01-04", 20), run("i2", "2027-01-07", 40), run("i3", "2027-01-13", 40), run("i4", "2026-12-28", 40),
+    run("i5", "2027-01-05", 12), run("i6", "2027-01-05", 11, { start: "2027-01-05T07:00:30" }), run("r", "2027-01-05", 60, { type: "Ride" }),
+  ];
+  const { "2027-01-05": [a], "2027-01-07": [b] } = calendarOf(match(plan, runs), paces, "2027-01-10");
+  const ids = (s, today = "2027-01-15") => recordingsFor(s, runs, today).map((x) => x.id);
+  assert.deepEqual([a.by, b.by], ["i5", "i2"]);
+  assert.deepEqual(ids(a), ["i1", "i2"]); // Not its own, nor the same run from another watch
+  assert.deepEqual(ids(b), ["i5", "i1", "i3"]);
+  assert.deepEqual(ids(b, "2027-01-10"), ["i5", "i1"]);
 });
 
 test("Rides, Strava without details and older days change nothing", () => {

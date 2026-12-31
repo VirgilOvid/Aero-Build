@@ -18,12 +18,14 @@ on:
 permissions:
   contents: read
 jobs:
-  # The release this run makes, if any. Merging the notes of a new version into main releases it.
+  # `tag` is the release this run makes, if any. Merging the notes of a new version into main
+  # releases it. `name` is what its packages are called inside. A check before the merge has it too.
   version:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.release.outputs.tag }}
+      name: ${{ steps.release.outputs.name }}
     steps:
       - uses: actions/checkout@v4
       - id: release
@@ -33,14 +35,18 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             [[ "$GITHUB_REF_NAME" =~ ^v"$version"(-build\.[0-9]+)?$ ]] || { echo "::error::$GITHUB_REF_NAME isn't version $version"; exit 1; }
             echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "name=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           elif [ "$GITHUB_REPOSITORY" = VirgilOvid/Aero-Build ] && [ -s "release-notes/$version.md" ]; then
             tags=$(git ls-remote --tags origin "refs/tags/v$version")
             if [ -n "$tags" ]; then
               echo "$version is out already."
-            elif [ "$GITHUB_EVENT_NAME $GITHUB_REF" = "push refs/heads/main" ]; then
-              echo "tag=v$version" >> "$GITHUB_OUTPUT"
-            elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-              echo "::notice::Merging this releases Aero $version."
+            else
+              echo "name=v$version" >> "$GITHUB_OUTPUT"
+              if [ "$GITHUB_EVENT_NAME $GITHUB_REF" = "push refs/heads/main" ]; then
+                echo "tag=v$version" >> "$GITHUB_OUTPUT"
+              elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+                echo "::notice::Merging this releases Aero $version."
+              fi
             fi
           fi
 
@@ -50,7 +56,7 @@ jobs:
     timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
-      AERO_RELEASE: ${{ needs.version.outputs.tag }}
+      AERO_RELEASE: ${{ needs.version.outputs.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -100,7 +106,7 @@ jobs:
     timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
-      AERO_RELEASE: ${{ needs.version.outputs.tag }}
+      AERO_RELEASE: ${{ needs.version.outputs.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

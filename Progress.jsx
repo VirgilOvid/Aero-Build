@@ -101,10 +101,13 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
   const first = rides[0]?.log.dateLabel;
   const start = firstDay(span, today);
   const from = first > start ? first : start;
-  const known = useFitness(intervalsKey, first, today);
+  // Fitness and load are of everything, and the rest is of the rides in Aero.
+  const began = useMemo(() => [first, ...elsewhere.map(({ day }) => day)].filter((day) => day && day <= today).sort()[0], [first, elsewhere, today]);
+  const loadFrom = began > start ? began : start;
+  const known = useFitness(intervalsKey, began && loadFrom, today);
   const load = useMemo(() => {
-    if (!first || known === undefined) return null;
-    const days = fitnessDays(logs, elsewhere, known, from, today);
+    if (!began || known === undefined) return null;
+    const days = fitnessDays(logs, elsewhere, known, loadFrom, today);
     if (!days.some(({ fitness }) => fitness >= 0.5)) return null;
     const sum = (list) => Math.round(total(list.map((day) => day.load)));
     const weeks = (days.length - 7) / 7;
@@ -112,9 +115,9 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
       days,
       week: sum(days.slice(-7)),
       usual: weeks >= 2 && Math.round(sum(days.slice(0, -7)) / weeks),
-      bars: periods(from, today, first).map(({ day, end }) => ({ day, end, parts: [sum(days.filter((d) => d.day >= day && d.day <= end))] })),
+      bars: periods(loadFrom, today, began).map(({ day, end }) => ({ day, end, parts: [sum(days.filter((d) => d.day >= day && d.day <= end))] })),
     };
-  }, [logs, elsewhere, known, from, today]);
+  }, [logs, elsewhere, known, loadFrom, today]);
   const found = useMemo(
     () =>
       first && {
@@ -132,7 +135,8 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
   );
   const date = (day) => shortDate(day, today);
   // "in 3 months", unless the rider started later.
-  const since = from === start ? "in " + SPANS.find(([id]) => id === span)[1] : "since " + (first && date(first));
+  const sinceDay = (day) => (day > start ? "since " + date(day) : "in " + SPANS.find(([id]) => id === span)[1]);
+  const since = first && sinceDay(first);
   const view = <Tabs label="Time" value={span} options={SPANS} onChange={setSpan} />;
 
   // A week by its first day, a month and a year by their name.
@@ -158,17 +162,17 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
     const line = (list, of) => thin(list).map((day) => ({ day: day.day, value: day[of] }));
     return (
       <Pair>
-        <Part title="Fitness" value={Math.round(now.fitness)} note={days.length > 7 && `${signed(gain)} ${since}`}>
+        <Part title="Fitness" value={Math.round(now.fitness)} note={days.length > 7 && `${signed(gain)} ${sinceDay(began)}`}>
           {days.length > 7 && (
-            <Chart key={span} label="Fitness" from={from} today={today} points={line(days, "fitness")} text={({ day, value }) => [Math.round(value), date(day)]} />
+            <Chart key={span} label="Fitness" from={loadFrom} today={today} points={line(days, "fitness")} text={({ day, value }) => [Math.round(value), date(day)]} />
           )}
         </Part>
-        <Part title="Form" value={now.form === null ? null : signed(now.form)} note={now.form === null ? "6 weeks of rides needed" : formName(now)}>
+        <Part title="Form" value={now.form === null ? null : signed(now.form)} note={now.form === null ? "6 weeks needed" : formName(now)}>
           {formed.length > 7 && (
             <Chart
               key={span}
               label="Form"
-              from={from}
+              from={loadFrom}
               today={today}
               zero
               points={line(formed, "form")}
@@ -350,7 +354,6 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
     const gain = profile.ftp - ftp[0].value;
     return (
       <>
-        {load && formParts()}
         <Pair>
           {load && loadPart()}
           {left > 0 ? (
@@ -377,15 +380,20 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
       </>
     );
   }
-  const page = found ? parts() : <p className="progress-soft">No rides yet</p>;
+  const page = (
+    <>
+      {load && formParts()}
+      {found ? parts() : load ? loadPart() : <p className="progress-soft">Nothing yet</p>}
+    </>
+  );
   return desk ? (
     <>
-      <Head title="Progress">{found && view}</Head>
+      <Head title="Progress">{began && view}</Head>
       <div className="progress">{page}</div>
     </>
   ) : (
     <div className="progress">
-      {found && view}
+      {began && view}
       {page}
     </div>
   );

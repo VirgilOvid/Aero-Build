@@ -91,8 +91,35 @@ const actual = (s, imperial) => [
 /** Moves or removes one that is still to come. */
 export const canChange = (s, today) => !s.by && !s.done && s.day >= today;
 
+/** Which recording is this one? `desk` or on the phone. */
+export function Recordings({ desk, s, imperial, sessions, onChoose, onClose }) {
+  const Frame = desk ? Dialog : Sheet;
+  const Line = desk ? Item : Row;
+  return (
+    <Frame label={CHOOSE} onClose={onClose}>
+      <p className={desk ? "sub" : "menu-note"}>{[s.workout.name, shortDay(s.day), span(s.workout.durationMin)].join(" · ")}</p>
+      <div className={desk ? "session-recordings" : "menu-rows"}>
+        {sessions.recordings(s).map((a) => {
+          const other = sessions.byActivity.get(String(a.id));
+          const length = distance(a.meters, imperial, s.sport)?.join(" ");
+          return (
+            <Line
+              key={a.id}
+              label={a.name || SPORTS[s.sport]}
+              note={[shortDay(a.day), length, other && "Counts as " + other.workout.name].filter(Boolean).join(" · ")}
+              value={span(Math.round(a.seconds / 60))}
+              onClick={() => onChoose(a)}
+            />
+          );
+        })}
+      </div>
+    </Frame>
+  );
+}
+export const CHOOSE = "Choose recording";
+
 /** In the panel of a day on the desktop. Another one on that day is one line until a click. */
-export function DeskSession({ s, first, today, profile, sessions, onMove }) {
+export function DeskSession({ s, first, today, profile, sessions, onMove, onPick }) {
   const [open, setOpen] = useState(first);
   const { workout } = s;
   const head = (
@@ -116,13 +143,24 @@ export function DeskSession({ s, first, today, profile, sessions, onMove }) {
         {s.by && (
           <Popover name={"More about " + workout.name} label="" icon={<MoreHorizontal size={18} />}>
             {(close) => (
-              <Item
-                label="Don’t count"
-                onClick={() => {
-                  close();
-                  sessions.notThis(s);
-                }}
-              />
+              <>
+                {sessions.recordings(s).length > 0 && (
+                  <Item
+                    label={CHOOSE}
+                    onClick={() => {
+                      close();
+                      onPick(s);
+                    }}
+                  />
+                )}
+                <Item
+                  label="Don’t count"
+                  onClick={() => {
+                    close();
+                    sessions.notThis(s);
+                  }}
+                />
+              </>
             )}
           </Popover>
         )}
@@ -135,17 +173,22 @@ export function DeskSession({ s, first, today, profile, sessions, onMove }) {
       ) : (
         <Plan workout={workout} profile={profile} />
       )}
-      {!s.by && <SessionButtons s={s} today={today} sessions={sessions} onMove={onMove} />}
+      {!s.by && <SessionButtons s={s} today={today} sessions={sessions} onMove={onMove} onPick={onPick} />}
     </div>
   );
 }
 
-function SessionButtons({ s, today, sessions, onMove }) {
+function SessionButtons({ s, today, sessions, onMove, onPick }) {
   return (
     <div className="line">
       {s.day <= today && (
         <button type="button" className={s.done ? "btn" : "btn go"} onClick={() => sessions.check(s.id, !s.done)}>
           {s.done ? "Not done" : "Mark as done"}
+        </button>
+      )}
+      {sessions.recordings(s).length > 0 && (
+        <button type="button" className="btn" onClick={() => onPick(s)}>
+          {CHOOSE}
         </button>
       )}
       {canChange(s, today) && (
@@ -163,13 +206,13 @@ function SessionButtons({ s, today, sessions, onMove }) {
 }
 
 /** One of today, from the desktop's Today */
-export function SessionDialog({ s, today, profile, sessions, onMove, onClose }) {
+export function SessionDialog({ s, today, profile, sessions, onMove, onPick, onClose }) {
   return (
     <Dialog label={`${SPORTS[s.sport]} · ${s.workout.name}`} onClose={onClose}>
       <p className="sub">{longDay(s.day)}</p>
       {s.by && <Numbers large rows={actual(s, profile.imperial)} />}
       <Plan workout={s.workout} profile={profile} />
-      {!s.by && <SessionButtons s={s} today={today} sessions={sessions} onMove={onMove} />}
+      {!s.by && <SessionButtons s={s} today={today} sessions={sessions} onMove={onMove} onPick={onPick} />}
     </Dialog>
   );
 }
@@ -196,9 +239,13 @@ export function TodayRun({ desk, s, today, profile, sessions, children }) {
 }
 
 /** The runs and swims of today on the desktop's Today */
-export function TodaySessions({ list, label, today, profile, sessions, onMove }) {
+export function TodaySessions({ list, label, today, profile, sessions, onMove, onPick }) {
   const [open, setOpen] = useState("");
   const shown = list.find((s) => s.id === open);
+  const leave = (work) => (s) => {
+    setOpen("");
+    work(s);
+  };
   return (
     <>
       <section className="others today-sessions">
@@ -236,10 +283,8 @@ export function TodaySessions({ list, label, today, profile, sessions, onMove })
           profile={profile}
           sessions={sessions}
           onClose={() => setOpen("")}
-          onMove={(s) => {
-            setOpen("");
-            onMove(s);
-          }}
+          onMove={leave(onMove)}
+          onPick={leave(onPick)}
         />
       )}
     </>
@@ -247,7 +292,7 @@ export function TodaySessions({ list, label, today, profile, sessions, onMove })
 }
 
 /** On the phone: a row for each, which opens its sheet. */
-export function SessionRows({ list, today, profile, sessions, onMove }) {
+export function SessionRows({ list, today, profile, sessions, onMove, onPick }) {
   const [open, setOpen] = useState("");
   const s = list.find((one) => one.id === open);
   const close = () => setOpen("");
@@ -288,6 +333,15 @@ export function SessionRows({ list, today, profile, sessions, onMove }) {
           {s.by && <Numbers rows={actual(s, profile.imperial)} />}
           <Plan workout={s.workout} profile={profile} />
           <div className="menu-rows">
+            {sessions.recordings(s).length > 0 && (
+              <Row
+                label={CHOOSE}
+                onClick={() => {
+                  close();
+                  onPick(s);
+                }}
+              />
+            )}
             {s.by && (
               <Row
                 label="Don’t count"
