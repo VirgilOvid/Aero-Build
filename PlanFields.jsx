@@ -16,7 +16,7 @@ import { shortDate as dayOf } from "./Chart.jsx";
 import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
 import { paceText, shownPace } from "./sports.mjs";
 import { dayKey } from "./training.mjs";
-import { CROSS, sportOfGoal } from "./volume.mjs";
+import { ASKED, CROSS, sportOfGoal } from "./volume.mjs";
 
 /** With what the weeks are for, on the bike and in a plan for a run */
 export const PHASES = [
@@ -64,6 +64,12 @@ export const span = (minutes) =>
 export const weekTime = ({ shape, growth, sports }) => {
   const most = sports ? Math.round(sports.most / 15) * 15 : Math.round(shape.weeklyHours * 60);
   return `${growth.minutes < most ? "Up to " : ""}${span(most)} a week`;
+};
+/** The same for a runner, whose rides are next to it */
+export const runWeek = ({ sports: { weeks } }) => {
+  const most = Math.round(Math.max(...weeks.map((w) => w.run)) / 15) * 15;
+  const ride = Math.min(...weeks.map((w) => w.ride)); // An easy week has a bit more.
+  return [`${weeks[0].run < most ? "Up to " : ""}${span(most)} running a week`, ride > 0 && span(Math.round(ride)) + " riding"].filter(Boolean).join(" • ");
 };
 export const dayNames = (days) => fromMonday(days).map((day) => DAY_NAMES[day]).join(", ");
 export const weekLabel = (week) => (week.weekRole === "Deload" ? "Easy week" : week.phase);
@@ -130,13 +136,13 @@ const SportTime = ({ label, hours, days, most, onChange }) =>
     />
   );
 /** Without Intervals.icu, the athlete says how much it is now. */
-const SportNow = ({ label, hours, days, onChange }) =>
+const SportNow = ({ label, hours, days, most = 8, onChange }) =>
   days.length > 0 && hours !== null && (
-    <Slide label={label} text={hours ? span(hours * 60) + " a week" : "None"} value={hours} min={0} max={8} step={0.5} onChange={onChange} />
+    <Slide label={label} text={hours ? span(hours * 60) + " a week" : "None"} value={hours} min={0} max={most} step={0.5} onChange={onChange} />
   );
 const RunTime = ({ plan }) => (
   <>
-    <SportNow label="Runs now" hours={plan.runNow} days={plan.runDays} onChange={plan.setRunNow} />
+    <SportNow label="Runs now" hours={plan.runNow} days={plan.runDays} most={ASKED.most / 60} onChange={plan.setRunNow} />
     <SportTime label="Run time" hours={plan.runHours} days={plan.runDays} most={plan.mostRun} onChange={plan.setRunHours} />
   </>
 );
@@ -186,12 +192,11 @@ export function RunFields({ plan }) {
   );
 }
 
-/** What a runner does on the other days: easy rides, and swims */
+/** What a runner does next to the runs, also on the same days: easy rides, and swims */
 export function CrossFields({ plan }) {
-  const free = [0, 1, 2, 3, 4, 5, 6].filter((day) => !plan.runDays.includes(day));
   return (
     <>
-      <Days label="Ride on" names={DAY_NAMES} value={plan.days} only={free} onToggle={plan.toggleDay} />
+      <Days label="Ride on" names={DAY_NAMES} value={plan.days} onToggle={plan.toggleDay} />
       <DayTimes plan={plan} days={plan.days} max={CROSS.most} />
       <SwimFields plan={plan} />
     </>

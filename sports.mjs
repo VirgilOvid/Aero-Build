@@ -103,8 +103,11 @@ export function sportWorkout(id, { runPace, swimPace, imperial } = {}) {
     durationMin: Math.round(seconds / 60),
     tss,
     isHard: HARD_RUNS.includes(kind) && sport === "run",
-    zone: zone(effort),
+    // Strides and short hills are a few seconds of an easy run.
+    zone: zone(parts.sec ? RUNS.easy.effort : effort),
     steps,
+    /** The step that the workout is about */
+    main: (!parts.sec && steps.find((s) => s.set)) || steps[0],
     /** In m, or yd with `imperial`. A run only has it at the athlete's own pace. */
     far:
       sport === "swim"
@@ -248,7 +251,7 @@ const LEAST = 25;
  * one or null. `part` is how far it is into its phase, and `alike` are the training weeks of
  * that. */
 function raceWeek(week, { sports, wk, part, alike, goal }) {
-  const { run: runDays, longRun, hardRuns, secondRun, pair, level } = sports;
+  const { run: runDays, longRun, hardRuns, secondRun, pair, level, easyMost } = sports;
   const { run: all, long: planned } = sports.weeks[wk];
   const training = week.weekRole === "Build";
   const isAfter = (a, b) => (a - b + 7) % 7 === 1;
@@ -271,7 +274,7 @@ function raceWeek(week, { sports, wk, part, alike, goal }) {
   const others = runDays.filter((dow) => dow !== longRun);
   const left = all - planned;
   const weights = others.map((dow) => (kinds.has(dow) ? 1.1 : isAfter(dow, longRun) || isAfter(longRun, dow) ? 0.75 : 1));
-  const most = Math.min(EASY_MOST, training || long <= 40 ? long : long / 0.75);
+  const most = Math.min(easyMost, training || long <= 40 ? long : long / 0.75);
   let time = divide(left, weights, most);
   // New runners have less hard running, and so has the second hard run of a week.
   const sizeOf = (dow) => (level ? 1 : 0.7) * (inLong ? 0.5 : hardRuns.indexOf(dow) > 0 ? 0.7 : 1);
