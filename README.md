@@ -1,4 +1,4 @@
-# Aero Trainer 0.5.5
+# Aero Trainer 0.5.6
 
 Android builds from GitHub can check for updates in Settings. [Android update and installation guide](docs/android-release.md#in-app-updates-for-github-installs)
 
