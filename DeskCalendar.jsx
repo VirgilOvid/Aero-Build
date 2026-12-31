@@ -10,9 +10,11 @@ import { dayShows, isDone, isSecret, nameOf, onBike, SECRET } from "./outside.mj
 import { addDaysStr } from "./planner.mjs";
 import { causeText } from "./MobileDialogs.jsx";
 import { RouteMap } from "./RouteMap.jsx";
+import { DeskSession, sessionLabel, SessionLine } from "./Sessions.jsx";
 import { effortText } from "./levels.mjs";
 import { feltText } from "./StartSurvey.jsx";
-import { deeds, distance, hasRoute, KINDS, rideLoad } from "./totals.mjs";
+import { notShown } from "./sessions.mjs";
+import { deeds, distance, hasRoute, KINDS, loadDone } from "./totals.mjs";
 import { findWorkout, needsUpdate, rideKcal, UPDATE_HINT, workoutKcal } from "./training.mjs";
 
 const weekday = (key) => (new Date(key + "T12:00:00").getDay() + 6) % 7; // From Monday
@@ -92,8 +94,11 @@ const rideFacts = (r, far) => [
 const activityFacts = (a, far) =>
   [a.seconds && [Math.round(a.seconds / 60), "min"], far, a.tss != null && [a.tss, "TSS"], a.kcal && [a.kcal, "kcal"]].filter(Boolean);
 
-function DayPanel({ day, imperial, off, hasPlan, starts, event, today, ftp, menu, outside, onOpen, onStart, onChoose, onMove, onRemove }) {
-  const { key, plan, update, meta, did, rides, external } = day;
+function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, ftp, menu, outside, onOpen, onStart, onChoose, onMove, onRemove }) {
+  const { key, plan, update, meta, did, rides, external, sessions } = day;
+  const phase = (plan && meta) || sessions[0];
+  // What is a run of the plan is there once, with its plan.
+  const planned = (activity) => sports.sessions.byActivity.get(String(activity.id));
   const past = key < today;
   const far = (deed) => distance(deed.meters, imperial, deed.kind);
   const map = ({ kind, activity }) => activity && kind !== "indoor" && hasRoute(activity) && <RouteMap id={activity.id} load={outside.track} />;
@@ -101,7 +106,7 @@ function DayPanel({ day, imperial, off, hasPlan, starts, event, today, ftp, menu
     <aside className="details" aria-label={longDay(key)}>
       <small>
         {shortDay(key)}
-        {meta && plan && key >= starts && ` · ${meta.phase}, week ${meta.week}`}
+        {phase && key >= starts && ` · ${phase.phase}, week ${phase.week}`}
       </small>
       {key === event && <h2>Event</h2>}
       {did.filter((d) => d.log).map(({ log: r, ...deed }) => (
@@ -120,9 +125,10 @@ function DayPanel({ day, imperial, off, hasPlan, starts, event, today, ftp, menu
           </button>
         </div>
       ))}
-      {did.filter((d) => !d.log).map(({ activity: r, ...deed }) => (
+      {did.filter((d) => !d.log && planned(d.activity)?.day !== key).map(({ activity: r, ...deed }) => (
         <div key={r.id} className="recorded">
           <h2>{nameOf(r)}</h2>
+          {planned(r) && <small>Counts for {shortDay(planned(r).day)}</small>}
           {nameOf(r) !== KINDS[deed.kind] && <small>{isSecret(r) ? SECRET : KINDS[deed.kind]}</small>}
           {map({ ...deed, activity: r })}
           <Numbers rows={activityFacts(r, far(deed))} />
@@ -161,7 +167,10 @@ function DayPanel({ day, imperial, off, hasPlan, starts, event, today, ftp, menu
           )}
         </>
       )}
-      {!plan && !rides.length && !external.length && key !== event && <p className="sub">{update ? UPDATE_HINT : off ? "Paused" : past || !hasPlan ? "No ride" : "Rest day"}</p>}
+      {sessions.map((s, i) => (
+        <DeskSession key={s.id} s={s} first={!i && !(plan && !rides.length)} today={today} profile={sports.profile} sessions={sports.sessions} onMove={sports.onMove} />
+      ))}
+      {!plan && !rides.length && !external.length && !sessions.length && key !== event && <p className="sub">{update ? UPDATE_HINT : off ? "Paused" : past || !hasPlan ? "No ride" : "Rest day"}</p>}
       {!plan && !past && (
         <button type="button" className="btn" onClick={() => onChoose(key)}>
           Add a ride
@@ -172,6 +181,7 @@ function DayPanel({ day, imperial, off, hasPlan, starts, event, today, ftp, menu
 }
 
 export default function DeskCalendar({
+  sports, // Runs and swims: { profile, sessions, onMove }
   at,
   today,
   ftp,
@@ -215,6 +225,8 @@ export default function DeskCalendar({
       plan: planned.get(key),
       update: !planned.get(key) && needsUpdate(library, plans[key]),
       meta: planMeta?.dayMeta?.[key],
+      sessions: sports.sessions.days[key] ?? [],
+      lines: notShown(sports.sessions.days[key] ?? [], did),
       did,
       rides: did.flatMap(({ log }) => log ?? []),
       external: did.flatMap(({ log, activity }) => (log ? [] : activity)),
@@ -246,8 +258,8 @@ export default function DeskCalendar({
         : new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 10),
     );
   const waiting = logs.filter((l) => !l.uploaded).length;
-  const load = sum(days, (d) => d.plan?.tss);
-  const done = rideLoad(days.flatMap((d) => d.did));
+  const load = sum(days, (d) => (d.plan?.tss ?? 0) + sum(d.sessions, (s) => s.workout.tss));
+  const done = loadDone(days);
   const heading =
     view === "rides"
       ? "Rides"
@@ -270,7 +282,8 @@ export default function DeskCalendar({
       color: plan ? ZONES[plan.zone].color : event ? "currentColor" : undefined,
       label: [
         longDay(d.key),
-        name || (isOff(d.key) ? "paused" : "no ride"),
+        name || (isOff(d.key) ? "paused" : !d.sessions.length && "no ride"),
+        ...d.sessions.map(sessionLabel),
         done && "done",
         ...d.did.map((deed) => [KINDS[deed.kind], ...amounts(deed, imperial)].join(" ")),
       ]
@@ -384,6 +397,13 @@ export default function DeskCalendar({
                         {done && <Check size={15} strokeWidth={3} />}
                       </span>
                       {name && <b style={{ borderColor: color }}>{name}</b>}
+                      {d.lines.length > 0 && (
+                        <small className="session-row">
+                          {d.lines.map((s) => (
+                            <SessionLine key={s.id} s={s} show="time" />
+                          ))}
+                        </small>
+                      )}
                       {d.did.length > 0 && <Done list={d.did} imperial={imperial} />}
                       {off && <small>Paused</small>}
                     </button>
@@ -411,11 +431,14 @@ export default function DeskCalendar({
                         <span className="sub when">
                           {onDay(d.key, { weekday: "short" })} {+d.key.slice(8)}
                         </span>
-                        {name ? (
+                        {name || d.sessions.length ? (
                           <>
-                            <span className="mini">{plan && <Bars intervals={plan.intervals} />}</span>
+                            <span className="mini">{(plan || !name) && <Bars intervals={(plan ?? d.sessions[0].workout).intervals} />}</span>
                             <span className="grow">
                               {name} {done && <Check size={15} strokeWidth={3} />}
+                              {d.lines.map((s) => (
+                                <SessionLine key={s.id} s={s} show="both" />
+                              ))}
                               {d.did.length > 0 && <Done list={d.did} imperial={imperial} most={4} />}
                             </span>
                             {plan && <span className="sub">{span(plan.durationMin)}</span>}
@@ -437,6 +460,7 @@ export default function DeskCalendar({
           </div>
           <DayPanel
             key={selected}
+            sports={sports}
             day={day(selected)}
             off={isOff(selected)}
             hasPlan={hasPlan}

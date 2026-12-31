@@ -58,11 +58,14 @@ export function deeds({ logs, activities, from, to }) {
   return list;
 }
 
-/** The TSS of the rides in a list of deeds. Only rides, because a plan's TSS is from rides.
- * A ride that both have counts with what Aero measured. */
-export function rideLoad(list) {
-  const rides = list.flatMap(({ log, activity }) => log ?? (onBike(activity) ? activity : []));
-  return Math.round(rides.reduce((sum, { tss }) => sum + (tss || 0), 0)); // A file can have decimals.
+/** The TSS that was done in some days, next to what was planned: { did, sessions } of each,
+ * with its deeds and its runs and swims of the plan (calendarOf in sessions.mjs).
+ * Every ride counts, and one that both have counts with what Aero measured. A run or a swim
+ * only counts with its session, so it's never there twice, and an extra one isn't there. */
+export function loadDone(days) {
+  const rides = days.flatMap(({ did }) => did).flatMap(({ log, activity }) => log ?? (onBike(activity) ? activity : []));
+  const sessions = days.flatMap(({ sessions }) => sessions).map((s) => (s.by ? s : s.done ? s.workout : {}));
+  return Math.round([...rides, ...sessions].reduce((sum, { tss }) => sum + (tss || 0), 0)); // A file can have decimals.
 }
 
 /** { kind, count, seconds, meters } of each kind that there is. */

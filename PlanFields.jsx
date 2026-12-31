@@ -14,6 +14,7 @@ import {
 } from "./Menu.jsx";
 import { shortDate as dayOf } from "./Chart.jsx";
 import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
+import { paceText, shownPace } from "./sports.mjs";
 import { dayKey } from "./training.mjs";
 
 export const PHASES = [
@@ -44,8 +45,10 @@ export const span = (minutes) =>
     ? minutes + " min"
     : Math.floor(minutes / 60) + " h" + (minutes % 60 ? " " + String(minutes % 60).padStart(2, "0") : "");
 /** The time of a week, which the long rides can still build up to. */
-export const weekTime = ({ shape, growth }) =>
-  `${growth.minutes < Math.round(shape.weeklyHours * 60) ? "Up to " : ""}${span(Math.round(shape.weeklyHours * 60))} a week`;
+export const weekTime = ({ shape, growth, sports }) => {
+  const most = sports ? Math.round(sports.most / 15) * 15 : Math.round(shape.weeklyHours * 60);
+  return `${growth.minutes < most ? "Up to " : ""}${span(most)} a week`;
+};
 export const dayNames = (days) => fromMonday(days).map((day) => DAY_NAMES[day]).join(", ");
 export const weekLabel = (week) => (week.weekRole === "Deload" ? "Easy week" : week.phase);
 
@@ -93,6 +96,62 @@ export function GoalFields({ plan, all }) {
         />
       )}
     </>
+  );
+}
+
+/** The days to run and to swim, with the most time for a week. The first weeks have less.
+ * Without Intervals.icu, the athlete says how much it is now. */
+export function SportFields({ plan }) {
+  if (!plan.sports) return <Row label="Add runs or swims" onClick={plan.askSports} />;
+  const time = (label, hours, days, most, onChange) =>
+    days.length > 0 && (
+      <Slide
+        label={label}
+        text={"Up to " + span(Math.round(hours * 60)) + " a week"}
+        value={hours}
+        min={Math.min(most, Math.max(0.5, Math.ceil((days.length / 3) * 4) / 4))}
+        max={most}
+        step={0.25}
+        onChange={onChange}
+      />
+    );
+  const now = (label, hours, days, onChange) =>
+    days.length > 0 && hours !== null && (
+      <Slide label={label} text={hours ? span(hours * 60) + " a week" : "None"} value={hours} min={0} max={8} step={0.5} onChange={onChange} />
+    );
+  return (
+    <>
+      <Days label="Run on" names={DAY_NAMES} value={plan.runDays} onToggle={plan.toggleRun} />
+      {now("Runs now", plan.runNow, plan.runDays, plan.setRunNow)}
+      {time("Run time", plan.runHours, plan.runDays, plan.mostRun, plan.setRunHours)}
+      <Days label="Swim on" names={DAY_NAMES} value={plan.swimDays} onToggle={plan.toggleSwim} />
+      {now("Swims now", plan.swimNow, plan.swimDays, plan.setSwimNow)}
+      {time("Swim time", plan.swimHours, plan.swimDays, plan.mostSwim, plan.setSwimHours)}
+    </>
+  );
+}
+
+/** A pace as "4:45", in the units of the rider. Saved in seconds a km or 100 m. */
+export function PaceField({ sport, label, note, value, imperial, onChange }) {
+  const [unit, by] = [shownPace(sport, 1, imperial)[1], shownPace(sport, 1, imperial)[0]];
+  const [low, high] = sport === "run" ? [120, 900] : [40, 400];
+  const [wrong, setWrong] = React.useState(0); // Shows the last good one again
+  return (
+    <Field
+      key={wrong}
+      type="text"
+      inputMode="numeric"
+      label={label}
+      note={note}
+      unit={unit}
+      value={value ? paceText(value * by) : ""}
+      onChange={(text) => {
+        const [, min, sec] = /^(\d{1,2})[:.,](\d\d)$/.exec(text) ?? [];
+        const seconds = Math.round((min * 60 + +sec) / by);
+        if (seconds >= low && seconds <= high) onChange(seconds);
+        else setWrong(wrong + 1);
+      }}
+    />
   );
 }
 
@@ -149,6 +208,12 @@ export function DayFields({ plan }) {
 export function FitnessFields({ plan, profile, importedFtp }) {
   return (
     <>
+      {plan.runDays.length > 0 && (
+        <PaceField sport="run" label="Run pace" note="Best for 1 hour" value={plan.runPace} imperial={profile.imperial} onChange={plan.setRunPace} />
+      )}
+      {plan.swimDays.length > 0 && (
+        <PaceField sport="swim" label="Swim pace" note="Best for 1500 m" value={plan.swimPace} imperial={profile.imperial} onChange={plan.setSwimPace} />
+      )}
       <Field
         label="FTP"
         note={plan.ftp !== profile.ftp && "Now " + profile.ftp + " W"}
