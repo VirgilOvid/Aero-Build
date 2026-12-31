@@ -25,7 +25,7 @@ function make({ minutes = 210, longest = 70, now, from = START, ...more } = {}) 
   const sessions = Object.values(planSports(plan, { longest, paces })).sort((a, b) => (a.day < b.day ? -1 : 1));
   const weeks = plan.weeks.map((week) => {
     const days = week.days.map((d) => ({ ...d, ride: d.workout, run: sessions.find((s) => s.day === d.date) }));
-    const list = days.filter((d) => d.run).map((d) => ({ ...partsOf(d.run.workout), id: d.run.workout, day: d.date, dow: d.dow, hard: sportWorkout(d.run.workout).isHard }));
+    const list = days.filter((d) => d.run).map((d) => ({ ...partsOf(d.run.workout), id: d.run.workout, day: d.date, dow: d.dow, hard: sportWorkout(d.run.workout).isHard, mediumLong: !!d.run.mediumLong }));
     return { ...week, days, runs: list, run: list.reduce((n, r) => n + r.minutes, 0), long: Math.max(0, ...list.map((r) => r.minutes)) };
   });
   return { plan, sessions, weeks };
@@ -42,7 +42,7 @@ const DAYS = [
 ];
 
 test("The rules hold for every race, set of days and starting point", () => {
-  const seen = { hard: 0, rides: 0 };
+  const seen = { hard: 0, rides: 0, mediumLong: 0 };
   for (const disciplineId of GOALS)
     for (const [runDays, dayMinutes] of DAYS)
       for (const [minutes, longest] of STARTS)
@@ -69,10 +69,23 @@ test("The rules hold for every race, set of days and starting point", () => {
               if (!level) assert.ok(week.runs.every((r) => r.kind !== "fast"), at);
               const quick = week.runs.filter((r) => ["strides", "hills"].includes(r.kind));
               if (!level) assert.ok(quick.length <= (weeks[i + 1] ? 2 : 3), `${at}: ${quick.length} runs with strides`);
-              // After the long run, only an easy one
+              // A medium-long run is an easy one beside the long run, in a week with room for it.
               const longDay = week.runs.find((r) => r.dow === plan.sports.longRun);
-              const next = longDay && weeks.flatMap((w) => w.runs).find((r) => r.day === addDaysStr(longDay.day, 1));
-              if (next && week.weekRole !== "Taper") assert.ok(next.kind === "easy" || plan.sports.hardRuns.includes(next.dow), `${at}: ${next.id} after ${longDay.id}`);
+              const second = week.runs.filter((r) => r.mediumLong);
+              assert.ok(second.length <= 1, at);
+              for (const r of second) {
+                const rest = week.runs.filter((o) => o !== r && o !== longDay);
+                assert.ok(week.weekRole !== "Taper" && disciplineId !== "run_5k" && plan.sports.run.length >= 4, `${at}: ${r.id}`);
+                assert.ok([1, 6].includes((r.dow - longDay.dow + 7) % 7) && !plan.sports.hardRuns.includes(r.dow), `${at}: ${r.id}`);
+                assert.ok(r.minutes >= 45 && r.minutes <= longDay.minutes * 0.75, `${at}: ${r.id} beside ${longDay.id}`);
+                assert.ok(r.minutes > rest.reduce((n, o) => n + o.minutes, 0) / rest.length, `${at}: ${week.runs.map((o) => o.id)}`);
+                assert.ok(!longDay.hard || r.dow === (longDay.dow + 1) % 7, `${at}: ${r.id} before ${longDay.id}`);
+                seen.mediumLong++;
+              }
+              // After the long run, strides are only for a week with nothing else that is fast.
+              const next = longDay && week.runs.find((r) => r.day === addDaysStr(longDay.day, 1));
+              if (next && week.weekRole !== "Taper" && ["strides", "hills"].includes(next.kind) && !plan.sports.hardRuns.includes(next.dow))
+                assert.ok(!week.runs.some((r) => r !== next && ["strides", "hills"].includes(r.kind)) && !hard.length, `${at}: ${next.id} after ${longDay.id}`);
               assert.ok(hard.length <= (week.weekRole === "Deload" ? 0 : week.weekRole === "Taper" ? Math.min(1, mostHard) : mostHard), `${at}: ${hard.length} hard runs`);
               seen.hard += hard.length;
               if (week.weekRole !== "Taper" && i) {
@@ -97,7 +110,7 @@ test("The rules hold for every race, set of days and starting point", () => {
             assert.ok(sessions.filter((s) => daysBetween(s.day, ends) <= 3).every((s) => !sportWorkout(s.workout).isHard), name);
             assert.ok(sessions.length > totalWeeks, name);
           }
-  assert.ok(seen.hard > 5000 && seen.rides > 5000, JSON.stringify(seen));
+  assert.ok(seen.hard > 5000 && seen.rides > 5000 && seen.mediumLong > 1000, JSON.stringify(seen));
 });
 
 test("Hard running starts with speed, goes on with threshold and ends with the pace of the race", () => {
@@ -198,12 +211,43 @@ test("Two hard runs need four runs, the second is smaller, and only who runs a l
   assert.equal(of([1, 2, 3, 4, 6, 0], { minutes: 360 }).plan.sports.run.length, 6);
 });
 
-test("The runs around the long run are the short ones", () => {
-  const { weeks } = make({ disciplineId: "run_half", runDays: [2, 3, 4, 6, 0], minutes: 180, longest: 65 });
-  for (const week of weeks.filter((w) => w.weekRole === "Build")) {
-    const of = (dow) => week.runs.find((r) => r.dow === dow).minutes;
-    assert.ok(of(0) < of(2) && of(0) < of(3), JSON.stringify(week.runs.map((r) => r.id)));
+test("A medium-long run goes with the long one if the days allow it", () => {
+  const of = (more) => make({ minutes: 180, longest: 65, eventDate: addDaysStr(START, 83), ...more });
+  const days = ({ weeks }) => [...new Set(weeks.flatMap((w) => w.runs.filter((r) => r.mediumLong).map((r) => r.dow)))];
+  const regular = of();
+  assert.equal(regular.plan.sports.longRun, 6);
+  assert.deepEqual(days(regular), [0]);
+  // In every training week near the race, more than half as long as the long run, and the
+  // other easy runs are shorter for it
+  for (const week of regular.weeks.filter((w) => w.phase === "Specialty" && w.weekRole === "Build")) {
+    const { minutes } = week.runs.find((r) => r.mediumLong);
+    assert.ok(minutes > week.long / 2 && week.runs.every((r) => r.hard || r.mediumLong || r.minutes === week.long || r.minutes < minutes), JSON.stringify(week.runs.map((r) => r.id)));
   }
+  // The time of the week is what it was to be, but for the steps of five minutes.
+  regular.weeks.slice(0, -1).forEach((w, i) => assert.ok(Math.abs(w.run - regular.plan.sports.weeks[i].run) < 10, `week ${w.week}: ${w.run}`));
+  // Before the long run, if that is on Sunday
+  assert.deepEqual(days(of({ longRunDay: 0 })), [6]);
+  // Not with three runs, not without a day beside the long run, and not for a 5K
+  assert.deepEqual(days(of({ runDays: [2, 6, 0] })), []);
+  assert.deepEqual(days(of({ runDays: [1, 2, 4, 6] })), []);
+  assert.deepEqual(days(of({ disciplineId: "run_5k", minutes: 330, longest: 110 })), []);
+});
+
+test("The name of a medium-long run is only in the calendar, and older apps have an easy run", () => {
+  const { sessions } = make({ minutes: 180, longest: 65 });
+  const s = sessions.find((s) => s.mediumLong);
+  assert.match(s.workout, /^run\.easy\.\d+$/);
+  const nameOf = (more) => calendarOf({ a: { ...s, ...more } }, paces, START)[s.day][0].workout.name;
+  assert.equal(nameOf(), "Medium-long run");
+  assert.equal(nameOf({ mediumLong: undefined }), sportWorkout(s.workout).name);
+  assert.equal(nameOf({ workout: "run.strides.45.4" }), sportWorkout("run.strides.45.4").name);
+  // A shorter one after an illness
+  assert.equal(nameOf({ workout: "run.easy.25", wasId: s.workout }), sportWorkout(s.workout).name);
+});
+
+test("Strides are on the day after the long run if there's no other day", () => {
+  const { weeks } = make({ disciplineId: "run_5k", runDays: [6, 0], minutes: 60, longest: 30 });
+  assert.ok(weeks.slice(0, -1).every((w) => w.runs.length === 2 && w.runs.some((r) => ["strides", "hills"].includes(r.kind))));
 });
 
 test("The paces of the races follow from the pace at threshold", () => {
