@@ -1,5 +1,5 @@
 // What the rider did in some days: Aero's rides and the activities on Intervals.icu.
-import { BIKES, outsideId, sameRide } from "./outside.mjs";
+import { BIKES, onBike, outsideId, sameRide } from "./outside.mjs";
 import { addDaysStr } from "./planner.mjs";
 
 /** In this order on the screen. Whatever isn't here is "Other". */
@@ -56,6 +56,13 @@ export function deeds({ logs, activities, from, to }) {
     if (!logs.some((log) => sameRide(log, activity)))
       list.push({ id: activity.id, day: activity.day, kind: kindOf(activity), seconds: activity.seconds, meters: activity.meters, activity });
   return list;
+}
+
+/** The TSS of the rides in a list of deeds. Only rides, because a plan's TSS is from rides.
+ * A ride that both have counts with what Aero measured. */
+export function rideLoad(list) {
+  const rides = list.flatMap(({ log, activity }) => log ?? (onBike(activity) ? activity : []));
+  return Math.round(rides.reduce((sum, { tss }) => sum + (tss || 0), 0)); // A file can have decimals.
 }
 
 /** { kind, count, seconds, meters } of each kind that there is. */

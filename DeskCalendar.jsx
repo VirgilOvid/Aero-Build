@@ -12,7 +12,7 @@ import { causeText } from "./MobileDialogs.jsx";
 import { RouteMap } from "./RouteMap.jsx";
 import { effortText } from "./levels.mjs";
 import { feltText } from "./StartSurvey.jsx";
-import { deeds, distance, hasRoute, KINDS } from "./totals.mjs";
+import { deeds, distance, hasRoute, KINDS, rideLoad } from "./totals.mjs";
 import { findWorkout, needsUpdate, rideKcal, UPDATE_HINT, workoutKcal } from "./training.mjs";
 
 const weekday = (key) => (new Date(key + "T12:00:00").getDay() + 6) % 7; // From Monday
@@ -247,7 +247,7 @@ export default function DeskCalendar({
     );
   const waiting = logs.filter((l) => !l.uploaded).length;
   const load = sum(days, (d) => d.plan?.tss);
-  const done = sum(days, (d) => sum(d.rides, (r) => r.tss));
+  const done = rideLoad(days.flatMap((d) => d.did));
   const heading =
     view === "rides"
       ? "Rides"

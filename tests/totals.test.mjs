@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deeds, distance, hasRoute, kindOf, missing, totals } from "../totals.mjs";
+import { deeds, distance, hasRoute, kindOf, missing, rideLoad, totals } from "../totals.mjs";
 
 const at = (day, time = "08:00") => day + `T${time}:00Z`;
 const activity = (id, day, type, more) => ({ id, day, start: at(day), seconds: 3600, type, ...more });
@@ -71,6 +71,34 @@ test("a day knows which activity a ride is", () => {
   const log = ride("icu-i5", "2026-12-06", { outside: "Along the river" });
   const day = deeds({ logs: [log], activities: [watch, river, run], from: "2026-12-06", to: "2026-12-06" });
   assert.deepEqual(day.map((d) => [d.id, d.kind, d.activity]), [["icu-i5", "outdoor", river], ["i6", "run", run]]);
+});
+
+test("the load of a month has every ride once, also from other apps", () => {
+  const load = (logs, activities) => rideLoad(deeds({ logs, activities, from: "2026-12-01", to: "2026-12-31" }));
+  const aero = ride("a", "2026-12-02", { tss: 50 });
+  const outdoor = activity("i2", "2026-12-03", "GravelRide", { tss: 80 });
+  const both = ride("b", "2026-12-04", { tss: 60 });
+  const upload = activity("i3", "2026-12-04", "VirtualRide", { tss: 63 });
+  const river = ride("icu-i4", "2026-12-05", { outside: "Along the river", tss: 70 });
+  const planned = activity("i4", "2026-12-05", "Ride", { tss: 72 });
+  const unknown = [
+    activity("i5", "2026-12-06", "Ride", { tss: null }),
+    activity("i6", "2026-12-07", null, { source: "STRAVA", seconds: null, tss: null }),
+  ];
+
+  assert.equal(load([aero], []), 50);
+  assert.equal(load([], [outdoor]), 80, "a ride that only Intervals.icu has");
+  assert.equal(load([both], [upload]), 60, "an upload is the same ride");
+  assert.equal(load([river], [planned]), 70, "so is a ride outside that is the planned one");
+  assert.equal(load([ride("c", "2026-12-08", { tss: null })], unknown), 0, "nobody knows the load");
+  assert.equal(load([aero, both, river], [outdoor, upload, planned, ...unknown]), 260);
+  assert.equal(load([], []), 0);
+
+  // The planned load is only from rides.
+  const others = ["Run", "Swim", "WeightTraining"].map((type, i) => activity("o" + i, "2026-12-09", type, { tss: 40 }));
+  assert.equal(load([aero], [outdoor, ...others]), 130);
+  // Files can have decimals: 0.1 + 0.2 isn't 0.3.
+  assert.equal(load([], [activity("f1", "2026-12-10", "Ride", { tss: 40.1 }), activity("f2", "2026-12-11", "Ride", { tss: 30.2 })]), 70);
 });
 
 test("distances in the rider's units", () => {
