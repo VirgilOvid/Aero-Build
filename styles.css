@@ -895,6 +895,7 @@ html[data-mini]:not(:has(.ride)) body::after {
 .ride-controls :is(.ride-intensity, .ride-steps) button:has(small) {
   flex-direction: column;
   gap: 1px;
+  padding-inline: 2px;
   line-height: 1.2;
 }
 .ride-controls small {
@@ -912,7 +913,8 @@ html[data-mini]:not(:has(.ride)) body::after {
 .ride-steps {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  /* A long name takes room from the other two. */
+  grid-auto-columns: minmax(max-content, 1fr);
   gap: 4px;
 }
 .ride-controls .ride-play {
@@ -1015,7 +1017,7 @@ html[data-mini]:not(:has(.ride)) body::after {
     grid-area: time-start / 1 / chart-end / -1;
   }
   .ride-controls {
-    grid-template: "end intensity play steps" 56px / 1fr 1.2fr 1.4fr 1.2fr;
+    grid-template: "end intensity play steps" 56px / 1fr 1.4fr 1.2fr 1.4fr;
   }
 }
 /* A phone on its side: in a pause, the numbers make room for the buttons. */
