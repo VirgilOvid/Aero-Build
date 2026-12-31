@@ -19,9 +19,13 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm run build
-      - run: python -m venv .venv && .venv/bin/python -m pip install -q -r requirements.txt
+      - run: python -m pip install -q -r requirements.txt pyinstaller==6.22.3
+      - run: python package_app.py
+      - run: npm run installer
+      - run: |
+          ditto -x -k release/v*/Aero-Mac-*.zip "$RUNNER_TEMP/app"
+          echo "AERO_EXECUTABLE=$RUNNER_TEMP/app/Aero.app/Contents/MacOS/Aero" >> "$GITHUB_ENV"
       - name: Fixed test
-        if: always()
         timeout-minutes: 4
         run: node tests/desktop.mjs
       - name: Old test
