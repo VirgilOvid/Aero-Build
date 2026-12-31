@@ -3,7 +3,7 @@
 // that small summary on the device.
 import { PULSE_TOPS, ZONE_TOPS } from "./power.mjs";
 import { riddenLevel } from "./levels.mjs";
-import { aAtl, aCtl, addDaysStr, daysBetween, defaultProgressionLevels, FORM_AFTER, KINDS, loadByDay, recountLevels, riderLevels } from "./planner.mjs";
+import { aAtl, aCtl, addDaysStr, daysBetween, defaultProgressionLevels, FORM_AFTER, hardWeek, isLowForm, KINDS, loadByDay, recountLevels, riderLevels } from "./planner.mjs";
 
 /** Another number here reads every ride again. */
 export const DIGEST = 3;
@@ -134,9 +134,9 @@ export const firstDay = (span, today) => {
   return days ? addDaysStr(today, -days) : "";
 };
 
-/** Each day from `from` on, as { day, load, fitness, form }. `known` are the days of
+/** Each day from `from` on, as { day, load, fitness, form, hard }. `known` are the days of
  * Intervals.icu, with activities that Aero doesn't know. Without them, Aero counts its own.
- * `form` is null while there are too few days. */
+ * `form` is null while there are too few days. `hard` comes after a week above the usual. */
 export function fitnessDays(logs, activities, known, from, today) {
   const loads = loadByDay(logs, activities);
   const theirs = new Map((known ?? []).filter(({ ctl, atl }) => ctl != null && atl != null).map((row) => [row.day, row]));
@@ -144,26 +144,28 @@ export function fitnessDays(logs, activities, known, from, today) {
   const start = first < from || !theirs.size ? first : from;
   if (!start) return [];
   const days = [];
+  const past = [];
   let [ctl, atl] = [0, 0];
   for (let day = start; day <= today; day = addDaysStr(day, 1)) {
     const row = theirs.get(day);
     const load = row?.load ?? loads.get(day) ?? 0;
+    past.push(load);
     // A day that isn't there yet goes on from the one before.
     ctl = row ? row.ctl : ctl + (load - ctl) * aCtl;
     atl = row ? row.atl : atl + (load - atl) * aAtl;
     if (day >= from)
-      days.push({ day, load, fitness: ctl, form: row || daysBetween(start, day) >= FORM_AFTER ? ctl - atl : null });
+      days.push({ day, load, fitness: ctl, form: row || daysBetween(start, day) >= FORM_AFTER ? ctl - atl : null, hard: hardWeek(past.slice(-63)) });
   }
   return days;
 }
 
 /** What the form means, against the fitness. */
-export function formName({ form, fitness }) {
+export function formName({ form, fitness, hard = true }) {
   const share = form / Math.max(fitness, 15);
   if (share > 0.2) return "Very fresh";
   if (share > 0.05) return "Fresh";
   if (share >= -0.1) return "Balanced";
-  return share >= -0.3 ? "Building" : "Overloaded";
+  return hard && isLowForm(form, fitness) ? "Overloaded" : "Building";
 }
 
 const monday = (day) => addDaysStr(day, -((new Date(day + "T12:00:00").getDay() + 6) % 7));

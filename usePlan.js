@@ -203,7 +203,8 @@ export function usePlan({
         minutes: preview.growth.minutes,
         days: preview.sports ? 0 : days.length,
         experience,
-        recent: recent != null && preview.sports ? recent + now.run.minutes + now.swim.minutes : recent,
+        recent,
+        others: ["run", "swim"].reduce((sum, sport) => sum + ((preview.sports ? now : sports)[sport]?.minutes ?? 0), 0),
       }) ||
       runWarning({ disciplineId, sports: preview.sports }) ||
       longWarning({ disciplineId, longest: preview.growth.longest })
