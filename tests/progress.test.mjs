@@ -210,6 +210,11 @@ test("the form has a name for its size against the fitness", () => {
   const names = (fitness, ...forms) => forms.map((form) => formName({ form, fitness }));
   assert.deepEqual(names(60, 15, 6, 0, -6, -12, -20), ["Very fresh", "Fresh", "Balanced", "Balanced", "Building", "Overloaded"]);
   assert.deepEqual(names(2, 0.5, -1), ["Balanced", "Balanced"], "hardly any load isn't a state");
+  assert.deepEqual(names(30, -10, -16), ["Building", "Overloaded"], "a long run isn't too much for low fitness");
+  assert.equal(formName({ form: -20, fitness: 40, hard: false }), "Building", "in a week with less than usual");
+  const loads = [...Array(60).fill(60), ...Array(7).fill(40), ...Array(7).fill(150)].map((tss, i) => ({ dateLabel: day(73 - i), tss }));
+  const days = fitnessDays(loads, [], null, day(20), TODAY);
+  assert.deepEqual([days[13].hard, days.at(-1).hard, formName(days.at(-1))], [false, true, "Overloaded"]);
 });
 
 test("a time is in whole weeks, months or years", () => {

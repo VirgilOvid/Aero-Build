@@ -1066,7 +1066,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     setLibSort("");
   }
   const trainingStatus =
-    loadState.tsb <= -15
+    loadState.lowForm
       ? "Hard training lately"
       : loadState.shortSleep
         ? "Short sleep"

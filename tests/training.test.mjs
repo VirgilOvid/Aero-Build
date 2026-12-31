@@ -141,7 +141,7 @@ test("Recovery always overrides intensity, no longer workout substituted", () =>
     [false, { shortSleep: true }, []],
     [false, { lowHrv: true }, []],
     [false, { highRhr: true }, []],
-    [false, { tsb: -20 }, []],
+    [false, { tsb: -20, lowForm: true }, []],
     [false, {}, [{ start: Date.now(), rpe: 9 }]],
   ]) {
     const rec = recommend(library, { minutes: 45, zone: 5, tired }, load, logs);

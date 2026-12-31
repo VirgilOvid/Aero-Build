@@ -914,7 +914,7 @@ export function recommend(
           ? "HRV is low today."
           : load.highRhr
             ? "Resting heart rate is high today."
-            : load.tsb != null && load.tsb <= -15
+            : load.lowForm
               ? "Training has been hard lately."
               : recent
                 ? "Hard ride in the last 36 hours."
