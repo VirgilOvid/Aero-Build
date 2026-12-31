@@ -1,0 +1,76 @@
+name: Publish verified Aero 0.5.5
+on:
+  push:
+    branches: [build/publish-aero-0.5.5]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: VirgilOvid/Aero-Build
+      TARGET: 0a8dbc97b6114df5ed78907e530fb86a12930293
+      TAG: v0.5.5
+    steps:
+      - name: Collect finished packages from the pinned build
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 52943972128
+          github-token: ${{ github.token }}
+          pattern: Aero-*
+          path: built
+      - name: Assemble the draft with the verified Apple silicon fallback
+        run: |
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = v0.5.4
+          test "$(gh api repos/$GH_REPO/actions/runs/52943972128 --jq .head_sha)" = "4af5db8e11728f6bfdc6dc526ab8d409dc378a1b"
+          gh api repos/$GH_REPO/actions/runs/52943972128/jobs --jq '.jobs[] | select(.conclusion == "success") | .name' > passed
+          for name in "android / apk" "android / device-tests" "test-and-package (ubuntu-22.04)" "test-and-package (macos-26-intel)" "test-and-package (windows-latest)" "apple-chip"; do grep -Fx "$name" passed; done
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            mkdir files
+            for dir in Aero-ubuntu-22.04 Aero-windows-latest Aero-macos-26-intel Aero-android Aero-apple-chip; do
+              find "built/$dir" -name 'Aero-*' -type f -exec cp {} files/ \;
+            done
+            (cd files && sha256sum Aero-* > SHA256SUMS)
+            gh release create "$TAG" --draft --target "$TARGET" --title "Aero 0.5.5" --notes "Desktop mini player and Space game updates" files/*
+          fi
+      - name: Verify the release source and all eleven files
+        run: |
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = v0.5.4
+          test "$(gh api repos/$GH_REPO/actions/runs/52943972128 --jq .head_sha)" = "4af5db8e11728f6bfdc6dc526ab8d409dc378a1b"
+          gh release view "$TAG" --json isDraft,targetCommitish,assets > draft.json
+          jq -e --arg sha "$TARGET" '.isDraft and .targetCommitish == $sha and all(.assets[]; .size > 0)' draft.json
+          printf '%s\n' Aero-Android.apk Aero-Linux-x64.deb Aero-Linux-x64.tar.gz Aero-Mac-arm64.dmg Aero-Mac-arm64.zip Aero-Mac-x64.dmg Aero-Mac-x64.zip Aero-Setup-x64.exe Aero-source.zip Aero-Windows-x64.zip SHA256SUMS | sort > expected
+          jq -r '.assets[].name' draft.json | sort | diff - expected
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" > ref.json 2>/dev/null; then
+            test "$(jq -r .object.sha ref.json)" = "$TARGET"
+          fi
+          mkdir assets && cd assets
+          gh release download "$TAG"
+          sha256sum -c SHA256SUMS
+          sha256sum Aero-* | diff - SHA256SUMS
+          test "$(unzip -p Aero-source.zip Aero/package.json | jq -r .version)" = 0.5.5
+          for file in *.zip *.apk; do unzip -tq "$file"; done
+      - name: Publish stable update
+        run: |
+          test "$(gh api repos/$GH_REPO/commits/main --jq .sha)" = "$TARGET"
+          cat > notes.md <<'NOTES'
+          ## Desktop mini player
+          
+          Press **M** or choose **Mini** during a ride to keep Aero visible over another app. Drag the six dots to move it. Pull an edge or corner to resize it. The workout tiles rearrange from a wide strip to a tall panel as the window changes shape.
+          
+          - Fixed a Windows bug that made the player grow when dragged.
+          - Set **Mini player opacity** under **Profile and settings → Ride** or **Quick settings → Workout**.
+          - Select **Target** to adjust intensity, either timer to switch its direction, or the chart scale to change how much of the ride you see.
+          - Press **M** again or select **Expand** to return to the full ride.
+          
+          ## Space game
+          
+          Each star now has its own colony. Choose upgrades for outposts and colonies, and decide what to do with the items your crew finds on rides. The game remains optional under **Profile and settings → Ride**.
+          NOTES
+          gh release edit "$TAG" --target "$TARGET" --notes-file notes.md --draft=false --latest
+          test "$(gh api repos/$GH_REPO/commits/$TAG --jq .sha)" = "$TARGET"
