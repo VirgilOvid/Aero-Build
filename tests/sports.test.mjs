@@ -245,6 +245,14 @@ test("A workout is made from its id, with paces or by feel", () => {
   assert.equal(aimOf("run", { pace: 1 }, paces), "4:40–4:50 /km");
   assert.equal(aimOf("run", { pace: 1 }), "Hard");
   assert.equal(aimOf("run", { pace: 0.8 }), "Easy");
+  // A few seconds of strides or hills leave a run easy, with the color of an easy one.
+  const easy = sportWorkout("run.easy.35").zone;
+  for (const id of ["run.strides.35.4", "run.hills.35.6"]) {
+    const { zone, main, isHard, steps } = sportWorkout(id);
+    assert.deepEqual([zone, isHard, main.name, aimOf("run", main)], [easy, false, "Easy", "Easy"], id);
+    assert.ok(steps.some((s) => s.set), id);
+  }
+  for (const id of ["run.fast.35.4x2", "run.threshold.50.4x5"]) assert.ok(sportWorkout(id).zone > easy && sportWorkout(id).main.set, id);
   assert.match(aimOf("run", { pace: 1 }, { ...paces, imperial: true }), /^7:3\d–7:4\d \/mi$/);
   const swim = sportWorkout("swim.threshold.45.10x100", paces);
   assert.equal(swim.far % 50, 0);

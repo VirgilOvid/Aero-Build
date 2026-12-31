@@ -115,6 +115,11 @@
 .desk :is(.month > button, .week-picks button, .list > li > button)[aria-pressed="true"] :is(small, span, b, .sub) {
   color: #fff;
 }
+/* The easy parts of a workout are as blue as the row. */
+.desk .list > li > button[aria-pressed="true"] .mini:has(svg) {
+  background: #000;
+  box-shadow: 0 0 0 5px #000;
+}
 .desk .month > button[aria-pressed="true"] b {
   outline: 0;
 }

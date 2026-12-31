@@ -40,8 +40,9 @@ export const SHORTEST = 20;
 export const FIRST = 30;
 /** Next to other sports, a week and the long run grow by a tenth at most. */
 const MORE = 1.1;
-/** In a plan for a race, they grow evenly up to the biggest one, by at most these minutes a week. */
-const STEP = { run: 30, long: 10 };
+/** In a plan for a race, they grow evenly up to the biggest one, by at most these minutes a week,
+ * or by `more` for a regular runner who wants more than usual. */
+const STEP = { run: 30, more: 45, long: 10 };
 /** For short runs a tenth is less than anybody could notice. */
 export const longerRun = (minutes) => Math.max(minutes * MORE, minutes + 3);
 const inFives = (minutes) => Math.floor(minutes / 5 + 1e-6) * 5;
@@ -55,9 +56,13 @@ const LONGEST = 180;
 const LONGEST_RACE = 160;
 /** With this much running a week, an experienced runner can have a sixth run. */
 const MANY = 330;
-/** The bike of a runner: at most this long, and a bit less when no run needs its time. */
-export const CROSS = { most: 90, usual: 0.8 };
+/** The longest ride of a runner */
+export const CROSS = { most: 90 };
 export const EASY_MOST = 75;
+/** What a runner can ask for in a plan for a race, in minutes a week. With more than is usual for
+ * the level (RUNNING), there are more runs, so that they have `each` on average. The easy ones can
+ * have `easy`, and the long run a quarter of the week, up to `long`. */
+export const ASKED = { most: 600, each: 75, easy: 90, long: 150 };
 /** An easy week has a shorter long run, and the bike gets the time. Short ones stay. */
 const calmer = (long) => Math.min(long, Math.max(40, long * 0.75));
 const TAPER = [0.65, 0.5];
@@ -78,6 +83,16 @@ export function mostFor(sport, { disciplineId, experience, runLevel: level }, no
   const most = (MOST[disciplineId] ?? RUNNING[disciplineId])?.[sport] ?? BESIDE[sport];
   return Math.max(most[sport === "run" ? (level ?? runLevel(now, disciplineId)) : levelOf(experience)], Math.floor((now?.minutes ?? 0) / 15) * 15);
 }
+
+/** The biggest week in a plan for a race, and if that is more than is usual for the level. */
+function wantedRun({ disciplineId, runHours, runLevel: level }, now) {
+  const usual = mostFor("run", { disciplineId, runLevel: level }, now);
+  const minutes = runHours ? Math.min(runHours * 60, Math.max(ASKED.most, usual)) : usual;
+  return { minutes, more: minutes > RUNNING[disciplineId].run[level] };
+}
+
+/** The longest run of a week with more than usual */
+const longAsked = (race, level, minutes) => Math.max(race.long[level], Math.min(ASKED.long, minutes / 4));
 
 const near = (a, b) => [1, 6].includes((a - b + 7) % 7);
 const after = (a, b) => (a - b + 7) % 7 === 1;
@@ -135,12 +150,15 @@ export function runDaysFor(days, { hard = [], long = [], wantHard = 1, level = 1
 
 /** Which of the chosen days get what. One day of the week stays free, whatever was chosen.
  * New runners run three times a week and never on two days in a row, regular ones four times
- * and experienced ones five times. A plan for a race has its own number, and the bike only
- * gets days without a run. `pair` is the part of the long run for a medium-long one, or 0. New
- * runners have a shorter one. */
-export function sportDays({ rideDays, long, runDays = [], swimDays = [], disciplineId, experience, mastersMode, now = {}, level = runLevel(now.run, disciplineId), longOn }) {
+ * and experienced ones five times.
+ * A plan for a race has its own number of runs, and more for `runHours` above the usual ones, up
+ * to six. Its rides are on all the days that the runner chose, also with a run or without a free
+ * day. `pair` is the part of the long run for a medium-long one, or 0. New runners have a shorter
+ * one. `needs` is the number of runs for more time than usual, or 0. */
+export function sportDays({ rideDays, long, runDays = [], swimDays = [], disciplineId, experience, mastersMode, now = {}, level = runLevel(now.run, disciplineId), longOn, runHours }) {
   const race = RUNNING[disciplineId];
-  const mostRuns = race ? Math.min(6, race.runs[level] + (now.run?.minutes >= MANY)) : 3 + level;
+  const wanted = race && wantedRun({ disciplineId, runHours, runLevel: level }, now.run);
+  const mostRuns = race ? Math.min(6, Math.max(race.runs[level] + (now.run?.minutes >= MANY), wanted.more ? Math.ceil(wanted.minutes / ASKED.each) : 0)) : 3 + level;
   // Most runs are easy, so two hard ones need four.
   const hardOf = (runs) => (race ? Math.min(race.hard[level], mastersMode || runs < 4 ? 1 : 2, Math.max(0, runs - 2)) : 0);
   const apart = !level && !race;
@@ -149,8 +167,8 @@ export function sportDays({ rideDays, long, runDays = [], swimDays = [], discipl
     (long.includes(d) ? 20 : rideDays.includes(d) ? 3 : 0) +
     (runDays.includes(d) ? (runDays.length > (race ? mostRuns : 2) ? 2 : 6) : 0) +
     (swimDays.includes(d) ? (swimDays.length > 1 ? 1 : 6) : 0);
-  const taken = all.filter((d) => lost(d) > 0);
-  const free = taken.length > 6 ? taken.reduce((a, b) => (lost(b) < lost(a) ? b : a)) : null;
+  const taken = race ? runDays : all.filter((d) => lost(d) > 0);
+  const free = taken.length > 6 ? all.reduce((a, b) => (lost(b) < lost(a) ? b : a)) : null;
   const without = (days) => days.filter((d) => d !== free);
 
   const open = without(runDays);
@@ -165,13 +183,14 @@ export function sportDays({ rideDays, long, runDays = [], swimDays = [], discipl
       (level ? 0 : some.filter((d) => long.includes(d)).length * 5);
     if (score > best) [best, run] = [score, some];
   }
-  const swim = without(swimDays);
+  const swim = race ? swimDays : without(swimDays);
   const hardest = mastersMode || experience === "beginner" ? 2 : 3;
   // A new runner is only hard on the bike, and so is somebody with a goal on the bike. A plan
   // for a race has nothing hard on the bike.
   if (race) {
-    const ride = without(rideDays).filter((d) => !run.includes(d));
-    return { level, free, ride, run, bricks: 0, swim, wantHard: hardOf(run.length), hardSwim: false, hardRides: 0, pair: (race.second ?? 0) * (level ? 1 : 0.8) };
+    const other = rideDays.includes(free) || swim.includes(free);
+    const needs = wanted.more ? 1 + Math.ceil((wanted.minutes - longAsked(race, level, wanted.minutes)) / ASKED.easy) : 0;
+    return { level, free: other ? null : free, ride: rideDays, run, bricks: 0, swim, wantHard: hardOf(run.length), hardSwim: false, hardRides: 0, pair: (race.second ?? 0) * (level ? 1 : 0.8), needs, easyMost: wanted.more ? ASKED.easy : EASY_MOST };
   }
   const hardRun = isTriathlon(disciplineId) && level > 0 && run.length > 1;
   const hardSwim = isTriathlon(disciplineId) && hardest > 2 && swim.length > 1;
@@ -216,12 +235,14 @@ export function sportWeeks({ days, weeks, rides, current = 0, now = {}, config }
 
   // Runs
   const least = days.run.length * SHORTEST;
-  const mostLong = Math.max((goal ?? race ?? BESIDE).long[level], Math.min(race ? LONGEST_RACE : LONGEST, nowRun.longest));
+  const wanted = race ? wantedRun({ ...config, runLevel: level }, ran) : { minutes: Math.min(runHours * 60, mostFor("run", { ...config, runLevel: level }, ran)) };
+  const mostLong = Math.max((goal ?? race ?? BESIDE).long[level], Math.min(race ? LONGEST_RACE : LONGEST, nowRun.longest), wanted.more ? longAsked(race, level, wanted.minutes) : 0);
   const others = Math.max(0, days.run.length - days.bricks - 1);
-  const room = (days.run.length > days.bricks ? mostLong : 0) + others * EASY_MOST + days.bricks * 25;
-  const mostRun = Math.max(least, Math.min(runHours * 60, mostFor("run", { ...config, runLevel: level }, ran), room));
+  const easyMost = days.easyMost ?? EASY_MOST;
+  const room = (days.run.length > days.bricks ? mostLong : 0) + others * easyMost + days.bricks * 25;
+  const mostRun = Math.max(least, Math.min(wanted.minutes, room));
   const first = Math.max(least, Math.min(mostRun, goesOn ? (nowRun.most ?? nowRun.minutes) : nowRun.minutes));
-  const minutes = climb(weeks, current, first, mostRun, race && STEP.run);
+  const minutes = climb(weeks, current, first, mostRun, race && (wanted.more && level ? STEP.more : STEP.run));
   // The longest one is about three weeks before a long event, not two.
   const lastBuild = ["tri_half", "tri_full"].includes(disciplineId) && weeks.at(-1).weekRole === "Taper" ? weeks.findLastIndex((w) => w.weekRole === "Build") : -1;
   let longest = Math.max(SHORTEST, nowRun.longest);
@@ -238,7 +259,7 @@ export function sportWeeks({ days, weeks, rides, current = 0, now = {}, config }
     const long = Math.min(most, longest);
     const calm = weekRole === "Deload" || (i === lastBuild && i > current) ? calmer(long) : long;
     // The long run of a race plan is the longest one of the week.
-    const all = race ? Math.min(minutes[i], long * (1 + others)) : minutes[i];
+    const all = race ? Math.min(minutes[i], long + others * (wanted.more ? Math.min(long, easyMost) : long)) : minutes[i];
     return { run: all - long + calm, long: calm, less: long - calm };
   });
 
@@ -251,9 +272,8 @@ export function sportWeeks({ days, weeks, rides, current = 0, now = {}, config }
   // The bike goes along with the runs of a race plan. It takes over what the long run loses.
   if (race)
     return weeks.map((week, i) => {
-      const most = Math.min(rides[i], days.ride.length * CROSS.most);
       const { less = 0, ...runs } = run[i];
-      return { ...runs, swim: swim[i], ride: Math.min(most, Math.max(30 * days.ride.length, most * CROSS.usual) + less) };
+      return { ...runs, swim: swim[i], ride: Math.min(days.ride.length * CROSS.most, rides[i] + less) };
     });
 
   // All of it, with the rest for the rides. A goal on the bike has the time of its rides.
@@ -291,6 +311,22 @@ export function fitRides(minutes, total, long) {
   for (const d of [...days].sort((a, b) => next[b] - rounded[b] - (next[a] - rounded[a]) || isLong(b) - isLong(a)))
     if (spare > 0 && rounded[d] < minutes[d]) (rounded[d] += 15), spare--;
   return { ...minutes, ...rounded };
+}
+
+/** The rides of a runner in a week with `total` minutes for them: those on days without a run get
+ * longer first, in steps of 15. */
+export function longerRides(minutes, total, runDays) {
+  const next = { ...minutes };
+  const days = Object.keys(minutes).filter((d) => minutes[d] > 0);
+  let spare = Math.floor((total - days.reduce((n, d) => n + minutes[d], 0)) / 15 + 1e-6);
+  while (spare > 0) {
+    const open = days.filter((d) => next[d] + 15 <= CROSS.most);
+    if (!open.length) break;
+    const rank = (d) => (runDays.includes(+d) ? 1000 : 0) + next[d];
+    next[open.reduce((a, b) => (rank(b) < rank(a) ? b : a))] += 15;
+    spare--;
+  }
+  return next;
 }
 
 /** What the athlete should know when there is too little time to build up the runs, or "". */
