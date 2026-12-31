@@ -1,0 +1,164 @@
+name: Android app
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0a8dbc97b6114df5ed78907e530fb86a12930293
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Without them, Maven Central sometimes refuses a build that asks for all at once.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/*.properties', 'package-lock.json') }}
+          restore-keys: gradle-${{ github.job }}-
+      - run: npm ci
+      - run: npm run check:mobile
+      - run: node --test tests/mobile-*.test.mjs
+      - run: npm run android:sync
+      # Without the secrets every build gets a throwaway key, and then a new build
+      # can't be installed over an old one. A release needs Aero's own key, because
+      # riders with another one would lose their rides. See docs/android-release.md.
+      - name: Get the signing key
+        env:
+          KEYSTORE: ${{ secrets.AERO_KEYSTORE }}
+          PASSWORD: ${{ secrets.AERO_KEYSTORE_PASSWORD }}
+        run: |
+          file="$RUNNER_TEMP/aero.jks"
+          if [ -n "$KEYSTORE" ]; then
+            base64 -d <<< "$KEYSTORE" > "$file"
+          elif [ "$GITHUB_REF_TYPE" = tag ] || [ "$GITHUB_REF_NAME" = "build/aero-0.5.5-release" ]; then
+            echo "::error::Add the secrets AERO_KEYSTORE and AERO_KEYSTORE_PASSWORD, then re-run the failed jobs. See docs/android-release.md."
+            exit 1
+          else
+            echo "::notice::No AERO_KEYSTORE secret. This build uses a throwaway signing key."
+            PASSWORD=$(openssl rand -hex 16)
+            echo "::add-mask::$PASSWORD"
+            keytool -genkeypair -keystore "$file" -storepass "$PASSWORD" -alias aero \
+              -keyalg RSA -keysize 2048 -validity 365 -dname CN=Throwaway
+          fi
+          echo "AERO_KEYSTORE=$file" >> "$GITHUB_ENV"
+          echo "AERO_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          # Goes up with every commit, in every repository and workflow.
+          echo "AERO_VERSION_CODE=$(( $(git log -1 --format=%ct) / 60 ))" >> "$GITHUB_ENV"
+      - run: ./gradlew --no-daemon assembleRelease
+        working-directory: android
+      - name: Inspect APK
+        working-directory: android/app/build/outputs/apk/release
+        shell: bash
+        run: |
+          mv app-release.apk Aero-Android.apk
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "${aapt2%aapt2}apksigner" verify --print-certs Aero-Android.apk | tee signer.txt | grep SHA-256
+          if ! grep -qf "$GITHUB_WORKSPACE/android/signer.sha256" signer.txt; then
+            echo "::error::This isn't the key of the earlier releases. See docs/android-release.md."
+            exit 1
+          fi
+          "$aapt2" dump badging Aero-Android.apk > badging.txt
+          grep -E "^ *(package|minSdkVersion|targetSdkVersion|uses-permission|uses-feature):" badging.txt
+          if grep application-debuggable badging.txt; then exit 1; fi
+          unzip -l Aero-Android.apk 'assets/public/*' | tail -n +4 | head -20
+          unzip -p Aero-Android.apk assets/public/index.html | grep -q '<div id="root">'
+          unzip -p Aero-Android.apk assets/capacitor.plugins.json | tee /dev/stderr | grep -q BluetoothLe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aero-android
+          path: android/app/build/outputs/apk/release/Aero-Android.apk
+          if-no-files-found: error
+  # Key storage, the workouts in the app and the file picker need a real Android WebView.
+  device-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      # Only for the app in this job: tests/account-server.mjs on this machine.
+      VITE_ACCOUNT_SERVER: https://10.0.2.2:8443
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0a8dbc97b6114df5ed78907e530fb86a12930293
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Without them, Maven Central sometimes refuses a build that asks for all at once.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ github.job }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/*.properties', 'package-lock.json') }}
+          restore-keys: gradle-${{ github.job }}-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: grep -E "^(aiohttp|cryptography)==" requirements.txt | pip install "bumble[android]==0.0.236" -r /dev/stdin
+      - run: npm ci
+      - run: npm ci --prefix server
+      - run: npm run android:sync
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          working-directory: android
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -packet-streamer-endpoint default
+          # A simulated trainer and strap join the emulator's Bluetooth.
+          script: |
+            adb shell svc bluetooth enable
+            nohup python ../tests/virtual_trainer.py > "$RUNNER_TEMP/trainer.log" 2>&1 &
+            PYTHONPATH=.. nohup python ../tests/sync_server.py > "$RUNNER_TEMP/sync.log" 2>&1 &
+            DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres nohup node ../tests/account-server.mjs 8443 > "$RUNNER_TEMP/account.log" 2>&1 &
+            ./gradlew --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.trainer=virtual -Pandroid.testInstrumentationRunnerArguments.computer=10.0.2.2 -Pandroid.testInstrumentationRunnerArguments.account=local
+      - name: Virtual trainer, computer and account server logs
+        if: always()
+        run: tail -n 60 "$RUNNER_TEMP/trainer.log" "$RUNNER_TEMP/sync.log" "$RUNNER_TEMP/account.log"
+      # Gradle hides why a test failed, and also passes when no test ran. grep fails if none are listed.
+      - name: List device tests
+        if: always()
+        run: find android/app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -A3 -E '<(testsuite|testcase|failure)[ >]' | grep -vE '</|^--|^\s+at (androidx?\.|org\.|java\.)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: android/app/build/outputs/connected_android_test_additional_output/**/*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: device-test-report
+          path: android/app/build/reports/androidTests
