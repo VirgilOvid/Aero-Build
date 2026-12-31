@@ -6,26 +6,28 @@ import { Dialog } from "./Desk.jsx";
 import { DateRow, Segments } from "./Menu.jsx";
 import { shortDay } from "./MobileDialogs.jsx";
 import { addDaysStr, daysBetween } from "./planner.mjs";
+import { pausedCount } from "./sports.mjs";
 import { comeBack } from "./timeoff.mjs";
 
-const rides = (n) => (n === 1 ? "1 ride" : n + " rides");
 const LONGEST = 12 * 7;
 
-/** What changes, one short line each. */
-export function effects({ weeks, dropped, eased, shorter, ill, easyDays, easier, ends, eventDate }) {
+/** What changes, one short line each. `others` are the runs and swims (pausedCount). */
+export function effects({ weeks, dropped: rides, eased: easyRides, shorter, ill, easyDays, easier, ends, eventDate, others }) {
+  const [dropped, eased] = [rides + (others?.dropped ?? 0), easyRides + (others?.eased ?? 0)];
+  const kind = others ? "workout" : "ride";
   const lines = [
     weeks > 0 && `New end: ${shortDay(ends)}, ${weeks === 1 ? "a week" : weeks + " weeks"} later`,
-    dropped > 0 && `${rides(dropped)} skipped${eventDate ? ", same event date" : ""}`,
-    eased > 0 && `${ill ? "Short, easy" : "Easy"} rides for the first ${easyDays} days`,
+    dropped > 0 && `${dropped} ${kind}${dropped === 1 ? "" : "s"} skipped${eventDate ? ", same event date" : ""}`,
+    eased > 0 && `${ill ? "Short, easy" : "Easy"} ${kind}s for the first ${easyDays} days`,
     shorter > 0 && `${shorter === 1 ? "1 long ride" : shorter + " long rides"} shorter in the week after`,
     easier > 0 && `${easier === 1 ? "1 hard ride" : easier + " hard rides"} eased`,
   ].filter(Boolean);
-  return lines.length ? lines : ["No rides change"];
+  return lines.length ? lines : [`No ${kind}s change`];
 }
 
 /** `away` is a break that is over (daysAway). Without it, the rider chooses the days: of
  * a new time off, or of `current`, the one that isn't over yet. */
-export default function TimeOff({ desk, away, current, first, today, plan, onApply, onRemove, onKeep, onClose }) {
+export default function TimeOff({ desk, away, current, first, today, plan, sessions, onApply, onRemove, onKeep, onClose }) {
   const start = current?.from ?? (first > today ? first : today);
   const [from, setFrom] = useState(away?.from ?? start);
   const [chosen, setTo] = useState(away?.to ?? current?.to);
@@ -46,10 +48,13 @@ export default function TimeOff({ desk, away, current, first, today, plan, onApp
           : to > latest
             ? eventDate && latest < longest ? "The event is before that." : "12 weeks at most."
             : "";
-  const result = useMemo(
-    () => (error ? null : comeBack({ ...plan, today, from, to, ill, instead: away ? away.instead : !!current })),
-    [plan, today, from, to, ill, error],
-  );
+  const result = useMemo(() => {
+    if (error) return null;
+    const { timeOff, config } = plan.planMeta;
+    const next = comeBack({ ...plan, today, from, to, ill, instead: away ? away.instead : !!current });
+    const sports = config.runDays?.length || config.swimDays?.length;
+    return { ...next, others: sports ? pausedCount(sessions, timeOff, next.planMeta.timeOff) : null };
+  }, [plan, sessions, today, from, to, ill, error]);
   const label = away ? "Adjust plan after the break?" : "Pause plan";
   const body = (
     <>

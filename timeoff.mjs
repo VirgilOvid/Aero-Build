@@ -73,8 +73,12 @@ export function takeTimeOff({ plans: given, planMeta: meta0, library, experience
   const rides = Object.keys(planMeta.dayMeta)
     .filter((day) => day >= from && untouched(plans, day, planMeta.dayMeta[day]))
     .sort();
+  // Runs and swims move with the weeks of the plan (pauseSessions in sports.mjs).
+  const { runDays, swimDays, totalWeeks } = planMeta.config;
+  const others = !!(runDays?.length || swimDays?.length);
+  const left = rides.length > 0 || (others && from < addDaysStr(startDate, totalWeeks * 7));
   // An event doesn't wait. Whole weeks, so that every ride keeps its day of the week.
-  const weeks = eventDate || !rides.length ? 0 : Math.floor(held / 7);
+  const weeks = eventDate || !left ? 0 : Math.floor(held / 7);
   const next = { ...plans };
   const dayMeta = { ...planMeta.dayMeta };
   for (const day of rides) {
@@ -127,7 +131,7 @@ export function takeTimeOff({ plans: given, planMeta: meta0, library, experience
     shorter,
     ill,
     easyDays: easyDays(off, ill),
-    ends: Object.keys(dayMeta).sort().at(-1),
+    ends: others ? addDaysStr(startDate, (totalWeeks + weeks) * 7 - 1) : Object.keys(dayMeta).sort().at(-1),
     eventDate: eventDate || "",
   };
 }
@@ -195,8 +199,9 @@ export function comeBack({ levels, today, ...rest }) {
 }
 
 /** The days without a ride until yesterday, if they are a week or more and the plan had
- * rides for them. `lastRide` is the day of the last ride, in Aero or somewhere else. */
-export function daysAway({ plans, planMeta, lastRide = "", today }) {
+ * something for them. `lastRide` is the day of the last ride, in Aero or somewhere else, and
+ * `others` are the days with a run or a swim in the plan. */
+export function daysAway({ plans, planMeta, lastRide = "", today, others = [] }) {
   if (!planMeta?.dayMeta || !planMeta.config?.startDate || lastRide >= today) return null;
   const { timeOff, config, dayMeta } = planMeta;
   if (timeOff && timeOff.to >= today) return null;
@@ -208,7 +213,7 @@ export function daysAway({ plans, planMeta, lastRide = "", today }) {
     .at(-1);
   const to = addDaysStr(today, -1);
   if (daysBetween(from, to) + 1 < 7) return null;
-  const rides = Object.keys(dayMeta).filter((day) => untouched(plans, day, dayMeta[day]));
+  const rides = [...Object.keys(dayMeta).filter((day) => untouched(plans, day, dayMeta[day])), ...others];
   if (!rides.some((day) => day >= from && day <= to)) return null;
   // Nothing is left of a plan with an event.
   if (config.eventDate && !rides.some((day) => day > to)) return null;

@@ -22,10 +22,13 @@ import "./plan.css";
 const isEasy = (week) => week.weekRole === "Deload";
 /** "Olympic Triathlon (Bike)" is all of it with runs and swims. */
 const nameFor = (name = "", sports) => (sports ? name.replace(/ \(Bike\)$| Bike(?=\)$)/, "") : name);
-/** The time of a week: all of it, or each sport if there is more than one. */
+/** The time of a week: all of it, or each sport if there is more than one. A runner's runs go
+ * first. */
 const timeOf = ({ totalMin, minutes = {} }) =>
   minutes.run || minutes.swim
-    ? [["ride", "Ride"], ["run", "Run"], ["swim", "Swim"]].filter(([id]) => minutes[id]).map(([id, name]) => `${name} ${span(minutes[id])}`)
+    ? [["ride", "Ride"], ["run", "Run"], ["swim", "Swim"]]
+        .sort(([a], [b]) => (minutes.run > minutes.ride ? (b === "run") - (a === "run") : 0))
+        .filter(([id]) => minutes[id]).map(([id, name]) => `${name} ${span(minutes[id])}`)
     : totalMin > 0 && [span(totalMin)];
 const colorOf = (week) => (isEasy(week) ? COLORS.easy : PHASES.find(([name]) => name === week.phase)?.[2] || COLORS.easy);
 
@@ -179,6 +182,7 @@ function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, 
       </Steps>
     );
   const goal = nameFor(DISCIPLINES.find((d) => d.id === plan.disciplineId)?.name, plan.runDays.length || plan.swimDays.length);
+  const runner = plan.sport === "run";
   const notes = [
     [
       goal,
@@ -186,17 +190,18 @@ function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, 
       plan.startDate > today && "Starts " + shortDate(plan.startDate),
     ].filter(Boolean).join(" • "),
     [
-      plan.days.length > 0 && `${dayNames(plan.days)} • ${weekTime(preview)}`,
-      plan.runDays.length > 0 && "Run " + dayNames(plan.runDays),
+      ...(runner
+        ? [`Run ${dayNames(plan.runDays)}`, weekTime(preview), plan.days.length > 0 && "Ride " + dayNames(plan.days)]
+        : [plan.days.length > 0 && `${dayNames(plan.days)} • ${weekTime(preview)}`, plan.runDays.length > 0 && "Run " + dayNames(plan.runDays)]),
       plan.swimDays.length > 0 && "Swim " + dayNames(plan.swimDays),
     ].filter(Boolean).join(" • "),
     [
-      `FTP ${plan.ftp} W`,
+      (!runner || plan.days.length > 0) && `FTP ${plan.ftp} W`,
       ...[["run", "Run", plan.runDays, plan.runPace], ["swim", "Swim", plan.swimDays, plan.swimPace]].flatMap(([sport, name, days, pace]) => {
         const [seconds, unit] = shownPace(sport, pace, profile.imperial);
         return days.length && pace ? `${name} ${paceText(seconds)} ${unit}` : [];
       }),
-    ].join(" • "),
+    ].filter(Boolean).join(" • "),
   ];
   const save = (
     <button

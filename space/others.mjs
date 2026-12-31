@@ -29,11 +29,16 @@ export function kindBy({ tss, seconds }) {
   return effort < 0.55 ? "recovery" : effort < 0.76 ? "endurance" : effort < 0.9 ? "sweet" : "threshold";
 }
 
-/** The plan with its runs and swims, as the rules want it: the minutes of each one, by day.
- * `days` are the sessions from calendarOf(). */
+/** The plan with its runs and swims, as the rules want it: the minutes of each one by day, and
+ * the days in an easy week. `days` are the sessions from calendarOf(). */
 export function withRuns(planMeta, days) {
-  const sports = Object.fromEntries(Object.entries(days).map(([day, list]) => [day, list.map((s) => s.workout.durationMin)]));
-  return planMeta && Object.keys(sports).length ? { ...planMeta, sports } : planMeta;
+  const all = Object.entries(days);
+  if (!planMeta || !all.length) return planMeta;
+  return {
+    ...planMeta,
+    sports: Object.fromEntries(all.map(([day, list]) => [day, list.map((s) => s.workout.durationMin)])),
+    easyDays: all.filter(([, list]) => list.some((s) => s.weekRole === "Deload")).map(([day]) => day),
+  };
 }
 
 /** All of it as rides for settle(). `activities` are those that aren't a ride in Aero, `days`

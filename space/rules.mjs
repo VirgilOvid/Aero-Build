@@ -201,7 +201,7 @@ export function weekGoal(monday, plans, planMeta) {
   return {
     goal: byPlan ? days.flatMap((day) => asked(day, plans, planMeta)).length : USUAL,
     byPlan,
-    easy: byPlan && planned.some((day) => planMeta.dayMeta?.[day]?.weekRole === "Deload"),
+    easy: byPlan && (planned.some((day) => planMeta.dayMeta?.[day]?.weekRole === "Deload") || days.some((day) => planMeta.easyDays?.includes(day))),
   };
 }
 

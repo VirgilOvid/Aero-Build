@@ -113,6 +113,17 @@ test("a plan with nothing but runs is a plan", () => {
   assert.equal(expedition({ ...begun, ...added }, {}, planMeta, day(27)).earned, true);
 });
 
+test("an easy week of a run plan is easy in the game", () => {
+  const easy = { weekRole: "Deload" };
+  const sessions = { a: session(0, "run.easy.40", { ...easy, by: "i0", part: 100 }), b: session(9, "run.easy.40", { weekRole: "Build", by: "i9", part: 100 }) };
+  const planMeta = withRuns({ createdAt: 1, config: { startDate: MONDAY } }, calendarOf(sessions, {}, day(13)));
+  assert.deepEqual([0, 7].map((n) => weekGoal(day(n), {}, planMeta).easy), [true, false]);
+  const added = pay({ activities: [activity(0), activity(9)], sessions, planMeta: { createdAt: 1, config: { startDate: MONDAY } } });
+  assert.deepEqual([added["week-" + MONDAY].easy, added["week-" + day(7)].easy], [true, undefined]);
+  // Juno, the medic, learns from the easy one.
+  assert.deepEqual(["ride-icu-i0", "ride-icu-i9"].map((id) => CREW[added[id].crew].name), ["Juno", "Ines"]);
+});
+
 test("the hours of other sports stay in the totals", () => {
   const added = pay({ activities: [activity(0), activity(1)] });
   const book = { ...begun, ...added };

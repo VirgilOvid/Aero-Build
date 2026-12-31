@@ -170,7 +170,7 @@ function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, f
       {sessions.map((s, i) => (
         <DeskSession key={s.id} s={s} first={!i && !(plan && !rides.length)} today={today} profile={sports.profile} sessions={sports.sessions} onMove={sports.onMove} />
       ))}
-      {!plan && !rides.length && !external.length && !sessions.length && key !== event && <p className="sub">{update ? UPDATE_HINT : off ? "Paused" : past || !hasPlan ? "No ride" : "Rest day"}</p>}
+      {!plan && !rides.length && !external.length && !sessions.length && key !== event && <p className="sub">{update ? UPDATE_HINT : off ? "Paused" : past || !hasPlan ? (sports.profile.sport === "run" ? "No workout" : "No ride") : "Rest day"}</p>}
       {!plan && !past && (
         <button type="button" className="btn" onClick={() => onChoose(key)}>
           Add a ride

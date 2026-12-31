@@ -32,6 +32,27 @@
 .session-mini svg {
   flex: none;
 }
+.today-hero .session-steps,
+.today-hero .pace-chart {
+  width: 100%;
+}
+.today-hero .facts {
+  margin: 6px 0 4px;
+}
+html .menu-row.sport-row.sport-row {
+  gap: 10px;
+  padding-inline: 14px;
+  color: #a1a7b8;
+}
+html .menu-row.sport-row.sport-row[aria-pressed="true"] {
+  color: #fff;
+  background: #ffffff14;
+  box-shadow: inset 3px 0 0 var(--tint);
+}
+html[data-android] .today-hero .today-start.quiet {
+  justify-content: flex-end;
+  background: var(--key);
+}
 .session-done {
   flex: none;
   color: var(--tint);
