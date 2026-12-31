@@ -406,11 +406,15 @@ function makeRoom() {
 /** The page has opened its small window. */
 function showMini(win: BrowserWindow) {
   mini = win;
+  // At fractional scaling Windows rounds the invisible frame several times
+  // during creation. Apply the saved bounds once, before showing the popup.
+  if (process.platform === "win32" && config.mini) win.setBounds(config.mini);
   win.setAlwaysOnTop(true, "screen-saver"); // Also over a film in full screen
   if (mac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   keyboard(win);
+  if (process.platform === "win32") win.show();
   diagnostic.log("window", { action: "mini" });
   // A Mac can't hide a window that has a screen of its own.
   const hide = () => {
@@ -420,10 +424,22 @@ function showMini(win: BrowserWindow) {
     main.once("leave-full-screen", hide);
     main.setFullScreen(false);
   } else hide();
-  // Observe native movement only. Moving this window must never resize it or another app.
-  const moved = () => void (config.mini = win.getBounds());
-  win.on("move", moved);
-  win.on("resize", moved);
+  // A move can round the reported width or height by one logical pixel.
+  // Only a real size change may replace the saved dimensions.
+  const initial = win.getBounds();
+  const requested = config.mini ?? initial;
+  win.on("move", () => {
+    const { x, y } = win.getBounds();
+    config.mini = { ...(config.mini ?? requested), x, y };
+  });
+  win.on("resize", () => {
+    const bounds = win.getBounds();
+    if (process.platform === "win32") {
+      if (Math.abs(bounds.width - initial.width) <= 1) bounds.width = requested.width;
+      if (Math.abs(bounds.height - initial.height) <= 1) bounds.height = requested.height;
+    }
+    config.mini = bounds;
+  });
   win.on("closed", () => {
     mini = null;
     fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600 });
@@ -1016,14 +1032,16 @@ app
     });
     main.webContents.setWindowOpenHandler(({ url, frameName }) => {
       if (frameName !== MINI || url !== "about:blank" || !riding || mini) return { action: "deny" };
+      config.mini = miniBounds(
+        config.mini,
+        screen.getDisplayMatching(main.getBounds()).workArea,
+        screen.getAllDisplays().map((d) => d.workArea),
+      );
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
-          ...miniBounds(
-            config.mini,
-            screen.getDisplayMatching(main.getBounds()).workArea,
-            screen.getAllDisplays().map((d) => d.workArea),
-          ),
+          ...config.mini,
+          show: process.platform !== "win32",
           opacity: config.miniOpacity / 100,
           movable: true,
           resizable: true,

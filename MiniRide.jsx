@@ -82,7 +82,7 @@ function Mini(props) {
   );
   return (
     <main
-      className="aero-mini" data-layout={size.mode} style={{ "--unit": size.unit + "px" }}
+      className="aero-mini" data-layout={size.mode} style={{ fontSize: size.unit }}
       onDoubleClick={(e) => { if (!e.target.closest("button,.mini-grip")) onClose(); }}
     >
       <div className="mini-grip" title="Drag to move Aero"><GripVertical /></div>
