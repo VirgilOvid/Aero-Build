@@ -2,13 +2,28 @@
 import React, { useState } from "react";
 import { useBack } from "./back.mjs";
 import { Group } from "./Menu.jsx";
-import { DayFields, dayNames, FitnessFields, GoalFields, Phases, ReplaceField, shortDate, span, weekTime } from "./PlanFields.jsx";
+import {
+  CrossFields, DayFields, dayNames, FitnessFields, GoalFields, Phases, ReplaceField, RunFields, shortDate, span, SportFields, weekTime,
+} from "./PlanFields.jsx";
 import { PlanWeeks } from "./PlanPage.jsx";
 import Setup from "./Setup.jsx";
 
+/** What came of the days for the other sports. A week has room for some runs and a free day. */
+function sportText({ sports }, runDays) {
+  if (!sports) return [];
+  const { run, longRun, hardRuns, free } = sports;
+  return [
+    run.length < runDays.length && "Run " + dayNames(run),
+    longRun != null && "Long run " + dayNames([longRun]),
+    hardRuns.length > 0 && (hardRuns.length > 1 ? "Harder runs " : "Harder run ") + dayNames(hardRuns),
+    free != null && dayNames([free]) + " free",
+  ];
+}
+
 /** What the chosen days make of a week. */
-function weekText({ days, preview }) {
-  if (!days.length) return "Choose a day.";
+function weekText({ sport, days, daysError, preview, runDays }) {
+  if (daysError) return daysError;
+  if (sport === "run") return [weekTime(preview), ...sportText(preview, runDays)].filter(Boolean).join(" • ");
   const { long, hard } = preview.shape;
   const [from, to] = preview.growth.long;
   const parts = [
@@ -16,7 +31,8 @@ function weekText({ days, preview }) {
     long.length > 0 &&
       (long.length > 1 ? "Long rides " : "Long ride ") + dayNames(long) + (from < to ? ` from ${span(from)} to ${span(to)}` : ""),
     hard.length > 0 && (hard.length > 1 ? "Harder rides " : "Harder ride ") + dayNames(hard),
-    days.length === 7 && "No rest day",
+    ...sportText(preview, runDays),
+    !preview.sports && days.length === 7 && "No rest day",
   ];
   return parts.filter(Boolean).join(" • ");
 }
@@ -43,7 +59,7 @@ export default function PlanSetup({ plan, profile, importedFtp, busy, only, onLe
           </Group>
           {!plan.dateError && (
             <Group title="How it builds">
-              <Phases phases={preview.phases} />
+              <Phases phases={preview.phases} run={plan.sport === "run"} />
             </Group>
           )}
         </>
@@ -52,13 +68,27 @@ export default function PlanSetup({ plan, profile, importedFtp, busy, only, onLe
       main: next(!!plan.dateError),
     },
     {
-      body: (
-        <Group>
-          <DayFields plan={plan} />
-        </Group>
+      body: plan.sport === "run" ? (
+        <>
+          <Group>
+            <RunFields plan={plan} />
+          </Group>
+          <Group title="Cross-training">
+            <CrossFields plan={plan} />
+          </Group>
+        </>
+      ) : (
+        <>
+          <Group>
+            <DayFields plan={plan} />
+          </Group>
+          <Group>
+            <SportFields plan={plan} />
+          </Group>
+        </>
       ),
       status: weekText(plan),
-      main: next(!plan.days.length),
+      main: next(!!plan.daysError),
     },
     {
       body: (
@@ -71,7 +101,7 @@ export default function PlanSetup({ plan, profile, importedFtp, busy, only, onLe
     {
       body: (
         <>
-          <PlanWeeks weeks={plan.weeks} ftp={plan.ftp} />
+          <PlanWeeks weeks={plan.weeks} ftp={plan.ftp} paces={plan.paces} />
           {plan.conflicts > 0 && (
             <Group>
               <ReplaceField plan={plan} />

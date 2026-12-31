@@ -330,7 +330,7 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
         ]}
         onChange={(value) => setProfile({ ...profile, smoothing: +value })}
       />
-      <RideOptions profile={profile} setProfile={setProfile} route={hw.state.route} />
+      <RideOptions hw={hw} profile={profile} setProfile={setProfile} route={hw.state.route} />
       {!android && <Switch label="Keep a 16:9 shape" note="For a TV or a recording" checked={wide} onChange={setWide} />}
     </>
   );

@@ -1,74 +1,136 @@
-// The desktop's ride as a small window over all others, for a film on the same screen.
-// It belongs to the page of the ride, which goes on behind it (desktop/mini.ts).
-import React, { useEffect, useRef, useState } from "react";
+// Desktop mini player. The main HUD owns the ride and all hardware commands.
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bluetooth, Check, FastForward, Maximize2, Pause, Play } from "lucide-react";
+import { Bluetooth, Check, ChevronsRight, GripVertical, Heart, Maximize2, Pause, Play } from "lucide-react";
 import { Bars } from "./Desk.jsx";
 import { formatTime } from "./IntervalProfileChart";
-import "./mini.css";
-import { requiredMetric } from "./motion.mjs";
-import { useBars } from "./rideBars.mjs";
+import { miniLayout, miniTimeline } from "./miniLayout.mjs";
+import { Logo } from "./space/look.jsx";
+import { MiniShip } from "./space/Flight.jsx";
 import { wattsOf } from "./training.mjs";
+import "./mini.css";
 
-const Box = ({ label, value, unit, name = "", color }) => (
-  <div className={"mini-box " + name}>
-    <span>{label}</span>
-    <b className={String(value).length > 5 ? "long" : ""} style={{ color }}>
-      {value}
-      {unit && <i>{unit}</i>}
-    </b>
-  </div>
-);
-
-function Mini({ view, intervals, part, partLeft, elapsedSec, totalSec, watts, targetWatts, intensityPct, ftp, zone, lock, ride, hw, message, inRamp, unpaired, act, onClose }) {
-  const { state: s } = hw;
-  const [bars] = useBars(ride.isPlaying && !inRamp, view);
-  const grip = useRef(null);
-  const says = hw.message || (!ride.isPlaying && message);
-  const soon = ride.isPlaying && partLeft <= 10 && part.next;
-  const measured = requiredMetric(s.route) === "watts";
-  // Any place without a button moves the window.
-  function hold(e) {
-    if (e.button || e.target.closest("button")) return;
-    grip.current = { x: view.screenX - e.screenX, y: view.screenY - e.screenY };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-  const move = (e) => grip.current && view.moveTo(grip.current.x + e.screenX, grip.current.y + e.screenY);
-  const drop = () => (grip.current = null);
-  const button = (label, content, run, more) => (
-    <button type="button" className="btn" aria-label={label} title={label} onClick={run} {...more}>
-      {content}
-    </button>
+function Brand() {
+  return (
+    <span className="mini-brand">
+      <Logo />
+      Aero
+    </span>
   );
+}
+
+function Chart({ intervals, totalSec, elapsedSec, profile, ride }) {
+  const [minutes, setMinutes] = useState(5);
+  const { scale, offset, marker, divided } = miniTimeline(totalSec, elapsedSec, minutes);
+  const top = useMemo(() => intervals.reduce((high, part) => Math.max(high, part.pctFtp), 110) * 1.55, [intervals]);
+  const spanLabel = divided ? minutes + " minutes per division" : "Whole workout";
+  return (
+    <div className="mini-plot">
+      <div className="mini-track" style={{ width: scale * 100 + "%", left: offset + "%" }}>
+        <Bars intervals={intervals} top={top} />
+      </div>
+      {divided && <div className="mini-ticks" />}
+      <div className="mini-marker" style={{ left: marker + "%" }} />
+      {profile.useSpace && (
+        <div className="mini-ship" style={{ "--progress": marker + "%" }} aria-hidden="true">
+          <MiniShip moving={ride.isPlaying} />
+        </div>
+      )}
+      <Brand />
+      <button
+        type="button" className="mini-zoom" aria-label={"Chart scale: " + spanLabel}
+        title={spanLabel + " · Change scale"}
+        onClick={() => setMinutes(minutes === 5 ? 15 : minutes === 15 ? 0 : 5)}
+      >
+        {minutes ? minutes + "m" : "All"}
+      </button>
+    </div>
+  );
+}
+
+function Sensor({ name, label, value, heart }) {
+  return (
+    <div className={"mini-card mini-sensor mini-" + name}>
+      <span>{heart && <Heart size="0.9em" fill="currentColor" aria-hidden="true" />}{label}</span>
+      <b>{value ?? "–"}</b>
+    </div>
+  );
+}
+
+function Mini(props) {
+  const { view, part, partLeft, elapsedSec, totalSec, watts, targetWatts, intensityPct, ftp, zone,
+    ride, hw, message, inRamp, unpaired, act, onClose, remaining, onToggleTotal } = props;
+  const [size, setSize] = useState(() => miniLayout(view.innerWidth, view.innerHeight));
+  const [intervalLeft, setIntervalLeft] = useState(true);
+  const [adjust, setAdjust] = useState(false);
+  useLayoutEffect(() => {
+    const resize = () => setSize(miniLayout(view.innerWidth, view.innerHeight));
+    view.addEventListener("resize", resize);
+    resize();
+    return () => view.removeEventListener("resize", resize);
+  }, [view]);
+
   const main = unpaired ? "Connect" : ride.isPlaying ? "Pause" : ride.hasPoints ? "Resume" : "Start";
   const Icon = unpaired ? Bluetooth : ride.isPlaying ? Pause : Play;
+  const note = ride.fault || hw.message || ((!ride.isPlaying && (unpaired || ride.autoHint || ride.releasing)) && message);
+  const next = part.next && wattsOf(part.next, ftp, intensityPct).replace(/ W$/, "");
+  const step = part.at + "/" + part.of;
+  const stepName = part.name ? part.name + " · " : "";
+  const brief = size.mode === "stack" || size.mode === "chart";
+  const action = (label, content, run, disabled = false) => (
+    <button type="button" aria-label={label} title={label} onClick={run} disabled={disabled}>{content}</button>
+  );
   return (
-    <main className="desk mini" data-bars={bars} onPointerDown={hold} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onDoubleClick={(e) => e.target.closest("button") || onClose()}>
-      {says && <p role="status">{says}</p>}
-      <div className="mini-boxes">
-        <Box label="Heart rate" value={s.hr ?? "–"} />
-        <Box name="power" label="Power" value={watts ?? "–"} unit="W" color={ride.isPlaying && watts != null ? lock.color : undefined} />
-        <Box name="target" label={measured ? `Target ${zone.short}` : "Target"} value={targetWatts} unit="W" />
-        <Box name="time" label={soon ? "Next " + wattsOf(part.next, ftp, intensityPct) : `Step ${part.at} of ${part.of}`} value={formatTime(partLeft)} />
-        <Box label="Cadence" value={s.rpm ?? "–"} />
+    <main
+      className="aero-mini" data-layout={size.mode} style={{ fontSize: size.unit }}
+      onDoubleClick={(e) => { if (!e.target.closest("button,.mini-grip")) onClose(); }}
+    >
+      <div className="mini-grip" title="Drag to move Aero"><GripVertical /></div>
+      <Brand />
+      <Chart {...props} />
+      <button type="button" className="mini-card mini-target" aria-label="Adjust intensity" aria-expanded={adjust}
+        title="Adjust intensity" onClick={() => setAdjust(!adjust)}>
+        <span>Target</span>
+        <b>{targetWatts}<em>W</em></b>
+        <small>{zone.short}{intensityPct !== 100 && " · " + intensityPct + "%"}</small>
+      </button>
+      <button type="button" className="mini-card mini-total" title="Toggle time left and time ridden" onClick={onToggleTotal}>
+        <span>{remaining ? "▴" : "▾"} Total</span>
+        <b>{formatTime(remaining ? totalSec - elapsedSec : elapsedSec)}</b>
+        <small>{remaining ? "left" : "ridden"}</small>
+      </button>
+      <button type="button" className="mini-card mini-interval" title={stepName + "Step " + step + " · Toggle interval time"}
+        onClick={() => setIntervalLeft(!intervalLeft)}>
+        <span>{intervalLeft ? "▾" : "▴"} Interval</span>
+        <b className={part.durationSec >= 3600 ? "mini-long" : ""}>{formatTime(intervalLeft ? partLeft : elapsedSec - part.start)}</b>
+        <small>{stepName}{!brief && "Step "}{step}</small>
+      </button>
+      <div className="mini-card mini-next" title={part.next ? next + " W · " + formatTime(part.next.durationSec) + " · " + part.next.name : "Last interval"}>
+        <span>Next</span>
+        <b className={next?.length > 4 ? "mini-long" : ""}>{next || "–"}{next && <em>W</em>}</b>
+        <small>{part.next ? formatTime(part.next.durationSec) + " · " + part.next.name : "Last interval"}</small>
       </div>
-      <div className="mini-foot">
-        <span className="mini-plot">
-          <Bars intervals={intervals} />
-          <i style={{ left: (100 * elapsedSec) / totalSec + "%" }} />
-        </span>
-        <span>{formatTime(totalSec - elapsedSec)}</span>
-        <div className="mini-keys">
-          {button("5% easier", "−5%", () => act("down"))}
-          {button(`Intensity ${intensityPct}%, back to 100%`, intensityPct + "%", () => act("reset"))}
-          {button("5% harder", "+5%", () => act("up"))}
-          <button type="button" className="btn go" disabled={ride.releasing} onClick={() => (unpaired ? ride.settings() : ride.toggle())}>
-            <Icon fill={unpaired ? "none" : "currentColor"} /> {main}
-          </button>
-          {inRamp ? button("Done", <Check />, () => act("right")) : button("Skip", <FastForward />, () => act("right"), { disabled: !part.next })}
-          {button("Expand", <Maximize2 />, onClose)}
+      <div className="mini-sensors">
+        <Sensor name="watts" label="Watts" value={watts} />
+        <Sensor name="rpm" label="RPM" value={hw.state.rpm} />
+        <Sensor name="bpm" label="BPM" heart value={hw.state.hr} />
+      </div>
+      <div className="mini-keys">
+        {action(main, <Icon fill={unpaired ? "none" : "currentColor"} />, () => unpaired ? ride.settings() : ride.toggle(), ride.releasing)}
+        {inRamp ? action("Done", <Check />, () => act("right")) :
+          action("Skip", <ChevronsRight />, () => act("right"), !part.next)}
+        {action("Add one minute", "+1 min", () => act("left"))}
+      </div>
+      <button type="button" className="mini-expand" title="Expand" aria-label="Expand" onClick={onClose}><Maximize2 /></button>
+      {adjust && (
+        <div className="mini-adjust" role="group" aria-label="Workout intensity">
+          {action("5% easier", "−5%", () => act("down"), intensityPct <= 50)}
+          {action("Intensity " + intensityPct + "%, back to 100%", intensityPct + "%", () => act("reset"))}
+          {action("5% harder", "+5%", () => act("up"), intensityPct >= 150)}
+          {action("Close intensity controls", <Check />, () => setAdjust(false))}
         </div>
-      </div>
+      )}
+      {note && <p role="status" title={note}>{note}</p>}
     </main>
   );
 }

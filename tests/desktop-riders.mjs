@@ -115,7 +115,35 @@ try {
   await asks();
   await click("Rider", true);
   await setup.waitFor();
-  await skipSetup(w);
+  // The account knows this rider, and that the space game is on. So setup asks for neither.
+  const known = { name: { name: "Cem" }, ftp: { ftp: 230, saved: true }, useSpace: { useSpace: true } };
+  const book = { "start-2026-12-21": { at: 1.79e12, week: "2026-12-21" }, "ride-cem": { at: 1.79e12, week: "2026-12-21", cargo: 5 }, "guide-seen": { at: 1.79e12, week: "2026-12-21" } };
+  const items = [["profile", known], ["space", book]].flatMap(([kind, all]) => Object.entries(all).map(([id, value], i) => ({ kind, id, value, version: i + 1 })));
+  const answers = {
+    status: { email: null, account: null },
+    "sign-in": { email: "cem@example.com", account: "C" },
+    local: { rides: {}, workouts: {}, state: null },
+    sync: { version: 9, changes: items, more: false, refused: [] },
+    overview: { devices: [] },
+  };
+  const server = (route) => route.fulfill({ json: answers[route.request().postDataJSON().action] ?? {} });
+  await app.context().route("**/api/account", server);
+  const next = (name) => setup.getByRole("button", { name, exact: true }).click();
+  await next("Sign in or create");
+  await setup.getByLabel("Email").fill("cem@example.com");
+  await setup.getByLabel("Password").fill("correct horse battery");
+  await next("Sign in");
+  await setup.getByRole("heading", { name: "Signed in" }).waitFor();
+  await next("Continue");
+  await next("No thanks"); // Intervals.icu
+  await next("No thanks"); // The AI coach
+  assert.match(await setup.innerText(), /Space game\s+On/);
+  await shot("riders-known");
+  await next("Let’s go");
+  await setup.waitFor({ state: "detached" });
+  await w.locator('[data-pad-page="ship"]').waitFor();
+  assert.deepEqual(Object.keys((await w.evaluate(() => window.aero.readProfile())).space).sort(), Object.keys(book).sort());
+  await app.context().unroute("**/api/account", server);
   await settings("Riders");
   await click(/^Remove /);
   await w.getByRole("button", { name: "Remove", exact: true }).click();

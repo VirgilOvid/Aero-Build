@@ -1,12 +1,13 @@
 # The space game
 
-Riding pays for a spaceship and flies it to Alpha Centauri. It's off until the rider turns it on: at the first start, or later with the switch **Space game**. In the desktop app that's under Profile and settings › Ride, and on the phone in Settings under Riding.
+Training pays for a spaceship and flies it to Alpha Centauri. Rides, runs and swims all count, in Aero or from another app. It's off until the rider turns it on: at the first start, or later with the switch **Space game**. In the desktop app that's under Profile and settings › Ride, and on the phone in Settings under Riding.
 
 ## The switch
 
-- It's `useSpace` in the profile. Like the switches for Intervals.icu and the AI coach, it belongs to the device and isn't in the account. A backup has it.
+- It's `useSpace` in the profile, and in the account, as the log book is. So the game is on or off for the rider, on every device. A backup has it too.
+- Until 0.5.5 each device had its own switch. If the game is on at one of them, it's on at all of them after the update. Off at one says nothing until the rider turns it off there.
 - **Off, Aero is as if the game weren't there.** No ride is paid, no page is added, and the look of Aero is the same either way. New code outside `space/` asks `useSpaceOn()` first.
-- The first start asks about it after the AI coach. After "Turn it on", "Turn off" is right there.
+- The first start asks about it after the AI coach, unless the rider signed in and the account knows. After "Turn it on", "Turn off" is right there.
 - `space/Guide.jsx` then explains the game in four pages: the ship, what rides pay, the week, and what's on board. It opens by itself once per rider, not per device: having seen it is an entry in the log book. The first start, a ride and Devices go before it. **How it works** in Stores opens it again, and the amounts on the Ship page open Stores.
 - On, Aero has the Ship pages, a counter during a ride, and a screen after it. A page appears with the first thing on it: Outposts at the Moon, Colonies at Alpha Centauri. A red mark shows that it's new. On the phone, Ship takes the place of Devices, which opens from the pill at the top.
 - Nothing is lost by turning it off. The ship and its parts stay, and rides from the time in between are paid when it's on again.
@@ -15,21 +16,23 @@ Riding pays for a spaceship and flies it to Alpha Centauri. It's off until the r
 
 | What you do | What it pays |
 | --- | --- |
-| An hour on the bike | 90 fuel, 45 alloy, 15 crystal, and power for the outposts for two and a half days |
-| All planned rides of a week | 150 fuel, 40 alloy and 50 crystal |
+| An hour of riding, running or swimming | 90 fuel, 45 alloy, 15 crystal, and power for the outposts for two and a half days |
+| The whole plan of a week | 150 fuel, 40 alloy and 50 crystal |
 | Reaching a stop | Alloy and crystal |
 
 Fuel flies the ship, past eleven stops: the Moon, Mars, the asteroid belt, Jupiter, Saturn, Uranus, Neptune, Pluto, Voyager 1, the Oort cloud and Alpha Centauri. A ride's fuel burns evenly for seven days, so the ship also flies on rest days. Alloy and crystal build parts. When a ship has all six parts, the next ship opens, and its parts can go up to level 5.
 
-Time on the bike is what counts:
+Time is what counts:
 
 - **Every ride pays, planned or not.** So does one that was cut short, for its time.
 - **More always pays more.** Every hour pays the same, the tenth of a week as much as the first. Nothing has a limit that makes a ride worthless.
 - **Harder never pays more.** Power makes no difference to anything, so there's no reason to ride above the workout, and an easy week pays like any other.
 - **Easy weeks and the taper pay the full bonus.** The bonus is for doing what the plan says.
 - Time on the bike is every second with power, cadence or speed, and the first minute without. So coasting counts, and a bike that stands still doesn't.
+- **Another app is as good as Aero.** Rides, runs and swims from Intervals.icu or a file pay for their time, and so do hikes, rowing, cross-country skiing, skating, paddling and the elliptical. Walks, strength and downhill skiing don't: an hour of them trains less. What Strava keeps to itself has no time, so it can't pay.
 - **Rest costs nothing.** Nothing decays or runs out. Without rides the ship waits.
-- Without a plan, three finished workouts are a full week. Finished means 90% of the time.
+- Without a plan, three finished workouts are a full week. Finished means 90% of the time, or 20 minutes for what wasn't planned.
+- **Runs and swims of the plan are part of its week**, next to the rides, and a plan can have nothing but runs. They count for the bonus, the patches and the finished plan. One is finished as it is on the calendar: with 80% of its time, or when the rider checks it off.
 - A ride keeps what it paid. Until 0.5.3 easy riding paid fuel, harder riding alloy, and only planned rides crystal. `space/rides.mjs` reads both kinds of entries.
 
 Some things take a number of weeks, like a voyage or a find. Their week is **the rider's own**: the hours of the plan, or without one the average of the last four weeks, and at least three hours. So they take everybody about as long, and riding more than usual gets there sooner. A ride saves its seconds as `sec`, and the minutes of that week as `of`, 5% fewer than planned.
@@ -117,8 +120,8 @@ There's one at every stop from the Moon to the Oort cloud, ten in all, and they 
 | Uranus | Pump, Bottling hall | Batteries: rides give 8% more power |
 | Neptune | Kites, Compressor | Wind farm: all outposts make 15% more |
 | Pluto | Sled, Kiln | Cold store: machines cost 3% less |
-| Voyager 1 | Museum, Gift shop | Relay: 1 crystal in every week with a ride |
-| Oort cloud | Comet net, Snowplow | Lighthouse: 8 alloy in every week with a ride |
+| Voyager 1 | Museum, Gift shop | Relay: 1 crystal in every week with a workout |
+| Oort cloud | Comet net, Snowplow | Lighthouse: 8 alloy in every week with a workout |
 
 - `space/works.mjs` has all of it, with the numbers at the top. The cargo isn't saved: it follows from the rides, the machines and the jobs in the log book, each with its time. So two devices agree, also after both bought something without a connection.
 - A level is the entry `work-<place>-<machine>-<level>`, and a job is `job-<person>-<time>`. Several levels at once are one entry, for the highest of them. With the colonies that's at most 7,700 entries in five years.
@@ -133,7 +136,7 @@ Some things ask the rider to pick one of two. Both are good, neither can be undo
 
 | When | One way | The other way |
 | --- | --- | --- |
-| First | Night shift: always 50% more | Race crew: double for a day after each ride |
+| First | Night shift: always 50% more | Race crew: double for a day after each workout |
 | Second | Cabins: the crew helps twice as much | Convoy: the neighbors make 30% more. From a colony: the outposts back home make 10% more |
 | Third | Tool shop: levels cost 30% less | Overdrive: overtime makes double |
 
@@ -156,7 +159,7 @@ Every star is a new start, with a colony that begins from nothing. It has five b
 | Landing pad | Makes cargo. The first level is free. |
 | Homes, Garden | Make more cargo |
 | Power plant | The colony makes 20% more with each level |
-| Observatory | Sends crystal in every week with a ride: 5, and 2 more with each level |
+| Observatory | Sends crystal in every week with a workout: 5, and 2 more with each level |
 
 - **Nothing that was earned is taken away.** The ship, the outposts and all colonies stay, and all of them keep working. Only the new place starts small.
 - **Each one grows faster.** The crew learns from every level at home and at earlier colonies. That's the experience on the page. A rider with 8 hours a week has the first city after about 3 weeks, and most later ones after 1 or 2.
@@ -184,22 +187,22 @@ Every star is a new start, with a colony that begins from nothing. It has five b
 
 ## The projects
 
-Large things that take weeks, like a telescope on the Moon. The rider chooses one, and every ride builds a part of it. The picture shows how far it is.
+Large things that take weeks, like a telescope on the Moon. The rider chooses one, and every workout builds a part of it. The picture shows how far it is.
 
 | Project | Where | What each level does |
 | --- | --- | --- |
 | Telescope | Moon | Outposts +0.5% for every find in the atlas |
-| Space elevator | Mars | Every hour of riding brings 2 hours of cargo |
+| Space elevator | Mars | Every hour of training brings 2 hours of cargo |
 | Shipyard | Asteroid belt | Outposts +0.5% for every ship level |
 | Reactor | Jupiter | Outposts +50% |
-| Ring station | Saturn | Rides pay 5% more |
+| Ring station | Saturn | Training pays 5% more |
 | Drone hangar | Uranus | Crew finds come 10% faster |
 | Star gate | First colony | Colonies +25% |
 | Star market | Second colony | Colonies +5% for every city |
 
 - **One at a time**, so the choice matters. Nothing can be missed: the others wait.
-- **Only time counts**, by the rider's own week, as for a voyage. A level takes 1, 3, 4, 5 and 5 weeks, and riding more gets it done sooner. Power changes nothing.
-- Of the riding before the choice, at most half a week counts. So a ride that finishes one isn't lost on the next, and nobody has to choose on the same day.
+- **Only time counts**, by the rider's own week, as for a voyage. A level takes 1, 3, 4, 5 and 5 weeks, and training more gets it done sooner. Rides, runs and swims count by their time, and power changes nothing.
+- Of the training before the choice, at most half a week counts. So a workout that finishes one isn't lost on the next, and nobody has to choose on the same day.
 - The first two levels cost cargo, the next two crystal, and the fifth crystal and alloy. Then the drawing is complete. Five golden levels follow, four weeks each and more expensive every time.
 - **Fuel has a use again.** From Alpha Centauri on, 2,000 of it make a level a week shorter, and 2,000 more each further time. The last week is always ridden.
 - They connect what stood alone: finds, ship levels and cities now make the outposts or the colonies better. Patches, crew ranks and expeditions still pay nothing.
@@ -212,7 +215,7 @@ Large things that take weeks, like a telescope on the Moon. The rider chooses on
 
 - Paint changes nothing but the look.
 - **Some are for sale**, for 100 to 400 alloy and some crystal. Riders who buy all of them before anything else get their second ship a few weeks later.
-- **The best ones come from training**: hours, finished rides, full weeks, easy weeks done as planned, a finished training plan, and a ramp test that beats an earlier one. None asks for more than the plan does. They're never lost.
+- **The best ones come from training**: hours, finished workouts, full weeks, easy weeks done as planned, a finished training plan, and a ramp test that beats an earlier one. None asks for more than the plan does. They're never lost.
 - A training plan is finished after its last day, or with the ride on it, when three of every four rides are done. It has at least four weeks. That's the entry `plan-<last day>`. The rest follows from the log book and the rides, so it also counts what happened before the paint shop.
 - `space/paint.mjs` has the paints, what they ask for, and the painter. The app colors the ships' own pictures when it shows them, so a new paint needs one line there and no drawing. Upgraded parts keep their carbon and gold.
 - `space/art/flames.py` marks the flames in the pictures, or they'd look like the hull. Run it when a ship's picture changes.
@@ -222,12 +225,12 @@ Large things that take weeks, like a telescope on the Moon. The rider chooses on
 
 | Part | What it does, for each ship that has it |
 | --- | --- |
-| Engine | Fly 10% further per ride. After Alpha Centauri: voyages go 3% faster. |
-| Tanks | 10% more fuel from rides |
-| Power | 10% more alloy from rides |
+| Engine | Fly 10% further per workout. After Alpha Centauri: voyages go 3% faster. |
+| Tanks | 10% more fuel from training |
+| Power | 10% more alloy from training |
 | Habitat | Full weeks pay 15% more |
-| Shield | Miss one ride, and keep 25% of the bonus. What is over 100% helps with a second one. |
-| Comms | 15 alloy and 5 crystal in every week with a ride |
+| Shield | Miss one workout, and keep 25% of the bonus. What is over 100% helps with a second one. |
+| Comms | 15 alloy and 5 crystal in every week with a workout |
 
 A part counts from the moment it was built, so it changes nothing about the weeks before.
 
@@ -276,6 +279,8 @@ Six people, one for each kind of riding. The first finished ride of their kind b
 - The game is a log book: `ride-<id>`, `week-<Monday>`, `crate-<Monday>`, `stop-<name>`, `voyage-<star>`, `base-<star>-<building>`, `grow-<star>-<building>-<level>`, `size-<star>-<number>`, `work-<place>-<machine>-<level>`, `path-<place>-<number>-<way>`, `salvage-<number>-<way>`, `project-<name>-<level>`, `built-<name>-<level>`, `burn-<name>-<level>-<number>`, `job-<person>-<time>`, `paint-<name>`, `plan-<last day>`, `expedition-<year>-<month>`, `part-<ship>-<part>`, and `up2-<ship>-<part>` to `up5-` for its levels. Entries are only added, and what you have is their sum. That's why two devices can both add some without a connection.
 - What a ride paid stays, also when the FTP, the plan or the ship changes later.
 - `space/useSpace.js` pays every ride that isn't in the book yet, from its recording. That includes rides from other devices, and rides from the two weeks before the game was first turned on.
+- `space/others.mjs` has what counts besides the rides in Aero. Such an entry has the place of its sport in a list as `sport`, and its id is `ride-icu-<id>`, or `ride-hand-<session>` for what the rider checked off. The training load only decides who of the crew it helps.
+- **Nothing pays twice.** A workout that shares more than half of its time with one in the book is the same one, whichever came first: Aero and a watch can both record a ride, and two apps can have the same run. With an account, what other apps have waits until the book of the other devices is here.
 - The book is the setting `space`. It's in backups, and in the account as items of the kind `space`, so every device has the same ship. An older Aero ignores them.
 - The drawings are in `space/art`. `Art.jsx` knows where each one is on the sheet. `space/art/draw.py` draws the newer stops and adds them to it.
 - A new stop needs a line in `STOPS`, a drawing, a small one from `space/art/map.py`, a place in `space/galaxy.mjs`, and an outpost in `space/works.mjs`. Riders who are already past it get it with their next visit.

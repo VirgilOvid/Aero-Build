@@ -30,7 +30,7 @@ export async function beep(second, volume) {
   osc.stop(start + duration);
 }
 
-export function RideOptions({ profile, setProfile, route }) {
+export function RideOptions({ profile, setProfile, route, hw }) {
   const [error, setError] = useState("");
   const timers = useRef([]);
   function cancel() {
@@ -58,6 +58,7 @@ export function RideOptions({ profile, setProfile, route }) {
   }
   const metric = requiredMetric(route);
   const volume = profile.cueVolume ?? 65;
+  const opacity = hw?.desktop.config?.miniOpacity ?? 95;
   return (
     <>
       <Switch
@@ -78,6 +79,17 @@ export function RideOptions({ profile, setProfile, route }) {
           Test
         </button>
       </Slide>
+      {!android && hw && (
+        <Slide
+          label="Mini player opacity"
+          text={opacity + "%"}
+          value={opacity}
+          min={40}
+          max={100}
+          step={1}
+          onChange={(miniOpacity) => hw.configure({ miniOpacity })}
+        />
+      )}
       {error && <p role="alert" className="menu-status">{error}</p>}
       <Switch
         label={android ? "Auto-start" : "Start by pedaling"}

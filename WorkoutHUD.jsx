@@ -286,13 +286,13 @@ export default function WorkoutHUD({
     inRamp: !!rampOver,
     unpaired: unpaired && !isPlaying,
     act: dispatchAction,
+    remaining: showRemainingTotal,
+    onToggleTotal: () => setShowRemainingTotal((v) => !v),
   };
   return (
     <>
       <Screen
         {...shown}
-        remaining={showRemainingTotal}
-        onToggleTotal={() => setShowRemainingTotal((v) => !v)}
         hold={{ progress: holdProgress, start: startHoldEnd, cancel: cancelHoldEnd }}
         wide={wide}
         bars={bars}

@@ -1,5 +1,5 @@
 // The projects: a large thing at some of the places, like a telescope on the Moon. The rider
-// chooses one, and every ride builds a part of it. It's complete at level 5, and then five
+// chooses one, and every workout builds a part of it. It's complete at level 5, and then five
 // golden ones follow. Each level takes some weeks of the rider's own, as for a voyage
 // (rules.mjs): riding more than usual gets it done sooner, and power makes no difference. The
 // last rides before the choice count too, so a ride that finishes a level isn't lost on the
@@ -31,10 +31,10 @@ export const FUEL = 2000;
  * (art/projects.py). */
 export const PROJECTS = [
   { id: "telescope", name: "Telescope", at: "moon", cargo: [2e3, 1e5], each: 0.5, say: (n) => `Outposts +${n}% for every find` },
-  { id: "elevator", name: "Space elevator", at: "mars", cargo: [2e6, 2e7], each: 2, say: (n) => `Every hour of riding brings ${n} hours of cargo` },
+  { id: "elevator", name: "Space elevator", at: "mars", cargo: [2e6, 2e7], each: 2, say: (n) => `Every hour of training brings ${n} hours of cargo` },
   { id: "shipyard", name: "Shipyard", at: "belt", cargo: [6e7, 4e8], each: 0.5, say: (n) => `Outposts +${n}% for every ship level` },
   { id: "reactor", name: "Reactor", at: "jupiter", cargo: [3e8, 2e9], each: 50, say: (n) => `Outposts +${n}%` },
-  { id: "station", name: "Ring station", at: "saturn", cargo: [1.5e9, 1e10], each: 5, say: (n) => `Rides pay ${n}% more` },
+  { id: "station", name: "Ring station", at: "saturn", cargo: [1.5e9, 1e10], each: 5, say: (n) => `Training pays ${n}% more` },
   { id: "hangar", name: "Drone hangar", at: "uranus", cargo: [5e9, 4e10], each: 10, say: (n) => `Crew finds come ${n}% faster` },
   { id: "gate", name: "Star gate", at: 0, cargo: [5e10, 5e11], each: 25, say: (n) => `Colonies +${n}%` },
   { id: "market", name: "Star market", at: 1, cargo: [5e11, 5e12], each: 5, say: (n) => `Colonies +${n}% for every city` },

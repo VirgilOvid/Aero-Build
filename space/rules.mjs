@@ -12,7 +12,7 @@ import { dayKey } from "../training.mjs";
 import { EXPEDITIONS, LEAST, NEEDED, WEEKS } from "./expeditions.mjs";
 import { BUILDINGS, cost, PLACES, sizePay } from "./outposts.mjs";
 import { gain, payable, projects } from "./projects.mjs";
-import { finished, hoursOf, share } from "./rides.mjs";
+import { finished, hoursOf, isOther, share } from "./rides.mjs";
 import { LENGTHS, STARS } from "./stars.mjs";
 import { help, supplies, works } from "./works.mjs";
 
@@ -24,12 +24,12 @@ export const RESOURCES = ["fuel", "alloy", "crystal"];
  * what a part does, and `up` writes its numbers. */
 const VOYAGE = 3;
 export const PARTS = [
-  { id: "engine", name: "Engine", perk: (up, beyond) => (beyond ? `Voyages go ${up(VOYAGE)}% faster` : `Fly ${up(10)}% further per ride`) },
-  { id: "tanks", name: "Tanks", perk: (up) => `${up(10)}% more fuel from rides` },
-  { id: "power", name: "Power", perk: (up) => `${up(10)}% more alloy from rides` },
+  { id: "engine", name: "Engine", perk: (up, beyond) => (beyond ? `Voyages go ${up(VOYAGE)}% faster` : `Fly ${up(10)}% further per workout`) },
+  { id: "tanks", name: "Tanks", perk: (up) => `${up(10)}% more fuel from training` },
+  { id: "power", name: "Power", perk: (up) => `${up(10)}% more alloy from training` },
   { id: "habitat", name: "Habitat", perk: (up) => `${up(15)}% bigger bonus for full weeks` },
-  { id: "shield", name: "Shield", perk: (up) => `Miss one ride, keep ${up(25)}% of the bonus` },
-  { id: "comms", name: "Comms", perk: (up) => `${up(CRATE.alloy)} alloy and ${up(CRATE.crystal)} crystal every week with a ride` },
+  { id: "shield", name: "Shield", perk: (up) => `Miss one workout, keep ${up(25)}% of the bonus` },
+  { id: "comms", name: "Comms", perk: (up) => `${up(CRATE.alloy)} alloy and ${up(CRATE.crystal)} crystal every week with a workout` },
 ];
 
 /** A part starts at level 1. When its ship has all six, it can go up to level 5, and
@@ -181,9 +181,9 @@ function weekMinutes(book, monday, plans, planMeta, minutesOf) {
   const { byPlan } = weekGoal(monday, plans, planMeta);
   const { dayMinutes, weeklyHours } = planMeta?.config ?? {};
   if (byPlan) {
-    const planned = Array.from({ length: 7 }, (_, i) => plans[later(monday, i)]).filter(Boolean);
+    const planned = Array.from({ length: 7 }, (_, i) => asked(later(monday, i), plans, planMeta, minutesOf)).flat();
     const whole = dayMinutes ? Object.values(dayMinutes).reduce((sum, n) => sum + (n || 0), 0) : 60 * (weeklyHours ?? 0);
-    return Math.max(planned.reduce((sum, id) => sum + minutesOf(id), 0), Math.min(60 * LEAST_HOURS, whole || Infinity));
+    return Math.max(planned.reduce((sum, minutes) => sum + minutes, 0), Math.min(60 * LEAST_HOURS, whole || Infinity));
   }
   const before = new Map();
   for (const ride of entries(book, "ride"))
@@ -191,15 +191,21 @@ function weekMinutes(book, monday, plans, planMeta, minutesOf) {
   return Math.max(60 * LEAST_HOURS, [...before.values()].reduce((sum, n) => sum + n, 0) / (before.size || 1));
 }
 
-/** The rides that a week asks for. Only a training plan can ask for more or fewer. */
+/** The minutes of what is planned on a day: the ride, and the runs and swims (withRuns). */
+const asked = (day, plans, planMeta, minutesOf = () => 60) => [
+  ...(plans?.[day] ? [minutesOf(plans[day])] : []),
+  ...(planMeta?.sports?.[day] ?? []),
+];
+
+/** The workouts that a week asks for. Only a training plan can ask for more or fewer. */
 export function weekGoal(monday, plans, planMeta) {
   const days = Array.from({ length: 7 }, (_, i) => later(monday, i));
   const planned = days.filter((day) => plans?.[day]);
-  const byPlan = planned.some((day) => planMeta?.dayMeta?.[day]);
+  const byPlan = planned.some((day) => planMeta?.dayMeta?.[day]) || days.some((day) => planMeta?.sports?.[day]);
   return {
-    goal: byPlan ? planned.length : USUAL,
+    goal: byPlan ? days.flatMap((day) => asked(day, plans, planMeta)).length : USUAL,
     byPlan,
-    easy: byPlan && planned.some((day) => planMeta.dayMeta[day]?.weekRole === "Deload"),
+    easy: byPlan && (planned.some((day) => planMeta.dayMeta?.[day]?.weekRole === "Deload") || days.some((day) => planMeta.easyDays?.includes(day))),
   };
 }
 
@@ -208,8 +214,9 @@ const PLAN_WEEKS = 4;
 /** The training plan, once it's over and the rider did three of every four rides. Days
  * from before the game don't count. A ride on another day of its week does. */
 function planDone(book, plans, planMeta, today, from) {
-  const all = Object.keys(planMeta?.dayMeta ?? {})
-    .filter((day) => plans?.[day] && day >= (planMeta.config?.startDate ?? ""))
+  const sports = Object.entries(planMeta?.sports ?? {}).flatMap(([day, list]) => list.map(() => day));
+  const all = [...Object.keys(planMeta?.dayMeta ?? {}).filter((day) => plans?.[day]), ...sports]
+    .filter((day) => day >= (planMeta.config?.startDate ?? ""))
     .sort();
   const last = all.at(-1);
   if (!last || last > today || new Set(all.map(weekStart)).size < PLAN_WEEKS) return null;
@@ -237,7 +244,7 @@ function mondays(month) {
  * middle of a training plan asks for nothing. */
 function flight(book, month, plans, planMeta, today) {
   const weeks = mondays(month);
-  const planned = Object.keys(planMeta?.dayMeta ?? {}).filter((day) => plans?.[day]);
+  const planned = [...Object.keys(planMeta?.dayMeta ?? {}).filter((day) => plans?.[day]), ...Object.keys(planMeta?.sports ?? {})];
   const away = (monday) => planned.some((day) => day < monday) && planned.some((day) => day >= later(monday, 7));
   const rides = entries(book, "ride")
     .filter((ride) => finished(ride) && weeks.includes(ride.week))
@@ -300,8 +307,21 @@ export const GUIDE = "guide-seen";
 /** The day on which the game counts from. Two devices can each have started it. */
 export const firstDay = (book) => entries(book, "start").map((s) => s.id).sort()[0] ?? null;
 
+/** Whether a ride is in the book as another one: Aero and a watch recorded it, or two apps
+ * have it. Rides in Aero are only compared with those from elsewhere. */
+function twice(ride, others) {
+  const end = ride.start + ride.seconds * 1000;
+  return others.some((other) => {
+    // What the rider checked off has no time of day.
+    if (other.id.startsWith("hand-") || (!isOther(other) && ride.sport === undefined)) return false;
+    const time = hoursOf(other) * 3600000;
+    return Math.min(end, other.at) - Math.max(ride.start, other.at - time) > 0.5 * Math.min(ride.seconds * 1000, time);
+  });
+}
+
 /** The entries that are missing from the book. `rides` are all rides, each with its day,
- * start, seconds, minutes of its workout and time on the bike (rideTime). Paid entries never
+ * start, seconds, minutes of its workout and time on the bike (rideTime). Those from
+ * elsewhere (others.mjs) have their sport too. Paid entries never
  * change, and a part only counts from when it was built, so a plan or an upgrade from
  * today has no effect on last week. `minutesOf` knows how long a planned workout is. */
 export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now = Date.now(), today = dayKey(0, now) }) {
@@ -315,9 +335,12 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
   if (!firstDay(book)) add("start-" + later(today, -HEAD_START), { at: now });
   const from = firstDay(all);
 
+  // Of a ride that a watch recorded too, the one in Aero knows its workout.
+  const own = rides.filter((r) => !isOther(r)).map((r) => ({ id: r.id, at: r.start + r.seconds * 1000, sec: r.time }));
   const waiting = rides.filter((r) => r.day >= from).sort((a, b) => a.start - b.start);
   for (const ride of waiting) {
     if (all["ride-" + ride.id] || !(ride.time >= 0)) continue;
+    if (!ride.id.startsWith("hand-") && twice(ride, [...entries(all, "ride"), ...(isOther(ride) ? own : [])])) continue;
     const week = weekStart(ride.day);
     const end = ride.start + ride.seconds * 1000;
     const hours = ride.time / 3600;
@@ -335,6 +358,7 @@ export function settle(book, { rides, plans, planMeta, minutesOf = () => 60, now
       crystal: pay("crystal"),
       far: Math.round(fuel * reach(all, end)),
       ...(ride.crew >= 0 && { crew: ride.crew }),
+      ...(ride.sport >= 0 && { sport: ride.sport }),
     });
   }
 

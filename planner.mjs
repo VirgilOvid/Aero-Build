@@ -4,6 +4,7 @@ import { maxMinutes } from "./focused.mjs";
 import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, steadyAt, tooMuchFor } from "./levels.mjs";
 import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
+import { fitRides, isRunning, runDaysFor, runLevel, sportDays, sportWeeks, taperWeeks } from "./volume.mjs";
 
 // ============================================================================
 // 1. DISCIPLINE & PHASE CATALOG (Aligned with Training Plans.docx)
@@ -148,6 +149,43 @@ export const DISCIPLINES = [
     specialty: "tri_full",
     keyZonesBuild: ["endurance", "tempo", "sweet"],
     keyZonesSpec: ["tempo", "endurance", "sweet"],
+  },
+  // Running, with the bike in between
+  {
+    id: "run_5k",
+    group: "Running",
+    name: "5K",
+    build: "general_build",
+    specialty: "run_5k",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
+  },
+  {
+    id: "run_10k",
+    group: "Running",
+    name: "10K",
+    build: "general_build",
+    specialty: "run_10k",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
+  },
+  {
+    id: "run_half",
+    group: "Running",
+    name: "Half Marathon",
+    build: "general_build",
+    specialty: "run_half",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
+  },
+  {
+    id: "run_marathon",
+    group: "Running",
+    name: "Marathon",
+    build: "general_build",
+    specialty: "run_marathon",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
   },
 ];
 
@@ -299,6 +337,19 @@ export const aAtl = 1 - Math.exp(-1 / 7);
 /** Days until fitness, which starts at zero, says something about form. */
 export const FORM_AFTER = 42;
 
+/** The last week is compared with the eight before it, or with four at least. */
+const USUAL = 56;
+const LEAST_USUAL = 28;
+/** Whether the last week was harder than usual. `loads` has every day, today last. With too
+ * few days nobody can tell, and it may have been. */
+export function hardWeek(loads) {
+  const sum = (list) => list.reduce((total, x) => total + x, 0);
+  const before = loads.slice(-7 - USUAL, -7);
+  return before.length < LEAST_USUAL || sum(loads.slice(-7)) > (1.1 * 7 * sum(before)) / before.length;
+}
+/** Form that is low, also for this fitness: hard training makes the form of everybody negative. */
+export const isLowForm = (form, fitness) => form <= -Math.max(15, 0.3 * fitness);
+
 export function computeLocalLoadState(logs = [], activities = [], todayStr = dayKey(), wellness = null) {
   const tssByDay = loadByDay(logs, activities);
   const first = [...tssByDay.keys()].sort()[0] ?? todayStr;
@@ -321,6 +372,13 @@ export function computeLocalLoadState(logs = [], activities = [], todayStr = day
   const hasForm = hasLoad && (hasIcuToday || daysBetween(first, todayStr) >= FORM_AFTER);
   const tsb = Math.round(effCtl - effAtl);
   const loadRatio = hasForm ? +(effAtl / Math.max(effCtl, 15.0)).toFixed(2) : 1.0;
+  // Intervals.icu also knows the load of days without an activity that Aero can see.
+  const theirs = new Map((hasIcuToday ? (wellness.past ?? []) : []).map((d) => [d.day, d.load]));
+  const from = [first, ...theirs.keys()].sort()[0];
+  const loads = Array.from({ length: Math.max(0, daysBetween(from, todayStr)) + 1 }, (_, i) => addDaysStr(from, i)).map(
+    (day) => theirs.get(day) ?? tssByDay.get(day) ?? 0,
+  );
+  const hard = hasForm && hardWeek(loads);
   const localRamp = hasLoad ? +(ctl - ctl7Ago).toFixed(1) : "—";
 
   return {
@@ -329,6 +387,10 @@ export function computeLocalLoadState(logs = [], activities = [], todayStr = day
     atl: hasLoad ? Math.round(effAtl) : "—",
     tsb: hasForm ? tsb : "—",
     loadRatio,
+    /** The last week was harder than usual. */
+    hardWeek: hard,
+    /** And it was too much. */
+    lowForm: hard && isLowForm(tsb, effCtl),
     sleepHrs: wellness?.day === todayStr && wellness.sleepSecs ? +(wellness.sleepSecs / 3600).toFixed(1) : "—",
     hrv: wellness?.day === todayStr && wellness.hrv != null ? Math.round(wellness.hrv) : "—",
     rhr: wellness?.day === todayStr && wellness.restingHR != null ? Math.round(wellness.restingHR) : "—",
@@ -352,12 +414,12 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
     risk += 1.0;
     brief.push("Last ride was too hard");
   }
-  if (typeof loadState.loadRatio === "number" && loadState.loadRatio > 1.25) {
+  if (loadState.hardWeek && loadState.loadRatio > 1.25) {
     const delta = (loadState.loadRatio - 1.25) * 3.5;
     risk += delta;
     brief.push("Hard training lately");
   }
-  if (typeof loadState.tsb === "number" && loadState.tsb <= -15) {
+  if (loadState.lowForm) {
     risk += 0.9;
     brief.push("Low form");
   }
@@ -407,6 +469,13 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
 // ============================================================================
 /** `event` is the number of days before the event in the last week, or 0 without one. */
 function allocatePhases(totalWeeks, disciplineId, event) {
+  if (isRunning(disciplineId)) {
+    const taper = taperWeeks(disciplineId, totalWeeks, event);
+    const rem = totalWeeks - taper;
+    const specialty = rem < 6 ? Math.min(2, Math.floor(rem / 2)) : Math.max(2, Math.round(rem * 0.28));
+    const build = rem < 6 ? rem - specialty : Math.max(2, Math.round(rem * 0.35));
+    return { base: rem - build - specialty, build, specialty, taper };
+  }
   if (disciplineId === "general_fitness" && !event) {
     const base = Math.max(4, Math.round(totalWeeks * 0.55));
     return { base, build: Math.max(0, totalWeeks - base), specialty: 0, taper: 0 };
@@ -441,12 +510,14 @@ function workoutMatchesCategory(w, cat) {
 /** The hours in a week that a rider can start with when no rides tell more. */
 const START_HOURS = { beginner: 6, intermediate: 10, experienced: 15 };
 /** What the rider should know before a plan starts with too much, or "". `minutes` is the
- * time of its weeks, and `recent` that of the last four (recentMinutes in outside.mjs). */
-export function startWarning({ minutes, days, experience, recent }) {
+ * time of its weeks, `recent` that of the last four on the bike (recentMinutes in outside.mjs),
+ * and `others` that of the runs and swims in them: who runs a lot is used to training. */
+export function startWarning({ minutes, days, experience, recent, others = 0 }) {
   const usual = (START_HOURS[experience] ?? START_HOURS.intermediate) * 60;
-  if (recent == null ? minutes > usual : minutes > Math.max(1.5 * recent, recent + 120, usual / 2))
-    return recent > 0
-      ? `That’s a big step up from about ${Math.round(recent / 30) / 2} h a week. Start with less, and add more later.`
+  const all = (recent ?? 0) + others;
+  if (minutes > (recent == null ? Math.max(usual, 1.5 * all) : Math.max(1.5 * all, all + 120, usual / 2)))
+    return recent != null && all > 0
+      ? `That’s a big step up from about ${Math.round(all / 30) / 2} h a week. Start with less, and add more later.`
       : "That’s a lot to start with. Begin with less, and add more later.";
   return experience === "beginner" && days === 7 ? "A rest day every week helps." : "";
 }
@@ -703,7 +774,7 @@ export function defaultDayMinutes({
 
 /** Which day gets the long ride, and which get hard rides: apart from each other,
  * and away from the long ride where possible. */
-function shapeWeek(rideDays, mostHard, long, spare = []) {
+function shapeWeek(rideDays, mostHard, long, spare = [], alsoCosts = () => 0) {
   const days = [6, 0, 5, 4, 3, 2, 1].filter((d) => rideDays.includes(d));
   let hard = [];
   let best = -1;
@@ -714,12 +785,12 @@ function shapeWeek(rideDays, mostHard, long, spare = []) {
     // A hard ride next to the long one is only for a week without better days.
     const near = some.filter((d) => long.some((l) => l !== d && daysApart(d, l) < 2)).length;
     if (near > 1) continue;
-    const score = some.length * 10 - near * (some.length > 2 ? 11 : 5);
+    const score = some.length * 10 - near * (some.length > 2 ? 11 : 5) - alsoCosts(some);
     if (score > best) [best, hard] = [score, some];
   }
   // Only long days: all but the first of them can have intervals.
   if (!hard.length && !spare.length && long.length > 1)
-    return shapeWeek(rideDays, mostHard, long, long.slice(1));
+    return shapeWeek(rideDays, mostHard, long, long.slice(1), alsoCosts);
   const afterLong = (d) => (d - (long[0] ?? 0) + 7) % 7;
   return { days, long, hard: hard.sort((a, b) => afterLong(a) - afterLong(b)) };
 }
@@ -765,9 +836,13 @@ function easyWeeks(weeks, cycle, taper) {
   });
 }
 
+const allOf = ({ run, swim, ride }) => Math.round(run + swim + ride);
+const pickRunDays = ({ long, hard }) => ({ longRun: long, hardRuns: hard });
+
 /** A running plan can also be made anew `from` a day on: its weeks stay what they are, and
- * its hard rides go on from the rider's levels. `hardBefore`: the day before was hard. */
-export function generateTrainingPlan(config, library, progressionLevels = null, { from: first = "", hardBefore = false, rider = config } = {}) {
+ * its hard rides go on from the rider's levels. `hardBefore`: the day before was hard. `now`
+ * is what an athlete with runs or swims does a week (sportWeeks in volume.mjs). */
+export function generateTrainingPlan(config, library, progressionLevels = null, { from: first = "", hardBefore = false, rider = config, now = {} } = {}) {
   const {
     startDate = dayKey(),
     // Either the length of the ride on each day, 0=Sun..6=Sat, or the time of a week
@@ -783,10 +858,13 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     baseStyle = "general",
     experience: chosen = "intermediate",
     mastersMode = false,
-    includeRampTest = false,
-    retest = false, // A ramp test in easy weeks
+    includeRampTest: firstTest = false,
+    retest: testAgain = false, // A ramp test in easy weeks
     ftp = 200,
     weightKg = 75,
+    runDays = [], // The runs and swims are in sports.mjs.
+    swimDays = [],
+    longRunDay = null, // For a runner who has one
   } = config;
 
   const experience = MOST_WORK[chosen] ? chosen : "intermediate";
@@ -806,25 +884,40 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   const levels = progressionLevels || defaultProgressionLevels(ftp, weightKg, experience);
   const phases = allocatePhases(totalWeeks, discipline.id, lastDays);
   const isMastersOrBeginner = mastersMode || experience === "beginner";
-  const cycleLen = isMastersOrBeginner ? 3 : 4; // 2:1 vs 3:1
+  // A plan for a run goes by the running. An edited one keeps the level that it began with.
+  const runner = isRunning(discipline.id) ? (config.runLevel ?? runLevel(now.run, discipline.id)) : null;
+  const [includeRampTest, retest] = [firstTest, testAgain].map((test) => test && runner === null);
+  const cycleLen = mastersMode || (runner === null ? isMastersOrBeginner : runner < 2) ? 3 : 4; // 2:1 vs 3:1
   const given = Object.fromEntries(Object.entries(available).map(([d, t]) => [d, t > 0 ? dayLimit(t) : 0]));
-  const days = rideDays
+  const chosenDays = rideDays
     ? [0, 1, 2, 3, 4, 5, 6].filter((d) => rideDays.includes(d))
     : Object.keys(given).map(Number).filter((d) => given[d] > 0);
+  let long = [];
+  if (chosenDays.length > 1 && runner === null) {
+    // The longest day. The weekend goes first when two are equal.
+    const longest = [6, 0, 5, 4, 3, 2, 1].reduce((best, d) => (given[d] > (given[best] || 0) ? d : best));
+    long = rideDays ? [6, 0, 5, 4, 3, 2, 1].filter((d) => chosenDays.includes(d) && longRideDays.includes(d)) : [longest];
+  }
+  // With runs or swims, all sports share the days, the time and the hard workouts of a week.
+  const sports =
+    runDays.length || swimDays.length
+      ? sportDays({ rideDays: chosenDays, long, runDays, swimDays, disciplineId: discipline.id, experience, mastersMode, now, level: runner ?? undefined, longOn: longRunDay })
+      : null;
+  const days = sports?.ride ?? chosenDays;
   const weekMinutes = rideDays
     ? Math.max(SHORTEST * days.length, Math.min(LONGEST * days.length, Math.floor(hours * 4) * 15))
     : days.reduce((n, d) => n + given[d], 0);
   const weeklyHours = weekMinutes / 60;
   const isPolarized = baseStyle === "polarized";
 
-  const maxKeySessions = isMastersOrBeginner || days.length <= 4 || weeklyHours <= 4 ? 2 : 3;
-  let long = [];
-  if (days.length > 1) {
-    // The longest day. The weekend goes first when two are equal.
-    const longest = [6, 0, 5, 4, 3, 2, 1].reduce((best, d) => (given[d] > (given[best] || 0) ? d : best));
-    long = rideDays ? [6, 0, 5, 4, 3, 2, 1].filter((d) => days.includes(d) && longRideDays.includes(d)) : [longest];
-  }
-  const shape = shapeWeek(days, maxKeySessions, long);
+  const maxKeySessions = Math.min(sports?.hardRides ?? 3, isMastersOrBeginner || days.length <= 4 || weeklyHours <= 4 ? 2 : 3);
+  // The hard rides leave good days for the runs. One of them is worth less than a hard run.
+  const runsWith = (hard) => runDaysFor(sports.run, { hard, long, wantHard: sports.wantHard, level: sports.level, longOn: longRunDay });
+  const costOfRuns = (rides) => {
+    const { cost, hard } = runsWith(rides);
+    return cost + 6 * (sports.wantHard - hard.length);
+  };
+  const shape = shapeWeek(days, maxKeySessions, long, [], sports?.run.length ? costOfRuns : undefined);
   // A week by time starts from these lengths. Some goals need more of it for the long ride,
   // when the other rides aren't short already.
   const spare = Math.max(0, Math.min(1, (weekMinutes / days.length - 45) / 45));
@@ -834,7 +927,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         weekMinutes,
         Object.fromEntries(days.map((d) => [d, long.includes(d) ? longShare : shape.hard.includes(d) ? 1 : 0.9])),
       )
-    : given;
+    : Object.fromEntries(Object.entries(given).map(([d, minutes]) => [d, days.includes(+d) ? minutes : 0]));
 
   const weeks = [];
   const planMap = {};
@@ -921,6 +1014,20 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     const from = Math.max(longFrom, ...shape.hard.map((d) => minutes[d]));
     for (const d of calm) minutes[d] = longTime(minutes[d], { week: training.indexOf(wk), weeks: training.length, from });
     lengths.push(minutes);
+  });
+  // Runs and swims take their time from the rides.
+  const shared =
+    sports &&
+    sportWeeks({
+      days: sports,
+      weeks: outline,
+      rides: lengths.map((minutes) => days.reduce((n, d) => n + minutes[d], 0)),
+      current: Math.min(current, totalWeeks - 1),
+      now,
+      config: { ...config, disciplineId: discipline.id, experience },
+    });
+  shared?.forEach(({ ride }, wk) => {
+    lengths[wk] = outline[wk].weekRole === "Taper" && wk ? lengths[wk - 1] : fitRides(lengths[wk], ride, long);
   });
   const [firstWeek, fullWeek] = [lengths[Math.min(current, totalWeeks - 1)], lengths.at(-1)];
   const most = (minutes, some = days) => Math.max(0, ...some.map((d) => minutes[d]));
@@ -1082,7 +1189,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     config: {
       ...config,
       startDate,
-      ...(rideDays ? { rideDays: days, weeklyHours, longRideDays: long } : { dayMinutes }),
+      ...(runner !== null && { runLevel: runner }),
+      ...(rideDays ? { rideDays: chosenDays, weeklyHours, longRideDays: long } : { dayMinutes: given }),
       totalWeeks,
       disciplineName: discipline.name,
     },
@@ -1093,10 +1201,12 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     /** How it grows, in minutes: the first week, the long ride from then to the end, and the
      * longest ride of all. */
     growth: {
-      minutes: days.reduce((n, d) => n + firstWeek[d], 0),
+      minutes: shared ? allOf(shared[Math.min(current, totalWeeks - 1)]) : days.reduce((n, d) => n + firstWeek[d], 0),
       long: [firstWeek, fullWeek].map((minutes) => most(minutes, long)),
       longest: most(fullWeek),
     },
+    /** The days and the time of each sport, and the days of the long and the hard run. */
+    sports: shared && { ...sports, ...pickRunDays(runsWith(shape.hard)), weeks: shared.slice(current), most: Math.max(...shared.slice(current).map(allOf)) },
     weeks,
     planMap,
     dayMeta,

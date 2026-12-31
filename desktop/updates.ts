@@ -151,16 +151,19 @@ export async function checkUpdate(installed: string, name: string) {
   }
 }
 
-/** The tag of this build. A build without one only knows its version. `resources` is the
- * folder with the app's own package.json. */
+/** The tag of this build. A build without one only knows its version, unless Aero installed it:
+ * see `noteInstall`. `resources` is the folder with the app's own package.json, and `dest` the
+ * one with the downloads. */
 export function installedRelease(
   dir: string,
   appVersion: string,
   resources = path.join(dir, "resources/app"),
+  dest = "",
 ) {
   const tags = [
     () => fs.readFileSync(path.join(dir, ".release-tag"), "utf8").trim(),
     () => read(path.join(resources, "package.json")).release,
+    () => fs.readFileSync(path.join(dest, note), "utf8").trim(),
   ];
   for (const tag of tags)
     try {
@@ -320,6 +323,15 @@ export async function stageRelease(
 }
 
 const waiting = ".download-";
+const note = ".installed-release";
+/** Remembers which release Aero installed. The files of a release can lack its tag, and Aero
+ * would then install the same ones again and again. */
+export function noteInstall(dest: string, folder: string) {
+  try {
+    fs.writeFileSync(path.join(dest, note), path.basename(folder).slice(waiting.length));
+  } catch {}
+}
+
 /** Removes the downloads that aren't newer than this version, and all versions of
  * install-linux.sh's folder but this one and the one before. */
 export function tidy(dest: string, installed: string, exe = "") {
