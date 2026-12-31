@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { devices, FRESH, pack, plan, start, synced, workout, type Aero } from "./aero.ts";
+import { devices, FRESH, pack, plan, start, synced, TIME, workout, type Aero, type TestDevice } from "./aero.ts";
 
 let aero: Aero;
 before(async () => void (aero = await start()));
@@ -152,6 +152,31 @@ test("the first device sets the profile; a second one adds its rides and workout
   assert.deepEqual([...favorites].sort(), ["a", "b"]);
   assert.equal(Object.keys(workouts).length, 2);
   assert.deepEqual(Object.keys(rides), ["old"]);
+});
+
+test("the space game goes along, with its log book", async () => {
+  const entry = (paid: number) => ({ at: 1.8e12, week: "2026-12-14", place: null, paid: { cargo: paid } });
+  const game = (d: TestDevice) => [d.local.profile.useSpace, Object.keys(d.local.space ?? {}).sort()];
+  const { list: [phone, computer, fresh] } = await devices(aero, 3);
+  for (const d of [phone!, computer!, fresh!]) d.put((l) => void (l.space = {}));
+  // Each device had its own switch. The one where it's off is the first in the account.
+  phone!.put((l) => void (l.profile.useSpace = false));
+  computer!.put((l) => {
+    l.profile.useSpace = true;
+    l.space = { "start-2026-12-14": entry(0), "ride-1": entry(5) };
+  });
+  for (const d of [phone!, computer!, phone!, fresh!]) await d.sync();
+  for (const d of [phone!, computer!, fresh!]) assert.deepEqual(game(d), [true, ["ride-1", "start-2026-12-14"]]);
+  // Both add to it without a connection.
+  phone!.edit((l) => void (l.space!["ride-2"] = entry(3)));
+  fresh!.edit((l) => void (l.space!["part-plane-tanks"] = entry(0)));
+  for (const d of [phone!, fresh!, phone!, computer!]) await d.sync();
+  for (const d of [phone!, computer!, fresh!]) assert.equal(game(d)[1].length, 4);
+  // Off is off everywhere, and nothing gets lost.
+  TIME.now += 1000;
+  computer!.edit((l) => void (l.profile.useSpace = false));
+  for (const d of [computer!, phone!, fresh!]) await d.sync();
+  for (const d of [phone!, computer!, fresh!]) assert.deepEqual([game(d)[0], game(d)[1].length], [false, 4]);
 });
 
 test("removing something removes it everywhere, and it can come back", async () => {
