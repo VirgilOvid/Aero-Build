@@ -71,8 +71,8 @@ export function RideCompleteDialog({
   const picks = (label, options, value, onPick) => (
     <div className="picks" role="group" aria-label={label} data-pad-grid data-pairs={options.length === 4 || undefined}>
       <span>{label}</span>
-      {options.map(([id, name]) => (
-        <button key={id} type="button" className="btn" aria-pressed={value === id} onClick={() => onPick(id)}>
+      {options.map(([id, name, span]) => (
+        <button key={id} type="button" className="btn" style={{ gridColumn: span && `span ${span}` }} aria-pressed={value === id} onClick={() => onPick(id)}>
           {name}
         </button>
       ))}

@@ -13,10 +13,15 @@ export const ENOUGH = 0.8;
 const ALIKE = [0.75, 1.34];
 const AWAY = 2;
 
-/** Two recordings of the same run, from two devices or two apps, are one. */
-function once(list) {
+/** How many days from its own a recording can be, for the athlete to choose it */
+const NEAR = 7;
+
+/** Two recordings of the same run, from two devices or two apps, are one. The longer one
+ * stays, or the one in `first`. */
+function once(list, first = []) {
   const kept = [];
-  for (const a of [...list].sort((x, y) => (y.seconds || 0) - (x.seconds || 0))) {
+  const rank = (a) => first.includes(String(a.id));
+  for (const a of [...list].sort((x, y) => rank(y) - rank(x) || (y.seconds || 0) - (x.seconds || 0))) {
     const [from, time] = [Date.parse(a.start), (a.seconds || 0) * 1000];
     const twice = kept.some((b) => {
       const other = Date.parse(b.start);
@@ -39,6 +44,7 @@ function shareOf(list, workout, imperial) {
 /** The sessions with what was done, or the same object if nothing changed. `from` is the
  * first day that `activities` has all of. What is older stays as it is.
  *
+ * What the athlete chose (`pick`) goes first, and nothing else counts for that session. Then:
  * 1. A run on the day of a planned run is that run, if it has at least half of it. All runs
  *    of a day count together.
  * 2. A planned run that is still open takes one from up to two days before or after, in the
@@ -54,7 +60,8 @@ export function matchSessions(sessions, activities, { from, today, profile = {} 
     const days = {};
     for (const a of activities)
       if (kindOf(a) === sport && a.day >= from && a.day <= today && a.seconds > 0) (days[a.day] ??= []).push(a);
-    for (const day of Object.keys(days)) days[day] = once(days[day]);
+    const picks = Object.values(sessions).flatMap((s) => (s.pick ? [s.pick] : []));
+    for (const day of Object.keys(days)) days[day] = once(days[day], picks);
     const open = Object.entries(sessions)
       .filter(([, s]) => sportOf(s) === sport && !s.paused && !s.gone && partsOf(s.workout) && s.day >= from && s.day <= today)
       .map(([id, s]) => ({ id, s, workout: sportWorkout(s.workout, profile), not: (s.not ?? "").split(" ") }))
@@ -67,7 +74,16 @@ export function matchSessions(sessions, activities, { from, today, profile = {} 
       taken.add(day);
     };
 
+    for (const one of open.filter((one) => one.s.pick)) {
+      const { pick, by, on: when, day: own } = one.s;
+      const chosen = Object.values(days).flat().find((a) => String(a.id) === pick);
+      if (chosen) {
+        days[chosen.day] = days[chosen.day].filter((a) => a !== chosen);
+        found.set(one.id, { day: chosen.day, list: [chosen], share: shareOf([chosen], one.workout, profile.imperial) });
+      } else if (by === pick && (when ?? own) < from) found.set(one.id, null);
+    }
     for (const one of open) {
+      if (found.has(one.id)) continue;
       const share = shareOf(on(one, one.s.day), one.workout, profile.imperial);
       if (share >= HALF) take(one, one.s.day, share);
     }
@@ -89,6 +105,7 @@ export function matchSessions(sessions, activities, { from, today, profile = {} 
     for (const { id, s } of open) {
       const { by, on: day, part, seconds, meters, tss, ...plain } = s;
       const match = found.get(id);
+      if (match === null) continue; // Its recording is older than these.
       const now = match
         ? {
             ...plain,
@@ -110,6 +127,17 @@ export function matchSessions(sessions, activities, { from, today, profile = {} 
 }
 const monday = (day) => addDaysStr(day, -((new Date(day + "T12:00:00").getDay() + 6) % 7));
 
+/** The recordings that the athlete can choose for a session of calendarOf(), the nearest day
+ * first. The one that it has already isn't there. */
+export function recordingsFor(s, activities, today) {
+  const away = (a) => Math.abs(daysBetween(s.day, a.day));
+  const own = s.by?.split(" ") ?? [];
+  const near = activities.filter((a) => kindOf(a) === s.sport && a.seconds > 0 && a.day <= today && away(a) <= NEAR);
+  return once(near, own)
+    .filter((a) => !own.includes(String(a.id)))
+    .sort((a, b) => away(a) - away(b) || (a.start < b.start ? 1 : -1));
+}
+
 /** What to say about a session: "done", "short", "missed" or "". */
 export const stateOf = ({ by, part, done, day }, today) =>
   by ? (part < ENOUGH * 100 ? "short" : "done") : done ? "done" : day < today ? "missed" : "";
@@ -120,7 +148,10 @@ export function calendarOf(sessions, profile, today) {
   for (const [day, list] of Object.entries(byDay(sessions))) {
     const rows = list.flatMap((s) => {
       const workout = sportWorkout(s.workout, profile);
-      return workout ? [{ ...s, sport: workout.sport, workout, state: stateOf(s, today) }] : [];
+      if (!workout) return [];
+      // Not after an illness, when it's a short one, and strides have a name of their own.
+      if (s.mediumLong && workout.kind === "easy" && !s.wasId) workout.name = "Medium-long run";
+      return [{ ...s, sport: workout.sport, workout, state: stateOf(s, today) }];
     });
     if (rows.length) days[day] = rows;
   }

@@ -90,6 +90,8 @@ From 80% on it's done, and below that it's short. The rest stays on the calendar
 
 **By hand.** **Mark as done** works without Intervals.icu. The planned load then counts in the fitness that Aero estimates, until a real run is there. That one takes its place. **Don't count** takes a wrong run off, and it doesn't come back.
 
+**Choose recording** links a planned run or swim with one that Aero didn't find, or found wrongly. It lists those of the same sport from up to a week before or after, the nearest day first. The chosen one counts whatever its day and length, and before all the rules above. A recording counts only once: if another planned run had it, that one looks again.
+
 **Load** comes from Intervals.icu, once. Matching doesn't add anything to it, and Aero writes nothing back.
 
 **What can't be matched.** Activities that came to Intervals.icu from Strava have only a day, so they need **Mark as done**. The same goes for runs in imported files and in Health Connect: Aero reads only rides there.

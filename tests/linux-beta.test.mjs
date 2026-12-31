@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newerBuild } from "../shell/desktop/updates.js";
 import { riderStore } from "../shell/desktop/profile.js";
-import { motionSignal, observeMotion, requiredMetric } from "../motion.mjs";
+import { AGAIN, GAP, motionSignal, observeMotion, pedaling, pressedAgain, requiredMetric } from "../motion.mjs";
 import { rideSummary, tcx } from "../training.mjs";
 
 test("Releases compare versions numerically and need a complete file for this system", () => {
@@ -73,12 +73,45 @@ test("10 second start and 5 second resume work with a separate power meter acros
       );
     }
 });
-test("A changed route, stale readings, coasting, a fault or a lost power meter interrupt arming", () => {
+test("A short gap in the readings neither restarts the countdown nor ends it, and a stop does", () => {
+  for (const patch of [{ rpm: 0 }, { ageMs: { rpm: 0, watts: 2400 } }, { rpm: null }]) {
+    let last = null;
+    for (const ms of [0, 900, 1800, 2700, 3600]) last = observeMotion(last, state, "rpm", 5, ms);
+    const low = { ...state, ...patch };
+    assert.equal((last = observeMotion(last, low, "rpm", 5, 4500)).remaining, 2);
+    assert.equal(observeMotion(last, low, "rpm", 5, 5400).remaining, 2, "Only a reading of a rider who pedals starts a ride");
+    assert.equal(observeMotion(last, state, "rpm", 5, 5400).remaining, 0);
+    last = observeMotion(last, low, "rpm", 5, 5400);
+    assert.equal(observeMotion(last, low, "rpm", 5, 3600 + GAP), null);
+  }
+  assert.equal(observeMotion(null, { ...state, rpm: 0 }, "rpm", 5, 0), null);
+});
+test("Pedaling needs a fresh reading of cadence or power, and a coasting wheel is none", () => {
+  assert.ok(pedaling(state));
+  assert.ok(pedaling({ ...state, rpm: null }));
+  assert.ok(pedaling({ ...state, watts: 0 }));
+  assert.ok(!pedaling({ ...state, watts: 0, rpm: 0 }));
+  assert.ok(!pedaling({ ...state, ageMs: { watts: 2300, rpm: 2300, kph: 30 } }));
+  assert.ok(!pedaling({ route: state.route, sources: {} }));
+  const wheel = { ...state, route: { mode: "free", watts: "kph" }, watts: null, rpm: null };
+  assert.ok(pedaling(wheel), "It's all that a classic trainer has");
+  assert.ok(!pedaling({ ...wheel, kph: 0 }));
+});
+test("A second press pauses, not one key that bounces or is hit again much later", () => {
+  assert.ok(!pressedAgain(-Infinity, 0));
+  assert.deepEqual([100, 399, 400, AGAIN - 1, AGAIN].map((ms) => pressedAgain(5000, 5000 + ms)), [false, false, true, true, false]);
+});
+test("Without a cadence sensor, power starts the ride", () => {
+  const route = { mode: "erg", watts: "trainer" };
+  assert.equal(motionSignal(route, "rpm", { watts: "trainer" }), "watts");
+  assert.equal(motionSignal(route, "both", { watts: "trainer" }), "watts");
+  assert.equal(motionSignal(route, "both", state.sources), "both");
+  assert.equal(motionSignal(route, undefined, state.sources), "watts");
+});
+test("A changed route, a fault or a lost power meter interrupt arming", () => {
   let last = observeMotion(null, state, "rpm", 5, 0);
   last = observeMotion(last, state, "rpm", 5, 1500);
   for (const patch of [
-    { rpm: 0 },
-    { ageMs: { rpm: 0, watts: 2400 } },
     { releaseUnconfirmed: true },
     { owner: true },
     { connecting: ["trainer"] },

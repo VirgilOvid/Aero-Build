@@ -1,13 +1,15 @@
 // Desktop mini player. The main HUD owns the ride and all hardware commands.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bluetooth, Check, ChevronsRight, GripVertical, Heart, Maximize2, Pause, Play } from "lucide-react";
+import { Bluetooth, Check, ChevronsRight, GripVertical, Heart, Maximize2, Minus, Pause, Play, Plus } from "lucide-react";
 import { Bars } from "./Desk.jsx";
 import { formatTime } from "./IntervalProfileChart";
 import { miniLayout, miniTimeline } from "./miniLayout.mjs";
+import { RidePaused } from "./RidePaused.jsx";
 import { Logo } from "./space/look.jsx";
 import { MiniShip } from "./space/Flight.jsx";
 import { wattsOf } from "./training.mjs";
+import { useHeld } from "./useHeld.js";
 import "./mini.css";
 
 function Brand() {
@@ -59,7 +61,7 @@ function Sensor({ name, label, value, heart }) {
 
 function Mini(props) {
   const { view, part, partLeft, elapsedSec, totalSec, watts, targetWatts, intensityPct, ftp, zone,
-    ride, hw, message, inRamp, unpaired, act, onClose, remaining, onToggleTotal } = props;
+    ride, hw, message, waiting, ask, inRamp, unpaired, act, onClose, remaining, onToggleTotal } = props;
   const [size, setSize] = useState(() => miniLayout(view.innerWidth, view.innerHeight));
   const [intervalLeft, setIntervalLeft] = useState(true);
   const [adjust, setAdjust] = useState(false);
@@ -72,11 +74,13 @@ function Mini(props) {
 
   const main = unpaired ? "Connect" : ride.isPlaying ? "Pause" : ride.hasPoints ? "Resume" : "Start";
   const Icon = unpaired ? Bluetooth : ride.isPlaying ? Pause : Play;
-  const note = ride.fault || hw.message || ((!ride.isPlaying && (unpaired || ride.autoHint || ride.releasing)) && message);
+  const note = ask || hw.message || (!ride.isPlaying && !waiting && (ride.fault || unpaired || ride.autoHint || ride.releasing) && message);
   const next = part.next && wattsOf(part.next, ftp, intensityPct).replace(/ W$/, "");
   const step = part.at + "/" + part.of;
   const stepName = part.name ? part.name + " · " : "";
   const brief = size.mode === "stack" || size.mode === "chart";
+  const less = useHeld(() => act("less"), intensityPct <= 50);
+  const more = useHeld(() => act("more"), intensityPct >= 150);
   const action = (label, content, run, disabled = false) => (
     <button type="button" aria-label={label} title={label} onClick={run} disabled={disabled}>{content}</button>
   );
@@ -88,6 +92,7 @@ function Mini(props) {
       <div className="mini-grip" title="Drag to move Aero"><GripVertical /></div>
       <Brand />
       <Chart {...props} />
+      <RidePaused waiting={waiting} />
       <button type="button" className="mini-card mini-target" aria-label="Adjust intensity" aria-expanded={adjust}
         title="Adjust intensity" onClick={() => setAdjust(!adjust)}>
         <span>Target</span>
@@ -116,7 +121,11 @@ function Mini(props) {
         <Sensor name="bpm" label="BPM" heart value={hw.state.hr} />
       </div>
       <div className="mini-keys">
-        {action(main, <Icon fill={unpaired ? "none" : "currentColor"} />, () => unpaired ? ride.settings() : ride.toggle(), ride.releasing)}
+        {action(main, <Icon fill={unpaired ? "none" : "currentColor"} />, (e) => {
+          e.currentTarget.blur(); // Or Enter would press it again.
+          if (unpaired) ride.settings();
+          else ride.toggle();
+        }, ride.releasing)}
         {inRamp ? action("Done", <Check />, () => act("right")) :
           action("Skip", <ChevronsRight />, () => act("right"), !part.next)}
         {action("Add one minute", "+1 min", () => act("left"))}
@@ -124,9 +133,9 @@ function Mini(props) {
       <button type="button" className="mini-expand" title="Expand" aria-label="Expand" onClick={onClose}><Maximize2 /></button>
       {adjust && (
         <div className="mini-adjust" role="group" aria-label="Workout intensity">
-          {action("5% easier", "−5%", () => act("down"), intensityPct <= 50)}
+          <button type="button" aria-label="Less intensity" title="Less intensity" {...less}><Minus /></button>
           {action("Intensity " + intensityPct + "%, back to 100%", intensityPct + "%", () => act("reset"))}
-          {action("5% harder", "+5%", () => act("up"), intensityPct >= 150)}
+          <button type="button" aria-label="More intensity" title="More intensity" {...more}><Plus /></button>
           {action("Close intensity controls", <Check />, () => setAdjust(false))}
         </div>
       )}

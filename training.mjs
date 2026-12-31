@@ -89,6 +89,52 @@ export function addMinute(intervals, elapsedSec) {
   ].filter(Boolean);
 }
 
+/** The intervals between two seconds, the first and the last one cut. */
+function between(intervals, from, to) {
+  let end = 0;
+  return intervals.flatMap((b) => {
+    const start = end;
+    end += b.durationSec;
+    const durationSec = Math.min(end, to) - Math.max(start, from);
+    return durationSec > 0 ? [{ ...b, durationSec }] : [];
+  });
+}
+/** Where the efforts of a workout start and end. Without a rest between them, they're one. */
+function effortsOf(intervals) {
+  const all = [];
+  let end = 0;
+  for (const { name, pctFtp, durationSec } of intervals) {
+    const start = end;
+    end += durationSec;
+    if (pctFtp < 76 || /warm|cool/i.test(name)) continue;
+    if (all.at(-1)?.end === start) all.at(-1).end = end;
+    else all.push({ start, end });
+  }
+  return all;
+}
+/** The intervals with the effort at `elapsedSec` once more, or the last one before it. In the
+ * warm-up, it's the last one of the workout. The rest after it starts over. Undefined for a
+ * workout without efforts that repeat. */
+export function addEffort(intervals, elapsedSec) {
+  const efforts = effortsOf(intervals);
+  if (efforts.length < 2) return;
+  const begun = efforts.findLastIndex((e) => e.start <= elapsedSec);
+  const at = begun < 0 ? efforts.length - 1 : begun;
+  const { start, end } = efforts[at];
+  const gaps = [at && [efforts[at - 1].end, start], efforts[at + 1] && [end, efforts[at + 1].start]].filter(Boolean);
+  // A long rest can stand between two sets.
+  const [from, to] = gaps.sort((a, b) => a[1] - a[0] - (b[1] - b[0]))[0];
+  const now = Math.max(end, elapsedSec);
+  const rested = Math.min(now - end, Math.max(0, to - from - 10));
+  return [
+    ...between(intervals, 0, now),
+    ...between(intervals, from + rested, to),
+    ...between(intervals, start, end),
+    ...between(intervals, end, now),
+    ...between(intervals, now, Infinity),
+  ];
+}
+
 export function targetPower(block, ftp, intensityPct) {
   return Math.max(1, Math.round((ftp * block.pctFtp * intensityPct) / 10000));
 }

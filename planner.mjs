@@ -837,7 +837,7 @@ function easyWeeks(weeks, cycle, taper) {
 }
 
 const allOf = ({ run, swim, ride }) => Math.round(run + swim + ride);
-const pickRunDays = ({ long, hard }) => ({ longRun: long, hardRuns: hard });
+const pickRunDays = ({ long, hard, second }) => ({ longRun: long, hardRuns: hard, secondRun: second });
 
 /** A running plan can also be made anew `from` a day on: its weeks stay what they are, and
  * its hard rides go on from the rider's levels. `hardBefore`: the day before was hard. `now`
@@ -912,7 +912,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
 
   const maxKeySessions = Math.min(sports?.hardRides ?? 3, isMastersOrBeginner || days.length <= 4 || weeklyHours <= 4 ? 2 : 3);
   // The hard rides leave good days for the runs. One of them is worth less than a hard run.
-  const runsWith = (hard) => runDaysFor(sports.run, { hard, long, wantHard: sports.wantHard, level: sports.level, longOn: longRunDay });
+  const runsWith = (hard) => runDaysFor(sports.run, { hard, long, wantHard: sports.wantHard, level: sports.level, longOn: longRunDay, pair: sports.pair });
   const costOfRuns = (rides) => {
     const { cost, hard } = runsWith(rides);
     return cost + 6 * (sports.wantHard - hard.length);

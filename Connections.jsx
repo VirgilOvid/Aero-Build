@@ -3,6 +3,7 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
 import { Choice, Row, TextField } from "./Menu.jsx";
+import { usePast } from "./pastStore.mjs";
 import { coaches } from "./Providers";
 import { keyPages } from "./shared/keys.ts";
 
@@ -13,6 +14,16 @@ function KeyPage({ name, label, note }) {
     </Row>
   );
 }
+
+/** How much of the rider's history is here. */
+export function PastRow() {
+  const { list, loading } = usePast();
+  const first = list.reduce((day, a) => (a.day < day ? a.day : day), "9").slice(0, 4);
+  if (!list.length && !loading) return null;
+  return <Row label="Activities" value={loading ? `Loading ${loading}…` : `${list.length.toLocaleString()} since ${first}`} />;
+}
+/** Below "Disconnect" */
+export const without = (own) => "Also removes its activities" + (own.on ? ", on every device" : "");
 
 export function IntervalsFields({ p }) {
   return (

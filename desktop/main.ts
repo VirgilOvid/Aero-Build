@@ -963,7 +963,7 @@ app
     powerMonitor.on("resume", () => diagnostic.log("resume"));
     powerMonitor.on("suspend", () => {
       diagnostic.log("suspend");
-      if (riding) route("pause");
+      if (riding) send({ type: "ride", action: "pause", now: true });
     });
     // Electron's own has Reload, which would close a ride. Without any, Mac apps get no
     // copy and paste, and Windows no zoom.
