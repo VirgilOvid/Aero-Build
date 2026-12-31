@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deeds, distance, hasRoute, kindOf, missing, totals } from "../totals.mjs";
+import { calendarOf, matchSessions } from "../sessions.mjs";
+import { deeds, distance, hasRoute, kindOf, loadDone, missing, totals } from "../totals.mjs";
 
 const at = (day, time = "08:00") => day + `T${time}:00Z`;
 const activity = (id, day, type, more) => ({ id, day, start: at(day), seconds: 3600, type, ...more });
@@ -71,6 +72,60 @@ test("a day knows which activity a ride is", () => {
   const log = ride("icu-i5", "2026-12-06", { outside: "Along the river" });
   const day = deeds({ logs: [log], activities: [watch, river, run], from: "2026-12-06", to: "2026-12-06" });
   assert.deepEqual(day.map((d) => [d.id, d.kind, d.activity]), [["icu-i5", "outdoor", river], ["i6", "run", run]]);
+});
+
+test("the load of a month has every ride once, also from other apps", () => {
+  const load = (logs, activities) => loadDone([{ did: deeds({ logs, activities, from: "2026-12-01", to: "2026-12-31" }), sessions: [] }]);
+  const aero = ride("a", "2026-12-02", { tss: 50 });
+  const outdoor = activity("i2", "2026-12-03", "GravelRide", { tss: 80 });
+  const both = ride("b", "2026-12-04", { tss: 60 });
+  const upload = activity("i3", "2026-12-04", "VirtualRide", { tss: 63 });
+  const river = ride("icu-i4", "2026-12-05", { outside: "Along the river", tss: 70 });
+  const planned = activity("i4", "2026-12-05", "Ride", { tss: 72 });
+  const unknown = [
+    activity("i5", "2026-12-06", "Ride", { tss: null }),
+    activity("i6", "2026-12-07", null, { source: "STRAVA", seconds: null, tss: null }),
+  ];
+
+  assert.equal(load([aero], []), 50);
+  assert.equal(load([], [outdoor]), 80, "a ride that only Intervals.icu has");
+  assert.equal(load([both], [upload]), 60, "an upload is the same ride");
+  assert.equal(load([river], [planned]), 70, "so is a ride outside that is the planned one");
+  assert.equal(load([ride("c", "2026-12-08", { tss: null })], unknown), 0, "nobody knows the load");
+  assert.equal(load([aero, both, river], [outdoor, upload, planned, ...unknown]), 260);
+  assert.equal(load([], []), 0);
+
+  // The plan has no runs or swims here, so they are extra.
+  const others = ["Run", "Swim", "WeightTraining"].map((type, i) => activity("o" + i, "2026-12-09", type, { tss: 40 }));
+  assert.equal(load([aero], [outdoor, ...others]), 130);
+  // Files can have decimals: 0.1 + 0.2 isn't 0.3.
+  assert.equal(load([], [activity("f1", "2026-12-10", "Ride", { tss: 40.1 }), activity("f2", "2026-12-11", "Ride", { tss: 30.2 })]), 70);
+});
+
+test("a run of the plan counts once, with its session", () => {
+  const profile = { runPace: 285, swimPace: 105 };
+  const session = (day, workout, more) => ({ day, workout, plan: 1, phase: "Build", week: 1, weekRole: "Build", ...more });
+  const plan = {
+    a: session("2026-12-08", "run.easy.40"),
+    b: session("2026-12-10", "swim.easy.30.8x100", { done: true }), // Checked off, and no other app has it
+    c: session("2026-12-11", "run.easy.40"), // Missed
+  };
+  const activities = [
+    activity("r1", "2026-12-08", "Run", { seconds: 2400, tss: 41 }),
+    activity("r2", "2026-12-08", "Ride", { start: at("2026-12-08", "17:00"), tss: 80 }),
+    activity("r3", "2026-12-14", "Run", { seconds: 2400, tss: 38 }), // Extra
+  ];
+  const today = "2026-12-20";
+  const sessions = matchSessions(plan, activities, { from: "2026-12-01", today, profile });
+  assert.equal(sessions.a.by, "r1");
+  const shown = calendarOf(sessions, profile, today);
+  const days = Array.from({ length: 20 }, (_, i) => "2026-12-" + String(i + 1).padStart(2, "0")).map((day) => ({
+    did: deeds({ logs: [], activities, from: day, to: day }),
+    sessions: shown[day] ?? [],
+  }));
+  const swim = shown["2026-12-10"][0].workout.tss;
+  assert.ok(swim > 0);
+  assert.equal(loadDone(days), 41 + 80 + swim);
 });
 
 test("distances in the rider's units", () => {

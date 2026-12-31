@@ -14,7 +14,7 @@ import { DeskSession, sessionLabel, SessionLine } from "./Sessions.jsx";
 import { effortText } from "./levels.mjs";
 import { feltText } from "./StartSurvey.jsx";
 import { notShown } from "./sessions.mjs";
-import { deeds, distance, hasRoute, KINDS } from "./totals.mjs";
+import { deeds, distance, hasRoute, KINDS, loadDone } from "./totals.mjs";
 import { findWorkout, needsUpdate, rideKcal, UPDATE_HINT, workoutKcal } from "./training.mjs";
 
 const weekday = (key) => (new Date(key + "T12:00:00").getDay() + 6) % 7; // From Monday
@@ -259,7 +259,7 @@ export default function DeskCalendar({
     );
   const waiting = logs.filter((l) => !l.uploaded).length;
   const load = sum(days, (d) => (d.plan?.tss ?? 0) + sum(d.sessions, (s) => s.workout.tss));
-  const done = sum(days, (d) => sum(d.rides, (r) => r.tss) + sum(d.sessions, (s) => (s.by ? s.tss : s.done && s.workout.tss)));
+  const done = loadDone(days);
   const heading =
     view === "rides"
       ? "Rides"
