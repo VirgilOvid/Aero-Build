@@ -89,9 +89,12 @@ jobs:
           AERO_EXECUTABLE="$RUNNER_TEMP/app/Aero.app/Contents/MacOS/Aero" npm run test:desktop
         timeout-minutes: 8
       - run: python share.py
+      # A private repository has room for 500 MB, and a release has more. So a check keeps nothing.
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: Aero-${{ matrix.os }}
+          retention-days: 3
           path: |
             release/v*/Aero-*
             release/v*/SHA256SUMS
@@ -130,6 +133,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Aero-apple-chip
+          retention-days: 3
           path: release/v*/Aero-Mac-arm64.*
           if-no-files-found: error
 

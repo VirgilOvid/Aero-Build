@@ -88,8 +88,10 @@ jobs:
           unzip -p Aero-Android.apk assets/public/index.html | grep -q '<div id="root">'
           unzip -p Aero-Android.apk assets/capacitor.plugins.json | tee /dev/stderr | grep -q BluetoothLe
       - uses: actions/upload-artifact@v4
+        if: inputs.tag != '' || github.event_name == 'workflow_dispatch'
         with:
           name: Aero-android
+          retention-days: 3
           path: android/app/build/outputs/apk/release/Aero-Android.apk
           if-no-files-found: error
   # Key storage, the workouts in the app and the file picker need a real Android WebView.
@@ -165,14 +167,19 @@ jobs:
       - name: List device tests
         if: always()
         run: find android/app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -A3 -E '<(testsuite|testcase|failure)[ >]' | grep -vE '</|^--|^\s+at (androidx?\.|org\.|java\.)'
+      # The tests are over. They passed or failed without these files.
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: screenshots
+          retention-days: 3
           path: android/app/build/outputs/connected_android_test_additional_output/**/*.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: failure()
+        continue-on-error: true
         with:
           name: device-test-report
+          retention-days: 3
           path: android/app/build/reports/androidTests
