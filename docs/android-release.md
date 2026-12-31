@@ -1,6 +1,6 @@
 # Releasing the Android app
 
-The Android app comes from one repository, `VirgilOvid/Aero-Build`. There, a version tag builds `Aero-Android.apk`, tests it on an emulator and adds it to the release, next to the files for computers. Releases of other repositories have only the files for computers. When the Android part fails, the release goes out without it. Fix the cause, then select **Re-run failed jobs** in that run to add the app.
+The Android app comes from one repository, `VirgilOvid/Aero-Build`. There, a release builds `Aero-Android.apk`, tests it on an emulator and adds it next to the files for computers. Releases of other repositories have only the files for computers. When the Android part fails, a merged version isn't released, and the draft of a tag comes without the app. Fix the cause, then select **Re-run failed jobs** in that run.
 
 ## In-app updates for GitHub installs
 

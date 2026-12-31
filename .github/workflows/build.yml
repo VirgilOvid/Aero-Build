@@ -18,15 +18,43 @@ on:
 permissions:
   contents: read
 jobs:
+  # The release this run makes, if any. Merging the notes of a new version into main releases it.
+  version:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: release
+        run: |
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$version isn't a version"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v"$version"(-build\.[0-9]+)?$ ]] || { echo "::error::$GITHUB_REF_NAME isn't version $version"; exit 1; }
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REPOSITORY" = VirgilOvid/Aero-Build ] && [ -s "release-notes/$version.md" ]; then
+            tags=$(git ls-remote --tags origin "refs/tags/v$version")
+            if [ -n "$tags" ]; then
+              echo "$version is out already."
+            elif [ "$GITHUB_EVENT_NAME $GITHUB_REF" = "push refs/heads/main" ]; then
+              echo "tag=v$version" >> "$GITHUB_OUTPUT"
+            elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              echo "::notice::Merging this releases Aero $version."
+            fi
+          fi
+
   test-and-package:
+    needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
+      AERO_RELEASE: ${{ needs.version.outputs.tag }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(format('["ubuntu-22.04"{0}{1}]', (inputs.windows || github.ref_type == 'tag') && ',"windows-latest"' || '', (inputs.mac || github.ref_type == 'tag') && ',"macos-26","macos-26-intel"' || '')) }}
+        os: ${{ fromJSON(format('["ubuntu-22.04"{0}{1}]', (inputs.windows || needs.version.outputs.tag != '') && ',"windows-latest"' || '', (inputs.mac || needs.version.outputs.tag != '') && ',"macos-26","macos-26-intel"' || '')) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,11 +94,13 @@ jobs:
   # GitHub often has no Mac with an Apple chip free, so an Intel one makes these files too.
   # The service has the code for both chips and is tested here. The app can't start here.
   apple-chip:
-    if: inputs.mac || github.ref_type == 'tag'
+    needs: version
+    if: inputs.mac || needs.version.outputs.tag != ''
     runs-on: macos-26-intel
     timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
+      AERO_RELEASE: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,28 +129,34 @@ jobs:
 
   # Only one repository has the signing key and offers the Android app.
   android:
-    if: github.ref_type == 'tag' && github.repository == 'VirgilOvid/Aero-Build'
+    needs: version
+    if: needs.version.outputs.tag != '' && github.repository == 'VirgilOvid/Aero-Build'
     uses: ./.github/workflows/android.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
     secrets: inherit
 
-  # A version tag makes a draft release. Aero offers the update after someone publishes it.
+  # A merge publishes the release. A tag makes a draft of it, for someone to publish.
   release:
-    if: github.ref_type == 'tag' && !cancelled()
-    needs: [test-and-package, apple-chip, android]
+    if: needs.version.outputs.tag != '' && !cancelled()
+    needs: [version, test-and-package, apple-chip, android]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: The tag is this version
+      # Without steps, the job never got a Mac. Then the files of the job apple-chip go out.
+      - name: No test failed
+        if: github.ref_type != 'tag'
         run: |
-          version=$(jq -r .version package.json)
-          [[ "$TAG" =~ ^v"$version"(-build\.[0-9]+)?$ ]] || { echo "$TAG isn't version $version"; exit 1; }
+          failed=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and (.name != "test-and-package (macos-26)" or (.steps | length) > 0)) | .name')
+          [ -z "$failed" ] || { echo "::error::Not released, because this failed: ${failed//$'\n'/, }"; exit 1; }
       - uses: actions/download-artifact@v4
         with:
           path: built
@@ -138,6 +174,16 @@ jobs:
           mkdir files
           find built -name 'Aero-*' -type f -exec cp {} files/ \;
           cd files && sha256sum Aero-* > SHA256SUMS && cat SHA256SUMS
-      - run: |
+      - name: Draft
+        if: github.ref_type == 'tag'
+        run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Aero ${TAG#v}" --generate-notes
           gh release upload "$TAG" files/* --clobber
+      - name: Publish
+        if: github.ref_type != 'tag'
+        run: |
+          (cd files && ls Aero-Android.apk Aero-Linux-x64.{deb,tar.gz} Aero-Mac-{arm64,x64}.{dmg,zip} Aero-Setup-x64.exe Aero-Windows-x64.zip Aero-source.zip)
+          # The run of another merge can be faster.
+          tags=$(git ls-remote --tags origin "refs/tags/$TAG")
+          [ -z "$tags" ] || { echo "::notice::$TAG is out already."; exit 0; }
+          gh release create "$TAG" files/* --target "$GITHUB_SHA" --title "Aero ${TAG#v}" --notes-file "release-notes/${TAG#v}.md" --latest

@@ -3,12 +3,18 @@ on:
   workflow_dispatch:
   # build.yml calls this for a release.
   workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
   pull_request:
     branches: [main]
   push:
     branches: [main, 'claude/android-*']
 permissions:
   contents: read
+env:
+  AERO_RELEASE: ${{ inputs.tag }}
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -48,7 +54,7 @@ jobs:
           file="$RUNNER_TEMP/aero.jks"
           if [ -n "$KEYSTORE" ]; then
             base64 -d <<< "$KEYSTORE" > "$file"
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+          elif [ -n "$AERO_RELEASE" ]; then
             echo "::error::Add the secrets AERO_KEYSTORE and AERO_KEYSTORE_PASSWORD, then re-run the failed jobs. See docs/android-release.md."
             exit 1
           else
@@ -71,7 +77,7 @@ jobs:
           mv app-release.apk Aero-Android.apk
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "${aapt2%aapt2}apksigner" verify --print-certs Aero-Android.apk | tee signer.txt | grep SHA-256
-          if [ "$GITHUB_REF_TYPE" = tag ] && ! grep -qf "$GITHUB_WORKSPACE/android/signer.sha256" signer.txt; then
+          if [ -n "$AERO_RELEASE" ] && ! grep -qf "$GITHUB_WORKSPACE/android/signer.sha256" signer.txt; then
             echo "::error::This isn't the key of the earlier releases. See docs/android-release.md."
             exit 1
           fi
@@ -126,6 +132,12 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix server
       - run: npm run android:sync
+      # The emulator needs 7.4 GB, and GitHub's computers for a private repository have less left.
+      - name: Remove tools that aren't used here
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/swift /usr/share/dotnet /usr/local/.ghcup /opt/hostedtoolcache/CodeQL "$ANDROID_HOME/ndk"
+          df -h /
       - name: Allow hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
