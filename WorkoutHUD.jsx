@@ -10,6 +10,7 @@ import { title, useRemembered } from "./Desk.jsx";
 import DeskRide from "./DeskRide.jsx";
 import MiniRide from "./MiniRide.jsx";
 import { useBars } from "./rideBars.mjs";
+import { useRideEnd } from "./rideEnd.js";
 import { endRamp } from "./planner.mjs";
 import { addEffort, addMinute, partsOf, stepAt, targetPower } from "./training.mjs";
 import { NOT_CONTROLLED, notControlled, readiness } from "./Devices";
@@ -60,6 +61,7 @@ export default function WorkoutHUD({
   const partLeft = Math.max(0, parts[at].end - elapsedSec);
   const ftp = resume?.ftp ?? sessionFtp ?? profile.ftp;
   const targetWatts = targetPower(currentBlock, ftp, intensityPct);
+  const end = useRideEnd(totalSec - elapsedSec);
   const ride = useRide({
     hw,
     workout,
@@ -327,6 +329,7 @@ export default function WorkoutHUD({
     unpaired: unpaired && !isPlaying,
     act: dispatchAction,
     remaining: showRemainingTotal,
+    ends: workout.isRampTest ? "" : end, // The rider decides when a ramp ends
     onToggleTotal: () => setShowRemainingTotal((v) => !v),
   };
   return (

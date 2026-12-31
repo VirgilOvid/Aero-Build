@@ -819,6 +819,11 @@ html[data-mini]:not(:has(.ride)) body::after {
   /* cqi is a share of the tile's width, so 1:00:00 always fits. */
   container-type: inline-size;
 }
+.ride-label i {
+  margin-left: 0.8em;
+  color: #fff;
+  font-style: normal;
+}
 .ride-body .ride-tile {
   padding-inline: 4px;
 }
