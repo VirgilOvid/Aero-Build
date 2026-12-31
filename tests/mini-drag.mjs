@@ -63,6 +63,7 @@ try {
   await mini.locator('[data-layout="pip"]').waitFor();
   await mini.waitForTimeout(500);
   const first=await inspect();
+  await mini.screenshot({path:"mini-shots/win-"+process.argv[2]+"-before.png"});
   const startClock=await mini.locator(".mini-total b").innerText();
   const move=async(dx,dy,kind)=>{
     const point=await mini.evaluate(()=>{

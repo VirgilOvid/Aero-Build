@@ -20,6 +20,17 @@ x=origin.x + (box.right-3 if edge else round(gripX*box.right/width))
 y=origin.y + (box.bottom-3 if edge else round(gripY*box.bottom/height))
 user.WindowFromPoint.argtypes=[wt.POINT]
 user.WindowFromPoint.restype=wt.HWND
+if edge:
+    bounds=wt.RECT()
+    assert user.GetWindowRect(hwnd,ct.byref(bounds))
+    def hit(x,y):
+        return user.SendMessageW(hwnd,0x84,0,((y&0xffff)<<16)|(x&0xffff))
+    hitmap=[(i,hit(bounds.right-i,bounds.bottom-i)) for i in range(1,20)]
+    print('corner hit map',hitmap,'outer',bounds.right,bounds.bottom,'client',origin.x+box.right,origin.y+box.bottom,flush=True)
+    found=[i for i,v in hitmap if v==17] # HTBOTTOMRIGHT
+    assert found,"No native resize corner"
+    inset=found[len(found)//2]
+    x,y=bounds.right-inset,bounds.bottom-inset
 point = wt.POINT(x,y)
 child = wt.HWND(user.WindowFromPoint(point))
 assert child.value==hwnd.value or user.IsChild(hwnd,child), "Aero not under cursor"
@@ -37,3 +48,9 @@ try:
 finally:
     user.mouse_event(4,0,0,0,0)
 time.sleep(.35)
+
+after=wt.RECT()
+user.GetClientRect(hwnd,ct.byref(after))
+print("physical size before and after",box.right,box.bottom,after.right,after.bottom,flush=True)
+if not edge:
+    assert (after.right,after.bottom)==(box.right,box.bottom)
