@@ -1,36 +1,80 @@
 # Runs and swims in a plan
 
-**These plans are too much training and must not be released as they are.** The amounts below will be rebuilt on [the running method](running.md). The matching stays.
-
 A plan can have runs and swims next to its rides. Choose the days in **Plan → Days**. Triathlon goals ask for them, and other goals have **Add runs or swims**. Without run or swim days, a plan is the same as before.
 
 This is the first of three steps. Later ones could send the workouts to a watch, and change the plan after hard or missed runs. For now Aero plans, shows and checks off.
 
 ## How the plan is made
 
-`planner.mjs` makes the rides. `sports.mjs` then puts the runs and swims around them.
+All sports share one week. `volume.mjs` divides its days, its time and its hard workouts, by the rules of [the running method](running.md). `planner.mjs` then makes the rides and `sports.mjs` the runs and swims.
 
-**Hard days.** The legs get about three hard days a week, rides and runs together, and two for beginners and with Extra recovery. With two or more runs, one hard ride makes room for one hard run. The hard run is never on the day before or after a hard ride. It can be on the same day, after the ride, so that the next day is easy. If no day fits, all runs are easy. Swims don't count as hard for the legs.
+### How much
 
-**Long run.** It isn't on the day of the long ride, and a day at the weekend comes first. A run on the day of the long ride is a short one, straight off the bike.
+**One budget.** For a triathlon, the first week has the hours of the last four weeks, in all sports together. It grows by at most 10% a week, to one peak in the last week before the taper. When nobody knows the hours, it starts at 65% of the peak. Runs and swims have their own shares, which grow the same way, and the rides get the rest. The long ride is the last one to get shorter.
 
-**Where it starts.** The first week is what the athlete did in the last four weeks, as far as Intervals.icu knows. Without Intervals.icu it's 60% of the chosen time. A first run ever is 20 minutes.
+**Next to a goal on the bike**, the week is as long as it would be with rides only. Runs and swims take their time from them.
 
-**How it grows.** A week has at most 10% more than the last one, up to the chosen time. No run is more than 10% longer than the longest one of the last 30 days, except that a run is never under 20 minutes, or 15 off the bike.
+**The biggest week**, for new, regular and experienced athletes:
 
-**Phases.** They are the ones of the rides.
+| | All sports | Runs | Longest run | Swims |
+| --- | ---: | ---: | ---: | ---: |
+| Sprint | 3:30, 5:00, 7:00 | 1:10, 1:40, 2:30 | 0:35, 0:45, 1:00 | 1:00, 1:15, 1:45 |
+| Olympic | 6:00, 8:00, 10:00 | 2:00, 2:45, 4:00 | 0:55, 1:10, 1:25 | 1:15, 1:45, 2:30 |
+| Half | 8:00, 10:30, 13:30 | 2:45, 3:30, 4:45 | 1:20, 1:35, 1:50 | 1:30, 2:15, 3:00 |
+| Full | 11:30, 14:30, 18:00 | 4:45, 5:00, 5:45 | 2:20, 2:30, 2:40 | 2:00, 2:30, 3:30 |
 
-| Phase | Hard run | Swims |
-| --- | --- | --- |
-| Base | Strides, then short tempo sets | Threshold, endurance and speed. Threshold is on a day without a hard ride if there is one |
-| Build | Threshold. For a sprint triathlon, every second week faster | The same |
-| Specialty | Near the pace of the event: fast for a sprint, threshold for the Olympic, tempo for the half, steady for the full distance | The same, with 400 m sets for the half and full distance |
-| Easy week | None. The time stays, as with the rides | Easy |
-| Taper | Short, and none in the last three days. 65% of the time, then 50% | One hard swim, then easy |
+Less is always possible, with shorter rides or the **Run time** and **Swim time** sliders. Who does more already keeps it.
 
-Nothing is planned for the day before the event.
+**The level of a runner** is the running of the last four weeks: regular from 1 h 30 a week, experienced from 3 h 30. The experience on the bike doesn't count. Without Intervals.icu, **Runs now** asks for it.
 
-**Paces** are parts of the speed at threshold: about 80% for easy runs, 94% for tempo, 100% for threshold and 105% for fast ones. The threshold is the best pace for an hour of running, and for 1,500 m of swimming. It comes from Intervals.icu, or from the fields in **Plan → Fitness**. Without one, workouts say how they should feel.
+**No running yet.** The first runs are 30 minutes with walks between, from 8 minutes of running to 24 in six steps, one a week. Aero says so when a plan has too few weeks to build up the runs for its goal.
+
+**Easy weeks** are as long as the week before. The long run is a quarter shorter, and the bike gets its time.
+
+**Longest run.** It's at most half of the week's running, and at most 10% longer than the longest one of the last 30 days, or 3 minutes while it's short. For the half and the full distance, it comes about three weeks before the event.
+
+**Taper.** 65% of the runs and swims, then 50%. Nothing is planned for the day before the event.
+
+### Which days
+
+**A free day.** If all seven days are chosen, one of them stays free, where the least is lost. The setup says which.
+
+**Runs a week.** Three for new runners and never two days in a row, four for regular and five for experienced ones.
+
+**Hard workouts.** At most three a week in all sports together, two for beginners and with Extra recovery, and one a day. For a triathlon that's one of each sport. The legs have a day between two hard ones. Hard workouts, the long ride and the long run are never on three days in a row. New runners have no hard runs, so they get another hard ride. The same goes for goals on the bike.
+
+**Long run.** It isn't on the day of the long ride, and a day at the weekend comes first. New runners get another day than the one after the long ride, if there is one. A run on the day of the long ride is a short one, straight off the bike.
+
+### Which workouts
+
+| Phase | Hard run | Other runs | Hard swim |
+| --- | --- | --- | --- |
+| Base | Short hills, then 2 min pieces | Strides or short hills in two of them | Speed, then threshold |
+| Build | Threshold | The same | Threshold |
+| Specialty | Near the pace of the event: fast for a sprint, threshold for the Olympic, tempo for the half, steady for the full distance. For the half and the full distance, every second week it's in the long run | Strides | Threshold |
+| Easy week | None | Strides | None |
+| Taper | Short threshold, and none in the last three days | Strides | One |
+
+In one workout, threshold takes at most 10% of the week's running and fast pieces 8%. The other swims are easy or for endurance.
+
+### What it comes to
+
+![Hours a week in the first version and now](multisport-weeks.png)
+
+Four athletes with a 16-week plan, before and after the rules above:
+
+| | Hours a week | Biggest week | Hard workouts in a week | Weeks without a free day |
+| --- | ---: | ---: | ---: | ---: |
+| Olympic, never ran | 6.1 → 4.6 | 7.7 → 5.7 | 4 → 2 | 0 → 0 |
+| Olympic, runs 1½ h a week | 7.0 → 6.1 | 8.6 → 8.0 | 5 → 3 | 0 → 0 |
+| Half, runs 2½ h a week | 11.0 → 8.7 | 12.8 → 10.1 | 4 → 3 | 15 → 0 |
+| Full, runs 3 h a week | 14.0 → 11.4 | 16.4 → 14.2 | 4 → 3 | 15 → 0 |
+
+Published plans have about 2 to 5 hours a week for a sprint, 7 to 8 for the Olympic distance ([4.6 for beginners](https://www.myprocoach.net/free-training-plans/olympic-triathlon/)), 8 to 12 for the half and 11 to 14 for the full. Running in them is 0:47–1:19, 1:52–2:49, 2:43 and 3:30–4:41. The sources are in [the running method](running.md#where-this-comes-from).
+
+### Paces and load
+
+**Paces** are parts of the speed at threshold: about 80% for easy runs, 88% for steady ones, 94% for tempo, 100% for threshold and 106% for fast ones. The threshold is the best pace for an hour of running, and for 1,500 m of swimming. It comes from Intervals.icu, or from the fields in **Plan → Fitness**. Without one, workouts say how they should feel.
 
 **Load.** Planned runs and swims have an estimated load: hours × 100 × speed², and speed³ for a swim, with the speed as a part of threshold.
 
@@ -54,7 +98,7 @@ From 80% on it's done, and below that it's short. The rest stays on the calendar
 
 ## Where the rules come from
 
-Search extracts and abstracts were read, not the full papers. Nobody has tested this planner on athletes.
+[The running method](running.md) has most of the sources. Search extracts and abstracts were read, not the full papers. Nobody has tested this planner on athletes, and no coach has reviewed it.
 
 - **Single runs.** [A study of 5,205 runners](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110) found more injuries after a run more than 10% longer than the longest of the 30 days before. The change from week to week didn't predict them as well. So the limit for one run is the stricter rule here, and 10% a week is a coaching habit.
 - **Injuries of triathletes.** Running and earlier injuries [stood out in one study](https://pubmed.ncbi.nlm.nih.gov/12723674/). [In a survey](https://pubmed.ncbi.nlm.nih.gov/15712500), swimming had no effect. This is why runs start low and swims don't count as hard days.
@@ -63,4 +107,4 @@ Search extracts and abstracts were read, not the full papers. Nobody has tested 
 - **Taper.** The same as for the rides: [27 studies](https://pubmed.ncbi.nlm.nih.gov/17762369/) favor about two weeks with 41 to 60% less volume and the same intensity. [Triathletes](https://pubmed.ncbi.nlm.nih.gov/10029340/) gained from one too.
 - **Swim threshold.** The best pace for 1,500 m stands in for the threshold. [Critical swim speed](https://pmc.ncbi.nlm.nih.gov/articles/PMC6359490), the usual test, has limits of its own.
 
-Three hard days a week, no hard run beside a hard ride, the days for the long run, the shares in the taper and the paces are coaching choices.
+The biggest weeks, three hard workouts a week, no hard run beside a hard ride, the days for the long run, the shares in the taper and the paces are coaching choices.

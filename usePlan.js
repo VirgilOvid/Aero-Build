@@ -12,9 +12,10 @@ import {
   weekAt,
 } from "./planner.mjs";
 import { calendarOf, withSports } from "./sessions.mjs";
-import { isTriathlon, planSports, replaceSessions, usualHours } from "./sports.mjs";
+import { planSports, replaceSessions } from "./sports.mjs";
 import { replacePlan, spanOf } from "./timeoff.mjs";
 import { dayKey, findWorkout } from "./training.mjs";
+import { isTriathlon, mostFor, runWarning } from "./volume.mjs";
 
 /** What the rider chose for a plan, and the plan it makes. */
 export function usePlan({
@@ -99,10 +100,18 @@ export function usePlan({
   const [swimTime, setSwimHours] = useState(saved?.swimHours);
   const [asked, askSports] = useState(false);
   const toggle = (set) => (day) => set((old) => (old.includes(day) ? old.filter((d) => d !== day) : [...old, day]));
-  const usual = usualHours(disciplineId);
-  const between = (hours, days, most) => Math.max(0.5, days.length / 2, Math.min(days.length * most, hours));
-  const runHours = between(runTime ?? usual.run, runDays, 2);
-  const swimHours = between(swimTime ?? usual.swim, swimDays, 1.5);
+  // What the athlete does now. Without Intervals.icu only they know.
+  const [runNow, setRunNow] = useState(saved?.runNow ?? 0);
+  const [swimNow, setSwimNow] = useState(saved?.swimNow ?? 0);
+  const now = useMemo(() => {
+    const told = (hours) => ({ minutes: hours * 60, longest: Math.min(60, hours * 24) });
+    return { ride: recent, run: sports.run ?? told(runNow), swim: sports.swim ?? told(swimNow) };
+  }, [recent, sports.run, sports.swim, runNow, swimNow]);
+  const mostHours = (sport) => mostFor(sport, { disciplineId, experience }, now[sport]) / 60;
+  const between = (hours, days, most) => Math.max(0.5, days.length / 3, Math.min(most, hours ?? most));
+  const [mostRun, mostSwim] = [mostHours("run"), mostHours("swim")];
+  const runHours = between(runTime, runDays, mostRun);
+  const swimHours = between(swimTime, swimDays, mostSwim);
   // The ones from Intervals.icu can come while this is open.
   const [typedRun, setRunPace] = useState(null);
   const [typedSwim, setSwimPace] = useState(null);
@@ -147,12 +156,12 @@ export function usePlan({
         retest,
         ftp,
         weightKg,
-        ...(runDays.length > 0 && { runDays, runHours }),
-        ...(swimDays.length > 0 && { swimDays, swimHours }),
+        ...(runDays.length > 0 && { runDays, ...(runTime && { runHours }), ...(!sports.run && { runNow }) }),
+        ...(swimDays.length > 0 && { swimDays, ...(swimTime && { swimHours }), ...(!sports.swim && { swimNow }) }),
       },
       library,
       levels,
-      { from, hardBefore, rider: {...profile,variety:prefs,historyAbility} },
+      { from, hardBefore, rider: {...profile,variety:prefs,historyAbility}, now },
     );
   }, [
     from,
@@ -178,23 +187,30 @@ export function usePlan({
     runHours,
     swimDays,
     swimHours,
+    now,
     library,
     profile,prefs,historyAbility,
     lost,
   ]);
 
   const paces = { runPace, swimPace, imperial: profile.imperial };
-  const planned = useMemo(() => planSports(preview, { history: sports, paces }), [preview, sports.run, sports.swim, runPace, swimPace]);
+  const planned = useMemo(() => planSports(preview, { longest: now.run.longest, paces }), [preview, now, runPace, swimPace]);
 
   const validFtp = Number.isInteger(ftp) && ftp >= 50 && ftp <= 600;
   const error = dateError || (days.length ? "" : "Choose at least one day.");
   const warning = days.length
-    ? startWarning({ minutes: preview.growth.minutes, days: days.length, experience, recent }) ||
+    ? startWarning({
+        minutes: preview.growth.minutes,
+        days: preview.sports ? 0 : days.length,
+        experience,
+        recent: recent != null && preview.sports ? recent + now.run.minutes + now.swim.minutes : recent,
+      }) ||
+      runWarning({ disciplineId, sports: preview.sports }) ||
       longWarning({ disciplineId, longest: preview.growth.longest })
     : "";
   const choices = JSON.stringify([
     ftp, powerSource, retest, experience, mastersMode, disciplineId, baseStyle, lengthMode, totalWeeks,
-    eventDate, startDate, days, limits, timeMode, hours, longDays, runDays, runTime, swimDays, swimTime, typedRun, typedSwim,
+    eventDate, startDate, days, limits, timeMode, hours, longDays, runDays, runTime, runNow, swimDays, swimTime, swimNow, typedRun, typedSwim,
   ]);
   const [unchanged] = useState(choices);
   const changed = choices !== unchanged;
@@ -246,15 +262,21 @@ export function usePlan({
     askSports: () => askSports(true),
     runDays,
     runHours,
+    mostRun,
+    runNow: sports.run ? null : runNow,
     swimDays,
     swimHours,
+    mostSwim,
+    swimNow: sports.swim ? null : swimNow,
     runPace,
     swimPace,
     paces,
     toggleRun: toggle(setRunDays),
     toggleSwim: toggle(setSwimDays),
     setRunHours,
+    setRunNow,
     setSwimHours,
+    setSwimNow,
     setRunPace,
     setSwimPace,
     replaceFuture,

@@ -149,8 +149,10 @@ const readers: Record<string, (value: any) => unknown> = {
         restDays: days,
         runDays: days,
         runHours: number(0, 40),
+        runNow: number(0, 40),
         swimDays: days,
         swimHours: number(0, 40),
+        swimNow: number(0, 40),
       }),
     };
   },

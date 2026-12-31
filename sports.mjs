@@ -1,25 +1,30 @@
 // Runs and swims around the rides of a plan. The planner makes the rides first
-// (planner.mjs), and this puts the other two sports on the days that suit them. The rules
-// and where they come from are in docs/multisport.md.
+// (planner.mjs), and this makes the workouts of the other two sports. How much there is and
+// on which days comes from volume.mjs. The rules and where they come from are in
+// docs/running.md and docs/multisport.md.
 import { easyDays } from "./timeoff.mjs";
 import { addDaysStr, daysBetween } from "./planner.mjs";
 import { zone } from "./power.mjs";
+import { EASY_MOST, longerRun, SHORTEST } from "./volume.mjs";
 
 export const SPORTS = { run: "Run", swim: "Swim" };
 /** Until the athlete's own pace is known: seconds a km for a run, and 100 m for a swim. */
 const USUAL = { run: 330, swim: 130 };
 
 /** What each workout is made of. `pace` is the share of threshold speed, `effort` the same
- * as a % of FTP for the colors of the chart, `rest` in seconds. */
+ * as a % of FTP for the colors of the chart, `rest` in seconds. `cap` is the most of a week's
+ * running or swimming that its sets take. */
 const RUNS = {
   easy: { name: "Easy run", pace: 0.8, effort: 65 },
   long: { name: "Long run", pace: 0.8, effort: 70 },
   brick: { name: "Off the bike", pace: 0.82, effort: 72 },
-  strides: { name: "Strides", pace: 1.15, effort: 130, rest: 60 },
-  steady: { name: "Steady", pace: 0.88, effort: 80, rep: 15, rest: 180, most: 60, share: 0.55 },
-  tempo: { name: "Tempo", pace: 0.94, effort: 88, rep: 8, rest: 120, most: 45, share: 0.5 },
-  threshold: { name: "Threshold", pace: 1, effort: 100, rep: 5, rest: 90, most: 35, share: 0.45 },
-  fast: { name: "Fast", pace: 1.05, effort: 112, rep: 3, rest: 120, most: 18, share: 0.35 },
+  walk: { name: "Run and walk", pace: 0.78, effort: 65, rest: 90 },
+  strides: { name: "Strides", pace: 1.15, effort: 130, rest: 60, sec: 20 },
+  hills: { name: "Short hills", pace: 1.02, effort: 125, rest: 120, sec: 30 },
+  steady: { name: "Steady", pace: 0.88, effort: 80, rep: 10, rest: 120, most: 60, cap: 0.2 },
+  tempo: { name: "Tempo", pace: 0.94, effort: 88, rep: 8, rest: 120, most: 45, cap: 0.15 },
+  threshold: { name: "Threshold", pace: 1, effort: 100, rep: 5, rest: 90, most: 30, cap: 0.1 },
+  fast: { name: "Fast", pace: 1.06, effort: 115, rep: 2, rest: 120, most: 16, cap: 0.08 },
 };
 const SWIMS = {
   easy: { name: "Easy swim", pace: 0.86, effort: 65, meters: 100, rest: 15 },
@@ -28,6 +33,7 @@ const SWIMS = {
   speed: { name: "Speed", pace: 1.08, effort: 125, meters: 50, rest: 30, most: 16 },
 };
 const EASY = { run: 0.78, swim: 0.86 };
+const WALK = 0.45;
 
 const ID = /^(run|swim)\.([a-z]+)\.(\d{1,3})(?:\.(\d{1,2})(?:x(\d{1,3}))?)?$/;
 /** The parts of an id like "run.threshold.50.4x5", or null. */
@@ -51,16 +57,18 @@ export function sportWorkout(id, { runPace, swimPace, imperial } = {}) {
   if (sport === "run") {
     if (!reps) step(name, total, pace, effort);
     else {
-      const hard = kind === "strides" ? 20 : size * 60;
+      const { sec } = parts;
+      const walks = kind === "walk";
+      const hard = sec ?? size * 60;
       const main = reps * hard + (reps - 1) * rest;
-      // Strides come at the end of the run. Other sets have more time before than after.
-      const before = kind === "strides" ? total - main - 180 : Math.round((total - main) * 0.6);
-      step(kind === "strides" ? "Easy" : "Warm-up", before, EASY.run, 62);
+      // Short ones come at the end of the run. Other sets have more time before than after.
+      const before = sec ? total - main - 180 : Math.round((total - main) * 0.6);
+      step(walks ? "Walk" : sec ? "Easy" : "Warm-up", before, walks ? WALK : EASY.run, walks ? 40 : 62);
       for (let i = 0; i < reps; i++) {
-        step(name, hard, pace, effort, { set: true });
-        if (i < reps - 1) step("Easy", rest, 0.7, 50);
+        step(walks ? "Run" : name, hard, pace, effort, { set: true });
+        if (i < reps - 1) step(walks ? "Walk" : "Easy", rest, walks ? WALK : 0.7, walks ? 40 : 50);
       }
-      step("Cool-down", total - main - before, EASY.run, 60);
+      step(walks ? "Walk" : "Cool-down", total - main - before, walks ? WALK : EASY.run, walks ? 40 : 60);
     }
   } else {
     // A swimmer counts lengths, so the distances are whole and the time follows.
@@ -80,7 +88,7 @@ export function sportWorkout(id, { runPace, swimPace, imperial } = {}) {
   const seconds = steps.reduce((n, s) => n + s.sec, 0);
   const power = sport === "run" ? 2 : 3; // Water gets heavier faster.
   const tss = Math.round(steps.reduce((n, s) => n + (s.sec / 36) * s.pace ** power, 0));
-  const sets = !reps ? "" : kind === "strides" ? `${reps}×20 s` : `${reps}×${size}`;
+  const sets = !reps ? "" : parts.sec ? `${reps}×${parts.sec} s` : `${reps}×${size}`;
   const threshold = sport === "run" ? runPace : swimPace;
   return {
     id,
@@ -115,6 +123,7 @@ export const shownPace = (sport, seconds, imperial) =>
 
 const FEEL = [
   [0, "Rest"],
+  [0.4, "Walk"],
   [0.5, "Easy"],
   [0.87, "Steady"],
   [0.92, "Comfortably hard"],
@@ -155,7 +164,7 @@ export function linesOf({ sport, steps }, paces) {
       name: s.name,
       size: `${sets.length} × ${size(s)}`,
       aim: aimOf(sport, s, paces),
-      rest: pause && `${pause.sec % 60 ? pause.sec + " s" : pause.sec / 60 + " min"} ${pause.pace ? "easy" : "rest"}`,
+      rest: pause && `${pause.sec % 60 ? pause.sec + " s" : pause.sec / 60 + " min"} ${!pause.pace ? "rest" : pause.pace === WALK ? "walk" : "easy"}`,
     });
   });
   return lines;
@@ -163,65 +172,31 @@ export function linesOf({ sport, steps }, paces) {
 
 // The plan
 
-/** The longest run, and the longest run after a ride, in minutes. Other goals are like the
- * Olympic distance. */
-const LONGEST = { tri_sprint: [70, 20], tri_olympic: [95, 25], tri_half: [120, 35], tri_full: [150, 45] };
+/** The longest run after a ride, in minutes */
+const BRICK = { tri_sprint: 20, tri_olympic: 25, tri_half: 35, tri_full: 40 };
 /** The hard run of the last weeks before the event is close to its pace. */
 const EVENT_RUN = { tri_sprint: "fast", tri_olympic: "threshold", tri_half: "tempo", tri_full: "steady" };
-/** Hours a week for a new plan. */
-export const usualHours = (disciplineId) =>
-  ({ tri_sprint: { run: 2, swim: 1.5 }, tri_olympic: { run: 3, swim: 2 }, tri_half: { run: 4, swim: 2.5 }, tri_full: { run: 5, swim: 3 } })[disciplineId] ?? { run: 2, swim: 1 };
-export const isTriathlon = (disciplineId) => disciplineId in EVENT_RUN;
-const SHORTEST = 20;
-/** A run is at most this much longer than the longest one of the last 30 days. */
-const MORE = 1.1;
-const DAYS = 30;
 
-/** Runs or swims of the last four weeks: { minutes } a week and the { longest } one.
+/** Runs or swims of the last four weeks: { minutes } a week, the { most } in one of them and
+ * the { longest } one.
  * `activities` is everything that is known of these weeks. */
 export function recentSport(activities, sport, today) {
   const type = sport === "run" ? /Run$/ : /Swim$/;
   const list = activities.filter((a) => type.test(a.type ?? "") && a.day > addDaysStr(today, -28) && a.day <= today);
-  const minutes = list.map((a) => (a.seconds || 0) / 60);
-  return { minutes: minutes.reduce((n, m) => n + m, 0) / 4, longest: Math.max(0, ...minutes) };
-}
-
-const near = (a, b) => [1, 6].includes((a - b + 7) % 7);
-const after = (a, b) => (a - b + 7) % 7 === 1;
-
-/** The weekdays for the long and the hard run (0=Sun), next to the rides of a normal week.
- * null for one that has no good day. */
-export function runDaysFor(days, { hard = [], long = [] }) {
-  const free = days.filter((d) => !long.includes(d));
-  let best = { long: null, hard: null, cost: Infinity };
-  const longCost = (d) =>
-    (hard.includes(d) ? 3 : 0) + (hard.some((h) => after(h, d)) ? 2 : 0) + (hard.some((h) => after(d, h)) ? 1 : 0) +
-    (long.some((l) => after(l, d)) ? 1 : 0) + ([0, 6].includes(d) ? -1.5 : 0);
-  // The legs need a day between two hard ones. On the same day they get it afterwards.
-  const hardCost = (d, longRun) =>
-    hard.some((h) => near(d, h)) ? Infinity : (hard.includes(d) ? 2.5 : 0) + (long.some((l) => near(d, l)) ? 1 : 0) + (near(d, longRun) ? 1.5 : 0);
-  for (const a of free) {
-    const one = { long: a, hard: null, cost: longCost(a) + 4 };
-    if (one.cost < best.cost) best = one;
-    for (const b of days.length > 1 ? free : []) {
-      const cost = b === a ? Infinity : longCost(a) + hardCost(b, a);
-      if (cost < best.cost) best = { long: a, hard: b, cost };
-    }
-  }
-  return { long: best.long, hard: best.hard };
+  const weeks = [0, 0, 0, 0];
+  for (const a of list) weeks[Math.floor(daysBetween(a.day, today) / 7)] += (a.seconds || 0) / 60;
+  return { minutes: weeks.reduce((n, m) => n + m, 0) / 4, most: Math.max(...weeks), longest: Math.max(0, ...list.map((a) => (a.seconds || 0) / 60)) };
 }
 
 const five = (minutes) => Math.floor(minutes / 5) * 5;
 
-/** The sets of a hard run. `part` goes from 0 to 1 while its phase goes on. */
-function hardRun(kind, minutes, part, experience) {
-  const { rep, rest, most, share } = RUNS[kind];
-  const factor = experience === "beginner" ? 0.7 : 1;
+/** The sets of a hard run in a week of `all` minutes. `part` goes from 0 to 1 in its phase. */
+function hardRun(kind, minutes, all, part) {
+  const { rep, rest, most, cap } = RUNS[kind];
   const room = Math.max(0, minutes - 15); // Easy running before and after
-  const wanted = Math.min(most, minutes * share * (0.65 + 0.35 * part)) * factor;
-  const size = minutes < 35 && rep > 5 ? 5 : rep;
-  const reps = Math.min(Math.round(wanted / size), Math.floor((room + rest / 60) / (size + rest / 60)));
-  return reps > 1 ? `run.${kind}.${minutes}.${reps}x${size}` : `run.strides.${minutes}.4`;
+  const wanted = Math.min(most, all * cap) * (0.7 + 0.3 * part);
+  const reps = Math.min(Math.round(wanted / rep), Math.floor((room + rest / 60) / (rep + rest / 60)));
+  return reps > 1 ? `run.${kind}.${minutes}.${reps}x${rep}` : `run.hills.${minutes}.6`;
 }
 
 function swim(kind, minutes, { swimPace }, long) {
@@ -233,14 +208,15 @@ function swim(kind, minutes, { swimPace }, long) {
   return `swim.${kind}.${minutes}.${reps}x${size}`;
 }
 
-/** The runs and swims for a plan from generateTrainingPlan(), by id. The config has
- * { runDays, runHours, swimDays, swimHours }, where the hours are the most for a week.
- * `history` has what the athlete does now (recentSport), or null when nobody can tell.
- * Runs start from there and grow by a tenth a week. */
-export function planSports(plan, { history = {}, paces = {} } = {}) {
-  const { config, weeks, shape, createdAt } = plan;
-  const { runDays = [], swimDays = [], disciplineId, experience = "intermediate", eventDate = "" } = config;
-  const usual = usualHours(disciplineId);
+/** The minutes of running in a run. With walks it's only a part of the time. */
+export const runningIn = ({ kind, minutes, reps, size }) => (kind === "walk" ? reps * size : minutes);
+
+/** The runs and swims for a plan from generateTrainingPlan(), by id. `longest` is the longest
+ * run of the last weeks, in minutes. */
+export function planSports(plan, { longest = 0, paces = {} } = {}) {
+  const { config, weeks, shape, sports, createdAt } = plan;
+  if (!sports) return {};
+  const { disciplineId, eventDate = "" } = config;
   const sessions = {};
   const tag = createdAt.toString(36);
   const ends = eventDate || addDaysStr(config.startDate, config.totalWeeks * 7);
@@ -250,96 +226,83 @@ export function planSports(plan, { history = {}, paces = {} } = {}) {
     sessions[`${day}.${workout.slice(0, workout.indexOf("."))}.${tag}`] = { day, workout, plan: createdAt, phase, week, weekRole };
   };
   const hardRide = new Set(weeks.flatMap((w) => w.days.filter((d) => d.workout?.isKeyStress || d.workout?.isRampTest).map((d) => d.date)));
-  const isNearHard = (day) => hardRide.has(addDaysStr(day, -1)) || hardRide.has(addDaysStr(day, 1));
-
-  /** How many minutes each week has. An easy week is as long as the week before. */
-  function volumes(days, hours, recent) {
-    const target = Math.max(days.length * SHORTEST, hours * 60);
-    const least = days.length * SHORTEST;
-    let minutes = Math.min(target, Math.max(least, recent ? recent.minutes : target * 0.6));
-    let begun = false;
-    return weeks.map(({ weekRole }, i) => {
-      if (weekRole === "Taper") return minutes * (weeks[i + 1] ? 0.65 : 0.5);
-      if (weekRole === "Build" && begun) minutes = Math.min(target, minutes * MORE);
-      begun = true;
-      return minutes;
-    });
-  }
+  const isNearHard = (day) => [-1, 0, 1].some((n) => hardRide.has(addDaysStr(day, n)));
   /** How far a week is into the training weeks of its phase, from 0 to 1. */
   const partOf = (week) => {
     const list = weeks.filter((w) => w.phase === week.phase && w.weekRole === "Build");
     return list.length > 1 ? Math.max(0, list.indexOf(week)) / (list.length - 1) : 0.5;
   };
+  const hardDays = new Set(hardRide);
 
-  if (runDays.length) {
-    const [longest, brickMost] = LONGEST[disciplineId] ?? LONGEST.tri_olympic;
-    const { long, hard } = runDaysFor(runDays, shape);
-    const recent = history.run ?? null;
-    const minutes = volumes(runDays, config.runHours ?? usual.run, recent);
-    const done = recent ? [{ day: plan.from, minutes: Math.max(SHORTEST, recent.longest) }] : [];
-    let longRun = 0;
-    weeks.forEach((week, wk) => {
-      const taper = week.weekRole === "Taper";
-      // Harder sets go on from the ones of the phase before.
-      const part = week.phase === "Specialty" ? 0.8 + partOf(week) / 5 : partOf(week);
-      const before = [...done]; // A week grows once.
-      const days = week.days.filter((d) => runDays.includes(d.dow) && open(d.date));
-      const roleOf = (d) => (shape.long.includes(d.dow) ? "brick" : d.dow === long && !taper ? "long" : d.dow === hard ? "hard" : "easy");
-      const weight = { long: 1.6, hard: 1.1, easy: 1, brick: 0.6 };
-      const sum = runDays.reduce((n, dow) => n + weight[roleOf({ dow })], 0);
-      const most = (role) => ({ long: longest, brick: brickMost, hard: 75, easy: 75 })[role];
-      const share = (role) => Math.min(most(role), (minutes[wk] * weight[role]) / sum);
-      // What a long run or one after a ride can't have goes to the others.
-      const cut = runDays.reduce((n, dow) => n + (minutes[wk] * weight[roleOf({ dow })]) / sum - share(roleOf({ dow })), 0);
-      const others = runDays.filter((dow) => ["hard", "easy"].includes(roleOf({ dow }))).length;
-      for (const d of days) {
-        const role = roleOf(d);
-        const more = others && ["hard", "easy"].includes(role) ? cut / others : 0;
-        const known = before.filter((r) => daysBetween(r.day, d.date) <= DAYS).map((r) => r.minutes);
-        const limit = known.length ? Math.max(...known) * MORE : Infinity;
-        const wanted = Math.min(share(role) + more, most(role));
-        const held = role === "long" && week.weekRole === "Deload" && longRun;
-        const least = role === "brick" ? 15 : SHORTEST;
-        // Steps of five minutes, but not if a short run couldn't grow then.
-        const time = Math.max(least, held || (wanted <= limit ? five(wanted) : limit < 50 ? Math.floor(limit) : five(limit)));
-        if (role === "long") longRun = time;
-        const left = daysBetween(d.date, ends);
-        const calm = week.weekRole === "Deload" || (taper && left <= 3);
-        let id = `run.easy.${time}`;
-        if (role === "brick" && d.workout) id = `run.brick.${time}`;
-        else if (role === "long") id = `run.long.${time}`;
-        else if (role === "hard" && !calm && !isNearHard(d.date)) {
-          const kind =
-            week.phase === "Base"
-              ? part < 0.5 ? "strides" : "tempo"
-              : week.phase === "Build" || taper
-                ? disciplineId === "tri_sprint" && wk % 2 ? "fast" : "threshold"
-                : EVENT_RUN[disciplineId] ?? "tempo";
-          id = kind === "strides" ? `run.strides.${time}.6` : hardRun(kind, time, taper ? 0 : part, experience);
-        }
-        if (taper && left <= 3) id = `run.strides.${Math.min(time, 25)}.4`;
-        done.push({ day: d.date, minutes: partsOf(id).minutes });
-        add(d.date, id, week);
+  const { run: runDays, longRun, hardRun: hardDay } = sports;
+  const done = [{ day: plan.from, minutes: Math.max(SHORTEST, longest) }];
+  const longGoal = ["tri_half", "tri_full"].includes(disciplineId);
+  weeks.forEach((week, wk) => {
+    if (!runDays.length) return;
+    const { run: all, long, walk } = sports.weeks[wk];
+    const taper = week.weekRole === "Taper";
+    const easyWeek = week.weekRole === "Deload";
+    const part = partOf(week);
+    const before = [...done]; // A week grows once.
+    const roleOf = (dow) => (shape.long.includes(dow) ? "brick" : dow === longRun ? "long" : dow === hardDay ? "hard" : "easy");
+    const brick = Math.max(15, Math.min(BRICK[disciplineId] ?? 20, all * 0.15));
+    const others = runDays.filter((dow) => ["hard", "easy"].includes(roleOf(dow)));
+    const rest = all - (longRun === null ? 0 : long) - (runDays.length - others.length - (longRun === null ? 0 : 1)) * brick;
+    const time = { long, brick, easy: Math.min(EASY_MOST, rest / others.length), hard: Math.min(EASY_MOST, rest / others.length) };
+    // Near the event, the long run of every second week has the hard part.
+    const inLong = longGoal && hardDay !== null && longRun !== null && week.phase === "Specialty" && week.weekRole === "Build" && partOf(week) < 1 && wk % 2 === 0;
+    let short = 0; // Runs with strides or short hills
+    for (const d of week.days.filter((d) => runDays.includes(d.dow) && open(d.date))) {
+      const role = roleOf(d.dow);
+      const left = daysBetween(d.date, ends);
+      if (walk) {
+        add(d.date, `run.walk.30.${walk}`, week);
+        done.push({ day: d.date, minutes: runningIn(partsOf(`run.walk.30.${walk}`)) });
+        continue;
       }
-    });
-  }
+      const known = before.filter((r) => daysBetween(r.day, d.date) <= 30).map((r) => r.minutes);
+      const limit = known.length ? longerRun(Math.max(...known)) : longerRun(SHORTEST);
+      const least = role === "brick" ? 15 : SHORTEST;
+      // Steps of five minutes, but not if a short run couldn't grow then.
+      const wanted = Math.min(time[role], limit);
+      let minutes = Math.max(least, wanted < 50 ? Math.floor(wanted + 1e-6) : five(wanted + 1e-6));
+      const calm = easyWeek || (taper && left <= 3);
+      let id = `run.${role === "brick" && d.workout ? "brick" : role === "long" ? "long" : "easy"}.${minutes}`;
+      if (role === "long" && inLong && !isNearHard(d.date)) id = hardRun(EVENT_RUN[disciplineId], minutes, all, part);
+      else if (role === "hard" && !calm && !inLong && !isNearHard(d.date)) {
+        // Speed comes first, then threshold, then the pace of the event.
+        const kind =
+          week.phase === "Base" ? (part < 0.5 ? "hills" : "fast") : week.phase === "Build" || taper ? "threshold" : EVENT_RUN[disciplineId] ?? "threshold";
+        id = kind === "hills" ? `run.hills.${minutes}.6` : hardRun(kind, minutes, all, taper ? 0 : part);
+      } else if (["easy", "hard"].includes(role) && short < 2) {
+        // Everybody has a little fast running, twice a week, also in easy weeks.
+        const hilly = short > 0 && week.weekRole === "Build" && week.phase !== "Specialty" && !isNearHard(d.date);
+        id = `run.${hilly ? "hills" : "strides"}.${minutes}.4`;
+        short++;
+      }
+      if (taper && left <= 3) id = `run.strides.${Math.min(minutes, 25)}.4`;
+      if (sportWorkout(id).isHard) hardDays.add(d.date);
+      done.push({ day: d.date, minutes });
+      add(d.date, id, week);
+    }
+  });
 
-  if (swimDays.length) {
-    const minutes = volumes(swimDays, config.swimHours ?? usual.swim, history.swim ?? null);
-    const goesLong = ["tri_half", "tri_full"].includes(disciplineId);
-    // The hard swim is on a day without a hard ride if there is one.
-    const inOrder = [...swimDays].sort((a, b) => shape.hard.includes(a) - shape.hard.includes(b) || ((a + 6) % 7) - ((b + 6) % 7));
-    weeks.forEach((week, wk) => {
-      const time = five(Math.max(SHORTEST, Math.min(goesLong ? 90 : 75, minutes[wk] / swimDays.length)));
-      for (const d of week.days) {
-        if (!swimDays.includes(d.dow) || !open(d.date)) continue;
-        const place = inOrder.indexOf(d.dow) + (swimDays.length === 1 ? wk % 2 : 0);
-        const calm = week.weekRole === "Deload" || (week.weekRole === "Taper" && (place > 0 || daysBetween(d.date, ends) <= 3));
-        const kind = calm ? "easy" : ["threshold", "endurance", "speed", "endurance"][place % 4];
-        add(d.date, swim(kind, time, paces, goesLong && week.phase !== "Base"), week);
-      }
-    });
-  }
+  const swimDays = sports.swim;
+  // The hard swim is on a day without a hard ride or run, and one of the others is long.
+  const inOrder = [...swimDays].sort(
+    (a, b) => shape.hard.includes(a) - shape.hard.includes(b) || (a === hardDay) - (b === hardDay) || ((a + 6) % 7) - ((b + 6) % 7),
+  );
+  weeks.forEach((week, wk) => {
+    if (!swimDays.length) return;
+    const minutes = five(Math.max(SHORTEST, Math.min(longGoal ? 90 : 75, sports.weeks[wk].swim / swimDays.length)));
+    for (const d of week.days) {
+      if (!swimDays.includes(d.dow) || !open(d.date)) continue;
+      const calm = week.weekRole === "Deload" || daysBetween(d.date, ends) <= 3;
+      const hard = sports.hardSwim && !calm && d.dow === inOrder[0] && !hardDays.has(d.date);
+      const kind = hard ? (week.phase === "Base" && partOf(week) < 0.5 ? "speed" : "threshold") : calm || week.weekRole === "Taper" ? "easy" : inOrder.indexOf(d.dow) % 2 || !sports.hardSwim ? "endurance" : "easy";
+      add(d.date, swim(kind, minutes, paces, longGoal && week.phase !== "Base"), week);
+    }
+  });
   return sessions;
 }
 

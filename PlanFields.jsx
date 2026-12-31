@@ -45,8 +45,10 @@ export const span = (minutes) =>
     ? minutes + " min"
     : Math.floor(minutes / 60) + " h" + (minutes % 60 ? " " + String(minutes % 60).padStart(2, "0") : "");
 /** The time of a week, which the long rides can still build up to. */
-export const weekTime = ({ shape, growth }) =>
-  `${growth.minutes < Math.round(shape.weeklyHours * 60) ? "Up to " : ""}${span(Math.round(shape.weeklyHours * 60))} a week`;
+export const weekTime = ({ shape, growth, sports }) => {
+  const most = sports ? Math.round(sports.most / 15) * 15 : Math.round(shape.weeklyHours * 60);
+  return `${growth.minutes < most ? "Up to " : ""}${span(most)} a week`;
+};
 export const dayNames = (days) => fromMonday(days).map((day) => DAY_NAMES[day]).join(", ");
 export const weekLabel = (week) => (week.weekRole === "Deload" ? "Easy week" : week.phase);
 
@@ -97,27 +99,34 @@ export function GoalFields({ plan, all }) {
   );
 }
 
-/** The days to run and to swim, with the most time for a week. The first weeks have less. */
+/** The days to run and to swim, with the most time for a week. The first weeks have less.
+ * Without Intervals.icu, the athlete says how much it is now. */
 export function SportFields({ plan }) {
   if (!plan.sports) return <Row label="Add runs or swims" onClick={plan.askSports} />;
   const time = (label, hours, days, most, onChange) =>
     days.length > 0 && (
       <Slide
         label={label}
-        text={"Up to " + span(hours * 60) + " a week"}
+        text={"Up to " + span(Math.round(hours * 60)) + " a week"}
         value={hours}
-        min={Math.max(0.5, days.length / 2)}
-        max={days.length * most}
-        step={0.5}
+        min={Math.min(most, Math.max(0.5, Math.ceil((days.length / 3) * 4) / 4))}
+        max={most}
+        step={0.25}
         onChange={onChange}
       />
+    );
+  const now = (label, hours, days, onChange) =>
+    days.length > 0 && hours !== null && (
+      <Slide label={label} text={hours ? span(hours * 60) + " a week" : "None"} value={hours} min={0} max={8} step={0.5} onChange={onChange} />
     );
   return (
     <>
       <Days label="Run on" names={DAY_NAMES} value={plan.runDays} onToggle={plan.toggleRun} />
-      {time("Run time", plan.runHours, plan.runDays, 2, plan.setRunHours)}
+      {now("Runs now", plan.runNow, plan.runDays, plan.setRunNow)}
+      {time("Run time", plan.runHours, plan.runDays, plan.mostRun, plan.setRunHours)}
       <Days label="Swim on" names={DAY_NAMES} value={plan.swimDays} onToggle={plan.toggleSwim} />
-      {time("Swim time", plan.swimHours, plan.swimDays, 1.5, plan.setSwimHours)}
+      {now("Swims now", plan.swimNow, plan.swimDays, plan.setSwimNow)}
+      {time("Swim time", plan.swimHours, plan.swimDays, plan.mostSwim, plan.setSwimHours)}
     </>
   );
 }

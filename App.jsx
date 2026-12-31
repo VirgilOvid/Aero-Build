@@ -637,11 +637,15 @@ function AeroTrainerApp({ notice, onRestore }) {
     },
     onMove: (s) => openSchedule({ ...s.workout, session: s.id }, s.day),
   };
-  // Without Intervals.icu nobody knows how much somebody runs.
-  const recentSports = useMemo(
-    () => (since ? { run: recentSport(history, "run", today), swim: recentSport(history, "swim", today) } : {}),
-    [since, history, today],
-  );
+  // Without Intervals.icu, only what was marked as done tells how much somebody runs.
+  const recentSports = useMemo(() => {
+    const all = [...history, ...byHand(sessions.all, profile)];
+    const of = (sport) => {
+      const recent = recentSport(all, sport, today);
+      return since || recent.minutes ? recent : undefined;
+    };
+    return { run: of("run"), swim: of("swim") };
+  }, [since, history, sessions.all, today]);
   const loadState = useMemo(
     () => ({
       ...computeLocalLoadState(logs, [...elsewhere, ...byHand(sessions.all, profile)], today, dailyHealth),
