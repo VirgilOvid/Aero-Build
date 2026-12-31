@@ -1061,7 +1061,8 @@ try {
         }
         calls.push(params.watts);
         state.owner = params.watts !== null;
-        if (!state.watts && state.owner)
+        // No reading is a lost signal. 0 W is a rider who rests.
+        if (state.watts == null && state.owner)
           return r.fulfill({
             status: 400,
             json: { error: "Power signal lost" },
@@ -1832,8 +1833,9 @@ try {
         row[7].cadenceSource === "power",
     ),
   );
+  // And maybe a second of the rest at 0 W.
   assert.deepEqual(
-    [...new Set(recordings.ride.samples.map((x) => x[1]))],
+    [...new Set(recordings.ride.samples.map((x) => x[1]))].filter(Boolean),
     [177, 183],
   );
   console.log(
