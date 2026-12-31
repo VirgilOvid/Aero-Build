@@ -1111,6 +1111,12 @@ try {
     // Back to a window, which started as large as the screen.
     await w.waitForFunction(() => outerWidth < screen.availWidth * 0.95 && outerHeight < screen.availHeight * 0.95);
   }
+  // The intensity goes up by 1%, with a way back.
+  const tune = w.getByRole("group", { name: "Workout intensity" });
+  await tune.getByRole("button", { name: "More intensity" }).click();
+  await tune.getByText("101%").waitFor();
+  await tune.getByRole("button", { name: "Reset" }).click();
+  await tune.getByText("100%").waitFor();
   // A small window over all others, so that a film has the screen. The ride goes on behind it.
   {
     const shown = () =>
@@ -1172,7 +1178,17 @@ try {
     assert.ok(fits, "mini player values should fit inside their tiles");
     const easy = calls.at(-1);
     await mini.getByRole("button", { name: "Adjust intensity" }).click();
-    await mini.getByRole("button", { name: "5% harder" }).click();
+    // Each click is 1%, and holding goes on until it's let go.
+    const more = mini.getByRole("button", { name: "More intensity" });
+    await more.click();
+    await mini.getByRole("button", { name: "Intensity 101%, back to 100%" }).waitFor();
+    await more.dispatchEvent("pointerdown", { button: 0 });
+    await mini.waitForFunction(() => parseInt(document.querySelector(".mini-adjust button:nth-child(2)").textContent) > 104);
+    await more.dispatchEvent("pointerup");
+    const raised = mini.getByRole("button", { name: /^Intensity \d+%, back to 100%$/ });
+    const held = await raised.innerText();
+    await mini.waitForTimeout(400);
+    assert.equal(await raised.innerText(), held);
     // The click closes its own window, sometimes before Playwright hears that it worked.
     const expand = async () => {
       await mini.getByRole("button", { name: "Expand" }).click().catch((e) => {
@@ -1180,12 +1196,11 @@ try {
       });
       await large();
     };
-    await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).waitFor();
     for (let tries = 0; calls.at(-1) <= easy; tries++) {
       assert.ok(tries < 60, `The trainer still gets ${calls.at(-1)} W`);
       await mini.waitForTimeout(50);
     }
-    await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).click();
+    await raised.click();
     await mini.getByRole("button", { name: "Close intensity controls" }).click();
     await mini.getByRole("button", { name: "Pause" }).click();
     await mini.getByRole("button", { name: "Resume" }).waitFor();

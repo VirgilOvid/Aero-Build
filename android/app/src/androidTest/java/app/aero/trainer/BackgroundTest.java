@@ -39,7 +39,7 @@ public class BackgroundTest {
     @Test
     public void aRideShrinksOverOtherApps() throws Exception {
         String small = "document.documentElement.hasAttribute('data-mini')";
-        String load = "document.querySelector('[aria-label^=\"Reset intensity\"]').textContent";
+        String load = "document.querySelector('[aria-label^=\"Reset intensity\"] b').textContent";
         try (AppScreen app = new AppScreen()) {
             app.simulateTrainer();
             app.startRide();

@@ -838,6 +838,16 @@ html[data-mini]:not(:has(.ride)) body::after {
   font-size: 15px;
   font-weight: 700;
 }
+.ride-controls :is(.ride-intensity, .ride-steps) button:has(small) {
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+}
+.ride-controls small {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 500;
+}
 .ride-intensity {
   grid-area: intensity;
 }

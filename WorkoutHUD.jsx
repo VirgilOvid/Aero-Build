@@ -11,7 +11,7 @@ import DeskRide from "./DeskRide.jsx";
 import MiniRide from "./MiniRide.jsx";
 import { useBars } from "./rideBars.mjs";
 import { endRamp } from "./planner.mjs";
-import { addMinute, partsOf, stepAt, targetPower } from "./training.mjs";
+import { addEffort, addMinute, partsOf, stepAt, targetPower } from "./training.mjs";
 import { NOT_CONTROLLED, notControlled, readiness } from "./Devices";
 import { QuickSettings, useRide } from "./Ride";
 import { useBack } from "./back.mjs";
@@ -147,6 +147,7 @@ export default function WorkoutHUD({
   }, [rampOver, parts, at, last, totalSec, showToast]);
 
   const handleExtendInterval = () => setIntervals((prev) => addMinute(prev, elapsedSec));
+  const canAdd = useMemo(() => !!addEffort(intervals, 0), [intervals]);
 
   // Quick settings need the whole window.
   useEffect(() => {
@@ -188,6 +189,7 @@ export default function WorkoutHUD({
     if (action === "reset") setIntensityPct(100);
     if (action === "right") handleSkipInterval();
     if (action === "left") handleExtendInterval();
+    if (action === "again") setIntervals((prev) => addEffort(prev, elapsedSec) ?? prev);
     if (action === "back") ride.settings();
     if (action === "previous") setElapsedSec(parts[Math.max(0, at - 1)].start);
   }
@@ -284,6 +286,7 @@ export default function WorkoutHUD({
     lock: { zone: lockZone, pos: lockPos, color: lockColor, diff: diffW, text: lockText },
     message: prompt,
     inRamp: !!rampOver,
+    canAdd,
     unpaired: unpaired && !isPlaying,
     act: dispatchAction,
     remaining: showRemainingTotal,
