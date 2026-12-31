@@ -102,7 +102,7 @@ test("Engines make voyages a little faster, from when they were built", () => {
   const part = (more) => voyages(book(5, 3, { ...chosen("sirius"), ...more }), NOW).next.part;
   assert.ok(Math.abs(part(all) / part({}) - 1.12) < 1e-9);
   assert.equal(part(engine("plane", NOW)), part({}), "not for the rides before");
-  assert.equal(perk(0, 1, 2), "Fly 10 → 12% further per ride");
+  assert.equal(perk(0, 1, 2), "Fly 10 → 12% further per workout");
   assert.equal(perk(0, 1, 2, true), "Voyages go 3 → 3.6% faster");
   // Even with the best ones, a voyage is still about as long as a plan.
   assert.ok(8 / (1 + 4 * 1.8 * 0.03) > 6.5);

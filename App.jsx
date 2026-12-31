@@ -46,9 +46,10 @@ import { daysAway, keepGoing, replacePlan, takeTimeOff, withoutTimeOff } from ".
 import Guide from "./space/Guide.jsx";
 import { useSpaceOn } from "./space/on.jsx";
 import Ship, { RideBanked, the } from "./space/Ship.jsx";
+import { withRuns } from "./space/others.mjs";
 import { expedition, weekState } from "./space/rules.mjs";
 import { useSpace } from "./space/useSpace.js";
-import { byHand, nextSession, onlyHere } from "./sessions.mjs";
+import { byHand, calendarOf, matchSessions, nextSession, onlyHere } from "./sessions.mjs";
 import { pauseSessions, recentSport, replaceSessions } from "./sports.mjs";
 import { useSessions } from "./useSessions.js";
 import { sportOfGoal } from "./volume.mjs";
@@ -667,11 +668,22 @@ function AeroTrainerApp({ notice, onRestore }) {
   const riddenToday = !!todayPlannedWorkout && isDone(todayPlannedWorkout, today, recentLogs);
 
   const findPlanned = useCallback((id) => findWorkout(CALENDAR_LIBRARY, id), [CALENDAR_LIBRARY]);
+  // Runs, swims and rides from elsewhere count in the game too (space/others.mjs).
+  const others = useMemo(() => {
+    const matched = since ? matchSessions(sessions.all, history, { from: since, today, profile }) : sessions.all;
+    return { activities: elsewhere, days: calendarOf(matched, profile, today), waits: (activity) => outside.waits(activity) };
+  }, [elsewhere, history, sessions.all, since, today, profile.runPace, profile.swimPace, profile.imperial]);
+  const spacePlan = useMemo(() => withRuns(planMeta, others.days), [planMeta, others]);
   const space = useSpace({
     ready: archiveReady && spaceOn,
-    logs, plans, planMeta, today,
+    logs, others, plans, planMeta: spacePlan, today,
     workoutOf: findPlanned,
     onArrival: (stop) => space.met && showToast("Reached " + the(stop)),
+    onPaid(paid) {
+      if (!space.met) return;
+      const sum = (name) => paid.reduce((n, ride) => n + ride[name], 0).toLocaleString("en-US");
+      showToast(`${paid.length > 1 ? paid.length + " workouts" : paid[0].name || "Workout"}: +${sum("fuel")} fuel, ${sum("alloy")} alloy, ${sum("crystal")} crystal`);
+    },
   });
   const eligibleActivities = useMemo(
     () => activities.filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
@@ -1709,7 +1721,7 @@ function AeroTrainerApp({ notice, onRestore }) {
         (reading || (!space.met && activeTab !== "devices")) && (
           <Guide
             space={space}
-            week={weekState(space.book, plans, planMeta, today)}
+            week={weekState(space.book, plans, spacePlan, today)}
             onDone={(toShip) => {
               setReading(false);
               if (!space.met) space.meet();
@@ -1726,7 +1738,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       space={space}
       logs={logs}
       plans={plans}
-      planMeta={planMeta}
+      planMeta={spacePlan}
       today={today}
       workoutOf={(id) => findWorkout(CALENDAR_LIBRARY, id)}
       onGuide={() => setReading(true)}
@@ -1807,9 +1819,9 @@ function AeroTrainerApp({ notice, onRestore }) {
   );
   const bankedScreen = banked && (
     <RideBanked
-      expedition={expedition(space.book, plans, planMeta, today)}
+      expedition={expedition(space.book, plans, spacePlan, today)}
       {...banked}
-      week={weekState(space.book, plans, planMeta, today)}
+      week={weekState(space.book, plans, spacePlan, today)}
       book={space.book}
       logs={logs}
       workoutOf={(id) => findWorkout(CALENDAR_LIBRARY, id)}

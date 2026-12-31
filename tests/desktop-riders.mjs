@@ -139,7 +139,7 @@ try {
   await next("No thanks"); // The AI coach
   assert.match(await setup.innerText(), /Space game\s+On/);
   await shot("riders-known");
-  await next("Let’s ride");
+  await next("Let’s go");
   await setup.waitFor({ state: "detached" });
   await w.locator('[data-pad-page="ship"]').waitFor();
   assert.deepEqual(Object.keys((await w.evaluate(() => window.aero.readProfile())).space).sort(), Object.keys(book).sort());
