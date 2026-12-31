@@ -135,12 +135,16 @@ Extend the desktop, choose each screen in **Screens and Plex** and open Plex. Si
 | --- | --- | --- |
 | Shift + Tab or LB + RB | Switch to media | Switch to workout |
 | Space or A | Play or pause | Play or pause |
-| Up / down | Adjust target by 5% | Adjust volume |
-| Keyboard left / right | Extend / skip | Seek 15 seconds |
+| Up / down | Workout intensity by 5% | Adjust volume |
+| Keyboard left / right | One more minute / skip the interval | Seek 15 seconds |
 | P or Menu | Pause workout | Pause workout |
 | Q or View | Quick settings | Quick settings |
 
 **+1 min** makes the current interval a minute longer. In the cool-down, it adds a minute of the interval before it, at 75% of FTP at most, and then the cool-down goes on.
+
+**+1 interval** repeats the current interval, with a rest before it. In a rest it repeats the one just done, and in the warm-up and the cool-down the last one. Rides without intervals don't show it.
+
+**Workout intensity** goes from 50 to 150% in steps of 1%. Hold **−** or **+** to go on.
 
 On Windows and Linux, Aero has no title bar. Its own buttons at the top right minimize the window, switch between full screen and a smaller window, and close Aero. Drag the top of a page to move the window.
 
