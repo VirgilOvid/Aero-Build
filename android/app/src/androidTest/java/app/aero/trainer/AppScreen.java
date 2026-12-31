@@ -139,6 +139,12 @@ final class AppScreen implements AutoCloseable {
         waitFor("document.querySelector('.ride-play')?.textContent.trim()", "\"Pause\"");
     }
 
+    /** Nothing of the ride is cut off. After 4 seconds its bars slide away, a little past the
+     * edge. An input brings them back, so this looks at them in their place. */
+    void assertRideFits() throws Exception {
+        waitFor("(window.dispatchEvent(new WheelEvent('wheel')), " + ScreensTest.CUT_OFF + ")", "\"\"");
+    }
+
     void turn(boolean landscape) throws Exception {
         with((activity) -> activity.setRequestedOrientation(landscape
             ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE

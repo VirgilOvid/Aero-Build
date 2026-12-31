@@ -70,7 +70,7 @@ public class BackgroundTest {
             app.waitFor(small, "false");
             app.waitFor("innerHeight > 500", "true");
             assertEquals("\"Pause\"", app.run(PLAY));
-            assertEquals("\"\"", app.run(ScreensTest.CUT_OFF));
+            app.assertRideFits();
 
             app.run("document.querySelector('[aria-label=\"Mini window\"]').click()");
             app.waitFor(small, "true");
