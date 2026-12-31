@@ -1900,8 +1900,10 @@ try {
     }),
   );
   const asked = [];
-  await w.route("**/api/streams", (r) => {
+  // A slow answer: the list loads again meanwhile.
+  await w.route("**/api/streams", async (r) => {
     asked.push(r.request().postDataJSON().id);
+    await new Promise((done) => setTimeout(done, 3000));
     return r.fulfill({ json: { time: seconds, watts: seconds.map(() => Math.round(ftp * 0.66)), heartrate: seconds.map(() => 130) } });
   });
   await w.reload();
