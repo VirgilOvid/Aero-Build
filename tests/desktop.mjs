@@ -1029,6 +1029,7 @@ try {
     hr: 129,
     kph: 20,
     sources: { watts: "trainer", rpm: "power", hr: "belt", kph: "trainer" },
+    ageMs: { watts: 100, rpm: 100, hr: 100, kph: 100 },
     features: { erg: true, resistance: true, grade: true },
     owner: false,
   });
@@ -1269,10 +1270,13 @@ try {
   await clickWait(w, "Workout Control");
   await key("Up");
   assert.ok((await body()).includes("105%"));
+  // Neither the settings nor an option in them pause the ride.
+  const riding = calls.length;
   await key("Q");
   await w.getByRole("dialog").waitFor();
-  await w.waitForTimeout(250);
-  assert.equal(calls.at(-1), null);
+  await waitText("Workout running");
+  await waitText("Pause to change sensors");
+  await shot("quick-riding");
   await navigate("rb", true);
   const smoothing = w.getByLabel("Power shown");
   assert.ok(await smoothing.evaluate((el) => document.activeElement === el));
@@ -1284,8 +1288,34 @@ try {
   await navigate("a", true);
   assert.equal(await sounds.isChecked(), false);
   await navigate("b", true);
+  await clickWait(w, "Pause");
+  for (let tries = 0; calls.length < riding + 2; tries++) {
+    assert.ok(tries < 60, "The ride stands still");
+    await w.waitForTimeout(50);
+  }
+  assert.ok(!calls.slice(riding).includes(null));
+  // While the rider pedals, a key pauses with the second press.
+  await key("Space");
+  await waitText("Press again to pause");
+  assert.ok(!calls.slice(riding).includes(null));
+  await shot("ride-ask");
+  await w.waitForTimeout(300);
+  await key("Space");
+  await clickWait(w, "Resume");
+  await w.locator(".ride-main > .ride-paused").getByText("Paused").waitFor();
+  assert.equal(calls.at(-1), null);
+  await shot("ride-paused");
+  // One press is enough when nobody pedals.
+  await key("Space");
+  await clickWait(w, "Pause");
+  assert.equal(await w.locator(".ride-paused").count(), 0);
+  const { watts, rpm } = state;
+  Object.assign(state, { watts: 0, rpm: 0 });
+  await w.locator(".ride-box", { hasText: "Cadence" }).getByText(/^0\s*rpm$/).waitFor();
+  await key("P");
   await clickWait(w, "Resume");
   assert.equal(calls.at(-1), null);
+  Object.assign(state, { watts, rpm });
   // It never closes Aero during a ride. Quick settings can end the ride, and stay open.
   const quick = w.getByRole("dialog");
   if (mac) await w.evaluate(() => window.aero.close());
@@ -1388,7 +1418,7 @@ try {
   await clickWait(w, "Resume");
   await waitText("No power yet");
   assert.equal(calls.at(-1), null);
-  assert.equal(starts.length, 3);
+  assert.equal(starts.length, 4);
   const paused = calls.length;
   state.watts = 183;
   await w.waitForTimeout(1800);

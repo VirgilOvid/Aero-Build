@@ -1,6 +1,6 @@
 import { powerSnapshot, powerWindow, recordedPower } from "./meters.mjs";
 import { RideOptions, enableAudio } from "./RideOptions";
-import { motionSignal, observeMotion, requiredMetric, signals } from "./motion.mjs";
+import { GAP, motionSignal, observeMotion, pedaling, requiredMetric } from "./motion.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import { X, Settings2 } from "lucide-react";
 import { pressBack, useBack } from "./back.mjs";
@@ -35,6 +35,7 @@ export function useRide({
 }) {
   const [isPlaying, playing] = useState(false);
   const [autoHint, setAutoHint] = useState("");
+  const [moving, setMoving] = useState(false);
   const [quick, setQuick] = useState(false);
   const [fault, setFault] = useState("");
   const [releasing, setReleasing] = useState(false);
@@ -42,8 +43,9 @@ export function useRide({
   const [owner] = useState(() => crypto.randomUUID());
   const runtime = useRef({
     running: false,
-    started: !!resume,
-    manualOnly: !!resume,
+    // What starts it: "pedal", a "stop" and then to pedal, or only "play".
+    next: resume ? "play" : "pedal",
+    moved: -Infinity,
     motion: null,
     generation: 0,
     ending: false,
@@ -89,13 +91,13 @@ export function useRide({
       .catch((e) => showToast("Could not save the ride so far • " + e.message));
     return s.file;
   }
-  function release(manualOnly = true) {
-    s.manualOnly = manualOnly;
+  function release(next = "play") {
+    s.next = next;
     s.motion = null;
     setAutoHint("");
     if (s.stopping) return s.stopping;
     const active = s.running;
-    if (active && !s.ending && s.latest.elapsedSec > 0) {
+    if (active && !s.ending && samples.length > s.segmentStart) {
       try {
         const cur = stepAt(s.latest.intervals, s.latest.elapsedSec).currentBlock;
         if (cur && cur.pctFtp >= 85 && s.latest.elapsedSec < s.latest.totalSec - 15) {
@@ -159,7 +161,6 @@ export function useRide({
     setFault("");
     s.segmentStart = samples.length;
     s.running = true;
-    s.started = true;
     s.motion = null;
     setAutoHint("");
     if (s.latest.profile.audioCues !== false) enableAudio().catch(()=>{});
@@ -239,7 +240,9 @@ export function useRide({
         s.timer = later(pulse, due - performance.now());
       } catch (e) {
         if (s.running && gen === s.generation) {
-          setFault(e.message + " • Paused");
+          // The rider stopped just as it started by itself. That's no fault.
+          if (first && motion && /Motion signal changed/.test(e.message)) return void release("pedal");
+          setFault(e.message);
           await release();
         }
       }
@@ -250,27 +253,34 @@ export function useRide({
     if (fault.endsWith(" • Open Quick settings") && !readiness(hw.state))
       setFault("");
   }, [hw.state, fault]);
-  // Only a fresh status response advances the countdown. A fault, sleep,
-  // interrupted session or settings pause requires a deliberate Play action.
+  // Only a fresh status response advances the countdown. A fault, sleep or an
+  // interrupted session requires a deliberate Play action. After a pause that the
+  // rider asked for, the legs have to stop once. Otherwise it would end by itself.
   useEffect(() => {
-    const enabled = s.started ? profile.autoResume : profile.autoStart;
-    const active = enabled && !s.manualOnly && !s.running && !s.stopping &&
+    const now = Date.now();
+    if (pedaling(hw.state)) s.moved = now;
+    const still = now - s.moved >= GAP;
+    setMoving(!still);
+    if (still && s.next === "stop") s.next = "pedal";
+    const started = samples.length > 0;
+    const enabled = started ? profile.autoResume : profile.autoStart;
+    const active = enabled && s.next !== "play" && !s.running && !s.stopping &&
       !s.ending && !isPlaying && !quick && !hw.busy && !fault &&
       !document.hidden && !readiness(hw.state);
-    const signal = motionSignal(hw.state.route, profile.motionSignal);
-    const delay = s.started ? 5 : 10;
-    s.motion = active ? observeMotion(s.motion, hw.state, signal, delay, Date.now()) : null;
+    const signal = motionSignal(hw.state.route, profile.motionSignal, hw.state.sources);
+    s.motion = active && s.next === "pedal" ? observeMotion(s.motion, hw.state, signal, started ? 5 : 10, now) : null;
     if (s.motion?.remaining === 0) {
       begin(signal);
       return;
     }
-    const action = s.started ? "Auto-resume" : "Auto-start";
-    setAutoHint(active ? action + " • " + signals[signal] + " • " + (s.motion?.remaining ?? delay) + "s" : "");
-  }, [hw.state, hw.busy, fault, isPlaying, quick, profile.autoResume, profile.autoStart, profile.motionSignal]);
-  function settings() {
-    release();
-    setQuick(true);
-  }
+    const goes = started ? "resume" : "start";
+    setAutoHint(
+      !active ? ""
+        : s.next === "stop" ? "Stop, then pedal to " + goes
+          : s.motion ? `${started ? "Resumes" : "Starts"} in ${s.motion.remaining} s` : "Pedal to " + goes,
+    );
+  }, [hw.state, hw.busy, fault, isPlaying, quick, releasing, profile.autoResume, profile.autoStart, profile.motionSignal]);
+  const pause = () => void (s.running && release("stop"));
   useEffect(() => {
     window.aero?.ride(true, quick);
   }, [quick]);
@@ -284,10 +294,14 @@ export function useRide({
   return {
     isPlaying,
     autoHint,
+    /** The rider pedals, or did a moment ago. */
+    moving,
+    ending: s.ending,
     quick,
     close: () => setQuick(false),
-    settings,
-    release,
+    /** The ride goes on behind them. */
+    settings: () => setQuick(true),
+    pause,
     begin,
     finish,
     fault,
@@ -301,7 +315,7 @@ export function useRide({
     tenSecondPower: isPlaying && windowSize !== 10 ? means[10] : null,
     hasPoints: !!samples.length,
     samples,
-    toggle: () => (s.running ? release(false) : begin()),
+    toggle: () => (s.running ? pause() : begin()),
   };
 }
 
@@ -310,6 +324,7 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
   const [page, setPage] = useState("Sensors");
   const [end, setEnd] = useState(false);
   const close = () => ride.close();
+  const { isPlaying } = ride;
   useEffect(() => {
     const el = dialog.current;
     el.showModal();
@@ -353,12 +368,12 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
             <Settings2 size={20} className="text-emerald-300" />
             <b>Quick settings</b>
             <span className="text-xs text-amber-300">
-              {(!android && hw.message) || (ride.releasing ? "Releasing trainer…" : "Workout paused")}
+              {(!android && hw.message) || (ride.releasing ? "Releasing trainer…" : isPlaying ? "Workout running" : "Workout paused")}
             </span>
           </div>
           <button
             className={android ? "icon-button -mr-2" : "text-btn"}
-            aria-label="Close settings and stay paused"
+            aria-label={isPlaying ? "Close settings" : "Close settings and stay paused"}
             onClick={close}
           >
             <X size={android ? 22 : 19} />
@@ -387,7 +402,8 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
       </div>
       <div key={page} data-pad-content className="p-4 overflow-y-auto">
         {page === "Sensors" && (
-          <fieldset disabled={ride.releasing}>
+          <fieldset disabled={ride.releasing || isPlaying}>
+            {isPlaying && <p className="quick-running">Pause to change sensors</p>}
             {android ? (
               <MobileDevices hw={hw} imperial={profile.imperial} quick />
             ) : (
@@ -416,17 +432,23 @@ export function QuickSettings({ ride, hw, profile, setProfile, wide, setWide }) 
           {end ? "Confirm end" : ride.hasPoints ? "End ride" : "Exit workout"}
         </button>
         <div className="flex gap-2">
-          {!android && (
-            <button className="btn" onClick={close}>
-              Stay paused
+          {isPlaying ? (
+            <button className={android ? "action" : "btn"} onClick={ride.pause}>
+              Pause
             </button>
+          ) : (
+            !android && (
+              <button className="btn" onClick={close}>
+                Stay paused
+              </button>
+            )
           )}
           <button
             className={android ? "action !bg-emerald-400 !text-slate-950" : "btn go"}
-            disabled={!!hw.busy || !!readiness(hw.state) || ride.releasing}
-            onClick={() => ride.begin()}
+            disabled={!isPlaying && (!!hw.busy || !!readiness(hw.state) || ride.releasing)}
+            onClick={() => (isPlaying ? close() : ride.begin())}
           >
-            {ride.hasPoints ? "Resume" : "Start ride"}
+            {isPlaying ? "Back to the ride" : ride.hasPoints ? "Resume" : "Start ride"}
           </button>
         </div>
       </div>

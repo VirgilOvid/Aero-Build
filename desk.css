@@ -1508,6 +1508,19 @@
 .desk .hold span {
   position: relative;
 }
+/* The numbers and the workout. The cover of a pause lies over both. */
+.ride-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: inherit;
+  min-height: 0;
+}
+/* In a small window, the numbers reach into the gap above them. */
+.ride-main > .ride-paused {
+  top: -18px;
+}
 /* The target in the middle, and what the rider does close around it. */
 .ride-mid {
   display: grid;

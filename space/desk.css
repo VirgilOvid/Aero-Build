@@ -388,6 +388,10 @@
 .desk .ride-frame > footer .go {
   font-size: 20px;
 }
+.quick-running {
+  padding-bottom: 12px;
+  color: var(--warn);
+}
 .desk .sp-earning {
   min-width: 92px;
 }

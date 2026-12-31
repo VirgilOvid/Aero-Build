@@ -12,7 +12,7 @@ The menu has six pages: **Today**, **Calendar**, **Plan**, **Progress**, **Libra
 
 ## PowerMatch 0.4.10 · local test build
 
-In **Devices → Trainer control**, choose **PowerMatch** and start with **Balanced**. Choose **Smooth** for smaller corrections or **Responsive** for quicker changes. Quick settings pauses the ride before changes. Test these settings with [Trainer Check 15](docs/sensor-tests.md) before comparing longer efforts. Hardware validation is pending.
+In **Devices → Trainer control**, choose **PowerMatch** and start with **Balanced**. Choose **Smooth** for smaller corrections or **Responsive** for quicker changes. Pause the ride to change it. Test these settings with [Trainer Check 15](docs/sensor-tests.md) before comparing longer efforts. Hardware validation is pending.
 
 Aero compares the trainer and selected meter over a common time window. It checks cadence and the consistency of the difference before adjusting the ERG target. Short intervals start with the last applied correction scaled to the new target. After steady efforts at two different targets, Aero also tells a fixed watt difference from a percentage. A brief coast or normal pause keeps that correction for the same ride and equipment. Pausing still releases resistance. After more than two minutes of inactivity or a change of trainer, meter, meter slot or response setting, Aero starts fresh. Standard ERG continues to send the prescribed target unchanged.
 
@@ -30,7 +30,7 @@ Bluetooth devices remain selectable after repeated scans. Manual connections tak
 
 ## Linux beta 0.4.6
 
-- Open **Devices** or press **Q → Sensors** during a ride. Quick settings pauses the workout. Wake your sensors, select **Add a sensor** for Bluetooth or ANT+, and connect each device once. A Bluetooth scan goes on for two minutes, or until you stop it, and you can connect devices while it runs. Its results stay for another minute. Aero remembers connected sensors and reconnects them by itself, also when you wake them long after you opened Aero. A sensor is only forgotten when you disconnect it. Open **Choose sources** to check which device reports each live value. Only Automatic can fall back to another device.
+- Open **Devices** or press **Q → Sensors** during a ride. The ride goes on behind the settings. Pause it there to change sensors. Wake your sensors, select **Add a sensor** for Bluetooth or ANT+, and connect each device once. A Bluetooth scan goes on for two minutes, or until you stop it, and you can connect devices while it runs. Its results stay for another minute. Aero remembers connected sensors and reconnects them by itself, also when you wake them long after you opened Aero. A sensor is only forgotten when you disconnect it. Open **Choose sources** to check which device reports each live value. Only Automatic can fall back to another device.
 - To calibrate, connect the sensor and open **…** next to it in **Devices**. **Spin down** is for a trainer: ride for 10 minutes first, then follow the steps. **Calibrate** sets the zero offset of a power meter. Some trainers only allow a spin down in the maker's app, and some never need one.
 - For a KICKR and a separate crank meter, assign the KICKR as Trainer and the crank as Power meter. Choose Power meter under Cadence. ERG lets you choose which power to record. PowerMatch uses meter power and adjusts resistance only after a stable comparison. Leave the head unit in recording mode with ANT+ where supported.
 - Find **Trainer Check** under **Library → More → Source → Trainer tests**. The three original 15, 30 and 45 minute rides are included offline. See the [sensor test guide](docs/sensor-tests.md) for the comparison protocol, source references and remaining hardware checks.
@@ -62,7 +62,7 @@ Bluetooth devices remain selectable after repeated scans. Manual connections tak
 - **Interval cues** — Preview and adjust three countdown beeps in **Profile and settings → Ride** or Quick settings → Workout. The last beep has a higher pitch.
 - **Ride screen** — The target, your power and the time left in the interval are in the center. While you ride, the bars at the top and bottom go away after four seconds without input. Any touch, mouse, key or controller input brings them back.
 - **Mini window** — During a ride, choose **Mini** or press **M** to float Aero over any app. Drag the six dots to move it. Drag the edges or corners to resize. The strip stacks automatically as it narrows, and the smallest sizes hide the chart. Click **Target** to adjust intensity, either timer to change direction, or the chart scale to cycle through 5 or 15 minutes per division and the whole ride. Choose **Expand**, double-click a noninteractive tile, or press **M** to return. Set **Mini player opacity** in **Profile and settings → Ride** or **Quick settings → Workout**. Some Linux desktop environments manage window stacking and opacity themselves. On Android, a running ride shrinks to a small window when you open another app, or with the button at the top.
-- **Optional starts** — Turn on **Start by pedaling** and **Resume by pedaling** independently. Choose power, cadence, both, or wheel speed. The timer needs 10 seconds of continuous readings on the workout screen or 5 seconds after a voluntary pause. The minimums are 5 W, 10 rpm and 2 km/h. A spinning wheel can coast after pedaling stops. If you pause while pedaling with auto-resume enabled, the ride can restart. Use Quick settings to stay paused until you press Play. Signal loss and recovered rides also require Play.
+- **Optional starts** — Turn on **Start by pedaling** and **Resume by pedaling** independently. Choose power, cadence, both, or wheel speed. The timer needs 10 seconds of continuous readings on the workout screen or 5 seconds after a voluntary pause. The minimums are 5 W, 10 rpm and 2 km/h. A spinning wheel can coast after pedaling stops. A short gap in the readings doesn't start the timer over. After a pause, stop pedaling once. Then pedaling resumes the ride. Signal loss and recovered rides also require Play.
 
 ## Other features
 
@@ -108,7 +108,7 @@ A Mac needs no driver for ANT+. Windows ANT+ requires a compatible USB driver su
 2. In **Devices**, wake the equipment, then select **Add a sensor**. For resistance control, assign an FTMS or FE-C device as Trainer. Use Power meter for a separate meter, even if you want only its cadence. Select Heart rate for your strap. A trainer may broadcast several profiles under one number. Avoid using the trainer's duplicate power channel as an independent meter.
 3. Under **Choose sources**, set the sources for power, cadence, speed and heart rate. Explicit choices leave a gap if a sensor drops. Automatic cadence prefers a separate cadence or combined sensor, then the power meter, then the trainer. The wheel circumference is in millimetres.
 4. Select a workout. By default the screen opens paused. Start pedaling, check the live values and press Play. Missing data appears as a dash. Hold End to finish, compare the ride with its plan, say how hard it was and save. **Calendar → Rides** offers FIT and TCX export and individual Intervals.icu uploads. Failed uploads can be retried.
-5. Press **Q** or use **Quick settings** to pause and inspect connections. Resume is explicit. A missing required sensor signal stops the workout. On a hardware disconnect Aero cannot guarantee that the trainer released resistance. Stop pedaling if resistance behaves unexpectedly.
+5. Press **Q** for **Quick settings** to inspect connections, and pause there to change them. Resume is explicit. A missing required sensor signal stops the workout. On a hardware disconnect Aero cannot guarantee that the trainer released resistance. Stop pedaling if resistance behaves unexpectedly.
 
 Aero saves a recovery checkpoint after the first recorded second, every ten recorded seconds and on pause. After an interruption, use **Resume paused** or **Save ride**. A completed checkpoint only offers saving or discarding. A sudden shutdown may lose the seconds since the last checkpoint.
 
@@ -140,6 +140,8 @@ Extend the desktop, choose each screen in **Screens and Plex** and open Plex. Si
 | P or Menu | Pause workout | Pause workout |
 | Q or View | Quick settings | Quick settings |
 
+While you pedal, one press of Space, A, P or Menu only asks. Press it again within 4 seconds to pause. When you don't pedal, one press pauses. The **Pause** button on the screen always pauses at once. While a ride is paused, **Paused** covers the numbers.
+
 **+1 min** makes the current interval a minute longer. In the cool-down, it adds a minute of the interval before it, at 75% of FTP at most, and then the cool-down goes on.
 
 **+1 interval** repeats the current interval, with a rest before it. In a rest it repeats the one just done, and in the warm-up and the cool-down the last one. Rides without intervals don't show it.
@@ -152,7 +154,7 @@ Pair Xbox in the OS or plug in via USB. Connect each Zwift Play half in Aero ove
 
 The **Open Plex** switch on Today opens the player with every ride. While Plex is open, a button shows **Workout Control** or **Plex Control**. Press it to switch destinations. If you turn off **Use a second screen for Plex**, neither is shown.
 
-With Aero in control, press **View** to open Profile and settings before a workout. During a workout, View opens Quick settings and pauses the ride by default. Use **LB** and **RB** individually to change pages or tabs, **D-pad up/down** to move, **left/right** to adjust values and **A** to select or toggle. **B** closes an open menu first, then returns to the sidebar or closes Quick settings and leaves the ride paused. Press Play to resume. Menu navigation stays consistent when you remap ride controls. Typing text and recording keyboard shortcuts still use the keyboard.
+With Aero in control, press **View** to open Profile and settings before a workout. During a workout, View opens Quick settings, and the ride goes on. Use **LB** and **RB** individually to change pages or tabs, **D-pad up/down** to move, **left/right** to adjust values and **A** to select or toggle. **B** closes an open menu first, then returns to the sidebar or closes Quick settings. Menu navigation stays consistent when you remap ride controls. Typing text and recording keyboard shortcuts still use the keyboard.
 
 ## Library and providers
 

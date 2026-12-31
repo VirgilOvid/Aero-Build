@@ -13,6 +13,7 @@ import { useBars } from "./rideBars.mjs";
 import { endRamp } from "./planner.mjs";
 import { addEffort, addMinute, partsOf, stepAt, targetPower } from "./training.mjs";
 import { NOT_CONTROLLED, notControlled, readiness } from "./Devices";
+import { AGAIN, pedaling, pressedAgain } from "./motion.mjs";
 import { QuickSettings, useRide } from "./Ride";
 import { useBack } from "./back.mjs";
 import MobileRide from "./MobileRide";
@@ -22,6 +23,7 @@ import { COLORS } from "./space/colors.js";
 
 /** Power this close to the target, as a part of it, is on target. */
 const LOCKED = 0.03;
+const ASK = "Press again to pause";
 export default function WorkoutHUD({
   workout,
   initialScale,
@@ -74,6 +76,8 @@ export default function WorkoutHUD({
     feeling: resume ? resume.feeling : feeling,
   });
   const { isPlaying, fault, displayed: currentWatts } = ride;
+  const [asking, setAsking] = useState(false);
+  const asked = useRef(-Infinity);
   const currentHr = hw.state.hr,
     currentCadence = hw.state.rpm;
   const finishRef = useRef(ride.finish);
@@ -110,11 +114,11 @@ export default function WorkoutHUD({
     window.aero.rideStatus({
       running: isPlaying || ride.releasing,
       title: title(workout) + " • " + formatTime(totalSec - elapsedSec) + " left",
-      text: isPlaying
+      text: asking ? ASK : isPlaying
         ? `${currentWatts ?? "–"} W • Target ${targetWatts} W • ${formatTime(partLeft)} ${parts[at].name || ""}`
         : fault || (ride.releasing ? "Releasing trainer…" : "Paused. Trainer released."),
     });
-  }, [isPlaying, ride.releasing, elapsedSec, targetWatts, fault]);
+  }, [isPlaying, ride.releasing, elapsedSec, targetWatts, fault, asking]);
   useEffect(() => {
     if (!android) return;
     const press = ({ action }) => command.current(action);
@@ -172,7 +176,7 @@ export default function WorkoutHUD({
       return;
     }
     if (action === "pause") {
-      ride.release();
+      ride.pause();
       return;
     }
     if (action === "resume") {
@@ -195,13 +199,37 @@ export default function WorkoutHUD({
   }
   const command = useRef(dispatchAction);
   command.current = dispatchAction;
+  /** From a key or a controller, which are hit by accident too. */
+  function press(action) {
+    const pauses = isPlaying && !ride.quick && (action === "pause" || action === "playPause");
+    const now = Date.now();
+    if (!pauses || !pedaling(hw.state) || pressedAgain(asked.current, now)) {
+      asked.current = -Infinity;
+      setAsking(false);
+      dispatchAction(action);
+    } else if (now - asked.current >= AGAIN) {
+      asked.current = now;
+      setAsking(true);
+      haptic();
+    }
+  }
+  const pressed = useRef(press);
+  pressed.current = press;
   useEffect(
     () =>
       window.aero?.listen((m) => {
-        if (m.type === "ride") command.current(m.action);
+        if (m.type === "ride") (m.now ? command : pressed).current(m.action);
       }),
     [],
   );
+  useEffect(() => {
+    if (!asking) return;
+    const over = setTimeout(() => setAsking(false), AGAIN);
+    return () => clearTimeout(over);
+  }, [asking]);
+  useEffect(() => {
+    if (!isPlaying) setAsking(false);
+  }, [isPlaying]);
 
   const startHoldEnd = () => {
     const start = Date.now();
@@ -242,21 +270,23 @@ export default function WorkoutHUD({
   const lockZone = Math.max(1, (targetWatts * LOCKED) / Math.max(30, targetWatts * 0.2) * 40);
   const lockText = (diffW >= 0 ? "+" : "−") + Math.abs(diffW) + " W";
   const activeZone = ZONES[currentBlock?.zone] || ZONES[4];
-  // Android's back button never leaves a running ride. It pauses, which
-  // releases the trainer, and offers to end the ride.
+  // Android's back button never leaves a running ride. It opens the settings,
+  // which offer to pause and to end it.
   useBack(android, () =>
     ride.isPlaying || ride.releasing || ride.hasPoints ? ride.settings() : ride.finish(),
   );
-  const prompt = ride.releasing
-    ? "Releasing trainer…"
-    : fault || ride.autoHint ||
-      (issue
-        ? issue
-        : elapsedSec > 0
-          ? android ? "Paused" : "" // The desktop says so beside the name.
-          : notControlled(hw.state)
-            ? NOT_CONTROLLED + ". Quick settings has ERG."
-            : `FTP ${ftp} W • Peak ${Math.round((workout.peak * ftp * intensityPct) / 10000)} W`);
+  const note = ride.releasing ? "Releasing trainer…" : fault || ride.autoHint || issue;
+  // Before the start, the workout can be read until the rider pedals.
+  const waiting = !isPlaying && !ride.ending && (ride.hasPoints || ride.moving) && {
+    title: ride.hasPoints ? "Paused" : "Not started",
+    note,
+  };
+  const prompt = waiting
+    ? ""
+    : note ||
+      (notControlled(hw.state)
+        ? NOT_CONTROLLED + ". Quick settings has ERG."
+        : `FTP ${ftp} W • Peak ${Math.round((workout.peak * ftp * intensityPct) / 10000)} W`);
   const overlays = (
     <>
       {ride.quick && (
@@ -268,6 +298,11 @@ export default function WorkoutHUD({
           wide={wide}
           setWide={setWide}
         />
+      )}
+      {asking && !mini && (
+        <div role="status" className="ride-ask">
+          {ASK}
+        </div>
       )}
       {hw.message && (
         <div role="status" className="fixed top-14 left-1/2 -translate-x-1/2 bg-[#111827] text-amber-200 rounded-full px-5 py-3 text-sm font-bold border border-amber-300/40 z-50">
@@ -285,6 +320,8 @@ export default function WorkoutHUD({
     zone: activeZone,
     lock: { zone: lockZone, pos: lockPos, color: lockColor, diff: diffW, text: lockText },
     message: prompt,
+    waiting,
+    ask: asking && ASK,
     inRamp: !!rampOver,
     canAdd,
     unpaired: unpaired && !isPlaying,
