@@ -89,7 +89,8 @@ final class AppScreen {
         let open = "Boolean(document.querySelector('.welcome'))"
         try await waitFor(
             "\(open) || JSON.parse(localStorage.getItem('aero:profile') || '{}').welcomed === true", "true")
-        for step in 0..<7 {
+        // More than the setup has pages, so that a new one doesn't stop every test.
+        for step in 0..<15 {
             guard try await value(open) == "true" else { break }
             if step == 0 { try await picture("Welcome") }
             try await run("[...document.querySelectorAll('.welcome-foot button')].at(-1).click()")

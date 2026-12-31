@@ -31,17 +31,19 @@ another rider's account takes them over, Aero asks.
 
 | Item | One for each | Value |
 | --- | --- | --- |
-| `profile` | group of fields | Name, FTP, weight, heart rates, experience, levels, units |
+| `profile` | group of fields | Name, FTP, weight, heart rates, experience, levels, units, and whether the space game is on |
 | `favorite` | workout | `true` |
 | `plan` | rider (`current`) | The plan's settings and phases |
 | `day` | date | The workout, and its place in the plan |
 | `workout` | custom or imported workout | The whole workout. An edited one has a new id (`custom.mjs`) |
 | `ride` | finished ride | The summary. Its recording is a separate file |
+| `past` | month (`2019-07`) | What Intervals.icu has of that month: a row with the day, name, sport, time, distance and load of each activity (`past.mjs`) |
+| `space` | entry in the log book of the space game | What it paid or cost. A new device gets a year of them in under 0.2 MB |
 
 The login to Intervals.icu, its API key, syncs too, but apart from the items. See below.
 
 These stay on the device: the keys for the AI coach, paired sensors and trainer, sound and pedal
-settings, which services are on, the unfinished ride, and the downloaded library.
+settings, whether Intervals.icu and the AI coach are on, the unfinished ride, and the downloaded library.
 
 ## Tables
 
@@ -71,6 +73,32 @@ what it doesn't know, and doesn't show it.
 7. **A new plan replaces the old one as a whole.** Past days and workouts that the rider
    chose stay.
 8. **A ride shows up only together with its recording.**
+
+## The history from Intervals.icu
+
+Aero loads every activity once, year by year from the newest, back to 2000. It goes on where it
+stopped, and never during a ride. After that it only asks for the last 90 days, and for everything
+again after 30 days or with **Import now**, because old activities can change there too.
+
+- The account has the summary of each activity. Its seconds and its map stay on Intervals.icu, and
+  load when the rider opens one.
+- Activities from Strava aren't in the account. Intervals.icu shares only their day, and that stays
+  on the device.
+- **Disconnect** removes the history from every device and from the account.
+- It doesn't go to another account that signs in on the same device.
+- An older app keeps the items and shows the last 90 days as before.
+
+What it takes up, measured with made-up activities on the real server. An account has 100 MB.
+
+| History | Activities | In the account |
+| --- | --- | --- |
+| 2 years, every second day | 344 | 29 KB |
+| 9 years, every second day | 1,584 | 129 KB |
+| 10 years, every day | 3,654 | 300 KB |
+| 20 years, twice a day | 14,612 | 1.1 MB |
+
+New activities don't add old copies: a month is one item, which the next save replaces. So there
+is no limit in years. `server/tests/sync.test.ts` fails if 20 years take more than 2 MB.
 
 ## The login to Intervals.icu
 

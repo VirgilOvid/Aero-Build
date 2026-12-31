@@ -30,8 +30,7 @@ export function report(book, logs, year, now = Date.now()) {
   const rides = logs.filter((log) => log.seconds && yearOf(log.dateLabel) === year);
   // The ship as it was at the end of the year.
   const then = Object.fromEntries(Object.entries(book).filter(([, entry]) => !(entry.at >= end)));
-  const { ships, next, beyond } = shipState(then, end);
-  const ship = ships.findLast((one) => one.count) ?? ships[0];
+  const { flyer: ship, next, beyond } = shipState(then, end);
   const weeks = Array(53).fill(0);
   for (const { dateLabel, seconds } of rides) {
     const day = Math.round((new Date(dateLabel + "T12:00:00") - new Date(year, 0, 1, 12)) / DAY);
@@ -45,8 +44,8 @@ export function report(book, logs, year, now = Date.now()) {
     year,
     rides: rides.length,
     hours: rides.reduce((sum, log) => sum + log.seconds, 0) / 3600,
-    /** Parts, their upgrades, and buildings. */
-    built: Object.entries(then).filter(([id, entry]) => /^(part|up\d|base)-/.test(id) && during(entry)).length,
+    /** Parts, their upgrades, refits, gear and buildings. */
+    built: Object.entries(then).filter(([id, entry]) => /^(part|up\d|refit|gear|base)-/.test(id) && during(entry)).length,
     finds: atlas(then).found.filter(during),
     /** Hours for each seven days of the year. */
     weeks,

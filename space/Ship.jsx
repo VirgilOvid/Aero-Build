@@ -1,24 +1,31 @@
-// The Ship tab: the ship, the trip, the outposts, the atlas, the crew, the stores and the patches.
+// The Ship tab: the ship, the trip, the outposts, the projects, the colonies, the atlas, the crew, the stores and the patches.
 // rules.mjs has the rules.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Paintbrush, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Paintbrush, Rocket, X } from "lucide-react";
 import { title } from "../Desk.jsx";
 import { android, haptic } from "../platform.mjs";
-import { Art, Blocks, count, Expedition, Face, Find, Sample, SHIP_SIZE, ShipArt } from "./Art.jsx";
+import { Art, Blocks, count, Expedition, Face, Find, Salvage, Sample, SHIP_SIZE, ShipArt, Small } from "./Art.jsx";
 import { atlas, FINDS, scanned } from "./atlas.mjs";
+import { own } from "../own.mjs";
+import Colonies from "./Colonies.jsx";
 import { CREW, crew, promoted } from "./crew.mjs";
 import { SETS } from "./finds.mjs";
-import { BUILDINGS } from "./outposts.mjs";
 import { KINDS, newPaints, readLook } from "./paint.mjs";
 import Paint, { useLook } from "./Paint.jsx";
 import { patches } from "./patches.mjs";
+import Projects, { Built, canBegin } from "./Projects.jsx";
+import { projects } from "./projects.mjs";
+import { did, nameOf } from "./refits.mjs";
+import { canRefit, firstStep, Paths, Step } from "./Refits.jsx";
 import Report from "./Report.jsx";
+import { withOthers } from "./rides.mjs";
 import { firstYear, years } from "./report.mjs";
-import { affordable, blocked, expedition, expeditions, LEVELS, outposts, PARTS, perk, price, shipState, SHIPS, STOPS, voyages, weekState } from "./rules.mjs";
+import { blocked, expedition, expeditions, LEVELS, PARTS, perk, price, refitting, shipState, SHIPS, STOPS, voyages, weekState } from "./rules.mjs";
+import { SALVAGE, salvage } from "./salvage.mjs";
 import { STARS } from "./stars.mjs";
 import Trip from "./Trip.jsx";
 import { short, works } from "./works.mjs";
-import Works, { Away, news, untilWhen, useAway } from "./Works.jsx";
+import Works, { Away, freshColony, madeBy, news, untilWhen, useAway } from "./Works.jsx";
 import "./space.css";
 
 export const the = (stop) => (["moon", "belt", "oort"].includes(stop.id) ? "the " : "") + stop.name;
@@ -27,54 +34,90 @@ export const shortDate = (at) => {
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year });
 };
 
-/** The amounts on the Ship page open Stores, and the outposts start at the Moon. */
+/** The amounts on the Ship page open Stores. From Outposts on, a page appears with the first
+ * thing on it. */
 export const PAGES = [
   ["ship", "Ship"],
   ["trip", "Trip"],
   ["outposts", "Outposts"],
+  ["projects", "Projects"],
+  ["colonies", "Colonies"],
   ["atlas", "Atlas"],
   ["crew", "Crew"],
   ["patches", "Patches"],
   ["stores", "Stores"],
 ];
 
-export default function Ship({ space, logs, plans, planMeta, today, workoutOf, onGuide, notify }) {
+const OPENED = "aero:space-pages";
+/** The pages that are new to the rider on this device. Those that were there when it was used
+ * for the first time are not. */
+function useNew(shown) {
+  const [known, setKnown] = useState(() => own.getItem(OPENED)?.split(",") ?? shown);
+  useEffect(() => {
+    try {
+      own.setItem(OPENED, known);
+    } catch {}
+  }, [known]);
+  return [(id) => !known.includes(id), (id) => known.includes(id) || setKnown([...known, id])];
+}
+
+export default function Ship({ space, logs: rides, plans, planMeta, today, workoutOf, onGuide, notify }) {
   const [page, setPage] = useState("ship");
   const [reporting, setReporting] = useState(false);
   const { book, now } = space;
   const state = useMemo(() => shipState(book, now), [book, now]);
+  const logs = useMemo(() => withOthers(book, rides), [book, rides]);
   const earned = useMemo(() => patches(book, logs), [book, logs]);
   const flown = useMemo(() => expeditions(book), [book]);
   const sky = useMemo(() => atlas(book), [book]);
   const people = useMemo(() => crew(book, logs, workoutOf), [book, logs]);
-  const bases = useMemo(() => outposts(book), [book]);
+  const finds = useMemo(() => salvage(book), [book]);
   const [since, seen] = useAway(now);
   const work = useMemo(() => works(book, now, since ?? now), [book, now, since]);
+  const sites = useMemo(() => projects(book, now), [book, now]);
   // Who can work: everybody aboard.
   const hands = people.flatMap(({ steps }, who) => (steps.length ? [{ who, rank: steps.length }] : []));
-  const made = !!since && !!work?.places.some((spot) => spot.made >= 1);
+  const made = !!since && !!work && madeBy(work).length > 0;
   useEffect(() => {
     if (since && !made) seen();
   }, [since]);
-  const canSettle = bases.some((base) => BUILDINGS.some((_, i) => !base.built[i] && affordable(state.has, i, base.number)));
+  const medals = earned.filter((p) => p.at).length + flown.filter((e) => e.times.length).length;
+  const there = { outposts: work, projects: sites, colonies: work?.colonies.length, atlas: sky.found.length, crew: hands.length, patches: medals, stores: false };
+  const shown = PAGES.filter(([id]) => there[id] ?? !(id in there));
+  const [isNew, opened] = useNew(shown.map(([id]) => id));
+  const ready = {
+    trip: state.beyond?.choice.length,
+    outposts: news(work, hands, finds),
+    projects: canBegin(sites, { ...state.has, cargo: work?.cargo }),
+    colonies: work?.colonies.some((colony) => freshColony(work, colony, hands, state.has)),
+  };
   const aside = {
     ship: "Level " + state.level,
     trip: state.beyond ? `${state.beyond.reached.length} of ${STARS.length} stars` : `Stop ${STOPS.indexOf(state.last) + 1} of ${STOPS.length}`,
     outposts: work && short(work.rate) + "/h",
+    projects: sites && "Level " + sites.list.reduce((sum, { level }) => sum + level, 0),
+    colonies: work && `${work.colonies.length} of ${STARS.length + 1}`,
     atlas: `${sky.found.length} of ${FINDS.length}`,
     crew: `${people.filter((member) => member.rides).length} of ${CREW.length}`,
     stores: "",
-    patches: `${earned.filter((p) => p.at).length + flown.filter((e) => e.times.length).length} of ${earned.length + flown.length}`,
+    patches: `${medals} of ${earned.length + flown.length}`,
   };
   function open(id) {
     haptic();
     setPage(id);
+    opened(id);
     setReporting(false);
     window.scrollTo(0, 0);
   }
+  // On a narrow phone they don't all fit.
+  const bar = useRef(null);
+  useEffect(() => {
+    const [nav, tab] = [bar.current, bar.current?.querySelector("[aria-current]")];
+    if (tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [page, made]);
   const tabs = (
-    <nav className="sp-tabs" aria-label="Ship" data-pad-grid>
-      {PAGES.filter(([id]) => id !== "stores" && (work || id !== "outposts")).map(([id, name]) => (
+    <nav className="sp-tabs" aria-label="Ship" data-pad-grid ref={bar}>
+      {shown.map(([id, name]) => (
         <button
           key={id}
           type="button"
@@ -82,8 +125,7 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
           onClick={() => open(id)}
         >
           {name}
-          {id === "trip" && !!state.beyond?.choice.length && <i className="sp-ready" />}
-          {id === "outposts" && (canSettle || news(work, hands)) && <i className="sp-ready" />}
+          {(ready[id] || isNew(id)) && <i className="sp-ready" />}
         </button>
       ))}
     </nav>
@@ -95,9 +137,9 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
         {...{ since, now, week }}
         works={work}
         onClose={seen}
-        onOutposts={() => {
+        onOpen={(page) => {
           seen();
-          open("outposts");
+          open(page);
         }}
       />
     );
@@ -109,19 +151,34 @@ export default function Ship({ space, logs, plans, planMeta, today, workoutOf, o
         <span className="sp-num">{aside[page]}</span>
       </header>
       {android && tabs}
-      {page === "ship" && <Yard state={state} book={book} logs={logs} onBuild={space.build} onBuyPaint={space.buyPaint} onTrip={() => open("trip")} onStores={() => open("stores")} />}
+      {page === "ship" && <Yard {...{ state, book, logs, space }} onTrip={() => open("trip")} onStores={() => open("stores")} />}
       {page === "trip" && <Trip state={state} book={book} planned={planWeeks(planMeta, today)} onDepart={space.depart} />}
       {page === "outposts" && work && (
         <Works
-          {...{ now, bases }}
+          {...{ now, finds }}
           works={work}
           people={hands}
           beyond={state.beyond}
-          has={state.has}
-          settled={canSettle}
+          pays={state.pays}
+          onDecide={space.decide}
           onUpgrade={space.upgrade}
+          onChoose={space.choose}
           onSend={space.send}
-          onSettle={space.settleIn}
+        />
+      )}
+      {page === "projects" && sites && (
+        <Projects projects={sites} works={work} now={now} has={state.has} onBegin={space.begin} onBurn={space.burn} />
+      )}
+      {page === "colonies" && !!work?.colonies.length && (
+        <Colonies
+          now={now}
+          works={work}
+          people={hands}
+          has={state.has}
+          onBuild={space.settleIn}
+          onUpgrade={space.upgrade}
+          onChoose={space.choose}
+          onSend={space.send}
         />
       )}
       {page === "atlas" && <Atlas sky={sky} />}
@@ -157,6 +214,9 @@ export function Amount({ name, value, short, label }) {
     </span>
   );
 }
+
+/** What the button says while something is missing. */
+export const needs = (n, name) => `Need ${count(n)} more ${name}`;
 
 /** How large the ship can be: whole pixels of the screen for every pixel of the drawing.
  * `below` is what the page needs under it. The pictures have some room above and below the
@@ -216,7 +276,7 @@ export function Eta({ state, onTrip }) {
       ) : days == null ? (
         <>
           <b className="sp-num">{next.name}</b>
-          <span>Ride to {state.far ? "keep flying" : "launch"}</span>
+          <span>Train to {state.far ? "keep flying" : "launch"}</span>
         </>
       ) : (
         <>
@@ -230,10 +290,24 @@ export function Eta({ state, onTrip }) {
   );
 }
 
-function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
-  const current = state.ships.findLastIndex((ship) => ship.open);
+function Yard({ state, book, logs, space, onTrip, onStores }) {
+  // The one that is being built, or else the one that flies.
+  const newest = state.ships.findLast((ship) => ship.open);
+  const current = (newest.count < PARTS.length ? newest : state.flyer).index;
   const [at, setAt] = useState(current);
   const ship = state.ships[at];
+  // A ship with all six parts also has its paths.
+  const refittable = (index) => state.ships[index].count === PARTS.length;
+  const [onPaths, setOnPaths] = useState(() => {
+    const { path, step } = firstStep(state, current);
+    const { why, level } = refitting(state, current, path, step);
+    return refittable(current) && !why && !level;
+  });
+  const [step, setStep] = useState(() => firstStep(state, current));
+  const paths = onPaths && refittable(at);
+  // A step that isn't there yet is a hologram.
+  const plan = paths && ship.paths[step.path].step < step.step;
+  const shape = paths ? step : ship.form;
   // The first part that can be built now, or else the one to save for.
   const [part, setPart] = useState(() => {
     const { levels } = state.ships[current];
@@ -257,11 +331,14 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
   const level = ship.levels[part];
   const cost = why === "best" ? {} : price(at, part, level + 1, state.off);
   // Another ship may have something that can be built.
-  const ready = (from, to) => state.ships.slice(from, to).some((s) => PARTS.some((_, p) => !blocked(state, s.index, p)));
+  const buildable = (index) => PARTS.some((_, p) => !blocked(state, index, p));
+  const ready = (from, to) => state.ships.slice(from, to).some((s) => buildable(s.index) || canRefit(state, s.index));
   const missing = ["alloy", "crystal"].find((name) => cost[name] > state.has[name]);
-  const move = (step) => () => {
+  const move = (by) => () => {
     haptic();
-    setAt((at + step + SHIPS.length) % SHIPS.length);
+    const to = (at + by + SHIPS.length) % SHIPS.length;
+    setAt(to);
+    setStep(firstStep(state, to));
     setPreview(false);
     setSpark("");
   };
@@ -276,7 +353,7 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
       <div className="sp-stage" ref={stage}>
         {(state.next || state.beyond?.next) && <Art name={ahead(state)} size={2} className="sp-ahead" />}
         {!!size && (
-          <div className={"sp-hull" + (ship.open ? "" : " sp-dark")}>
+          <div className={"sp-hull" + (ship.open ? "" : " sp-dark") + (plan ? " sp-plan" : "")}>
             <ShipArt
               ship={ship.id}
               built={ship.built}
@@ -284,6 +361,7 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
               ghost={preview && !level ? ship.built | (1 << part) : null}
               ghostUp={preview && level && why !== "best" ? part : null}
               look={shown}
+              form={shape}
               size={size}
               label={ship.name + (ship.count ? ` with ${ship.count} of 6 parts` : "")}
             />
@@ -305,12 +383,21 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
             Paint
           </button>
         )}
+        {!painting && ship.ready && state.ships.filter(({ ready }) => ready).length > 1 && (
+          <button type="button" className="sp-to-paint sp-to-fly" aria-pressed={ship.flying} onClick={() => space.takeOff(at) && haptic("confirm")}>
+            <Rocket size={18} />
+            {ship.flying ? "Flying" : "Fly"}
+          </button>
+        )}
         <div className="sp-switch">
           <button type="button" aria-label="Previous ship" onClick={move(-1)}>
             <ChevronLeft size={22} />
             {ready(0, at) && <i className="sp-ready" />}
           </button>
-          <h2>{ship.name}</h2>
+          <div>
+            <h2>{shape ? nameOf(at, shape) : ship.name}</h2>
+            {ship.ready && <p>{ship.job}</p>}
+          </div>
           <button type="button" aria-label="Next ship" onClick={move(1)}>
             <ChevronRight size={22} />
             {ready(at + 1) && <i className="sp-ready" />}
@@ -327,7 +414,7 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
           onLook={setLook}
           onTry={setTried}
           onBuy={(id) => {
-            const done = onBuyPaint(id);
+            const done = space.buyPaint(id);
             if (done) setSpark("levelup");
             return done;
           }}
@@ -339,71 +426,100 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
       )}
       {!painting && (
         <div className="sp-build">
-          <div className="sp-parts">
-            {PARTS.map(({ id, name }, i) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={part === i}
-                aria-label={name + (ship.levels[i] ? `, level ${ship.levels[i]}` : "")}
-                className={ship.levels[i] ? "sp-built" : ""}
-                onClick={() => {
-                  haptic();
-                  setPart(i);
-                  setPreview(false);
-                }}
-              >
-                <Art name={id} />
-                {name}
-                {ship.count === PARTS.length && (
-                  <span className="sp-level" aria-hidden="true">
-                    {LEVELS.map((_, l) => (
-                      <i key={l} className={l < ship.levels[i] ? "sp-full" : ""} />
-                    ))}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="sp-part">
-            <div className="sp-line">
-              <h2>{SHIPS[at].parts[part]}</h2>
-              {level > 0 && <span>{why === "built" ? "Built" : `Level ${level} of ${LEVELS.length}`}</span>}
+          {refittable(at) && (
+            <div className="sp-kinds sp-sides">
+              {["Parts", "Paths"].map((name, i) => (
+                <button key={name} type="button" aria-pressed={paths === !!i} onClick={() => (haptic(), setOnPaths(!!i), setPreview(false))}>
+                  {name}
+                  {(i ? canRefit(state, at) : buildable(at)) && <i className="sp-ready" />}
+                </button>
+              ))}
             </div>
-            <p>{perk(part, level || 1, level && (why === "" || why === "short") ? level + 1 : 0, state.beyond)}</p>
-            {why === "built" && <p className="sp-lock">Upgrades start when every part is built</p>}
-            {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name} is the highest level</p>}
-            {why === "locked" && <p className="sp-lock">After the {SHIPS[at - 1].name}</p>}
-            {(why === "" || why === "short") && (
-              <>
-                <div className="sp-cost">
-                  {["alloy", "crystal"].map((name) => (
-                    <Amount key={name} name={name} value={cost[name]} short={cost[name] > state.has[name]} />
-                  ))}
-                  {level > 0 && <span className="sp-look">{LEVELS[level].name}</span>}
-                </div>
-                <div className="sp-acts">
-                  <button type="button" className="sp-line-button" aria-pressed={preview} onClick={() => setPreview(!preview)}>
-                    {preview ? "Previewing" : "Preview"}
-                  </button>
+          )}
+          {paths && (
+            <>
+              <Paths ship={ship} look={look} at={step} onChoose={setStep} />
+              <Step
+                {...{ state, ship }}
+                at={step}
+                onShow={() => space.reshape(at, step.path, step.step)}
+                onRefit={() => {
+                  if (!space.refit(at, step.path, step.step)) return;
+                  haptic("confirm");
+                  setSpark(plan ? "levelup" : "build");
+                }}
+              />
+            </>
+          )}
+          {!paths && (
+            <>
+              <div className="sp-parts">
+                {PARTS.map(({ id, name }, i) => (
                   <button
+                    key={id}
                     type="button"
-                    className="sp-main"
-                    disabled={!!why}
+                    aria-pressed={part === i}
+                    aria-label={name + (ship.levels[i] ? `, level ${ship.levels[i]}` : "")}
+                    className={ship.levels[i] ? "sp-built" : ""}
                     onClick={() => {
-                      if (!onBuild(at, part)) return;
-                      haptic("confirm");
+                      haptic();
+                      setPart(i);
                       setPreview(false);
-                      const last = level ? level === LEVELS.length - 1 : ship.count === PARTS.length - 1;
-                      setSpark(last ? "levelup" : "build");
                     }}
                   >
-                    {why ? `Need ${count(cost[missing] - state.has[missing])} more ${missing}` : level ? "Upgrade" : "Build"}
+                    <Art name={id} />
+                    {name}
+                    {ship.count === PARTS.length && (
+                      <span className="sp-level" aria-hidden="true">
+                        {LEVELS.map((_, l) => (
+                          <i key={l} className={l < ship.levels[i] ? "sp-full" : ""} />
+                        ))}
+                      </span>
+                    )}
                   </button>
+                ))}
+              </div>
+              <div className="sp-part">
+                <div className="sp-line">
+                  <h2>{SHIPS[at].parts[part]}</h2>
+                  {level > 0 && <span>{why === "built" ? "Built" : `Level ${level} of ${LEVELS.length}`}</span>}
                 </div>
-              </>
-            )}
-          </div>
+                <p>{perk(part, level || 1, level && (why === "" || why === "short") ? level + 1 : 0, state.beyond)}</p>
+                {why === "built" && <p className="sp-lock">Upgrades start when every part is built</p>}
+                {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name} is the highest level</p>}
+                {why === "locked" && <p className="sp-lock">After the {SHIPS[at - 1].name}</p>}
+                {(why === "" || why === "short") && (
+                  <>
+                    <div className="sp-cost">
+                      {["alloy", "crystal"].map((name) => (
+                        <Amount key={name} name={name} value={cost[name]} short={cost[name] > state.has[name]} />
+                      ))}
+                      {level > 0 && <span className="sp-look">{LEVELS[level].name}</span>}
+                    </div>
+                    <div className="sp-acts">
+                      <button type="button" className="sp-line-button" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+                        {preview ? "Previewing" : "Preview"}
+                      </button>
+                      <button
+                        type="button"
+                        className="sp-main"
+                        disabled={!!why}
+                        onClick={() => {
+                          if (!space.build(at, part)) return;
+                          haptic("confirm");
+                          setPreview(false);
+                          const last = level ? level === LEVELS.length - 1 : ship.count === PARTS.length - 1;
+                          setSpark(last ? "levelup" : "build");
+                        }}
+                      >
+                        {why ? needs(cost[missing] - state.has[missing], missing) : level ? "Upgrade" : "Build"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -444,7 +560,7 @@ function Stores({ state, week, book, logs, onGuide }) {
         "Fuel",
         state.pays.fuel + " an hour",
         state.next && state.progress,
-        state.next ? `${Math.floor(state.progress * 100)}% to ${the(state.next)}` : "for outposts",
+        state.next ? `${Math.floor(state.progress * 100)}% to ${the(state.next)}` : "for colonies",
       )}
       {store("alloy", "Alloy", state.pays.alloy + " an hour", goal ? state.has.alloy / goal.cost.alloy : 1, goal && "of " + count(goal.cost.alloy))}
       {store("crystal", "Crystal", state.pays.crystal + " an hour", goal ? state.has.crystal / goal.cost.crystal : 1, goal && "of " + count(goal.cost.crystal))}
@@ -453,7 +569,7 @@ function Stores({ state, week, book, logs, onGuide }) {
       {last && (
         <section className="sp-card">
           <div className="sp-line">
-            <h2>Last ride</h2>
+            <h2>Last workout</h2>
             <span>{title(last)}</span>
           </div>
           <div className="sp-gains">
@@ -477,7 +593,7 @@ const Gain = ({ name, value }) => (
   </span>
 );
 
-/** The rides of this week, and what is left to do for its bonus. */
+/** The workouts of this week, and what is left to do for its bonus. */
 export function Week({ week }) {
   return (
     <section className="sp-card">
@@ -488,7 +604,7 @@ export function Week({ week }) {
         </span>
       </div>
       <Blocks part={week.done / week.goal} of={week.goal} tone="week" />
-      <p>{week.full ? "Bonus earned" : week.byPlan ? "Finish all planned rides for a bonus" : "Finish 3 workouts for a bonus"}</p>
+      <p>{week.full ? "Bonus earned" : week.byPlan ? "Finish the whole plan for a bonus" : "Finish 3 workouts for a bonus"}</p>
     </section>
   );
 }
@@ -508,7 +624,7 @@ function Patches({ list, flown, now, year, onReport }) {
           <p>{now.fact}</p>
           {now.on && !now.earned && (
             <div className="sp-line">
-              <Blocks part={now.done / now.goal} of={now.goal} tone="week" label={`${now.done} of ${now.goal} rides`} />
+              <Blocks part={now.done / now.goal} of={now.goal} tone="week" label={`${now.done} of ${now.goal} workouts`} />
               <span className="sp-num">
                 {now.done} of {now.goal}
               </span>
@@ -518,8 +634,8 @@ function Patches({ list, flown, now, year, onReport }) {
             {now.earned
               ? "Patch earned"
               : now.on
-                ? `Rides until ${day(now.to, -1)}`
-                : `${now.goal} rides from ${day(now.from)}`}
+                ? `Workouts until ${day(now.to, -1)}`
+                : `${now.goal} workouts from ${day(now.from)}`}
           </p>
         </div>
       </section>
@@ -654,7 +770,7 @@ function Crew({ people }) {
                   </small>
                   <span className="sp-story">{latest.story}</span>
                   <Blocks part={part} of={16} />
-                  <small>{next ? `${left} ${left === 1 ? "ride" : "rides"} to ${next}` : "Highest rank"}</small>
+                  <small>{next ? `${left} ${left === 1 ? "workout" : "workouts"} to ${next}` : "Highest rank"}</small>
                 </span>
               </button>
               {open === id && (
@@ -691,10 +807,16 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
   const stars = STARS.filter((star) => added["stop-" + star.id]);
   const power = useMemo(() => works({ ...book, ...added }), [book, added]);
   // What didn't fit into the store became cargo at once.
-  const overtime = useMemo(() => {
+  const before = useMemo(() => {
     const { ["ride-" + log.id]: _, ...before } = { ...book, ...added };
-    return (works({ ...book, ...added }, ride.at)?.all ?? 0) - (works(before, ride.at)?.all ?? 0);
+    return before;
   }, [book, added]);
+  const overtime = useMemo(() => (works({ ...book, ...added }, ride.at)?.all ?? 0) - (works(before, ride.at)?.all ?? 0), [before]);
+  const brought = useMemo(() => salvage({ ...book, ...added }), [before]);
+  const sites = useMemo(() => projects({ ...book, ...added }), [before]);
+  // What the ship did on this ride, apart from flying.
+  const flyer = useMemo(() => shipState({ ...book, ...added }).ships[ride.ship ?? 0], [before]);
+  const work = did(ride, { building: sites?.next || Object.keys(added).some((id) => id.startsWith("built-")), colonies: power?.colonies.length });
   const row = (name, title) => (
     <div className="sp-pay">
       <span className="sp-picked">
@@ -774,13 +896,23 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
                 </div>
               ),
           )}
+          {sites && ride.sec > 0 && <Built projects={sites} added={added} />}
           {row("fuel", "Fuel")}
           {row("alloy", "Alloy")}
           {row("crystal", "Crystal")}
+          {!!work.length && (
+            <div className="sp-extra">
+              {flyer.form ? <Small ship={flyer.id} form={flyer.form} levels={flyer.levels} look={null} /> : <Art name={flyer.id} />}
+              <h2>{flyer.name}</h2>
+              <span>{work.join(" · ")}</span>
+            </div>
+          )}
           {bonus && extra(<Art name="cheering" />, bonus.easy ? "Easy week done" : "Full week", bonus)}
           {crate && extra(<Art name="crate" />, "Supply crate", crate)}
           {arrived.map((stop) => extra(<Art name={stop.id} size={0.4} />, "Reached " + the(stop), stop))}
           {power?.on && ride.sec > 0 && extra(<Art name="power" />, "Outposts run until " + untilWhen(power.until), {})}
+          {brought.waiting > salvage(before).waiting &&
+            extra(<Salvage index={SALVAGE.indexOf(brought.find)} size={0.5} />, "Crew find: " + brought.find.name, {})}
           {overtime >= 1 && (
             <div className="sp-extra">
               <Art name="crate" />
@@ -802,7 +934,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
           {expedition.on && !expedition.earned && ride.done && (
             <div className="sp-extra sp-scanned">
               <h2>{expedition.name}</h2>
-              <Blocks part={expedition.done / expedition.goal} of={expedition.goal} tone="week" label={`${expedition.done} of ${expedition.goal} rides`} />
+              <Blocks part={expedition.done / expedition.goal} of={expedition.goal} tone="week" label={`${expedition.done} of ${expedition.goal} workouts`} />
             </div>
           )}
           {!scan.news.length && !scan.all && ride.sec > 0 && (

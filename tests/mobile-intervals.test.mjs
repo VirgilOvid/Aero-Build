@@ -88,6 +88,22 @@ test("activities", async () => {
   assert.equal(sent[0].url, ICU + "/activities?oldest=2026-09-23&newest=2026-12-21");
 });
 
+test("years of activities come with fewer fields", async () => {
+  const row = { id: 7, start_date_local: "2016-12-14T18:00:00", type: "Run", moving_time: 3600 };
+  const body = { key: "k", from: "2016-01-01", day: "2016-12-31", brief: true };
+  const short = client([row]);
+  assert.equal((await short.call("activities", body))[0].seconds, 3600);
+  assert.equal(short.sent.length, 1);
+  const url = new URL(short.sent[0].url);
+  assert.equal(url.searchParams.get("oldest"), "2016-01-01");
+  assert.ok(url.searchParams.get("fields").split(",").includes("stream_types"));
+  // Should Intervals.icu leave out the days, the whole rows are next.
+  const sent = [];
+  const call = createIntervals(async ({ url }) => (sent.push(url), { status: 200, data: url.includes("fields") ? [{ id: 7 }] : [row] }));
+  assert.equal((await call("activities", body)).length, 1);
+  assert.equal(sent[1], ICU + "/activities?oldest=2016-01-01&newest=2016-12-31");
+});
+
 test("the seconds of a ride", async () => {
   const { call, sent } = client([
     { type: "time", data: [0, 1, 2], valueType: "x" },

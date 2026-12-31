@@ -7,7 +7,7 @@ import { ZONES, formatTime } from "./IntervalProfileChart";
 import { doubtReason } from "./ftp.mjs";
 import { RideReview } from "./RideReview.jsx";
 import { DateRow, Even, Picks, Row, Switch } from "./Menu.jsx";
-import { EFFORTS, shortfall } from "./levels.mjs";
+import { EFFORTS, FINE, toExplain } from "./levels.mjs";
 import { daysToPick, freeDay } from "./planner.mjs";
 import { findWorkout, rideKcal } from "./training.mjs";
 
@@ -62,16 +62,14 @@ export const causes = [
   ["sleep", "Sleep"],
   ["illness", "Illness"],
 ];
-const questions = { early: "Why cut short?", eased: "Why turned down?", paused: "Why paused?" };
 /** What the end of a ride asks. "Too hard" is a choice only if the ride did not go as planned. */
 export function causeQuestion(ride) {
   const short = ride.workout.isTrainerTest
     ? ""
-    : shortfall({ ...ride, seconds: ride.elapsedSec }, ride.workout);
-  return {
-    label: questions[short] || "Anything wrong?",
-    options: short ? causes : causes.filter(([id]) => id !== "too_hard"),
-  };
+    : toExplain({ ...ride, seconds: ride.elapsedSec }, ride.workout, ride.samples);
+  if (!short) return { label: "Anything wrong?", options: causes.filter(([id]) => id !== "too_hard") };
+  if (short === "early") return { label: "Why cut short?", options: causes };
+  return { label: "Why did you struggle?", options: [...causes, [FINE, "I didn’t struggle", 3]] };
 }
 /** For the ride history. Empty when the rider gave no reason. */
 export const causeText = (log) =>

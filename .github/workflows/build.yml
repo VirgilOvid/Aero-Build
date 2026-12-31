@@ -18,15 +18,73 @@ on:
 permissions:
   contents: read
 jobs:
+  # `tag` is the release this run makes, if any. Merging the notes of a new version into main
+  # releases it. `name` is what its packages are called inside. A check before the merge has it too.
+  # `linux`, `android` and `iphone` are "passed" when the tests there passed before the merge.
+  version:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      name: ${{ steps.release.outputs.name }}
+      linux: ${{ steps.before.outputs.linux }}
+      android: ${{ steps.before.outputs.android }}
+      iphone: ${{ steps.before.outputs.iphone }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: release
+        run: |
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$version isn't a version"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v"$version"(-build\.[0-9]+)?$ ]] || { echo "::error::$GITHUB_REF_NAME isn't version $version"; exit 1; }
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "name=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REPOSITORY" = VirgilOvid/Aero-Build ] && [ -s "release-notes/$version.md" ]; then
+            tags=$(git ls-remote --tags origin "refs/tags/v$version")
+            if [ -n "$tags" ]; then
+              echo "$version is out already."
+            else
+              echo "name=v$version" >> "$GITHUB_OUTPUT"
+              if [ "$GITHUB_EVENT_NAME $GITHUB_REF" = "push refs/heads/main" ]; then
+                echo "tag=v$version" >> "$GITHUB_OUTPUT"
+              elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+                echo "::notice::Merging this releases Aero $version."
+              fi
+            fi
+          fi
+      # Only when the merged branch had exactly this code. In doubt the release tests it again.
+      - name: Tests that passed before the merge
+        id: before
+        if: steps.release.outputs.tag != '' && github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commits=repos/$GITHUB_REPOSITORY/commits
+          code() { gh api "$commits/$1" --jq .commit.tree.sha; }
+          passed() {
+            gh api -X GET "$commits/$head/check-runs" -f check_name="$1" --jq '[.check_runs[] | select(.app.slug == "github-actions").conclusion] | length > 0 and all(. == "success")' | grep -qx true
+          }
+          head=$(gh api "$commits/$GITHUB_SHA" --jq '.parents[1].sha // empty') || head=
+          [ -n "$head" ] && new=$(code "$GITHUB_SHA") && [ "$new" = "$(code "$head")" ] || { echo "This may not be exactly the code of a merged branch. All tests run."; exit 0; }
+          for one in 'linux=test-and-package (ubuntu-22.04)' android=device-tests iphone=iphone-tests; do
+            if passed "${one#*=}"; then echo "${one%%=*}=passed" | tee -a "$GITHUB_OUTPUT"; else echo "${one#*=} runs again."; fi
+          done
+
   test-and-package:
+    needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
+      AERO_RELEASE: ${{ needs.version.outputs.name }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(format('["ubuntu-22.04"{0}{1}]', (inputs.windows || github.ref_type == 'tag') && ',"windows-latest"' || '', (inputs.mac || github.ref_type == 'tag') && ',"macos-26","macos-26-intel"' || '')) }}
+        os: ${{ fromJSON(format('["ubuntu-22.04"{0}{1}]', (inputs.windows || needs.version.outputs.tag != '') && ',"windows-latest"' || '', (inputs.mac || needs.version.outputs.tag != '') && ',"macos-26","macos-26-intel"' || '')) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,8 +97,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+        if: runner.os != 'Linux' || needs.version.outputs.linux != 'passed'
       - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
       - run: python -m unittest discover -s tests
+        if: runner.os != 'Linux' || needs.version.outputs.linux != 'passed'
       - run: python package_app.py
       - run: python tests/packaged_service.py
       - run: npm run installer
@@ -55,9 +115,23 @@ jobs:
           AERO_EXECUTABLE="$RUNNER_TEMP/app/Aero.app/Contents/MacOS/Aero" npm run test:desktop
         timeout-minutes: 8
       - run: python share.py
+      # The cache has 10 GB. Artifacts of a private repository have 500 MB, and a release is
+      # larger. So only a build that someone started by hand has artifacts.
+      - name: Keep the files for the release
+        if: needs.version.outputs.tag != ''
+        shell: bash
+        run: mkdir -p built/Aero-${{ matrix.os }} && mv release/v*/Aero-* release/v*/SHA256SUMS built/Aero-${{ matrix.os }}/
+      - uses: actions/cache/save@v4
+        if: needs.version.outputs.tag != ''
+        with:
+          key: release-${{ github.run_id }}-Aero-${{ matrix.os }}.${{ github.run_attempt }}
+          path: built/Aero-${{ matrix.os }}
+          enableCrossOsArchive: true
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Aero-${{ matrix.os }}
+          retention-days: 3
           path: |
             release/v*/Aero-*
             release/v*/SHA256SUMS
@@ -66,11 +140,13 @@ jobs:
   # GitHub often has no Mac with an Apple chip free, so an Intel one makes these files too.
   # The service has the code for both chips and is tested here. The app can't start here.
   apple-chip:
-    if: inputs.mac || github.ref_type == 'tag'
+    needs: version
+    if: inputs.mac || needs.version.outputs.tag != ''
     runs-on: macos-26-intel
     timeout-minutes: 30
     env:
       PYTHONUTF8: '1'
+      AERO_RELEASE: ${{ needs.version.outputs.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -91,45 +167,106 @@ jobs:
           ditto -x -k release/v*/Aero-Mac-arm64.zip "$RUNNER_TEMP/app"
           python tests/mac_app.py "$RUNNER_TEMP/app/Aero.app" arm64
           python tests/packaged_service.py "$RUNNER_TEMP/app/Aero.app/Contents"
+      - name: Keep the files for the release
+        if: needs.version.outputs.tag != ''
+        shell: bash
+        run: mkdir -p built/Aero-apple-chip && mv release/v*/Aero-Mac-arm64.* built/Aero-apple-chip/
+      - uses: actions/cache/save@v4
+        if: needs.version.outputs.tag != ''
+        with:
+          key: release-${{ github.run_id }}-Aero-apple-chip.${{ github.run_attempt }}
+          path: built/Aero-apple-chip
+          enableCrossOsArchive: true
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Aero-apple-chip
+          retention-days: 3
           path: release/v*/Aero-Mac-arm64.*
           if-no-files-found: error
 
   # Only one repository has the signing key and offers the Android app.
   android:
-    if: github.ref_type == 'tag' && github.repository == 'VirgilOvid/Aero-Build'
+    needs: version
+    if: needs.version.outputs.tag != '' && github.repository == 'VirgilOvid/Aero-Build'
     uses: ./.github/workflows/android.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      tested: ${{ needs.version.outputs.android }}
     secrets: inherit
 
   # Without a signature, so every repository can make it.
   iphone:
-    if: github.ref_type == 'tag'
+    needs: version
+    if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/ios.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      tested: ${{ needs.version.outputs.iphone }}
 
-  # A version tag makes a draft release. Aero offers the update after someone publishes it.
+  # A merge publishes the release. A tag makes a draft of it, for someone to publish.
   release:
-    if: github.ref_type == 'tag' && !cancelled()
-    needs: [test-and-package, apple-chip, android, iphone]
+    if: needs.version.outputs.tag != '' && !cancelled()
+    needs: [version, test-and-package, apple-chip, android, iphone]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: The tag is this version
+      # Without steps, the job never got a Mac. Then the files of the job apple-chip go out.
+      - name: No test failed
+        if: github.ref_type != 'tag'
         run: |
-          version=$(jq -r .version package.json)
-          [[ "$TAG" =~ ^v"$version"(-build\.[0-9]+)?$ ]] || { echo "$TAG isn't version $version"; exit 1; }
-      - uses: actions/download-artifact@v4
+          failed=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and (.name != "test-and-package (macos-26)" or (.steps | length) > 0)) | .name')
+          [ -z "$failed" ] || { echo "::error::Not released, because this failed: ${failed//$'\n'/, }"; exit 1; }
+      - uses: actions/cache/restore@v4
         with:
-          path: built
-          pattern: Aero-*
+          key: release-${{ github.run_id }}-Aero-ubuntu-22.04.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-ubuntu-22.04.
+          path: built/Aero-ubuntu-22.04
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-windows-latest.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-windows-latest.
+          path: built/Aero-windows-latest
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-macos-26.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-macos-26.
+          path: built/Aero-macos-26
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-macos-26-intel.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-macos-26-intel.
+          path: built/Aero-macos-26-intel
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-apple-chip.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-apple-chip.
+          path: built/Aero-apple-chip
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-android.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-android.
+          path: built/Aero-android
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-iphone.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-iphone.
+          path: built/Aero-iphone
+          enableCrossOsArchive: true
       # The app's device tests can fail after it was packaged.
       - if: needs.android.result != 'success'
         run: rm -rf built/Aero-android
@@ -149,6 +286,16 @@ jobs:
             python3 packaging/iphone_source.py files/Aero-iPhone.ipa "$TAG" "$GH_REPO" > files/Aero-iPhone.json
           fi
           cd files && sha256sum Aero-* > SHA256SUMS && cat SHA256SUMS
-      - run: |
+      - name: Draft
+        if: github.ref_type == 'tag'
+        run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Aero ${TAG#v}" --generate-notes
           gh release upload "$TAG" files/* --clobber
+      - name: Publish
+        if: github.ref_type != 'tag'
+        run: |
+          (cd files && ls Aero-Android.apk Aero-iPhone.{ipa,json} Aero-Linux-x64.{deb,tar.gz} Aero-Mac-{arm64,x64}.{dmg,zip} Aero-Setup-x64.exe Aero-Windows-x64.zip Aero-source.zip)
+          # The run of another merge can be faster.
+          tags=$(git ls-remote --tags origin "refs/tags/$TAG")
+          [ -z "$tags" ] || { echo "::notice::$TAG is out already."; exit 0; }
+          gh release create "$TAG" files/* --target "$GITHUB_SHA" --title "Aero ${TAG#v}" --notes-file "release-notes/${TAG#v}.md" --latest

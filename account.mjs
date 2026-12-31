@@ -2,6 +2,7 @@
 // are in shared/account.ts. The requests and the key are in mobile/account.ts on
 // Android and in account.py on the desktop.
 import { useSyncExternalStore } from "react";
+import { past } from "./pastStore.mjs";
 import { newRider, onEdit, put, setting } from "./saved.mjs";
 import { api } from "./services.mjs";
 import { newState, same, syncAccount } from "./shared/account.ts";
@@ -15,7 +16,10 @@ const SOON = 5000; // After the last change.
 const OFTEN = 5 * 60000; // For news from the other devices.
 const FRESH = 60000;
 
-export function createAccount({ call, now = Date.now }) {
+/** Where the history is (pastStore.mjs). */
+const nowhere = { open: async () => {}, months: () => ({}), put: async () => {}, forget() {} };
+
+export function createAccount({ call, now = Date.now, past = nowhere }) {
   let info = {
     /** Signed in. */
     on: false,
@@ -59,6 +63,7 @@ export function createAccount({ call, now = Date.now }) {
     plans: setting("plans"),
     planMeta: setting("planMeta"),
     space: setting("space"),
+    sessions: setting("sessions"),
   });
   const edited = () => setting("account")?.edited ?? {};
   const changes = (before, after) =>
@@ -70,6 +75,7 @@ export function createAccount({ call, now = Date.now }) {
   /** What syncs, and what is known of the account. */
   async function local() {
     const { workouts, rides, state } = await ask("local");
+    await past.open();
     return { data: { workouts, rides }, state: { ...newState(), ...state } };
   }
 
@@ -80,21 +86,25 @@ export function createAccount({ call, now = Date.now }) {
       if (stopped()) throw new Stopped();
     };
     return {
-      fresh: newRider,
+      // Before it was in the account, the game could be on at one device and off at another. Then
+      // it's on: a device where it was off says nothing until the rider turns it off there.
+      fresh: { ...newRider, useSpace: false },
       check: readItem,
       now,
       async read() {
         const { data, state } = await local();
         go();
-        return { local: { ...settings(), ...data }, state: { ...state, edited: edited() } };
+        return { local: { ...settings(), ...data, past: past.months() }, state: { ...state, edited: edited() } };
       },
       async save(change) {
         const { data, state } = await local();
         go();
         // Up to put() without a pause, so that nothing the rider does gets lost.
-        const next = change({ ...settings(), ...data }, { ...state, edited: edited() });
+        const before = past.months();
+        const next = change({ ...settings(), ...data, past: before }, { ...state, edited: edited() });
         const { edited: left, ...known } = next.state;
-        const { workouts, rides, ...rest } = next.local;
+        const { workouts, rides, past: months, ...rest } = next.local;
+        const written = past.put(changes(before, months));
         put({ ...rest, account: { ...setting("account"), edited: left } });
         const news = {
           workouts: changes(data.workouts, workouts),
@@ -102,6 +112,8 @@ export function createAccount({ call, now = Date.now }) {
           state: known.version === state.version ? null : known,
         };
         const changed = Object.keys({ ...news.workouts, ...news.rides }).length > 0;
+        // Aero never asks again for what it has by then.
+        await written;
         if (news.state || changed) await ask("apply", news);
         update({ loaded: true });
         if (changed) refresh();
@@ -223,6 +235,7 @@ export function createAccount({ call, now = Date.now }) {
   function begin(email, id) {
     const other = !!setting("account") && setting("account").email !== email;
     const login = { version: 0, other };
+    if (other) void past.forget();
     put({ account: { email, id, on: true, edited: {}, last: null, ...(other && { login }) } });
   }
 
@@ -329,7 +342,7 @@ export function createAccount({ call, now = Date.now }) {
   };
 }
 
-export const account = createAccount({ call: (body) => api("account", body) });
+export const account = createAccount({ call: (body) => api("account", body), past });
 export const useAccount = () => useSyncExternalStore(account.watch, account.info);
 
 if (typeof document !== "undefined") {

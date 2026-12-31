@@ -177,14 +177,15 @@ function guessedEffort({ seconds, minIntensityPct: least = 100 }, w, kind) {
   );
 }
 
+/** Rides from before 0.4.8 have no targets. */
+const hasTargets = ({ ftp }, samples) => ftp > 0 && samples?.length > 0 && samples.every((row) => row[5] > 0 && row[6] > 0);
+
 export function riddenLevel(log, w, samples) {
   const kind = kindOf(w);
   const ftp = log.ftp;
   if (log.outside && Number.isFinite(log.level)) return log.level; // From outside.mjs
   if (!PROGRESS[kind]) return within(steady(kind, log.seconds / 60, Math.min(w.ifVal, log.ifVal ?? w.ifVal)));
-  // Rides from before 0.4.8 have no targets.
-  const known = ftp > 0 && samples?.length && samples.every((row) => row[5] > 0 && row[6] > 0);
-  const effort = known ? riddenEffort(samples, ftp, kind) : guessedEffort(log, w, kind);
+  const effort = hasTargets(log, samples) ? riddenEffort(samples, ftp, kind) : guessedEffort(log, w, kind);
   return levelOfEffort(effort, kind);
 }
 
@@ -209,21 +210,44 @@ export const EFFORTS = [
 export const USUAL_EFFORT = 5;
 /** The answer in words. Older rides have numbers in between. */
 export const effortText = ({ rpe }) => rpe && `${(EFFORTS.findLast(([value]) => rpe >= value) ?? EFFORTS[0])[1]} effort`;
-/** From this intensity on, a ride was turned down: one step of the 5% buttons. */
-const EASED = 97;
+/** This much less intensity is turned down. */
+const EASED = 3;
+/** Whether the work of a ride had `less` intensity than planned, and whether the rider
+ * turned it down on the way (`eased`): for a tenth of the work, and 30 seconds at least.
+ * So a key that was hit by accident doesn't count, and neither does an easier warm-up or
+ * rest, or a ride that began with less. */
+function easierWork(log, w, samples) {
+  const least = log.minIntensityPct ?? 100;
+  if (!hasTargets(log, samples)) return { less: least < 100, eased: least <= 100 - EASED };
+  const floor = PROGRESS[kindOf(w)]?.floor ?? 100 * w.ifVal - 5;
+  const work = samples.filter(([, , , , , target, pct]) => target / (log.ftp * pct * 1e-4) >= floor - 0.4).map((row) => row[6]);
+  const began = Math.min(100, samples[0][6]);
+  const eased = work.filter((pct) => pct <= began - EASED).length;
+  return { less: work.some((pct) => pct < 100), eased: eased >= Math.max(30, work.length / 10) };
+}
 /** How a ride differed from its workout: ended "early", turned down ("eased"), "paused" in
  * a hard block, or "" for none of these. Skipped time counts as ending early. */
-export function shortfall(ride, workout) {
+export function shortfall(ride, workout, samples) {
   const planned = workout.durationSec || workout.durationMin * 60 || 1;
   if (ride.seconds < planned * 0.9) return "early";
-  if ((ride.minIntensityPct ?? 100) <= EASED) return "eased";
+  if (easierWork(ride, workout, samples).eased) return "eased";
   return ride.ergBailoutCount > 0 ? "paused" : "";
+}
+const missed = (did, w) => did < levelOf(w) - 0.3;
+/** What the end of a ride asks about: the same, or power that wasn't held ("low"). So
+ * nothing counts against the rider without a question. */
+export function toExplain(ride, workout, samples) {
+  const short = shortfall(ride, workout, samples);
+  if (short || ride.avgWatts == null || easierWork(ride, workout, samples).less) return short;
+  return missed(riddenLevel(ride, workout, samples), workout) ? "low" : "";
 }
 
 /** From this answer on, a ride that was cut short or turned down needs no reason. */
 const VERY_HARD = 8;
 /** Reasons that say nothing about a rider's level. */
 const EXCUSES = ["sleep", "nutrition", "illness", "time", "hardware"];
+/** The answer of a rider who didn't struggle. The ride counts for what was ridden. */
+export const FINE = "none";
 const MOST = 1; // The most that one ride changes.
 
 /** What a ride says about a rider with this `level` for its kind, and whether it was `tooHard`
@@ -234,13 +258,15 @@ export function levelAfter(level, log, w, { samples, tired, did = riddenLevel(lo
   const rpe = Number(log.rpe) || 6;
   const limit = FEELS[kind]?.[1] ?? LIMIT;
   const said = log.failureCauseCode === "too_hard";
-  const short = shortfall(log, w);
+  const fine = log.failureCauseCode === FINE;
+  const short = shortfall(log, w, samples);
+  const { less } = easierWork(log, w, samples);
   // Only the rider knows why a ride was cut short or turned down (causeQuestion).
-  const unsaid = !said && rpe < VERY_HARD && (short === "early" || short === "eased");
+  const unsaid = !said && rpe < VERY_HARD && (short === "early" || less);
   // On the road, less power may only be the road.
-  const excused = tired || !!log.outside || EXCUSES.includes(log.failureCauseCode || "") || unsaid;
-  const struggled = short !== "early" || (log.minIntensityPct ?? 100) <= EASED || log.ergBailoutCount > 0;
-  const failed = said || (did < levelOf(w) - 0.3 && struggled);
+  const excused = tired || fine || !!log.outside || EXCUSES.includes(log.failureCauseCode || "") || unsaid;
+  const struggled = !fine && (short !== "early" || less || log.ergBailoutCount > 0);
+  const failed = said || (missed(did, w) && struggled);
   const tooHard = failed || rpe >= limit;
   let next = level;
   if (tooHard) {

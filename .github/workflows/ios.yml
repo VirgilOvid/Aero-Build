@@ -3,6 +3,14 @@ on:
   workflow_dispatch:
   # build.yml calls this for a release.
   workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      # "passed" leaves the tests out.
+      tested:
+        type: string
+        default: ''
   pull_request:
     branches: [main]
   push:
@@ -49,14 +57,26 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw Payload/App.app/Info.plist)" = app.aero.trainer
           test "$(plutil -extract CFBundleShortVersionString raw Payload/App.app/Info.plist)" = "$(jq -r .version package.json)"
           jq -e '.packageClassList | index("BluetoothLe")' Payload/App.app/capacitor.config.json
+      - name: Keep the file for the release
+        if: inputs.tag != ''
+        run: mkdir -p built/Aero-iphone && mv Aero-iPhone.ipa built/Aero-iphone/
+      - uses: actions/cache/save@v4
+        if: inputs.tag != ''
+        with:
+          key: release-${{ github.run_id }}-Aero-iphone.${{ github.run_attempt }}
+          path: built/Aero-iphone
+          enableCrossOsArchive: true
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
         with:
           name: Aero-iphone
+          retention-days: 3
           path: Aero-iPhone.ipa
           if-no-files-found: error
   # The page in a real iPhone WebView, the Keychain, the files and the screens. The
   # simulator has no Bluetooth.
-  device-tests:
+  iphone-tests:
+    if: inputs.tested != 'passed'
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
@@ -111,9 +131,12 @@ jobs:
             jq -r '.. | objects | select(.nodeType == "Test Case" or .nodeType == "Failure Message") | "\(.result // "  ") \(.name)"'
       - if: always()
         run: tail -n 40 "$RUNNER_TEMP/sync.log"
+      # The tests are over. They passed or failed without these files.
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: iphone-screenshots
+          retention-days: 3
           path: ${{ runner.temp }}/pictures/*.png
           if-no-files-found: ignore

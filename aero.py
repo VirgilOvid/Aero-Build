@@ -30,6 +30,11 @@ PORT = int(os.environ.get("AERO_PORT", "18732"))
 HOST = f"127.0.0.1:{PORT}"
 URL = "http://" + HOST
 ICU = "https://intervals.icu/api/v1/athlete/0"
+# What Aero reads of an activity.
+ICU_FIELDS = (
+    "id,start_date_local,start_date,name,type,source,trainer,moving_time,distance,icu_distance,"
+    "icu_training_load,icu_rpe,icu_intensity,calories,stream_types"
+)
 # The seconds of a ride: what to ask for
 STREAMS = ("time", "watts", "heartrate", "cadence", "velocity_smooth")
 trainer = Trainer()
@@ -155,6 +160,13 @@ def athlete_profile(data):
                     add("eFtp", model.get("ftp"), 50, 600)
                     add("wPrime", model.get("wPrime"), 1, 200000)
     add("ftp", data.get("icu_ftp"), 50, 600)
+    # Threshold paces come in meters a second. Aero has seconds a km, and for 100 m.
+    for field, kind, meters, low, high in (("runPace", "Run", 1000, 120, 900), ("swimPace", "Swim", 100, 40, 400)):
+        for sport in sports if isinstance(sports, list) else ():
+            types = sport.get("types") if isinstance(sport, dict) else None
+            speed = sport.get("threshold_pace") if isinstance(types, list) and kind in types else None
+            if type(speed) in (int, float) and speed > 0:
+                add(field, int(meters / speed + 0.5), low, high)
     return profile
 
 
@@ -298,16 +310,21 @@ async def api(req):
                     data = await fetch(session, "GET", ICU, headers=headers)
                     return web.json_response(athlete_profile(data))
                 if op == "activities":
-                    recent = await fetch(
-                        session,
-                        "GET",
-                        ICU + "/activities",
-                        headers=headers,
-                        params={
-                            "oldest": str(date.fromisoformat(body["from"])),
-                            "newest": str(date.fromisoformat(body["day"])),
-                        },
-                    )
+                    params = {
+                        "oldest": str(date.fromisoformat(body["from"])),
+                        "newest": str(date.fromisoformat(body["day"])),
+                    }
+                    url = ICU + "/activities"
+                    recent = None
+                    if body.get("brief"):
+                        # Years of them are megabytes with all their fields.
+                        brief = {**params, "fields": ICU_FIELDS}
+                        recent = await fetch(session, "GET", url, headers=headers, params=brief)
+                        # Without the days it's not the same as without `fields`.
+                        if not isinstance(recent, list) or any("start_date_local" not in row for row in recent):
+                            recent = None
+                    if recent is None:
+                        recent = await fetch(session, "GET", url, headers=headers, params=params)
                     return web.json_response(
                         [
                             {

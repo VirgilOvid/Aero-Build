@@ -3,7 +3,7 @@
 // finds them sooner. Nothing of this is in the log book: it follows from the rides that
 // are, so rides from before the atlas count too, and two devices always agree.
 import { SETS } from "./finds.mjs";
-import { share } from "./rides.mjs";
+import { plus, share } from "./rides.mjs";
 
 /** All finds in the order in which they come. A set starts about every 12 finds and takes
  * about 36, so three are open at a time, and one is complete every three months. */
@@ -20,7 +20,7 @@ export function atlas(book) {
   const found = [];
   let scanned = 0;
   for (const ride of rides) {
-    scanned += share(ride);
+    scanned += share(ride) * plus(ride, "scan");
     // A tiny bit less is enough, because a third three times isn't quite one.
     while (found.length < FINDS.length && scanned > found.length + 1 - 1e-6) found.push({ ...FINDS[found.length], at: ride.at });
   }

@@ -6,6 +6,7 @@ import { title } from "./Desk.jsx";
 import { ExperienceField, Field, Group, Row, UnitsField, WeightField } from "./Menu.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
 import { workoutOf } from "./MobileRideSheet.jsx";
+import { CALLED, SportField } from "./PlanFields.jsx";
 import { createRampTestWorkout } from "./planner.mjs";
 import { dayKey } from "./training.mjs";
 
@@ -67,7 +68,7 @@ export default function MobileProfile({
         <Group>
           <Row icon={TrendingUp} label="Progress" note="Fitness, zones, FTP" onClick={onProgress} />
         </Group>
-        <Group title="Rider">
+        <Group title={CALLED[profile.sport ?? "ride"]}>
           <Field label="Name" type="text" value={profile.name} disabled={syncing} onChange={(name) => change({ name })} />
           <Field
             label="FTP"
@@ -84,6 +85,7 @@ export default function MobileProfile({
             disabled={syncing}
             onChange={(weightKg) => change({ weightKg })}
           />
+          <SportField value={profile.sport} onChange={(sport) => change({ sport })} />
           <ExperienceField value={profile.experience} onChange={(experience) => change({ experience })} />
           <Field
             label="Max heart rate"

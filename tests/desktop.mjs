@@ -72,7 +72,8 @@ try {
       httpFailures.push([new URL(res.url()).pathname, res.status()]);
   });
   await w.waitForLoadState("domcontentloaded");
-  w.setDefaultTimeout(5500);
+  // The Macs on GitHub can take several times as long as a computer at home.
+  w.setDefaultTimeout(process.env.CI ? 20000 : 5500);
   const shot = async (name) => {
     if (process.env.AERO_SHOTS)
       await w.screenshot({ path: join(process.env.AERO_SHOTS, name + ".png") });
@@ -151,6 +152,18 @@ try {
   assert.ok(await setup.getByRole("button", { name: "Connect", exact: true }).isDisabled());
   await next("Back");
   await next("No thanks");
+  // The sport. A runner has no FTP and no ramp test.
+  await setup.getByRole("heading", { name: "Which sport?" }).waitFor();
+  await next("Running");
+  await shot("setup-sport");
+  await next("Continue");
+  await setup.getByRole("heading", { name: "Runner" }).waitFor();
+  await setup.getByLabel("Run pace").waitFor();
+  assert.match(await setup.innerText(), /Step 4 of 7/);
+  await next("Back");
+  await next("Cycling");
+  await next("Continue");
+  assert.match(await setup.innerText(), /Step 4 of 8/);
   // The rider profile. Nothing looks filled in before the rider did it.
   const go = setup.getByRole("button", { name: "Continue", exact: true });
   const weight = setup.getByLabel("Weight");
@@ -224,7 +237,7 @@ try {
   await next("Turn off");
   assert.match(await setup.innerText(), /Space game\s+Off/);
   assert.match(await setup.innerText(), /Intervals\.icu\s+Off\s+AI coach\s+Not set up/);
-  await next("Let’s ride");
+  await next("Let’s go");
   await setup.waitFor({ state: "detached" });
   const seen = async () => await w.locator("main").innerText();
   assert.doesNotMatch(await seen(), /HRV|Sleep/);
@@ -744,7 +757,12 @@ try {
       json: { ctl: 40, atl: 61, hrv: 60, restingHR: 52, sleepSecs: 25200 },
     }),
   );
-  await w.route("**/api/activities", (r) => r.fulfill({ json: [] }));
+  // Years ago, so that only the whole history has them.
+  const longAgo = [["i1", "2019-07-01"], ["i2", "2024-03-03"]].map(([id, day]) => ({ id, day, start: day + "T08:00:00Z", name: "Before Aero", type: "Run", source: "GARMIN_CONNECT", seconds: 3000, tss: 40 }));
+  await w.route("**/api/activities", (r) => {
+    const { from, day } = r.request().postDataJSON();
+    return r.fulfill({ json: longAgo.filter((a) => a.day >= from && a.day <= day) });
+  });
   let athleteCalls = 0;
   await w.route("**/api/athlete", (r) => {
     athleteCalls++;
@@ -783,8 +801,11 @@ try {
     await loaded;
     await settings("Connections");
     await w.waitForFunction((key) => document.querySelector('.stack input[type="password"]').value === key, login ?? "");
-    assert.equal(await icu.getByRole("button", { name: /^Disconnect On every device$/ }).count(), login ? 1 : 0);
+    assert.equal(await icu.getByRole("button", { name: /^Disconnect Also removes its activities, on every device$/ }).count(), login ? 1 : 0);
     if (login) await waitText("Fitness 40 · Fatigue 61");
+    // The history comes and goes with the login.
+    if (login) await waitText("2 since 2019");
+    else await icu.getByText("Activities", { exact: true }).waitFor({ state: "hidden" });
     if (version === 2) await shot("connections-shared");
     await settings("Account and sync");
     await panel.getByText("Synced just now").waitFor();
@@ -799,7 +820,8 @@ try {
   const { age, ...told } = account.logins.at(-1);
   assert.deepEqual(told, { action: "login", service: "intervals", since: 4, login: null });
   assert.ok(age >= 0 && age < 60000);
-  // The same login once more.
+  // The same login once more. From here on it's a rider without a history.
+  longAgo.length = 0;
   account.login = { version: 6, login: "fixture-icu" };
   const reloaded = w.waitForRequest((r) => r.url().endsWith("/api/wellness"));
   await panel.getByRole("button", { name: "Sync now" }).click();
@@ -1007,6 +1029,7 @@ try {
     hr: 129,
     kph: 20,
     sources: { watts: "trainer", rpm: "power", hr: "belt", kph: "trainer" },
+    ageMs: { watts: 100, rpm: 100, hr: 100, kph: 100 },
     features: { erg: true, resistance: true, grade: true },
     owner: false,
   });
@@ -1038,7 +1061,8 @@ try {
         }
         calls.push(params.watts);
         state.owner = params.watts !== null;
-        if (!state.watts && state.owner)
+        // No reading is a lost signal. 0 W is a rider who rests.
+        if (state.watts == null && state.owner)
           return r.fulfill({
             status: 400,
             json: { error: "Power signal lost" },
@@ -1098,6 +1122,12 @@ try {
     // Back to a window, which started as large as the screen.
     await w.waitForFunction(() => outerWidth < screen.availWidth * 0.95 && outerHeight < screen.availHeight * 0.95);
   }
+  // The intensity goes up by 1%, with a way back.
+  const tune = w.getByRole("group", { name: "Workout intensity" });
+  await tune.getByRole("button", { name: "More intensity" }).click();
+  await tune.getByText("101%").waitFor();
+  await tune.getByRole("button", { name: "Reset" }).click();
+  await tune.getByText("100%").waitFor();
   // A small window over all others, so that a film has the screen. The ride goes on behind it.
   {
     const shown = () =>
@@ -1116,7 +1146,7 @@ try {
       const opened = app.waitForEvent("window");
       await open();
       const page = await opened;
-      await page.getByText("Heart rate").waitFor();
+      await page.locator(".mini-bpm").waitFor();
       for (let tries = 0; (await shown())["Aero Trainer"].seen; tries++) {
         assert.ok(tries < 40, "Aero's own window is still there");
         await page.waitForTimeout(50);
@@ -1133,20 +1163,43 @@ try {
     };
     await w.mouse.move(300, 300);
     // A Mac's Dock grows a little once the small window is open, and takes that from the area.
-    const { area } = (await shown())["Aero Trainer"];
+    const beforeMini = await shown();
+    const { area } = beforeMini["Aero Trainer"];
     let mini = await small(() => click("Mini"));
     const place = await shown();
     assert.ok(place.Aero.over);
     assert.ok(place.Aero.top + place.Aero.height <= area.y + area.height + 1);
-    if (desk.displays.length === 1) assert.ok(place["Aero Media"].top + place["Aero Media"].height <= place.Aero.top + 1, "Plex lies under the small window");
-    const left = () => mini.locator(".mini-foot > span:not(.mini-plot)").innerText();
+    if (desk.displays.length === 1) {
+      for (const field of ["left", "top", "width", "height"])
+        assert.equal(place["Aero Media"][field], beforeMini["Aero Media"][field], "Mini moved the media window");
+    }
+    const left = () => mini.locator(".mini-total b").innerText();
     const before = await left();
-    await mini.waitForFunction((was) => document.querySelector(".mini-foot > span:not(.mini-plot)").innerText !== was, before);
+    await mini.waitForFunction((was) => document.querySelector(".mini-total b").innerText !== was, before);
     // A blank page can't load the fonts itself.
     await mini.waitForFunction(() => ["Inter", "DM Mono", "Public Sans"].every((name) => [...document.fonts].some((font) => font.family.includes(name) && font.status === "loaded")));
     if (process.env.AERO_SHOTS) await mini.screenshot({ path: join(process.env.AERO_SHOTS, "mini.png") });
+    const fits = await mini.evaluate(() =>
+      [...document.querySelectorAll(".mini-card b, .mini-card small")].every((text) => {
+        if (!text.offsetWidth) return true;
+        const box = text.parentElement.getBoundingClientRect();
+        const r = text.getBoundingClientRect();
+        return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1;
+      }));
+    assert.ok(fits, "mini player values should fit inside their tiles");
     const easy = calls.at(-1);
-    await mini.getByRole("button", { name: "5% harder" }).click();
+    await mini.getByRole("button", { name: "Adjust intensity" }).click();
+    // Each click is 1%, and holding goes on until it's let go.
+    const more = mini.getByRole("button", { name: "More intensity" });
+    await more.click();
+    await mini.getByRole("button", { name: "Intensity 101%, back to 100%" }).waitFor();
+    await more.dispatchEvent("pointerdown", { button: 0 });
+    await mini.waitForFunction(() => parseInt(document.querySelector(".mini-adjust button:nth-child(2)").textContent) > 104);
+    await more.dispatchEvent("pointerup");
+    const raised = mini.getByRole("button", { name: /^Intensity \d+%, back to 100%$/ });
+    const held = await raised.innerText();
+    await mini.waitForTimeout(400);
+    assert.equal(await raised.innerText(), held);
     // The click closes its own window, sometimes before Playwright hears that it worked.
     const expand = async () => {
       await mini.getByRole("button", { name: "Expand" }).click().catch((e) => {
@@ -1154,21 +1207,21 @@ try {
       });
       await large();
     };
-    await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).waitFor();
     for (let tries = 0; calls.at(-1) <= easy; tries++) {
       assert.ok(tries < 60, `The trainer still gets ${calls.at(-1)} W`);
       await mini.waitForTimeout(50);
     }
-    await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).click();
+    await raised.click();
+    await mini.getByRole("button", { name: "Close intensity controls" }).click();
     await mini.getByRole("button", { name: "Pause" }).click();
     await mini.getByRole("button", { name: "Resume" }).waitFor();
     assert.equal(calls.at(-1), null);
     await mini.getByRole("button", { name: "Resume" }).click();
     await mini.getByRole("button", { name: "Pause" }).waitFor();
-    // Without input only the numbers and the picture stay.
-    await mini.locator('[data-bars="rest"]').waitFor();
-    await mini.mouse.move(200, 40);
-    await mini.mouse.move(220, 40);
+    // The controls and the workout now have separate space, including at rest.
+    await mini.waitForTimeout(4100);
+    await mini.getByRole("button", { name: "Add one minute" }).waitFor();
+    assert.equal(await mini.locator(".mini-grip").evaluate((el) => getComputedStyle(el).webkitAppRegion), "drag");
     await expand();
     // It opens where it was left.
     mini = await small(() => key("M"));
@@ -1189,6 +1242,7 @@ try {
   }
   const onRide = await w.locator(".ride-frame").innerText();
   assert.match(onRide, /\d+ kcal/);
+  assert.match(onRide, /Ends\s+\d+:\d\d/);
   assert.doesNotMatch(onRide, /km\/h|mph/);
   // Pointing at an interval shows its averages so far.
   // The buttons lie over the lower part of the chart.
@@ -1218,10 +1272,13 @@ try {
   await clickWait(w, "Workout Control");
   await key("Up");
   assert.ok((await body()).includes("105%"));
+  // Neither the settings nor an option in them pause the ride.
+  const riding = calls.length;
   await key("Q");
   await w.getByRole("dialog").waitFor();
-  await w.waitForTimeout(250);
-  assert.equal(calls.at(-1), null);
+  await waitText("Workout running");
+  await waitText("Pause to change sensors");
+  await shot("quick-riding");
   await navigate("rb", true);
   const smoothing = w.getByLabel("Power shown");
   assert.ok(await smoothing.evaluate((el) => document.activeElement === el));
@@ -1233,8 +1290,34 @@ try {
   await navigate("a", true);
   assert.equal(await sounds.isChecked(), false);
   await navigate("b", true);
+  await clickWait(w, "Pause");
+  for (let tries = 0; calls.length < riding + 2; tries++) {
+    assert.ok(tries < 60, "The ride stands still");
+    await w.waitForTimeout(50);
+  }
+  assert.ok(!calls.slice(riding).includes(null));
+  // While the rider pedals, a key pauses with the second press.
+  await key("Space");
+  await waitText("Press again to pause");
+  assert.ok(!calls.slice(riding).includes(null));
+  await shot("ride-ask");
+  await w.waitForTimeout(300);
+  await key("Space");
+  await clickWait(w, "Resume");
+  await w.locator(".ride-main > .ride-paused").getByText("Paused").waitFor();
+  assert.equal(calls.at(-1), null);
+  await shot("ride-paused");
+  // One press is enough when nobody pedals.
+  await key("Space");
+  await clickWait(w, "Pause");
+  assert.equal(await w.locator(".ride-paused").count(), 0);
+  const { watts, rpm } = state;
+  Object.assign(state, { watts: 0, rpm: 0 });
+  await w.locator(".ride-box", { hasText: "Cadence" }).getByText(/^0\s*rpm$/).waitFor();
+  await key("P");
   await clickWait(w, "Resume");
   assert.equal(calls.at(-1), null);
+  Object.assign(state, { watts, rpm });
   // It never closes Aero during a ride. Quick settings can end the ride, and stay open.
   const quick = w.getByRole("dialog");
   if (mac) await w.evaluate(() => window.aero.close());
@@ -1337,7 +1420,7 @@ try {
   await clickWait(w, "Resume");
   await waitText("No power yet");
   assert.equal(calls.at(-1), null);
-  assert.equal(starts.length, 3);
+  assert.equal(starts.length, 4);
   const paused = calls.length;
   state.watts = 183;
   await w.waitForTimeout(1800);
@@ -1477,7 +1560,7 @@ try {
   await w.getByRole("dialog", { name: "Ride saved" }).waitFor();
   await shot("space-banked");
   await click("Go to ship");
-  for (const title of ["The ship", "An hour on the bike", "Full weeks"]) {
+  for (const title of ["The ship", "An hour of training", "Full weeks"]) {
     await guide.getByRole("heading", { name: title, exact: true }).waitFor();
     await shot("space-" + title.toLowerCase().replaceAll(" ", "-"));
     await guide.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1518,26 +1601,36 @@ try {
   await click("Build");
   await w.waitForFunction((n) => +document.querySelectorAll(".sp-has .sp-num")[1].textContent === n, alloy - 100);
   await waitText("Built");
-  // From the Moon on there are outposts. Rides power them, and the crew works there.
+  // From the Moon on there are outposts. Rides power them, and the crew works there. Pages
+  // come with the first thing on them.
+  const tabs = () => w.locator(".sp-tabs button").allInnerTexts();
+  assert.deepEqual(await tabs(), ["Ship", "Trip", "Patches"]);
   await w.evaluate(async () => {
     const book = JSON.parse(localStorage.getItem("aero:space"));
     const gift = { at: Date.now() - 1000, fuel: 5000, far: 5000, alloy: 500, crystal: 500 };
-    const ride = { ...gift, at: Date.now() - 3000, week: "2026-01-05", fuel: 0, far: 0, alloy: 0, crystal: 70, crew: 2 };
-    const there = { at: Date.now() - 2000 };
-    const space = { ...book, "week-more": gift, "ride-more": ride, "stop-moon": there, "stop-centauri": there };
+    // Four hours between the Moon and Alpha Centauri. The crew finds something on them.
+    const ride = { ...gift, at: Date.now() - 2000, week: "2026-01-05", sec: 14400, of: 240, done: true, fuel: 0, far: 0, alloy: 0, crystal: 0, crew: 2 };
+    const space = { ...book, "week-more": gift, "ride-more": ride, "stop-moon": { at: Date.now() - 3000 }, "stop-centauri": { at: Date.now() - 1000 } };
     localStorage.setItem("aero:space", JSON.stringify(space));
     await window.aero.savePreference("space", space);
   });
   await w.reload();
   await shipPage.click();
+  assert.deepEqual(await tabs(), ["Ship", "Trip", "Outposts", "Projects", "Colonies", "Atlas", "Crew", "Patches"]);
+  // The first building of a colony is free, and the others cost what the ship has on board.
+  await click("Colonies");
+  const colony = w.getByRole("region", { name: "Colony at Alpha Centauri" });
+  await colony.getByRole("button", { name: "Build Landing pad, free" }).click();
+  await colony.getByRole("button", { name: "Build Homes" }).click();
+  await colony.getByRole("button", { name: /^Upgrade Homes/ }).waitFor();
+  await colony.getByText("Camp").waitFor();
+  await shot("space-colony");
+  // The crew brought something back, and the rider decides.
   await click("Outposts");
-  await click("Stars");
-  await w.getByRole("heading", { name: "Landing pad" }).waitFor();
-  await click("Build");
-  await waitText("1 of 5 built");
-  await shot("space-outpost");
+  await w.getByRole("region", { name: "Crew find" }).getByRole("button", { name: /^Repair it/ }).click();
+  await w.getByRole("region", { name: "Crew find" }).waitFor({ state: "detached" });
+  assert.equal(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["salvage-0-1"].boost), 2);
   // On the Moon the first drill is free, and then it works.
-  await click("Moon");
   await click("Build Drill, free");
   await click("Choose");
   await shot("space-crew-job");
@@ -1549,7 +1642,7 @@ try {
   await w.evaluate(async () => {
     const DAYS = 2 * 86400000;
     const space = JSON.parse(localStorage.getItem("aero:space"));
-    for (const id of Object.keys(space)) if (/^(work|job|stop|ride)-/.test(id)) space[id].at -= DAYS;
+    for (const id of Object.keys(space)) if (/^(work|job|stop|ride|base|salvage)-/.test(id)) space[id].at -= DAYS;
     localStorage.setItem("aero:space", JSON.stringify(space));
     localStorage.setItem("aero:space-seen", Date.now() - DAYS);
     await window.aero.savePreference("space", space);
@@ -1558,10 +1651,38 @@ try {
   await shipPage.click();
   await w.getByRole("heading", { name: "While away" }).waitFor();
   await shot("space-away");
-  await click("Go to outposts");
+  await click("Go to colonies");
+  await colony.waitFor();
+  await click("Outposts");
   await shot("space-moon");
   await click("Upgrade Drill, 230 cargo");
   await waitText("Level 2");
+  // A machine at level 10 lets its place choose one of two ways.
+  await w.evaluate(async () => {
+    const space = JSON.parse(localStorage.getItem("aero:space"));
+    space["work-moon-0-10"] = { at: Date.now() - 1000, paid: { cargo: 0 } };
+    // The cargo of 100 hours pays for the telescope.
+    space["salvage-99-0"] = { at: Date.now() - 500, hours: 100 };
+    localStorage.setItem("aero:space", JSON.stringify(space));
+    await window.aero.savePreference("space", space);
+  });
+  await w.reload();
+  await shipPage.click();
+  await click("Outposts");
+  await shot("space-choice");
+  await w.getByRole("region", { name: "Choose one" }).getByRole("button", { name: /^Night shift/ }).click();
+  await w.getByRole("region", { name: "Choose one" }).waitFor({ state: "detached" });
+  await waitText("Night shift");
+  assert.ok(await w.evaluate(() => "path-moon-0-0" in JSON.parse(localStorage.getItem("aero:space"))));
+  // One project at a time, and the next rides build it.
+  await click("Projects");
+  const project = w.getByRole("region", { name: "Telescope" });
+  await project.getByRole("button", { name: "Build", exact: true }).click();
+  await project.getByText("1 week of training left").waitFor();
+  assert.deepEqual(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["project-telescope-1"].paid), { cargo: 2000 });
+  await shot("space-project");
+  await w.getByRole("button", { name: /^Star gate/ }).click();
+  await w.getByRole("region", { name: "Star gate" }).getByRole("button", { name: "After Telescope", disabled: true }).waitFor();
   await click("Trip");
   // The next star is chosen on the map.
   const map = w.locator(".sp-map"),
@@ -1570,6 +1691,7 @@ try {
   await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
   await map.getByRole("button", { name: "Sirius" }).click();
   await w.getByRole("heading", { name: "Sirius" }).waitFor();
+  await waitText("Crystal world");
   // A star that's not offered can be read about.
   // Another one can be in front of it, but the keyboard finds it.
   await map.getByRole("button", { name: "Vega" }).press("Enter");
@@ -1589,7 +1711,7 @@ try {
   await zoom.getByRole("button", { name: "Galaxy" }).click();
   await map.getByRole("button", { name: "Home" }).click();
   await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
-  assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["base-centauri-pad"].paid.fuel === 500));
+  assert.ok(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["base-centauri-homes"].paid.fuel === 700));
   // The ship is drawn in the paint that was bought. The service must allow reading its picture.
   await w.locator(".sp-tabs").getByRole("button", { name: "Ship", exact: true }).click();
   await w.getByRole("button", { name: "Paint", exact: true }).click();
@@ -1605,10 +1727,48 @@ try {
   await shot("space-paint");
   await click("Close the paint shop");
   assert.equal(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:profile")).look), "cherry plain flame");
+  // Two finished ships, and three weeks on the first one: it can be refitted, and fly again.
+  await w.evaluate(async () => {
+    const space = JSON.parse(localStorage.getItem("aero:space"));
+    const at = Date.now() - 1000;
+    for (const ship of ["plane", "rocket"])
+      for (const part of ["engine", "tanks", "power", "habitat", "shield", "comms"]) space[`part-${ship}-${part}`] ??= { at, paid: {} };
+    space["ride-flown"] = { at, week: "2026-01-05", sec: 3600, of: 20, fuel: 0, far: 0, alloy: 1000, crystal: 1000, ship: 0 };
+    localStorage.setItem("aero:space", JSON.stringify(space));
+    await window.aero.savePreference("space", space);
+  });
+  await w.reload();
+  await shipPage.click();
+  await click("Previous ship");
+  await w.getByRole("button", { name: "Flying", exact: true, pressed: true }).waitFor();
+  await click("Previous ship");
+  await w.getByRole("button", { name: "Fly", exact: true }).click();
+  await w.getByRole("button", { name: "Flying", exact: true, pressed: true }).waitFor();
+  await w.getByRole("button", { name: "Paths", exact: true }).click();
+  await w.getByRole("group", { name: "Explorer" }).getByRole("button", { name: "Explorer Mk III" }).click();
+  await waitText("After Mk II");
+  await w.getByRole("group", { name: "Racer" }).getByRole("button", { name: "Racer Mk II", exact: true }).click();
+  await waitText("3 of 3 weeks flown");
+  await shot("space-paths");
+  await w.getByRole("button", { name: "Refit", exact: true }).click();
+  await waitText("Level 1 of 10");
+  await w.getByRole("heading", { name: "Racer Mk II" }).waitFor();
+  await w.getByRole("button", { name: "Upgrade", exact: true }).click();
+  await waitText("Level 2 of 10");
+  // In the paint that was bought, too.
+  await w.waitForFunction(() => {
+    const canvas = document.querySelector(".sp-ship canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 75 && data[i + 2] === 64) return true;
+  });
+  await shot("space-refit");
+  const refitted = await w.evaluate(() => Object.entries(JSON.parse(localStorage.getItem("aero:space"))).filter(([id]) => /^(fly|refit|gear)-/.test(id)));
+  assert.deepEqual(refitted.map(([id]) => id.replace(/\d{9,}/, "")).sort(), ["fly-", "gear-afterburner-2", "refit-plane-racer-1"]);
+  assert.equal(refitted.find(([id]) => id.startsWith("fly-"))[1].ship, 0);
   // The year on one picture. It must reach the clipboard and a file whole.
   await click("Patches");
   await w.getByRole("button", { name: /^Flight report/ }).click();
-  await w.getByRole("img", { name: /^\d{4}: 1 rides?, / }).waitFor();
+  await w.getByRole("img", { name: /^\d{4}: 1 workouts?, / }).waitFor();
   await click("Copy");
   await waitText("Copied");
   assert.deepEqual(await app.evaluate(({ clipboard }) => clipboard.readImage().getSize()), { width: 1080, height: 1350 });
@@ -1712,8 +1872,9 @@ try {
         row[7].cadenceSource === "power",
     ),
   );
+  // And maybe a second of the rest at 0 W.
   assert.deepEqual(
-    [...new Set(recordings.ride.samples.map((x) => x[1]))],
+    [...new Set(recordings.ride.samples.map((x) => x[1]))].filter(Boolean),
     [177, 183],
   );
   console.log(
@@ -1822,8 +1983,10 @@ try {
     }),
   );
   const asked = [];
-  await w.route("**/api/streams", (r) => {
+  // A slow answer: the list loads again meanwhile.
+  await w.route("**/api/streams", async (r) => {
     asked.push(r.request().postDataJSON().id);
+    await new Promise((done) => setTimeout(done, 3000));
     return r.fulfill({ json: { time: seconds, watts: seconds.map(() => Math.round(ftp * 0.66)), heartrate: seconds.map(() => 130) } });
   });
   await w.reload();
@@ -1843,6 +2006,26 @@ try {
   await w.locator(".rides > li").nth(1).waitFor({ state: "detached" });
   assert.deepEqual(asked, ["i9"]);
   assert.equal(calls.length, paused);
+  // In the game it counts all the same, and so does a run.
+  await w.route("**/api/activities", (r) =>
+    r.fulfill({
+      json: [
+        { id: "i9", day: yesterday, start: yesterday + "T08:00:00Z", name: "Along the river", type: "Ride", seconds: 3700, tss: 45 },
+        { id: "i10", day: yesterday, start: yesterday + "T12:00:00Z", name: "Up the hill", type: "Run", seconds: 1800, tss: 40 },
+      ],
+    }),
+  );
+  await settings("Connections");
+  await refresh();
+  await settings("Ride");
+  await w.getByLabel("Space game").check();
+  await w.waitForFunction(() => JSON.parse(localStorage.getItem("aero:space"))["ride-icu-i10"]);
+  const paid = await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space")));
+  assert.deepEqual(["ride-icu-i9", "ride-icu-i10"].map((id) => [paid[id].sport, paid[id].sec, paid[id].done]), [[0, 3700, true], [1, 1800, true]]);
+  await shipPage.click();
+  await click("Stores");
+  await w.getByRole("heading", { name: "Last workout" }).waitFor();
+  await shot("space-others");
   console.log(
     "Paused recovery, original FTP, completed checkpoint and save without control passed",
   );

@@ -60,7 +60,8 @@ final class AppScreen implements AutoCloseable {
     void finishSetup() throws Exception {
         String open = "Boolean(document.querySelector('.welcome'))";
         waitFor(open + " || JSON.parse(localStorage.getItem('aero:profile') || '{}').welcomed === true", "true");
-        for (int i = 0; i < 7 && "true".equals(run(open)); i++) {
+        // More than the setup has pages, so that a new one doesn't stop every test.
+        for (int i = 0; i < 15 && "true".equals(run(open)); i++) {
             run("[...document.querySelectorAll('.welcome-foot button')].at(-1).click()");
             SystemClock.sleep(300);
         }
@@ -139,6 +140,12 @@ final class AppScreen implements AutoCloseable {
         waitFor("document.querySelector('.ride-play')?.textContent.trim()", "\"Pause\"");
     }
 
+    /** Nothing of the ride is cut off. After 4 seconds its bars slide away, a little past the
+     * edge. An input brings them back, so this looks at them in their place. */
+    void assertRideFits() throws Exception {
+        waitFor("(window.dispatchEvent(new WheelEvent('wheel')), " + ScreensTest.CUT_OFF + ")", "\"\"");
+    }
+
     void turn(boolean landscape) throws Exception {
         with((activity) -> activity.setRequestedOrientation(landscape
             ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -188,7 +195,9 @@ final class AppScreen implements AutoCloseable {
             if (expected.equals(value)) return;
             SystemClock.sleep(500);
         }
-        assertEquals(script + " on " + run("document.body.innerText.slice(0, 300)"), expected, value);
+        // An open sheet is at the end of the page.
+        assertEquals(script + " on " + run("document.body.innerText.replace(/^([^]{300})[^]+([^]{200})$/, '$1 … $2')"),
+            expected, value);
     }
 
     /** Wait for a promise. A rejection becomes its message, so a failed test says why. */
@@ -202,6 +211,9 @@ final class AppScreen implements AutoCloseable {
     void tap(String element) throws Exception {
         run(element + ".scrollIntoView({ block: 'center' })");
         SystemClock.sleep(500);
+        // A sheet can still be on its way up on a slow phone.
+        waitFor("document.getAnimations().some((a) => a.playState === 'running' &&" +
+            " a.effect.target?.contains(" + element + ") && a.effect.getComputedTiming().endTime < 1e6)", "false");
         String at = run("(() => { const r = " + element + ".getBoundingClientRect(), d = devicePixelRatio;" +
             " return (r.x + r.width / 2) * d + ' ' + (r.y + r.height / 2) * d; })()");
         String[] point = at.replace("\"", "").split(" ");

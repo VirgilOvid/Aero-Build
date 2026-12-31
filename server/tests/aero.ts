@@ -122,6 +122,8 @@ export function createDevice(aero: Aero, key: string, clock = 0) {
     planMeta: null,
     workouts: {},
     rides: {},
+    sessions: {},
+    past: {},
   };
   let state: State = newState();
   const recordings = new Map<string, unknown>();
@@ -151,7 +153,8 @@ export function createDevice(aero: Aero, key: string, clock = 0) {
     },
     // Its own tests are in tests/account.test.mjs.
     check: (_, value) => value,
-    fresh: FRESH,
+    // As in account.mjs.
+    fresh: { ...FRESH, useSpace: false },
     now,
   };
   return {

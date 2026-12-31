@@ -38,20 +38,32 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
   latest.current = { logs, rideDays, onRides };
   // The search can start over while a ride is saved. It must not count twice.
   const brought = useRef(new Set());
+  // It also starts over whenever the list loads. A request that runs then goes on.
+  const asked = useRef(new Map());
   // Rides from the rider's other devices come first.
   const go = ready && !!apiKey && (!on || loaded);
 
-  async function compare(activity, workout, signal) {
+  function streamsOf(id) {
+    const key = apiKey + " " + id;
+    if (!asked.current.has(key))
+      asked.current.set(
+        key,
+        api("streams", { key: apiKey, id })
+          .catch((e) => {
+            if (/HTTP 404/.test(e.message)) return {}; // Without a recording
+            throw e;
+          })
+          .finally(() => asked.current.delete(key)),
+      );
+    return asked.current.get(key);
+  }
+  async function compare(activity, workout) {
     if(activity.id?.toString().startsWith("import-")){
       const samples=activity.samples||[]
       const streams=Object.fromEntries(["time","watts","heartrate","cadence"].map((k,i)=>[k,samples.map(s=>s[i])]))
       return asPlanned(activity,streams,workout,setting("profile").ftp)
     }
-    const streams = await api("streams", { key: apiKey, id: activity.id }, signal).catch((e) => {
-      if (/HTTP 404/.test(e.message)) return {}; // Without a recording
-      throw e;
-    });
-    return asPlanned(activity, streams, workout, setting("profile").ftp);
+    return asPlanned(activity, await streamsOf(activity.id), workout, setting("profile").ftp);
   }
   /** Saves a ride. Returns what changed. */
   async function bring({ log, samples }, workout) {
@@ -89,7 +101,7 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
       for (const [workout, activity] of rides) {
         if (news.some(({ log }) => log.dateLabel === activity.day) || brought.current.has(outsideId(activity))) continue;
         // Without an answer, it's compared again the next time.
-        const ride = await compare(activity, workout, request.signal).catch(() => undefined);
+        const ride = await compare(activity, workout).catch(() => undefined);
         if (request.signal.aborted || brought.current.has(outsideId(activity))) break;
         if (ride === undefined) continue;
         if (ride?.done) news.push(await bring(ride, workout));
@@ -102,6 +114,10 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
 
   return {
     busy,
+    /** Whether a ride still has to be compared with the plan. */
+    waits: (activity) =>
+      !!apiKey &&
+      candidates({ activities: [activity], logs, plans, find, today, from: dayKey(-LOOK_BACK), compared: compared(), off: off(setting("profile")) }).length > 0,
     /** The places of an activity, for its map. */
     track: (id, signal) => api("track", { key: apiKey, id }, signal),
     /** The rider says that a ride is the planned one. */

@@ -2,12 +2,13 @@
 import React, { useEffect, useState } from "react";
 import { useAccount } from "./account.mjs";
 import { AccountPanel } from "./Account.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, IntervalsFields, PastRow, without } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
 import { CatalogField, ExperienceField, Field, Group, Row, Status, Switch, UnitsField, WeightField } from "./Menu.jsx";
 import { PhonePanel } from "./PhoneSync.jsx";
+import { SportField } from "./PlanFields.jsx";
 import { RideOptions } from "./RideOptions";
 import { RiderSettings } from "./Riders.jsx";
 import { SpaceSwitch } from "./space/on.jsx";
@@ -64,6 +65,7 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
         />
         {number("maxHr", "Max heart rate", 90, 240)}
         {number("restingHr", "Resting heart rate", 25, 160)}
+        <SportField value={profile.sport} onChange={(sport) => change({ sport })} />
         <ExperienceField value={profile.experience} onChange={(experience) => change({ experience })} />
         <UnitsField imperial={profile.imperial} onChange={(imperial) => change({ imperial })} />
         {intervals && (
@@ -91,10 +93,10 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
   );
 }
 
-function Rides({ profile, setProfile, route, fitDir, notify }) {
+function Rides({ hw, profile, setProfile, route, fitDir, notify }) {
   return (
     <div className="menu-rows">
-      <RideOptions profile={profile} setProfile={setProfile} route={route} />
+      <RideOptions hw={hw} profile={profile} setProfile={setProfile} route={route} />
       <CatalogField profile={profile} setProfile={setProfile} />
       <SpaceSwitch profile={profile} setProfile={setProfile} />
       <Row
@@ -155,10 +157,11 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
                 sync(includeProfile);
               }}
             />
+            {key && <PastRow />}
             {key && (
               <Row
                 label="Disconnect"
-                note={own.on && "On every device"}
+                note={without(own)}
                 tone="danger"
                 onClick={() => p.keep({ ...data, intervals: "" })}
               />

@@ -9,6 +9,7 @@ import { noteItems, readAccount, saveSettings } from "../shared/account.ts";
 import { readItem } from "../shared/checks.ts";
 import { generateTrainingPlan, mergeSchedule } from "../planner.mjs";
 import { BUILTIN } from "../builtin.mjs";
+import { planSports } from "../sports.mjs";
 import { workout as buildWorkout } from "../training.mjs";
 import { memoryStore } from "./memory-store.mjs";
 
@@ -99,18 +100,30 @@ describe("Items from the account", () => {
     const { toItems } = await import("../shared/account.ts");
     const preview = generateTrainingPlan(
       { startDate: "2026-06-22", rideDays: [2, 4, 6], weeklyHours: 6, longRideDays: [6], totalWeeks: 12,
-        eventDate: "2026-09-12", disciplineId: "gran_fondo", includeRampTest: true, ftp: 250, weightKg: 70.5 },
+        eventDate: "2026-09-12", disciplineId: "gran_fondo", includeRampTest: true, ftp: 250, weightKg: 70.5,
+        runDays: [2, 0], runHours: 2, swimDays: [5], swimHours: 1 },
       BUILTIN.map(buildWorkout),
     );
+    const sessions = planSports(preview, { history: {} });
+    assert.ok(Object.keys(sessions).length > 30);
     const { next, dayMeta } = mergeSchedule({}, preview, true, null);
     const { config, phases, createdAt } = preview;
     const local = {
-      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true },
+      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true, runPace: 285, swimPace: 105, sport: "run" },
+      sessions,
       favorites: ["w-ss-60"], plans: next, planMeta: { config, phases, dayMeta, createdAt }, workouts: { [ID]: row }, rides: { r1: log },
     };
     const items = Object.entries(toItems(JSON.parse(JSON.stringify(local))));
     assert.ok(items.length > 20);
     for (const [key, value] of items) assert.deepEqual(readItem(key, value), value, key);
+    // One for a run, without any ride
+    const race = generateTrainingPlan(
+      { startDate: "2026-06-22", dayMinutes: {}, totalWeeks: 10, disciplineId: "run_10k", runDays: [2, 4, 6, 0], longRunDay: 0 },
+      BUILTIN.map(buildWorkout),
+    );
+    const plan = JSON.parse(JSON.stringify({ config: race.config, phases: race.phases }));
+    assert.equal(plan.config.runLevel, 0);
+    assert.deepEqual(readItem("plan/current", plan), plan);
   });
   test("what a screen can't show is left out", () => {
     for (const [key, value] of [
@@ -128,6 +141,12 @@ describe("Items from the account", () => {
       ["ride/other", log],
       ["ride/pending", { ...log, id: "pending" }],
       ["ride/custom", { ...log, id: "custom" }],
+      ["session/a.run.b", { day: "2026-06-21", workout: "run.easy.30" }],
+      ["session/a.run.b", { day: "someday", workout: "run.easy.30", plan: START }],
+      ["session/a.run.b", { day: "2026-06-21", workout: "bike.easy.30", plan: START }],
+      ["session/a.run.b", { day: "2026-06-21", workout: "run.easy.30", plan: START, by: ["i1"] }],
+      ["session/a.run.b", { day: "2026-06-21", workout: "run.easy.30", plan: START, part: "all" }],
+      ["session/a b", { day: "2026-06-21", workout: "run.easy.30", plan: START }],
       ["shoes/1", { size: 44 }],
     ])
       assert.equal(readItem(key, value), value === null ? null : undefined, key);

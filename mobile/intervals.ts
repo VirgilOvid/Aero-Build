@@ -7,6 +7,12 @@ const ICU = "https://intervals.icu/api/v1/athlete/0";
 /** The seconds of a ride: what to ask for. */
 const STREAMS = ["time", "watts", "heartrate", "cadence", "velocity_smooth"];
 
+/** What Aero reads of an activity. */
+const FIELDS =
+  "id,start_date_local,start_date,name,type,source,trainer,moving_time,distance,icu_distance,icu_training_load,icu_rpe,icu_intensity,calories,stream_types";
+/** Whether the days are there, as without `fields`. */
+const isList = (rows: unknown) => Array.isArray(rows) && rows.every((row) => row?.start_date_local);
+
 export interface HttpRequest {
   url: string;
   method: string;
@@ -72,6 +78,11 @@ export function athleteProfile(data: any): Record<string, string | number> {
       add("wPrime", sport.mmp_model?.wPrime, 1, 200000);
     }
   add("ftp", data.icu_ftp, 50, 600);
+  // Threshold paces come in meters a second. Aero has seconds a km, and for 100 m.
+  for (const [field, kind, meters, low, high] of [["runPace", "Run", 1000, 120, 900], ["swimPace", "Swim", 100, 40, 400]] as const)
+    for (const sport of sports)
+      if (Array.isArray(sport?.types) && sport.types.includes(kind) && typeof sport.threshold_pace === "number" && sport.threshold_pace > 0)
+        add(field, Math.round(meters / sport.threshold_pace), low, high);
   return profile;
 }
 
@@ -130,7 +141,11 @@ export function createIntervals(http: Http) {
         oldest: isoDay(body.from),
         newest: isoDay(body.day),
       });
-      const recent = await read(key, `${ICU}/activities?${range}`);
+      const all = () => read(key, `${ICU}/activities?${range}`);
+      // Years of them are megabytes with all their fields.
+      const recent = body.brief
+        ? await read(key, `${ICU}/activities?${range}&fields=${FIELDS}`).then((rows) => (isList(rows) ? rows : all()))
+        : await all();
       if (!Array.isArray(recent))
         throw new Refusal("Unexpected answer from Intervals.icu");
       return recent

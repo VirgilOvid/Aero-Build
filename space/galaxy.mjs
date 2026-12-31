@@ -55,6 +55,12 @@ const SKY = {
   trappist: [23.11, -5],
   capella: [5.28, 46],
   pegasi51: [22.96, 20.8],
+  teegarden: [2.88, 16.9],
+  gliese876: [22.89, -14.3],
+  oph70: [18.09, 2.5],
+  etacas: [0.82, 57.8],
+  betapic: [5.79, -51.1],
+  aldebaran: [4.6, 16.5],
 };
 const LIGHT_YEARS = { centauri: 4.4, ...Object.fromEntries(STARS.map((star) => [star.id, star.lightYears])) };
 /** Light-years on the map, pressed together a little, so the near stars aren't on top of each other. */

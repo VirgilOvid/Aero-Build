@@ -106,21 +106,21 @@ if (windows) {
 stop();
 console.log("Installed", exe);
 
-// A newer release, which is the same file.
-const tag = `v${version}-build.99`;
+// A newer release, which is the same file. If CI built it for a release, it goes by that name.
+let tag = `v${version}-build.99`;
 const repo = JSON.parse(fs.readFileSync(join(resources, "package.json"), "utf8")).releases || "VirgilOvid/Aero-Build";
 const bytes = fs.readFileSync(update);
 const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const damaged = Buffer.from(bytes);
 damaged[damaged.length >> 1] ^= 1;
 let served = damaged;
-const row = { tag_name: tag, assets: [{ name, state: "uploaded", size: bytes.length, digest }] };
+const row = () => ({ tag_name: tag, assets: [{ name, state: "uploaded", size: bytes.length, digest }] });
 const asked = [];
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url, "http://localhost");
   asked.push(pathname);
-  if (pathname === `/repos/${repo}/releases`) return res.end(JSON.stringify([row]));
-  if (pathname === `/repos/${repo}/releases/tags/${tag}`) return res.end(JSON.stringify(row));
+  if (pathname === `/repos/${repo}/releases`) return res.end(JSON.stringify([row()]));
+  if (pathname === `/repos/${repo}/releases/tags/${tag}`) return res.end(JSON.stringify(row()));
   if (pathname === `/${repo}/releases/download/${tag}/${name}`) return res.end(served);
   res.writeHead(404).end();
 });
@@ -195,11 +195,19 @@ try {
   stop();
   await until("Aero to close", () => !running());
 
-  // The same file has the same version, so there is still a newer one. Without a click it goes
-  // in when Aero closes, which doesn't open again. Linux would ask for a password.
+  // It is not offered again.
+  tag = JSON.parse(fs.readFileSync(join(resources, "package.json"), "utf8")).release || tag;
   app = await launch();
   w = await app.firstWindow();
   w.setDefaultTimeout(pause);
+  const { latest, looked } = await w.evaluate(() => window.aero.checkUpdates());
+  assert.deepEqual({ latest, looked }, { latest: "", looked: true });
+  await delay(4000); // Aero's own look
+  assert.equal(await button("Restart to update").count(), 0);
+  // The next one, without a click, goes in when Aero closes, which doesn't open again. Linux
+  // would ask for a password.
+  tag = `v${version}-build.100`;
+  await w.evaluate(() => window.aero.checkUpdates());
   await button("Restart to update").waitFor();
   const old = fs.statSync(exe).ctimeMs;
   await w.evaluate(() => window.aero.screen("workout"));

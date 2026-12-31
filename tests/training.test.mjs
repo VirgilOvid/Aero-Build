@@ -8,6 +8,7 @@ import {
   preferences,
   recommend,
   tcx,
+  addEffort,
   addMinute,
   partsOf,
   stepAt,
@@ -21,6 +22,9 @@ import {
 import { BUILTIN } from "../builtin.mjs";
 import { createRampTestWorkout } from "../planner.mjs";
 const library = BUILTIN.map(workout);
+const seconds = (list) => list.reduce((sum, b) => sum + b.durationSec, 0);
+/** The target of every second before `end`. */
+const targets = (intervals, end) => intervals.flatMap((b) => Array(Math.round(b.durationSec)).fill(b.pctFtp)).slice(0, end);
 test("Recovered rides keep the recorded FTP, start date, active time and modified intervals", () => {
   const start = new Date(2026, 2, 10, 23, 59, 59).getTime();
   const samples = [
@@ -81,7 +85,6 @@ test("On the ride screen, a slope is one interval", () => {
 test("One more minute is a minute of the ride, not of the cool-down", () => {
   const block = (name, durationSec, pctFtp) => ({ name, durationSec, pctFtp, cadenceTarget: null });
   const down = Array.from({ length: 20 }, (_, i) => block("Cooldown", 15, 60 - i));
-  const seconds = (list) => list.reduce((n, b) => n + b.durationSec, 0);
   const ride = [block("Warm-up", 300, 50), block("Steady", 1200, 62), ...down];
   // During the ride, the interval gets longer.
   assert.equal(addMinute(ride, 400)[1].durationSec, 1260);
@@ -105,6 +108,48 @@ test("One more minute is a minute of the ride, not of the cool-down", () => {
     const end = w.durationSec - 1;
     assert.equal(Math.round(seconds(addMinute(w.intervals, end))), w.durationSec + 60, w.name);
   }
+});
+test("One more interval comes with its rest, and the rest after it starts over", () => {
+  const block = (name, minutes, pctFtp) => ({ name, durationSec: minutes * 60, pctFtp });
+  const short = (list) => partsOf(list).map((p) => `${p.name} ${p.durationSec / 60}`).join(", ");
+  const work = block("Work", 4, 95), rest = block("Rest", 2, 50), cool = block("Cool-down", 6, 45);
+  const ride = [block("Warm-up", 8, 60), work, rest, { ...work, pctFtp: 97 }, rest, work, cool];
+  const minute = (n) => n * 60;
+  // In an interval, the next one is the same again. The time so far stays as it is.
+  const more = addEffort(ride, minute(15));
+  assert.equal(short(more), "Warm-up 8, Work 4, Rest 2, Work 4, Rest 2, Work 4, Rest 2, Work 4, Cool-down 6");
+  assert.deepEqual(more.filter((b) => b.name === "Work").map((b) => b.pctFtp), [95, 97, 97, 95]);
+  assert.deepEqual(targets(more, minute(15)), targets(ride, minute(15)));
+  // Halfway through a rest, the other half comes first, and then a whole rest.
+  assert.equal(short(addEffort(ride, minute(13))), "Warm-up 8, Work 4, Rest 1, Rest 1, Work 4, Rest 1, Rest 1, Work 4, Rest 2, Work 4, Cool-down 6");
+  // In the warm-up and in the last interval, it's one more at the end.
+  const atEnd = "Warm-up 8, Work 4, Rest 2, Work 4, Rest 2, Work 4, Rest 2, Work 4, Cool-down 6";
+  assert.equal(short(addEffort(ride, 30)), atEnd);
+  assert.equal(short(addEffort(ride, minute(20))), atEnd);
+  // In the cool-down, there are at least ten seconds to get ready, and it starts over.
+  const late = addEffort(ride, minute(27));
+  assert.deepEqual(late.slice(-5).map((b) => [b.name, b.durationSec]), [["Cool-down", 180], ["Rest", 10], ["Work", 240], ["Cool-down", 180], ["Cool-down", 180]]);
+  // The last one of a set gets the short rest, not the one between the sets.
+  const set = [work, rest, work];
+  assert.equal(short(addEffort([...set, block("Rest", 8, 50), ...set], minute(9))), "Work 4, Rest 2, Work 4, Rest 2, Work 4, Rest 8, Work 4, Rest 2, Work 4");
+  // Over and under without a rest is one interval.
+  const waves = [block("Over", 1, 105), block("Under", 2, 90)];
+  assert.equal(short(addEffort([...waves, rest, ...waves, cool], 10)), "Over 1, Under 2, Rest 2, Over 1, Under 2, Rest 2, Over 1, Under 2, Cool-down 6");
+  // Nothing repeats in a steady ride, in a single interval and in a ramp test.
+  for (const list of [[block("Steady", 60, 65)], [block("Warm-up", 9, 80), work, cool], createRampTestWorkout(200).intervals])
+    assert.equal(addEffort(list, 30), undefined);
+  // In every ride, the time so far stays the same, and it only gets longer by an interval and rests.
+  let added = 0;
+  for (const w of library)
+    for (let at = 0; at < w.durationSec; at += 157) {
+      const next = addEffort(w.intervals, at);
+      if (!next) continue;
+      added++;
+      assert.ok(next.every((b) => b.durationSec > 0), w.name);
+      assert.deepEqual(targets(next, at), targets(w.intervals, at), w.name);
+      assert.ok(seconds(next) > w.durationSec, w.name);
+    }
+  assert.ok(added > 500, `${added} times`);
 });
 test("Training load for an hour at threshold and half-power", () => {
   assert.deepEqual(stats([[3600, 220]], 220), {
@@ -141,7 +186,7 @@ test("Recovery always overrides intensity, no longer workout substituted", () =>
     [false, { shortSleep: true }, []],
     [false, { lowHrv: true }, []],
     [false, { highRhr: true }, []],
-    [false, { tsb: -20 }, []],
+    [false, { tsb: -20, lowForm: true }, []],
     [false, {}, [{ start: Date.now(), rpe: 9 }]],
   ]) {
     const rec = recommend(library, { minutes: 45, zone: 5, tired }, load, logs);

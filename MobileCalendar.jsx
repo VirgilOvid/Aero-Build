@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Flag, Plus } from "lucide-react";
 import { ActivityTotals, amounts } from "./ActivityTotals.jsx";
+import { Years } from "./Years.jsx";
 import { Sheet } from "./AndroidShell";
 import { inShort, Shape, title } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
@@ -10,6 +11,8 @@ import { Group, Row } from "./Menu.jsx";
 import { dayShows, isDone, isSecret, nameOf, onBike, SECRET } from "./outside.mjs";
 import { addDaysStr } from "./planner.mjs";
 import { RouteMap } from "./RouteMap.jsx";
+import { sessionLabel, SessionRows } from "./Sessions.jsx";
+import { isChecked } from "./sessions.mjs";
 import { deeds, hasRoute, KINDS } from "./totals.mjs";
 import { findWorkout, needsUpdate, UPDATE_HINT } from "./training.mjs";
 
@@ -18,6 +21,7 @@ const format = (key, options) => at(key).toLocaleDateString(undefined, options);
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
 export default function MobileCalendar({
+  sports, // Runs and swims: { today, profile, sessions, onMove, onPick }
   openAt, // A day
   today,
   monthly,
@@ -33,7 +37,6 @@ export default function MobileCalendar({
   logs,
   activities,
   since,
-  reach,
   outside,
   library,
   ftp,
@@ -46,6 +49,7 @@ export default function MobileCalendar({
 }) {
   const [selected, select] = useState(openAt ?? today);
   const [open, setOpen] = useState("");
+  const [yearly, setYearly] = useState(false);
   const find = (id) => findWorkout(library, id);
   const day = (key) => {
     const did = deeds({ logs, activities, from: key, to: key });
@@ -57,6 +61,7 @@ export default function MobileCalendar({
       rides: did.flatMap(({ log }) => log ?? []),
       other: did.flatMap(({ log, activity }) => (log ? [] : activity)),
       off: !!timeOff && key >= timeOff.from && key <= timeOff.to,
+      sessions: sports.sessions.days[key] ?? [],
     };
   };
   // On a small phone, the rides of a chosen day are below the screen.
@@ -69,15 +74,15 @@ export default function MobileCalendar({
   }, [selected]);
   const week = Array.from({ length: 7 }, (_, i) => day(addDaysStr(today, i)));
   const planned = week.filter((d) => !isDone(d.plan, d.key, d.rides)).map((d) => d.plan).filter(Boolean);
+  planned.push(...week.flatMap((d) => d.sessions.filter((s) => !s.by && !s.done).map((s) => s.workout)));
+  // What is a run of the plan is there once, with its plan.
+  const counted = (activity) => sports.sessions.byActivity.get(String(activity.id));
 
   const first = selected.slice(0, 8) + "01";
   const count = new Date(at(first).getFullYear(), at(first).getMonth() + 1, 0).getDate();
   const month = monthly
     ? Array.from({ length: count }, (_, i) => day(addDaysStr(first, i))).map((d) => ({ ...d, shows: dayShows({ ...d, external: d.other }, today) }))
     : [];
-  useEffect(() => {
-    if (monthly) void reach(first);
-  }, [monthly, first, reach]);
   const move = (by) => {
     const next = at(first);
     next.setMonth(next.getMonth() + by);
@@ -108,12 +113,12 @@ export default function MobileCalendar({
           {map(deed)}
         </React.Fragment>
       ))}
-      {d.did.filter((deed) => !deed.log).map(({ activity: ride, ...deed }) => (
+      {d.did.filter((deed) => !deed.log && counted(deed.activity)?.day !== d.key).map(({ activity: ride, ...deed }) => (
         <React.Fragment key={ride.id}>
           <Row
             icon={Check}
             label={nameOf(ride)}
-            note={isSecret(ride) ? SECRET : [KINDS[deed.kind], ...amounts(deed, imperial), ride.tss != null && ride.tss + " TSS"].filter(Boolean).join(" • ")}
+            note={isSecret(ride) ? SECRET : [KINDS[deed.kind], counted(ride) && "for " + format(counted(ride).day, { weekday: "short" }), ...amounts(deed, imperial), ride.tss != null && ride.tss + " TSS"].filter(Boolean).join(" • ")}
           >
             {ride.seconds > 0 && onBike(ride) && d.key <= today && d.plan && !isDone(d.plan, d.key, d.rides) && (
               <button type="button" className="menu-action" disabled={outside.busy} aria-label={"Count as " + title(d.plan)} onClick={() => outside.count(ride, d.plan)}>
@@ -126,10 +131,11 @@ export default function MobileCalendar({
       ))}
       {d.key === event && <Row icon={Flag} label="Event" />}
       {!isDone(d.plan, d.key, d.rides) && planRow(d)}
+      {d.sessions.length > 0 && <SessionRows list={d.sessions} {...sports} />}
       {d.update && <Row label={UPDATE_HINT} />}
       {d.off && !d.plan && !d.update && <Row label="Paused" />}
-      {!d.off && !d.plan && d.key >= today && <Row icon={Plus} label="Add a workout" onClick={() => onAdd(d.key)} />}
-      {!d.off && !d.plan && d.key < today && !d.rides.length && !d.other.length && <Row label="No rides" />}
+      {!d.off && !d.plan && d.key >= today && <Row icon={Plus} label={d.sessions.length ? "Add a ride" : "Add a workout"} onClick={() => onAdd(d.key)} />}
+      {!d.off && !d.plan && d.key < today && !d.rides.length && !d.other.length && !d.sessions.length && <Row label={sports.profile.sport === "run" ? "No workout" : "No rides"} />}
     </>
   );
 
@@ -141,8 +147,9 @@ export default function MobileCalendar({
             {[
               [false, "Week"],
               [true, "Month"],
+              ["years", "Years"],
             ].map(([value, name]) => (
-              <button key={name} type="button" aria-pressed={monthly === value} onClick={() => setMonthly(value)}>
+              <button key={name} type="button" aria-pressed={(yearly ? "years" : monthly) === value} onClick={() => (setYearly(value === "years"), value !== "years" && setMonthly(value))}>
                 {name}
               </button>
             ))}
@@ -161,7 +168,14 @@ export default function MobileCalendar({
             />
           </div>
         )}
-        {monthly ? (
+        {yearly ? (
+          <Years logs={logs} activities={activities} today={today} onOpen={(month) => {
+            chosen.current = today.startsWith(month) ? today : month + "-01";
+            select(chosen.current);
+            setMonthly(true);
+            setYearly(false);
+          }} />
+        ) : monthly ? (
           <div className="menu-rows month">
             <div className="month-head">
               <button type="button" className="icon-button" aria-label="Previous month" onClick={() => move(-1)}>
@@ -182,7 +196,7 @@ export default function MobileCalendar({
                 <button
                   key={d.key}
                   type="button"
-                  aria-label={[format(d.key, { weekday: "long", month: "long", day: "numeric" }), d.plan && title(d.plan), d.key === event && "event", d.shows.done && "done"].filter(Boolean).join(", ")}
+                  aria-label={[format(d.key, { weekday: "long", month: "long", day: "numeric" }), d.plan && title(d.plan), ...d.sessions.map(sessionLabel), d.key === event && "event", (d.shows.done || d.sessions.some(isChecked)) && "done"].filter(Boolean).join(", ")}
                   aria-pressed={d.key === selected}
                   aria-current={d.key === today ? "date" : undefined}
                   style={i ? undefined : { gridColumnStart: ((at(first).getDay() + 6) % 7) + 1 }}
@@ -191,8 +205,11 @@ export default function MobileCalendar({
                   {i + 1}
                   <i>
                     {d.shows.plan && <b style={{ background: ZONES[d.plan.zone].color }} />}
+                    {d.sessions.filter((s) => !isChecked(s)).map((s) => (
+                      <b key={s.id} style={{ background: ZONES[s.workout.zone].color }} />
+                    ))}
                     {d.key === event && <Flag size={12} strokeWidth={3} />}
-                    {d.shows.done && <Check size={12} strokeWidth={4} />}
+                    {(d.shows.done || d.sessions.some(isChecked)) && <Check size={12} strokeWidth={4} />}
                   </i>
                 </button>
               ))}
@@ -214,7 +231,7 @@ export default function MobileCalendar({
       </div>
 
       <div className="menus">
-        {monthly ? (
+        {yearly ? null : monthly ? (
           <div ref={list} className="day-list">
             <Group title={format(selected, { weekday: "long", month: "short", day: "numeric" })}>
               {details(day(selected))}

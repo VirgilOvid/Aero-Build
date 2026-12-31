@@ -17,7 +17,7 @@ export const newRider = {
 };
 
 /** Until something is saved. */
-const first = { profile: newRider, favorites: [], plans: {}, space: {} };
+const first = { profile: newRider, favorites: [], plans: {}, space: {}, sessions: {} };
 
 const values = new Map();
 const screens = new Set();
@@ -83,6 +83,10 @@ export const reload = () => values.clear();
 /** Rides that were saved again, by id. */
 export const noteRides = (...ids) =>
   edit(() => noteItems(own, ids.map((id) => "ride/" + id)));
+
+/** Months of the history that changed (past.mjs). */
+export const notePast = (months) =>
+  edit(() => noteItems(own, months.map((month) => "past/" + month)));
 
 /** Imported workouts that came or went, as rows. */
 export function noteWorkouts(before, after) {

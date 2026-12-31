@@ -5,6 +5,10 @@ import crew from "./art/crew.png";
 import patches from "./art/expeditions.png";
 import findNames from "./art/finds.json";
 import finds from "./art/finds.png";
+import haulerForms from "./art/forms-hauler.png";
+import planeForms from "./art/forms-plane.png";
+import ringForms from "./art/forms-ring.png";
+import rocketForms from "./art/forms-rocket.png";
 import grounds from "./art/grounds.png";
 import haulerA from "./art/hauler-a.png";
 import haulerB from "./art/hauler-b.png";
@@ -15,17 +19,27 @@ import ringLevels from "./art/levels-ring.png";
 import rocketLevels from "./art/levels-rocket.png";
 import planeA from "./art/plane-a.png";
 import planeB from "./art/plane-b.png";
+import works from "./art/projects.png";
+import rows from "./art/projects.json";
 import ringA from "./art/ring-a.png";
 import ringB from "./art/ring-b.png";
 import rocketA from "./art/rocket-a.png";
 import rocketB from "./art/rocket-b.png";
+import salvage from "./art/salvage.png";
 import sheet from "./art/sheet.png";
+import skyline from "./art/skyline.png";
 import starNames from "./art/stars.json";
 import stars from "./art/stars.png";
 import lands from "./art/worklands.png";
 import machines from "./art/works.png";
 import { EDGES, EXPEDITIONS } from "./expeditions.mjs";
+import { SIZES, WORLDS } from "./outposts.mjs";
 import { painter } from "./paint.mjs";
+import { COMPLETE, PROJECTS } from "./projects.mjs";
+import { STEPS } from "./refits.mjs";
+import { SALVAGE } from "./salvage.mjs";
+import { finish, recolor } from "./shape.mjs";
+import { WORKS } from "./works.mjs";
 
 const SHEET = [780, 826];
 /** [left, top, width, height] on the sheet, and for an animation the number of frames
@@ -162,44 +176,63 @@ export function Face({ index, rank, size = 1 }) {
     />
   );
 }
-/** An outpost with its star. It has a ground and a style of its own, which follow from its
- * number, so that two in a row never look alike. `ghost` is a building that isn't there
- * yet, and `spark` one that was built just now. */
-export function OutpostArt({ base: { id, name, number, built }, ghost, spark, size = 2 }) {
-  const [wide, high] = [48 * size, 64 * size];
-  const style = number % 3;
+/** What the crew brought back (salvage.mjs). */
+export function Salvage({ index, size = 1, className = "" }) {
+  const side = 64 * size;
   return (
-    <span className="sp-outpost" role="img" aria-label={`The outpost at ${name}`} style={{ minHeight: 90 * size }}>
-      <Art name={id === "centauri" ? id : "star-" + id} size={id === "centauri" ? 0.75 * size : size} className={number % 2 ? "sp-left" : ""} />
-      <span
-        className="sp-art"
-        style={{
-          height: 84 * size,
-          backgroundImage: `url(${grounds})`,
-          backgroundSize: `${360 * size}px ${84 * 4 * size}px`,
-          backgroundPosition: `50% ${-(number % 4) * 84 * size}px`,
-        }}
-      />
-      {built.map(
-        (there, i) =>
-          (there || i === ghost) && (
-            <span
-              key={i}
-              className={"sp-art sp-building" + (there ? "" : " sp-plan")}
-              style={{
-                width: wide,
-                height: high,
-                marginLeft: ((i - 2) * 34 - 24) * size,
-                bottom: [9, 10, 7, 10, 8][i] * size,
-                backgroundImage: `url(${bases})`,
-                backgroundSize: `${wide * 5}px ${high * 3}px`,
-                backgroundPosition: `${-i * wide}px ${-style * high}px`,
-              }}
-            >
-              {i === spark && <Art name="build" size={size} />}
-            </span>
-          ),
-      )}
+    <span
+      className={"sp-art " + className}
+      aria-hidden
+      style={{ width: side, height: side, backgroundImage: `url(${salvage})`, backgroundSize: `${side * SALVAGE.length}px ${side}px`, backgroundPosition: `${-index * side}px 0` }}
+    />
+  );
+}
+
+/** One of the five buildings of a colony, in one of three styles that take turns. */
+export function Building({ number, building, size = 1, className = "", style, children }) {
+  const [wide, high] = [48 * size, 64 * size];
+  return (
+    <span
+      className={"sp-art " + className}
+      aria-hidden
+      style={{
+        width: wide,
+        height: high,
+        backgroundImage: `url(${bases})`,
+        backgroundSize: `${wide * 5}px ${high * 3}px`,
+        backgroundPosition: `${-building * wide}px ${-(number % 3) * high}px`,
+        ...style,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A colony with its star, and the town behind its buildings, which grows with it. The style
+ * of the buildings follows from its number, so that two in a row never look alike. The rest is as
+ * for an outpost below. */
+export function ColonyArt({ place: { id, name, number, world, levels, size: grown }, on, spark, size }) {
+  return (
+    <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The colony at ${name}`}>
+      <StarView {...{ id, world, size }} />
+      {/* The tallest are in the back, and the golden towers and the station before all. */}
+      {[7, 5, 4, 3, 2, 1, 8, 6].filter((n) => n <= grown).map((n) => (
+        <Strip key={n} picture={skyline} high={104} i={n - 1} of={SIZES.length - 1} size={size} />
+      ))}
+      {levels.map((level, i) => (
+        <Building
+          key={i}
+          number={number}
+          building={i}
+          size={size}
+          className={"sp-building" + (level ? "" : " sp-plan")}
+          style={{ marginLeft: ((i - 2) * 34 - 24) * size, bottom: [9, 10, 7, 10, 8][i] * size }}
+        >
+          {on && level > 0 && i < 3 && <Art name="crate" size={size * 0.3} className="sp-made" style={{ animationDelay: `${-1.3 * i}s` }} />}
+          {spark?.machine === i && <Art key={spark.level} name={spark.up ? "levelup" : "build"} size={size * (spark.up ? 0.5 : 1)} />}
+        </Building>
+      ))}
     </span>
   );
 }
@@ -224,17 +257,28 @@ export function Machine({ place, machine, size = 1, className = "", style, child
   );
 }
 
-/** What is in the sky over a place, if it isn't the place itself: from the Moon one sees Earth. */
+/** What is in the sky over a colony, and the ground of its world. */
+const StarView = ({ id, world, size }) => (
+  <>
+    <Art name={id === "centauri" ? id : "star-" + id} size={id === "centauri" ? 0.75 * size : size} className="sp-above" />
+    <Strip picture={grounds} high={84} i={world} of={WORLDS.length} size={size} />
+  </>
+);
+/** One of the wide pictures below each other. */
+const Strip = ({ picture, high, i, of, size }) => (
+  <span
+    className="sp-art"
+    style={{ height: high * size, backgroundImage: `url(${picture})`, backgroundSize: `${360 * size}px ${high * of * size}px`, backgroundPosition: `50% ${-i * high * size}px` }}
+  />
+);
+
+/** What is in the sky over an outpost, if it isn't the place itself: from the Moon one sees Earth. */
 const ABOVE = { moon: "earth", mars: "phobos", pluto: "charon" };
 
-/** An outpost with its machines, those that aren't built yet as an outline. While it has
- * power, crates come out of those that make cargo. `spark` is the machine that was just
- * built. WORK_SIZE is what has to be seen of it. */
-export const WORK_SIZE = [190, 104];
-export function WorkArt({ place: { id, name, index, levels }, on, spark, size }) {
+function PlaceView({ id, index, size }) {
   const above = ABOVE[id] ?? id;
   return (
-    <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The outpost at ${name}`}>
+    <>
       {DRAWINGS[above] ? <Art name={above} size={size / 2} className="sp-above" /> : <Find id={above} size={size} className="sp-above" />}
       <span
         className="sp-art"
@@ -245,6 +289,18 @@ export function WorkArt({ place: { id, name, index, levels }, on, spark, size })
           backgroundPosition: `calc(50% + ${180 * size}px) ${-index * 84 * size}px`,
         }}
       />
+    </>
+  );
+}
+
+/** An outpost with its machines, those that aren't built yet as an outline. While it has
+ * power, crates come out of those that make cargo. `spark` is the machine that was just
+ * built. WORK_SIZE is what has to be seen of it. */
+export const WORK_SIZE = [190, 104];
+export function WorkArt({ place: { id, name, index, levels }, on, spark, size }) {
+  return (
+    <span className={"sp-outpost sp-works" + (on ? "" : " sp-off")} role="img" aria-label={`The outpost at ${name}`}>
+      <PlaceView {...{ id, index, size }} />
       {levels.map((level, i) => (
         <Machine
           key={i}
@@ -255,9 +311,55 @@ export function WorkArt({ place: { id, name, index, levels }, on, spark, size })
           style={{ marginLeft: ((i - 1) * 62 - 24) * size, bottom: 9 * size }}
         >
           {on && level > 0 && i < 2 && <Art name="crate" size={size * 0.3} className="sp-made" style={{ animationDelay: `${-1.7 * i}s` }} />}
-          {spark?.machine === i && <Art key={spark.level} name={spark.level % 5 ? "build" : "levelup"} size={size * (spark.level % 5 ? 1 : 0.5)} />}
+          {spark?.machine === i && <Art key={spark.level} name={spark.up ? "levelup" : "build"} size={size * (spark.up ? 0.5 : 1)} />}
         </Machine>
       ))}
+    </span>
+  );
+}
+
+/** The landscape of a kind of world. */
+export const World = ({ index }) => (
+  <span className="sp-outpost sp-world" aria-hidden>
+    <Strip picture={grounds} high={84} i={index} of={WORLDS.length} size={1} />
+  </span>
+);
+
+/** A project by itself, with the levels that it has. `part` is how much of the next one stands. */
+export const PROJECT_SIZE = [180, 100];
+export function Project({ index, level, part, size = 1, className = "", style, children }) {
+  const [wide, high] = PROJECT_SIZE.map((n) => n * size);
+  const layer = (n, more) => (
+    <span
+      key={n + (more ? "+" : "")}
+      className="sp-art"
+      style={{ width: wide, height: high, backgroundImage: `url(${works})`, backgroundSize: `${wide * PROJECTS.length}px ${high * COMPLETE}px`, backgroundPosition: `${-index * wide}px ${-n * high}px`, ...more }}
+    />
+  );
+  const drawn = Math.min(level, COMPLETE);
+  const [top, bottom] = rows[index][Math.min(drawn, COMPLETE - 1)];
+  return (
+    <span className={"sp-project " + className} aria-hidden style={{ width: wide, height: high, ...style }}>
+      {Array.from({ length: drawn }, (_, n) => layer(n))}
+      {/* The next level is a plan, and the rides fill it from below. */}
+      {level < COMPLETE && layer(level, { opacity: 0.22, filter: "grayscale(1)" })}
+      {level < COMPLETE && part > 0 && layer(level, { clipPath: `inset(${Math.round(bottom - part * (bottom - top)) * size}px 0 0)` })}
+      {Array.from({ length: Math.max(0, level - COMPLETE) }, (_, n) => (
+        <i key={n} className="sp-flag" style={{ left: (62 + n * 13) * size, "--dot": size + "px" }} />
+      ))}
+      {children}
+    </span>
+  );
+}
+/** A project where it stands: at an outpost, or at a colony with its number. */
+export function ProjectArt({ project: { index, name, level, site, running }, size, spark }) {
+  return (
+    <span className="sp-outpost sp-works" role="img" aria-label={name}>
+      {site.number === undefined ? <PlaceView id={site.id} index={WORKS.findIndex(({ id }) => id === site.id)} size={size} /> : <StarView {...site} size={size} />}
+      <Project index={index} level={level} part={running?.part} size={size} className="sp-building" style={{ marginLeft: -90 * size, bottom: 4 * size }}>
+        {running && <Art name="repairing" size={size * 0.5} className="sp-builder" />}
+        {spark && <Art key={spark} name="levelup" size={size * 0.7} className="sp-spark" />}
+      </Project>
     </span>
   );
 }
@@ -270,6 +372,9 @@ const SHIPS = {
   hauler: [haulerA, haulerB, haulerLevels],
   ring: [ringA, ringB, ringLevels],
 };
+/** After a refit: a column for each step of each path, and the rows are the ship, its other
+ * flames, and which part each pixel belongs to. */
+const FORMS = { plane: planeForms, rocket: rocketForms, hauler: haulerForms, ring: ringForms };
 /** The size of one picture of a ship. There are 8 in a row, one for every set of parts. */
 export const SHIP_SIZE = [206, 252];
 
@@ -293,21 +398,42 @@ function Painted({ image, place: [x, y], paint, className }) {
       brush.clearRect(0, 0, width, height);
       brush.drawImage(sheet, -x * width, -y * height);
       const picture = brush.getImageData(0, 0, width, height);
-      recolor(picture, paint);
+      recolor(picture.data, width, paint);
       brush.putImageData(picture, 0, 0);
     });
     return () => (wanted = false);
   }, [image, x, y, paint]);
   return <canvas ref={canvas} width={width} height={height} className={"sp-layer " + className} />;
 }
-function recolor({ data, width }, paint) {
-  for (let i = 0; i < data.length; i += 4) {
-    if (!data[i + 3]) continue;
-    const at = i / 4;
-    const color = paint(data[i], data[i + 1], data[i + 2], at % width, Math.floor(at / width));
-    if (color) data.set(color, i);
-  }
+
+/** Draws a refitted ship. `form` is its path and step, and `flames` 0 or 1. */
+function shape(brush, sheet, ship, { path, step }, flames, levels, look, only) {
+  const [width, height] = SHIP_SIZE;
+  const row = (y) => {
+    brush.clearRect(0, 0, width, height);
+    brush.drawImage(sheet, -(path * STEPS + step - 1) * width, -y * height);
+    return brush.getImageData(0, 0, width, height);
+  };
+  const parts = row(2);
+  const picture = row(flames);
+  const [paint, trim] = [false, true].map((trimOnly) => look && painter(look, ship, trimOnly));
+  finish(picture.data, parts.data, width, { levels, paint, trim, only });
+  brush.putImageData(picture, 0, 0);
 }
+function Shape({ ship, form: { path, step }, flames = 0, levels, look, only = null, className = "" }) {
+  const canvas = useRef(null);
+  const all = levels.join();
+  useLayoutEffect(() => {
+    let wanted = true;
+    withImage(FORMS[ship], (sheet) => {
+      if (wanted) shape(canvas.current.getContext("2d", { willReadFrequently: true }), sheet, ship, { path, step }, flames, levels, look, only);
+    });
+    return () => (wanted = false);
+  }, [ship, path, step, flames, all, look, only]);
+  return <canvas ref={canvas} width={SHIP_SIZE[0]} height={SHIP_SIZE[1]} className={className} />;
+}
+/** A small picture of a shape, for the steps of a path. */
+export const Small = ({ ship, form, levels, look }) => <Shape {...{ ship, form, levels, look }} className="sp-small" />;
 
 // ---------------------------------------------------------- On a canvas --
 // The same drawings, for the picture of the flight report (Report.jsx).
@@ -330,8 +456,15 @@ export const drawExpedition = (brush, { index, years }, x, y, size) =>
   stamp(brush, patches, [index * 72, (Math.min(EDGES, years) - 1) * 72, 72, 72], x, y, size);
 
 /** A ship with its parts and their levels, painted like the one on the Ship page. */
-export async function drawShip(brush, { id, built, levels }, look, x, y, size) {
+export async function drawShip(brush, { id, built, levels, form }, look, x, y, size) {
   const [width, height] = SHIP_SIZE;
+  if (form) {
+    const own = Object.assign(document.createElement("canvas"), { width, height });
+    shape(own.getContext("2d", { willReadFrequently: true }), await loaded(FORMS[id]), id, form, 0, levels, look);
+    brush.imageSmoothingEnabled = false;
+    brush.drawImage(own, x, y, width * size, height * size);
+    return;
+  }
   const [still, , higher] = SHIPS[id];
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
   const own = canvas.getContext("2d", { willReadFrequently: true });
@@ -341,7 +474,7 @@ export async function drawShip(brush, { id, built, levels }, look, x, y, size) {
     own.drawImage(image, -across * width, -down * height);
     if (paint) {
       const picture = own.getImageData(0, 0, width, height);
-      recolor(picture, paint);
+      recolor(picture.data, width, paint);
       own.putImageData(picture, 0, 0);
     }
     brush.imageSmoothingEnabled = false;
@@ -378,7 +511,7 @@ export function Sample({ kind, look, size = 2 }) {
         if (color) data.set([...color, 255], (y * side + x) * 4);
       }
     const paint = painter(look, "swatch");
-    if (paint) recolor(picture, paint);
+    if (paint) recolor(data, side, paint);
     brush.putImageData(picture, 0, 0);
   }, [kind, look]);
   return <canvas ref={canvas} width={side} height={side} className="sp-sample" aria-hidden style={{ width: side * size, height: side * size }} />;
@@ -389,8 +522,9 @@ const FLAME_BLUE = [[255, 255, 254], [96, 154, 247], [40, 139, 254], [11, 61, 14
 
 /** A ship with the parts in `built`. `ghost` shows it with these parts, on and off. A
  * ship with all six also shows the `levels` of its parts, and `ghostUp` is the part that
- * is shown one level higher, on and off. `look` is its paint (paint.mjs). */
-export function ShipArt({ ship, built, ghost, levels, ghostUp, look, size, label }) {
+ * is shown one level higher, on and off. `look` is its paint (paint.mjs), and `form` its shape
+ * after a refit. */
+export function ShipArt({ ship, built, ghost, levels, ghostUp, look, form, size, label }) {
   const [width, height] = SHIP_SIZE;
   const [paint, trim] = useMemo(() => [false, true].map((trimOnly) => look && painter(look, ship, trimOnly)), [look, ship]);
   const picture = (image, [across, down], [x, y], className, key, brush = paint) =>
@@ -412,6 +546,14 @@ export function ShipArt({ ship, built, ghost, levels, ghostUp, look, size, label
   // A column for each part, and rows for the levels 2 to 5. From 3 on they have a color of their own.
   const upgrade = (part, level, className) =>
     level > 1 && picture(higher, [6, 4], [part, level - 2], className, part + className, level > 2 ? trim : paint);
+  if (form)
+    return (
+      <span className="sp-ship" role="img" aria-label={label} style={{ width: width * size, height: height * size }}>
+        <Shape {...{ ship, form, levels, look }} className="sp-layer" />
+        <Shape {...{ ship, form, levels, look }} flames={1} className="sp-layer sp-flame" />
+        {ghostUp != null && <Shape {...{ ship, form, look }} levels={levels.with(ghostUp, levels[ghostUp] + 1)} only={ghostUp} className="sp-layer sp-ghost" />}
+      </span>
+    );
   return (
     <span className="sp-ship" role="img" aria-label={label} style={{ width: width * size, height: height * size }}>
       {layer(still, built, "")}

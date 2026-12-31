@@ -84,7 +84,7 @@ async function draw(data, look) {
   y -= tall + 76;
 
   [
-    [data.rides, data.rides === 1 ? "ride" : "rides"],
+    [data.rides, data.rides === 1 ? "workout" : "workouts"],
     [data.hours, Math.round(data.hours) === 1 ? "hour" : "hours"],
     [data.built, "built"],
     [data.finds.length, "found"],
@@ -155,7 +155,7 @@ export default function Report({ book, logs, onClose, notify }) {
       notify(e.message);
     }
   }
-  const label = `${year}: ${count(data.rides)} rides, ${count(data.hours)} hours, ${data.built} built, ${data.finds.length} found`;
+  const label = `${year}: ${count(data.rides)} workouts, ${count(data.hours)} hours, ${data.built} built, ${data.finds.length} found`;
   return (
     <div className="sp-page sp-report" data-pad-content>
       <div className="sp-kinds">

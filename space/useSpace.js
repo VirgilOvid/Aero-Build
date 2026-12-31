@@ -1,15 +1,19 @@
 // Keeps the log book of the space game (rules.mjs) up to date: pays rides that aren't in
-// it yet, also those from the rider's other devices, and notes stops that were reached.
+// it yet, also those from the rider's other devices and from other apps (others.mjs), and
+// notes stops that were reached.
 // Until the game is on (on.jsx), `ready` stays false and none of this runs.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAccount } from "../account.mjs";
 import { save, setting, useSaved } from "../saved.mjs";
 import { recordings } from "../services.mjs";
 import { seat } from "./crew.mjs";
+import { otherRides } from "./others.mjs";
 import { buyPaint } from "./paint.mjs";
-import { build, depart, firstDay, GUIDE, HEAD_START, rideTime, settle, settleIn, STOPS, weekGoal, weekStart } from "./rules.mjs";
+import { begin, build, burn, depart, firstDay, GUIDE, HEAD_START, refit, reshape, rideTime, settle, settleIn, shipState, STOPS, takeOff, weekGoal, weekStart } from "./rules.mjs";
+import { decide } from "./salvage.mjs";
 import { STARS } from "./stars.mjs";
 import { dayKey } from "../training.mjs";
-import { send, upgrade } from "./works.mjs";
+import { choose, send, upgrade } from "./works.mjs";
 
 /** A ride as the rules want it. */
 function toRide(log, workout, time, { plans, planMeta }) {
@@ -19,11 +23,13 @@ function toRide(log, workout, time, { plans, planMeta }) {
   return { id: log.id, day: log.dateLabel, start: log.start, seconds: log.seconds, minutes, time, crew: seat(workout, easy) };
 }
 
-export function useSpace({ ready, logs, plans, planMeta, today, workoutOf, onArrival }) {
+/** `others` is what other apps recorded, and `onPaid` gets what of it was paid. */
+export function useSpace({ ready, logs, others, plans, planMeta, today, workoutOf, onArrival, onPaid }) {
+  const { on, loaded } = useAccount();
   const [book] = useSaved("space");
   const [now, setNow] = useState(Date.now);
   const latest = useRef();
-  latest.current = { logs, plans, planMeta, onArrival, minutesOf: (id) => workoutOf(id)?.durationMin ?? 60 };
+  latest.current = { logs, others, plans, planMeta, onArrival, onPaid, minutesOf: (id) => workoutOf(id)?.durationMin ?? 60 };
   const busy = useRef(null);
 
   /** Adds what is missing. Whatever was saved meanwhile stays. */
@@ -45,6 +51,10 @@ export function useSpace({ ready, logs, plans, planMeta, today, workoutOf, onArr
   }
   const arrivals = (added) => [...STOPS, ...STARS].filter((stop) => added["stop-" + stop.id]);
 
+  const arrive = (added) => {
+    const [arrived] = arrivals(added).slice(-1);
+    if (arrived) latest.current.onArrival(arrived);
+  };
   async function payRides() {
     const rides = [];
     const from = firstDay(setting("space")) ?? dayKey(-HEAD_START);
@@ -54,14 +64,20 @@ export function useSpace({ ready, logs, plans, planMeta, today, workoutOf, onArr
       const time = ride?.samples?.length ? rideTime(ride.samples) : log.seconds;
       rides.push(toRide(log, ride?.workout, time, latest.current));
     }
-    const [arrived] = arrivals(add(rides)).slice(-1);
-    if (arrived) latest.current.onArrival(arrived);
+    // What the rider's other devices have paid comes first, or it could be paid twice.
+    if (!on || loaded)
+      for (const ride of otherRides({ ...latest.current.others, book: setting("space"), plans: latest.current.plans, planMeta: latest.current.planMeta }))
+        if (ride.day >= from && !setting("space")["ride-" + ride.id]) rides.push(ride);
+    const added = add(rides);
+    const paid = rides.filter((ride) => ride.sport !== undefined && added["ride-" + ride.id]);
+    if (paid.length) latest.current.onPaid(paid.map((ride) => ({ ...added["ride-" + ride.id], name: ride.name })));
+    arrive(added);
   }
   useEffect(() => {
     if (!ready) return;
     // One after the other, or a ride could be read twice.
     busy.current = (busy.current ?? Promise.resolve()).then(payRides).catch((e) => console.error(e));
-  }, [ready, logs, plans, planMeta, today, now]);
+  }, [ready, logs, others, on, loaded, plans, planMeta, today, now]);
 
   // The ship also flies while Aero is open or in the background.
   useEffect(() => {
@@ -88,10 +104,17 @@ export function useSpace({ ready, logs, plans, planMeta, today, workoutOf, onArr
     met: !!book[GUIDE],
     meet: () => save({ space: { ...setting("space"), [GUIDE]: { at: Date.now() } } }),
     build: (ship, part) => write((book) => build(book, ship, part)),
+    refit: (ship, path, step) => write((book) => refit(book, ship, path, step)),
+    takeOff: (ship) => write((book) => takeOff(book, ship)),
+    reshape: (ship, path, step) => write((book) => reshape(book, ship, path, step)),
     depart: (star) => write((book) => depart(book, star)),
+    begin: (id) => write((book) => begin(book, id)),
+    burn: () => write((book) => burn(book)),
     settleIn: (place, building) => write((book) => settleIn(book, place, building)),
-    upgrade: (place, machine) => write((book) => upgrade(book, place, machine)),
+    upgrade: (place, machine, all) => write((book) => upgrade(book, place, machine, all)),
+    choose: (place, way) => write((book) => choose(book, place, way)),
     send: (who, place) => write((book) => send(book, who, place)),
+    decide: (way) => write((book) => decide(book, way, shipState(book).pays)),
     buyPaint: (id) => write((book) => buyPaint(book, id)),
   };
 }

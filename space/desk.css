@@ -385,11 +385,12 @@
   padding-inline: 0;
   background: none;
 }
-.desk .ride-frame > footer {
-  gap: 2px;
-}
 .desk .ride-frame > footer .go {
   font-size: 20px;
+}
+.quick-running {
+  padding-bottom: 12px;
+  color: var(--warn);
 }
 .desk .sp-earning {
   min-width: 92px;
@@ -439,6 +440,7 @@
 }
 .desk .sp-head .sp-num {
   margin-left: auto;
+  white-space: nowrap;
   line-height: 38px;
 }
 .desk .sp-tabs {
@@ -492,6 +494,32 @@
   gap: 4px;
   height: 84px;
   font-size: 14px;
+}
+.desk .sp-paths {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desk .sp-paths h3 {
+  padding: 8px 0 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.desk .sp-paths button {
+  gap: 2px;
+  height: 108px;
+  font-size: 13px;
+}
+.desk .sp-paths .sp-level i {
+  width: 6px;
+}
+.desk .sp-paths button:not([aria-pressed="true"]):hover {
+  background: var(--key);
+}
+.desk .sp-small {
+  height: 76px;
+}
+.desk .sp-switch p {
+  font-size: 14px;
+  line-height: 20px;
 }
 .desk .sp-part {
   height: auto;
@@ -621,9 +649,19 @@
   inset: 12% 8% auto auto;
   margin: 0;
 }
+.desk .sp-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 40px;
+  min-height: 60px;
+  padding: 10px 36px;
+}
+.desk .sp-about > * {
+  padding: 0;
+}
 .desk .sp-work-name {
   justify-content: flex-start;
-  padding: 18px 36px 14px;
 }
 .desk .sp-work-name > span {
   font-size: 15px;
@@ -632,6 +670,47 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
+}
+.desk .sp-grows {
+  grid-template-columns: auto 200px auto;
+}
+.desk .sp-took {
+  margin-left: auto;
+}
+.desk .sp-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 2px 24px;
+  padding: 16px 36px;
+  background: var(--panel);
+}
+.desk .sp-ways {
+  margin: 0;
+}
+.desk .sp-ways button {
+  padding: 14px 20px;
+}
+.desk .sp-ways button:hover {
+  background: var(--tint);
+}
+.desk .sp-many {
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 0 36px;
+  border: 0;
+}
+/* Five beside each other, each with its button below. */
+.desk .sp-colony .sp-machines {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.desk .sp-colony .sp-machines li {
+  grid-template: minmax(76px, 1fr) auto / minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.desk .sp-colony .sp-top {
+  align-self: center;
 }
 /* Its picture is right above it. */
 .desk .sp-machines li > .sp-art {
@@ -673,6 +752,24 @@
 .desk .sp-hands button:not([aria-pressed="true"]):hover {
   background: var(--key);
 }
+.desk .sp-begin {
+  grid-template-columns: minmax(0, 420px) 180px;
+  gap: 40px;
+  padding: 16px 36px;
+  background: var(--panel);
+}
+.desk .sp-does {
+  margin-left: auto;
+}
+.desk .sp-stock {
+  justify-content: flex-start;
+  gap: 32px;
+  height: 56px;
+  padding: 0 36px;
+}
+.desk .sp-stock .sp-num {
+  font-size: 28px;
+}
 .desk .sp-sum {
   padding: 24px 36px;
 }
@@ -690,37 +787,9 @@
   position: static;
   max-width: 480px;
 }
-/* The buildings are beside the picture. */
-.desk .sp-base {
-  display: grid;
-  grid-template: "view name" auto "view parts" auto "view part" 1fr / minmax(0, 1fr) minmax(360px, 400px);
-  gap: 0;
-  margin: 0;
-  scroll-margin-top: 16px;
-}
-.desk .sp-outpost {
-  grid-area: view;
-}
-.desk .sp-outpost > .sp-art:first-child {
-  bottom: 36px;
-  margin: 0 6%;
-}
-.desk .sp-base > .sp-line {
-  padding: 18px 24px;
-}
-.desk .sp-base .sp-parts {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin: 0;
-}
-.desk .sp-base .sp-parts button {
-  height: 40px;
-}
-.desk .sp-base .sp-part:not(.sp-finished) {
-  height: 244px;
-}
 .desk .sp-reached {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   column-gap: 40px;
 }
 .desk .sp-reached li:nth-child(n) button {
@@ -734,7 +803,7 @@
   max-width: 1160px;
   padding: 12px 36px 36px;
 }
-.desk .sp-page:not(.sp-badges, .sp-report, .sp-atlas, .sp-bases) {
+.desk .sp-page:not(.sp-badges, .sp-report, .sp-atlas, .sp-reached) {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   grid-auto-flow: dense;
@@ -893,7 +962,27 @@
 }
 
 /* Narrow windows. The ride's message gets a line of its own beside the new counter. */
+@media (max-width: 1240px) {
+  .desk .sp-tabs button {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+}
 @media (max-width: 1080px) {
+  .desk .sp-head {
+    gap: 12px;
+    padding: 22px 24px 20px;
+  }
+  .desk .sp-head h1 {
+    min-width: 0;
+  }
+  .desk .sp-tabs button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .desk .sp-head .sp-num {
+    font-size: 30px;
+  }
   .ride-frame > header {
     flex-wrap: wrap;
     row-gap: 6px;
