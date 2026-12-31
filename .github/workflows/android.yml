@@ -87,8 +87,18 @@ jobs:
           unzip -l Aero-Android.apk 'assets/public/*' | tail -n +4 | head -20
           unzip -p Aero-Android.apk assets/public/index.html | grep -q '<div id="root">'
           unzip -p Aero-Android.apk assets/capacitor.plugins.json | tee /dev/stderr | grep -q BluetoothLe
+      - name: Keep the files for the release
+        if: inputs.tag != ''
+        shell: bash
+        run: mkdir -p built/Aero-android && mv android/app/build/outputs/apk/release/Aero-Android.apk built/Aero-android/
+      - uses: actions/cache/save@v4
+        if: inputs.tag != ''
+        with:
+          key: release-${{ github.run_id }}-Aero-android.${{ github.run_attempt }}
+          path: built/Aero-android
+          enableCrossOsArchive: true
       - uses: actions/upload-artifact@v4
-        if: inputs.tag != '' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
         with:
           name: Aero-android
           retention-days: 3
