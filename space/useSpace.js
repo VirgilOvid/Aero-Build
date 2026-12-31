@@ -9,7 +9,7 @@ import { recordings } from "../services.mjs";
 import { seat } from "./crew.mjs";
 import { otherRides } from "./others.mjs";
 import { buyPaint } from "./paint.mjs";
-import { begin, build, burn, depart, firstDay, GUIDE, HEAD_START, rideTime, settle, settleIn, shipState, STOPS, weekGoal, weekStart } from "./rules.mjs";
+import { begin, build, burn, depart, firstDay, GUIDE, HEAD_START, refit, reshape, rideTime, settle, settleIn, shipState, STOPS, takeOff, weekGoal, weekStart } from "./rules.mjs";
 import { decide } from "./salvage.mjs";
 import { STARS } from "./stars.mjs";
 import { dayKey } from "../training.mjs";
@@ -104,6 +104,9 @@ export function useSpace({ ready, logs, others, plans, planMeta, today, workoutO
     met: !!book[GUIDE],
     meet: () => save({ space: { ...setting("space"), [GUIDE]: { at: Date.now() } } }),
     build: (ship, part) => write((book) => build(book, ship, part)),
+    refit: (ship, path, step) => write((book) => refit(book, ship, path, step)),
+    takeOff: (ship) => write((book) => takeOff(book, ship)),
+    reshape: (ship, path, step) => write((book) => reshape(book, ship, path, step)),
     depart: (star) => write((book) => depart(book, star)),
     begin: (id) => write((book) => begin(book, id)),
     burn: () => write((book) => burn(book)),

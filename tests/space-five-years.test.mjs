@@ -50,7 +50,7 @@ test("There is something to build for 5 years, and the riders end up close to ea
     const { places } = works(book, book["stop-moon"].at + 5 * YEAR);
     assert.ok(places.some((spot) => spot.machines.some((one, machine) => machine !== HELP && one.cost !== null)));
     // Every entry is saved, and sent to the account. That has room for 100,000 of them.
-    assert.ok(Object.keys(book).length < 8000, `${Object.keys(book).length} entries`);
+    assert.ok(Object.keys(book).length < 10000, `${Object.keys(book).length} entries`);
     all[name] = years[5][0];
   }
   // More hours always get further, and a rider with few of them isn't left behind.

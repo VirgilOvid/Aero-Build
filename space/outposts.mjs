@@ -35,9 +35,9 @@ export const SIZES = [
 export const sizeOf = (levels) => SIZES.findLastIndex(({ from }) => levels >= from);
 /** What a size pays at a star that is so many weeks away. That's by the week, as for the
  * star itself (stars.mjs), so many short trips pay no better than a few long ones. */
-export const sizePay = (size, weeks = 12) => {
+export const sizePay = (size, weeks = 12, times = 1) => {
   const { alloy, crystal } = SIZES[size];
-  return { alloy: Math.round((alloy * weeks) / 12), crystal: Math.round((crystal * weeks) / 12) };
+  return { alloy: Math.round((alloy * weeks * times) / 12), crystal: Math.round((crystal * weeks * times) / 12) };
 };
 
 /** What kind of world there is at a star, in the order of the drawings (art/outposts.py), and
@@ -55,12 +55,12 @@ export const WORLDS = [
 ];
 /** The stars of each kind. Only the stars are real. */
 const KINDS = {
-  ocean: ["ross154", "ross128", "tauceti", "vega", "trappist"],
-  forest: ["ross248", "cygni61", "gliese581", "altair"],
-  desert: ["lalande", "epseridani", "kapteyn", "arcturus"],
-  lava: ["wolf359", "procyon", "pollux"],
+  ocean: ["ross154", "ross128", "tauceti", "vega", "trappist", "etacas"],
+  forest: ["ross248", "cygni61", "gliese581", "altair", "teegarden"],
+  desert: ["lalande", "epseridani", "kapteyn", "arcturus", "gliese876"],
+  lava: ["wolf359", "procyon", "pollux", "oph70", "aldebaran"],
   ice: ["barnard", "lacaille", "epsindi", "pegasi51"],
-  crystal: ["luyten726", "sirius", "fomalhaut", "capella"],
+  crystal: ["luyten726", "sirius", "fomalhaut", "capella", "betapic"],
 };
 /** Where there can be a colony, by the id of its stop, with the place of its world in WORLDS. */
 export const PLACES = [

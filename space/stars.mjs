@@ -19,6 +19,8 @@ const BY_LENGTH = [
     ["ross248", "Ross 248", 10, "Voyager 2 will pass near it in about 40,000 years."],
     ["lacaille", "Lacaille 9352", 11, "The first red dwarf whose width was measured."],
     ["ross128", "Ross 128", 11, "Its planet is at least a third heavier than Earth."],
+    ["teegarden", "Teegarden’s Star", 12, "Found only in 2003, though few stars are closer."],
+    ["gliese876", "Gliese 876", 15, "The first red dwarf where a planet was found."],
   ],
   [
     ["sirius", "Sirius", 9, "Ancient Egypt’s new year began when it rose before the Sun."],
@@ -29,6 +31,8 @@ const BY_LENGTH = [
     ["tauceti", "Tau Ceti", 12, "Visible by eye in the Whale."],
     ["kapteyn", "Kapteyn’s Star", 13, "It’s more than twice as old as the Sun."],
     ["gliese581", "Gliese 581", 20, "In 2008 a message was sent here. It arrives in 2029."],
+    ["oph70", "70 Ophiuchi", 17, "Two orange stars that circle each other in 88 years."],
+    ["etacas", "Eta Cassiopeiae", 19, "From here, the Sun would shine in the Southern Cross."],
   ],
   [
     ["altair", "Altair", 17, "It spins once in less than ten hours. The Sun takes 25 days."],
@@ -39,6 +43,8 @@ const BY_LENGTH = [
     ["trappist", "TRAPPIST-1", 41, "Seven rocky planets, all closer to it than Mercury to the Sun."],
     ["capella", "Capella", 43, "Its two main stars circle each other in 104 days."],
     ["pegasi51", "51 Pegasi", 50, "Its first known planet has a year of only four days."],
+    ["betapic", "Beta Pictoris", 63, "It’s so young that no dinosaur ever saw it shine."],
+    ["aldebaran", "Aldebaran", 65, "Pioneer 10 flies toward it, and needs two million years."],
   ],
 ];
 export const STARS = BY_LENGTH.flatMap((stars, i) =>

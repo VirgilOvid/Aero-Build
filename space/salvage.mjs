@@ -3,7 +3,7 @@
 // and the other one later, or in another place. Nothing runs out: a find waits until the
 // rider has chosen. The choice is the entry `salvage-<number>-<way>` in the log book.
 import { gain } from "./projects.mjs";
-import { hoursOf } from "./rides.mjs";
+import { hoursOf, plus } from "./rides.mjs";
 
 /** So many hours on the bike bring one. The drone hangar makes them fewer. */
 export const EVERY = 4;
@@ -46,7 +46,7 @@ const entryId = (number, way) => `salvage-${number}-${way}`;
 export function salvage(book) {
   const from = book["stop-moon"]?.at ?? Infinity;
   let hours = 0;
-  for (const id in book) if (id.startsWith("ride-") && book[id].sec && book[id].at > from) hours += hoursOf(book[id]) * (1 + gain(book, "hangar", book[id].at) / 100);
+  for (const id in book) if (id.startsWith("ride-") && book[id].sec && book[id].at > from) hours += hoursOf(book[id]) * (plus(book[id], "finds") + gain(book, "hangar", book[id].at) / 100);
   const all = Math.floor(hours / EVERY + 1e-9);
   const open = [];
   for (let n = 0; n < all; n++) if (!book[entryId(n, 0)] && !book[entryId(n, 1)]) open.push(n);

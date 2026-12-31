@@ -321,10 +321,68 @@ def pegasi51():
     return image
 
 
+def teegarden():
+    image = new()
+    star(image, 33, DEEP_RED, 15, (40, 54), 23, spots=2)
+    planet(image, 74, 30, 8, WATER, 31)
+    planet(image, 85, 58, 5, ROCKY, 32)
+    return image
+
+
+def gliese876():
+    image = new()
+    # Three of its planets keep time with each other.
+    for wide in (28, 37, 46):
+        orbit(image, wide, wide * 0.42, 14, SLATE, False, dash=4)
+    star(image, 34, DWARF, 17, glow=24, spots=3)
+    for wide in (28, 37, 46):
+        orbit(image, wide, wide * 0.42, 14, STONE, True, dash=4)
+    planet(image, 26, 47, 5, RUSTY, 33)
+    planet(image, 60, 66, 7.5, [WHITE, BLUSH, ROSE, RUST, WINE, CLAY], 34)
+    planet(image, 86, 64, 4.6, WATER, 35)
+    return image
+
+
+def oph70():
+    image = new()
+    orbit(image, 41, 25, 35, SLATE, False, dash=3)
+    orbit(image, 41, 25, 35, SLATE, True, dash=3)
+    star(image, 35, [WHITE, BLUSH, BLUSH, ROSE, RED, EMBER], 21, (33, 38), 29, spots=5)
+    star(image, 36, [BLUSH, ROSE, RED, RED, EMBER, RUST], 14, (71, 68), 21, spots=2)
+    return image
+
+
+def etacas():
+    image = new()
+    star(image, 37, SUNNY, 27, (53, 42), 37, spots=1)
+    star(image, 38, DWARF, 10, (17, 80), 15)
+    return image
+
+
+def betapic():
+    image = new()
+    # We see its wide disk of dust from the side.
+    dust(image, 11, 46, 4, -32, 520, (SLATE, STONE, RUST), False, spread=0.3)
+    star(image, 39, WHITISH, 17, glow=27, rays=4)
+    dust(image, 12, 46, 4, -32, 560, (GRAY, PALE, ROSE, STONE), True, spread=0.3)
+    planet(image, 74, 29, 4.4, RUSTY, 36)
+    return image
+
+
+def aldebaran():
+    image = new()
+    star(image, 40, [ROSE, ROSE, RED, EMBER, RUST, RUST], 38, (42, 53), 46, spots=4)
+    # Pioneer 10, still far away: its dish, and the arm with the power.
+    for x, y, color in ((86, 10, WHITE), (87, 9, WHITE), (85, 11, WHITE), (88, 11, PALE), (87, 12, PALE), (89, 13, GRAY), (91, 14, STONE), (85, 14, GRAY), (84, 16, STONE)):
+        dot(image, x, y, color)
+    return image
+
+
 DRAW = (
     barnard, wolf359, lalande, luyten726, ross154, ross248, lacaille, ross128,
     sirius, epseridani, cygni61, procyon, epsindi, tauceti, kapteyn, gliese581,
     altair, vega, fomalhaut, pollux, arcturus, trappist, capella, pegasi51,
+    teegarden, gliese876, oph70, etacas, betapic, aldebaran,
 )
 
 if __name__ == "__main__":

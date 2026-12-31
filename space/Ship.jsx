@@ -1,10 +1,10 @@
 // The Ship tab: the ship, the trip, the outposts, the projects, the colonies, the atlas, the crew, the stores and the patches.
 // rules.mjs has the rules.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Paintbrush, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Paintbrush, Rocket, X } from "lucide-react";
 import { title } from "../Desk.jsx";
 import { android, haptic } from "../platform.mjs";
-import { Art, Blocks, count, Expedition, Face, Find, Salvage, Sample, SHIP_SIZE, ShipArt } from "./Art.jsx";
+import { Art, Blocks, count, Expedition, Face, Find, Salvage, Sample, SHIP_SIZE, ShipArt, Small } from "./Art.jsx";
 import { atlas, FINDS, scanned } from "./atlas.mjs";
 import { own } from "../own.mjs";
 import Colonies from "./Colonies.jsx";
@@ -15,10 +15,12 @@ import Paint, { useLook } from "./Paint.jsx";
 import { patches } from "./patches.mjs";
 import Projects, { Built, canBegin } from "./Projects.jsx";
 import { projects } from "./projects.mjs";
+import { did, nameOf } from "./refits.mjs";
+import { canRefit, firstStep, Paths, Step } from "./Refits.jsx";
 import Report from "./Report.jsx";
 import { withOthers } from "./rides.mjs";
 import { firstYear, years } from "./report.mjs";
-import { blocked, expedition, expeditions, LEVELS, PARTS, perk, price, shipState, SHIPS, STOPS, voyages, weekState } from "./rules.mjs";
+import { blocked, expedition, expeditions, LEVELS, PARTS, perk, price, refitting, shipState, SHIPS, STOPS, voyages, weekState } from "./rules.mjs";
 import { SALVAGE, salvage } from "./salvage.mjs";
 import { STARS } from "./stars.mjs";
 import Trip from "./Trip.jsx";
@@ -149,7 +151,7 @@ export default function Ship({ space, logs: rides, plans, planMeta, today, worko
         <span className="sp-num">{aside[page]}</span>
       </header>
       {android && tabs}
-      {page === "ship" && <Yard state={state} book={book} logs={logs} onBuild={space.build} onBuyPaint={space.buyPaint} onTrip={() => open("trip")} onStores={() => open("stores")} />}
+      {page === "ship" && <Yard {...{ state, book, logs, space }} onTrip={() => open("trip")} onStores={() => open("stores")} />}
       {page === "trip" && <Trip state={state} book={book} planned={planWeeks(planMeta, today)} onDepart={space.depart} />}
       {page === "outposts" && work && (
         <Works
@@ -212,6 +214,9 @@ export function Amount({ name, value, short, label }) {
     </span>
   );
 }
+
+/** What the button says while something is missing. */
+export const needs = (n, name) => `Need ${count(n)} more ${name}`;
 
 /** How large the ship can be: whole pixels of the screen for every pixel of the drawing.
  * `below` is what the page needs under it. The pictures have some room above and below the
@@ -285,10 +290,24 @@ export function Eta({ state, onTrip }) {
   );
 }
 
-function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
-  const current = state.ships.findLastIndex((ship) => ship.open);
+function Yard({ state, book, logs, space, onTrip, onStores }) {
+  // The one that is being built, or else the one that flies.
+  const newest = state.ships.findLast((ship) => ship.open);
+  const current = (newest.count < PARTS.length ? newest : state.flyer).index;
   const [at, setAt] = useState(current);
   const ship = state.ships[at];
+  // A ship with all six parts also has its paths.
+  const refittable = (index) => state.ships[index].count === PARTS.length;
+  const [onPaths, setOnPaths] = useState(() => {
+    const { path, step } = firstStep(state, current);
+    const { why, level } = refitting(state, current, path, step);
+    return refittable(current) && !why && !level;
+  });
+  const [step, setStep] = useState(() => firstStep(state, current));
+  const paths = onPaths && refittable(at);
+  // A step that isn't there yet is a hologram.
+  const plan = paths && ship.paths[step.path].step < step.step;
+  const shape = paths ? step : ship.form;
   // The first part that can be built now, or else the one to save for.
   const [part, setPart] = useState(() => {
     const { levels } = state.ships[current];
@@ -312,11 +331,14 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
   const level = ship.levels[part];
   const cost = why === "best" ? {} : price(at, part, level + 1, state.off);
   // Another ship may have something that can be built.
-  const ready = (from, to) => state.ships.slice(from, to).some((s) => PARTS.some((_, p) => !blocked(state, s.index, p)));
+  const buildable = (index) => PARTS.some((_, p) => !blocked(state, index, p));
+  const ready = (from, to) => state.ships.slice(from, to).some((s) => buildable(s.index) || canRefit(state, s.index));
   const missing = ["alloy", "crystal"].find((name) => cost[name] > state.has[name]);
-  const move = (step) => () => {
+  const move = (by) => () => {
     haptic();
-    setAt((at + step + SHIPS.length) % SHIPS.length);
+    const to = (at + by + SHIPS.length) % SHIPS.length;
+    setAt(to);
+    setStep(firstStep(state, to));
     setPreview(false);
     setSpark("");
   };
@@ -331,7 +353,7 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
       <div className="sp-stage" ref={stage}>
         {(state.next || state.beyond?.next) && <Art name={ahead(state)} size={2} className="sp-ahead" />}
         {!!size && (
-          <div className={"sp-hull" + (ship.open ? "" : " sp-dark")}>
+          <div className={"sp-hull" + (ship.open ? "" : " sp-dark") + (plan ? " sp-plan" : "")}>
             <ShipArt
               ship={ship.id}
               built={ship.built}
@@ -339,6 +361,7 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
               ghost={preview && !level ? ship.built | (1 << part) : null}
               ghostUp={preview && level && why !== "best" ? part : null}
               look={shown}
+              form={shape}
               size={size}
               label={ship.name + (ship.count ? ` with ${ship.count} of 6 parts` : "")}
             />
@@ -360,12 +383,21 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
             Paint
           </button>
         )}
+        {!painting && ship.ready && state.ships.filter(({ ready }) => ready).length > 1 && (
+          <button type="button" className="sp-to-paint sp-to-fly" aria-pressed={ship.flying} onClick={() => space.takeOff(at) && haptic("confirm")}>
+            <Rocket size={18} />
+            {ship.flying ? "Flying" : "Fly"}
+          </button>
+        )}
         <div className="sp-switch">
           <button type="button" aria-label="Previous ship" onClick={move(-1)}>
             <ChevronLeft size={22} />
             {ready(0, at) && <i className="sp-ready" />}
           </button>
-          <h2>{ship.name}</h2>
+          <div>
+            <h2>{shape ? nameOf(at, shape) : ship.name}</h2>
+            {ship.ready && <p>{ship.job}</p>}
+          </div>
           <button type="button" aria-label="Next ship" onClick={move(1)}>
             <ChevronRight size={22} />
             {ready(at + 1) && <i className="sp-ready" />}
@@ -382,7 +414,7 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
           onLook={setLook}
           onTry={setTried}
           onBuy={(id) => {
-            const done = onBuyPaint(id);
+            const done = space.buyPaint(id);
             if (done) setSpark("levelup");
             return done;
           }}
@@ -394,71 +426,100 @@ function Yard({ state, book, logs, onBuild, onBuyPaint, onTrip, onStores }) {
       )}
       {!painting && (
         <div className="sp-build">
-          <div className="sp-parts">
-            {PARTS.map(({ id, name }, i) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={part === i}
-                aria-label={name + (ship.levels[i] ? `, level ${ship.levels[i]}` : "")}
-                className={ship.levels[i] ? "sp-built" : ""}
-                onClick={() => {
-                  haptic();
-                  setPart(i);
-                  setPreview(false);
-                }}
-              >
-                <Art name={id} />
-                {name}
-                {ship.count === PARTS.length && (
-                  <span className="sp-level" aria-hidden="true">
-                    {LEVELS.map((_, l) => (
-                      <i key={l} className={l < ship.levels[i] ? "sp-full" : ""} />
-                    ))}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="sp-part">
-            <div className="sp-line">
-              <h2>{SHIPS[at].parts[part]}</h2>
-              {level > 0 && <span>{why === "built" ? "Built" : `Level ${level} of ${LEVELS.length}`}</span>}
+          {refittable(at) && (
+            <div className="sp-kinds sp-sides">
+              {["Parts", "Paths"].map((name, i) => (
+                <button key={name} type="button" aria-pressed={paths === !!i} onClick={() => (haptic(), setOnPaths(!!i), setPreview(false))}>
+                  {name}
+                  {(i ? canRefit(state, at) : buildable(at)) && <i className="sp-ready" />}
+                </button>
+              ))}
             </div>
-            <p>{perk(part, level || 1, level && (why === "" || why === "short") ? level + 1 : 0, state.beyond)}</p>
-            {why === "built" && <p className="sp-lock">Upgrades start when every part is built</p>}
-            {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name} is the highest level</p>}
-            {why === "locked" && <p className="sp-lock">After the {SHIPS[at - 1].name}</p>}
-            {(why === "" || why === "short") && (
-              <>
-                <div className="sp-cost">
-                  {["alloy", "crystal"].map((name) => (
-                    <Amount key={name} name={name} value={cost[name]} short={cost[name] > state.has[name]} />
-                  ))}
-                  {level > 0 && <span className="sp-look">{LEVELS[level].name}</span>}
-                </div>
-                <div className="sp-acts">
-                  <button type="button" className="sp-line-button" aria-pressed={preview} onClick={() => setPreview(!preview)}>
-                    {preview ? "Previewing" : "Preview"}
-                  </button>
+          )}
+          {paths && (
+            <>
+              <Paths ship={ship} look={look} at={step} onChoose={setStep} />
+              <Step
+                {...{ state, ship }}
+                at={step}
+                onShow={() => space.reshape(at, step.path, step.step)}
+                onRefit={() => {
+                  if (!space.refit(at, step.path, step.step)) return;
+                  haptic("confirm");
+                  setSpark(plan ? "levelup" : "build");
+                }}
+              />
+            </>
+          )}
+          {!paths && (
+            <>
+              <div className="sp-parts">
+                {PARTS.map(({ id, name }, i) => (
                   <button
+                    key={id}
                     type="button"
-                    className="sp-main"
-                    disabled={!!why}
+                    aria-pressed={part === i}
+                    aria-label={name + (ship.levels[i] ? `, level ${ship.levels[i]}` : "")}
+                    className={ship.levels[i] ? "sp-built" : ""}
                     onClick={() => {
-                      if (!onBuild(at, part)) return;
-                      haptic("confirm");
+                      haptic();
+                      setPart(i);
                       setPreview(false);
-                      const last = level ? level === LEVELS.length - 1 : ship.count === PARTS.length - 1;
-                      setSpark(last ? "levelup" : "build");
                     }}
                   >
-                    {why ? `Need ${count(cost[missing] - state.has[missing])} more ${missing}` : level ? "Upgrade" : "Build"}
+                    <Art name={id} />
+                    {name}
+                    {ship.count === PARTS.length && (
+                      <span className="sp-level" aria-hidden="true">
+                        {LEVELS.map((_, l) => (
+                          <i key={l} className={l < ship.levels[i] ? "sp-full" : ""} />
+                        ))}
+                      </span>
+                    )}
                   </button>
+                ))}
+              </div>
+              <div className="sp-part">
+                <div className="sp-line">
+                  <h2>{SHIPS[at].parts[part]}</h2>
+                  {level > 0 && <span>{why === "built" ? "Built" : `Level ${level} of ${LEVELS.length}`}</span>}
                 </div>
-              </>
-            )}
-          </div>
+                <p>{perk(part, level || 1, level && (why === "" || why === "short") ? level + 1 : 0, state.beyond)}</p>
+                {why === "built" && <p className="sp-lock">Upgrades start when every part is built</p>}
+                {why === "best" && <p className="sp-lock">{LEVELS.at(-1).name} is the highest level</p>}
+                {why === "locked" && <p className="sp-lock">After the {SHIPS[at - 1].name}</p>}
+                {(why === "" || why === "short") && (
+                  <>
+                    <div className="sp-cost">
+                      {["alloy", "crystal"].map((name) => (
+                        <Amount key={name} name={name} value={cost[name]} short={cost[name] > state.has[name]} />
+                      ))}
+                      {level > 0 && <span className="sp-look">{LEVELS[level].name}</span>}
+                    </div>
+                    <div className="sp-acts">
+                      <button type="button" className="sp-line-button" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+                        {preview ? "Previewing" : "Preview"}
+                      </button>
+                      <button
+                        type="button"
+                        className="sp-main"
+                        disabled={!!why}
+                        onClick={() => {
+                          if (!space.build(at, part)) return;
+                          haptic("confirm");
+                          setPreview(false);
+                          const last = level ? level === LEVELS.length - 1 : ship.count === PARTS.length - 1;
+                          setSpark(last ? "levelup" : "build");
+                        }}
+                      >
+                        {why ? needs(cost[missing] - state.has[missing], missing) : level ? "Upgrade" : "Build"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -753,6 +814,9 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
   const overtime = useMemo(() => (works({ ...book, ...added }, ride.at)?.all ?? 0) - (works(before, ride.at)?.all ?? 0), [before]);
   const brought = useMemo(() => salvage({ ...book, ...added }), [before]);
   const sites = useMemo(() => projects({ ...book, ...added }), [before]);
+  // What the ship did on this ride, apart from flying.
+  const flyer = useMemo(() => shipState({ ...book, ...added }).ships[ride.ship ?? 0], [before]);
+  const work = did(ride, { building: sites?.next || Object.keys(added).some((id) => id.startsWith("built-")), colonies: power?.colonies.length });
   const row = (name, title) => (
     <div className="sp-pay">
       <span className="sp-picked">
@@ -836,6 +900,13 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
           {row("fuel", "Fuel")}
           {row("alloy", "Alloy")}
           {row("crystal", "Crystal")}
+          {!!work.length && (
+            <div className="sp-extra">
+              {flyer.form ? <Small ship={flyer.id} form={flyer.form} levels={flyer.levels} look={null} /> : <Art name={flyer.id} />}
+              <h2>{flyer.name}</h2>
+              <span>{work.join(" · ")}</span>
+            </div>
+          )}
           {bonus && extra(<Art name="cheering" />, bonus.easy ? "Easy week done" : "Full week", bonus)}
           {crate && extra(<Art name="crate" />, "Supply crate", crate)}
           {arrived.map((stop) => extra(<Art name={stop.id} size={0.4} />, "Reached " + the(stop), stop))}
