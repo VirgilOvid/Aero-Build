@@ -300,6 +300,19 @@ export const aAtl = 1 - Math.exp(-1 / 7);
 /** Days until fitness, which starts at zero, says something about form. */
 export const FORM_AFTER = 42;
 
+/** The last week is compared with the eight before it, or with four at least. */
+const USUAL = 56;
+const LEAST_USUAL = 28;
+/** Whether the last week was harder than usual. `loads` has every day, today last. With too
+ * few days nobody can tell, and it may have been. */
+export function hardWeek(loads) {
+  const sum = (list) => list.reduce((total, x) => total + x, 0);
+  const before = loads.slice(-7 - USUAL, -7);
+  return before.length < LEAST_USUAL || sum(loads.slice(-7)) > (1.1 * 7 * sum(before)) / before.length;
+}
+/** Form that is low, also for this fitness: hard training makes the form of everybody negative. */
+export const isLowForm = (form, fitness) => form <= -Math.max(15, 0.3 * fitness);
+
 export function computeLocalLoadState(logs = [], activities = [], todayStr = dayKey(), wellness = null) {
   const tssByDay = loadByDay(logs, activities);
   const first = [...tssByDay.keys()].sort()[0] ?? todayStr;
@@ -322,6 +335,13 @@ export function computeLocalLoadState(logs = [], activities = [], todayStr = day
   const hasForm = hasLoad && (hasIcuToday || daysBetween(first, todayStr) >= FORM_AFTER);
   const tsb = Math.round(effCtl - effAtl);
   const loadRatio = hasForm ? +(effAtl / Math.max(effCtl, 15.0)).toFixed(2) : 1.0;
+  // Intervals.icu also knows the load of days without an activity that Aero can see.
+  const theirs = new Map((hasIcuToday ? (wellness.past ?? []) : []).map((d) => [d.day, d.load]));
+  const from = [first, ...theirs.keys()].sort()[0];
+  const loads = Array.from({ length: Math.max(0, daysBetween(from, todayStr)) + 1 }, (_, i) => addDaysStr(from, i)).map(
+    (day) => theirs.get(day) ?? tssByDay.get(day) ?? 0,
+  );
+  const hard = hasForm && hardWeek(loads);
   const localRamp = hasLoad ? +(ctl - ctl7Ago).toFixed(1) : "—";
 
   return {
@@ -330,6 +350,10 @@ export function computeLocalLoadState(logs = [], activities = [], todayStr = day
     atl: hasLoad ? Math.round(effAtl) : "—",
     tsb: hasForm ? tsb : "—",
     loadRatio,
+    /** The last week was harder than usual. */
+    hardWeek: hard,
+    /** And it was too much. */
+    lowForm: hard && isLowForm(tsb, effCtl),
     sleepHrs: wellness?.day === todayStr && wellness.sleepSecs ? +(wellness.sleepSecs / 3600).toFixed(1) : "—",
     hrv: wellness?.day === todayStr && wellness.hrv != null ? Math.round(wellness.hrv) : "—",
     rhr: wellness?.day === todayStr && wellness.restingHR != null ? Math.round(wellness.restingHR) : "—",
@@ -353,12 +377,12 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
     risk += 1.0;
     brief.push("Last ride was too hard");
   }
-  if (typeof loadState.loadRatio === "number" && loadState.loadRatio > 1.25) {
+  if (loadState.hardWeek && loadState.loadRatio > 1.25) {
     const delta = (loadState.loadRatio - 1.25) * 3.5;
     risk += delta;
     brief.push("Hard training lately");
   }
-  if (typeof loadState.tsb === "number" && loadState.tsb <= -15) {
+  if (loadState.lowForm) {
     risk += 0.9;
     brief.push("Low form");
   }
@@ -442,12 +466,14 @@ function workoutMatchesCategory(w, cat) {
 /** The hours in a week that a rider can start with when no rides tell more. */
 const START_HOURS = { beginner: 6, intermediate: 10, experienced: 15 };
 /** What the rider should know before a plan starts with too much, or "". `minutes` is the
- * time of its weeks, and `recent` that of the last four (recentMinutes in outside.mjs). */
-export function startWarning({ minutes, days, experience, recent }) {
+ * time of its weeks, `recent` that of the last four on the bike (recentMinutes in outside.mjs),
+ * and `others` that of the runs and swims in them: who runs a lot is used to training. */
+export function startWarning({ minutes, days, experience, recent, others = 0 }) {
   const usual = (START_HOURS[experience] ?? START_HOURS.intermediate) * 60;
-  if (recent == null ? minutes > usual : minutes > Math.max(1.5 * recent, recent + 120, usual / 2))
-    return recent > 0
-      ? `That’s a big step up from about ${Math.round(recent / 30) / 2} h a week. Start with less, and add more later.`
+  const all = (recent ?? 0) + others;
+  if (minutes > (recent == null ? Math.max(usual, 1.5 * all) : Math.max(1.5 * all, all + 120, usual / 2)))
+    return recent != null && all > 0
+      ? `That’s a big step up from about ${Math.round(all / 30) / 2} h a week. Start with less, and add more later.`
       : "That’s a lot to start with. Begin with less, and add more later.";
   return experience === "beginner" && days === 7 ? "A rest day every week helps." : "";
 }

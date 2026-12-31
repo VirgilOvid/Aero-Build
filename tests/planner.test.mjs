@@ -14,6 +14,7 @@ import {
   calculateRampTestResult,
   computeLocalLoadState,
   evaluateReadiness,
+  hardWeek,
   defaultDayMinutes,
   defaultProgressionLevels,
   generateTrainingPlan,
@@ -889,6 +890,36 @@ test("Normal training isn't too much for a rider who starts", () => {
   assert.deepEqual([icu.tsb, evaluateReadiness(icu, []).state], [-30, "RED"]);
 });
 
+test("Training is too hard only against what is usual, and for this fitness", () => {
+  const today = "2026-12-31";
+  /** Eight weeks and the last one, with most of the load on the last two days, as Intervals.icu has them. */
+  const known = (usual, week, ctl, atl) => {
+    const past = Array.from({ length: 60 }, (_, i) => ({ day: addDaysStr(today, i - 60), load: 0 }));
+    past.forEach((d, i) => i < 54 && i % 7 === 5 && (d.load = usual));
+    past.at(-1).load = week;
+    const load = computeLocalLoadState([], [], today, { day: today, ctl, atl, past });
+    return { ...load, ...evaluateReadiness(load) };
+  };
+  // Runs on the weekend, in a week with less than usual.
+  const less = known(260, 200, 30, 47);
+  assert.deepEqual([less.tsb, less.hardWeek, less.lowForm, less.state], [-17, false, false, "GREEN"]);
+  // The same numbers after eight weeks with much less.
+  const more = known(120, 200, 30, 47);
+  assert.deepEqual([more.hardWeek, more.lowForm, more.state], [true, true, "RED"]);
+  // For somebody who trains a lot, this is hard training, but not too much.
+  const fit = known(700, 850, 110, 130);
+  assert.deepEqual([fit.tsb, fit.hardWeek, fit.lowForm, fit.state], [-20, true, false, "GREEN"]);
+  assert.equal(known(700, 1100, 110, 150).lowForm, true);
+
+  // A steady rider whose first weeks Aero doesn't know: the fitness is still on its way up.
+  const steady = Array.from({ length: 45 }, (_, i) => ({ dateLabel: addDaysStr(today, -i), tss: 70 }));
+  const load = computeLocalLoadState(steady, [], today, null);
+  assert.ok(load.tsb <= -15 && load.loadRatio > 1.4);
+  assert.equal(evaluateReadiness(load).state, "GREEN");
+  // Four weeks before the last one are enough to tell.
+  assert.deepEqual([hardWeek(Array(35).fill(50)), hardWeek(Array(34).fill(50))], [false, true]);
+});
+
 test("Fitness counts every ride, not only those of three months", () => {
   const today = "2026-07-20";
   const logs = Array.from({ length: 365 }, (_, i) => ({ dateLabel: addDaysStr(today, -i), tss: 80 }));
@@ -909,6 +940,13 @@ test("A plan that starts with too much says so", () => {
   assert.equal(warn(5, { recent: 180 }), "");
   assert.equal(warn(4, { recent: 0 }), "", "after a month without a ride");
   assert.match(warn(8, { recent: 0 }), /a lot to start with/);
+  // Runs and swims are training too, so eight hours are no big step for who ran six and a half.
+  assert.match(warn(8, { recent: 30 }), /about 0.5 h a week/);
+  assert.equal(warn(8, { recent: 30, others: 390 }), "");
+  assert.match(warn(12, { recent: 30, others: 390 }), /about 7 h a week/);
+  // Also when nobody knows the rides.
+  assert.deepEqual([warn(12, { others: 500 }), warn(10, { others: 60 })], ["", ""]);
+  assert.match(warn(13, { others: 500 }), /a lot to start with/);
   // A week without a day off.
   assert.match(warn(5, { days: 7, experience: "beginner" }), /^A rest day every week helps/);
   assert.equal(warn(5, { days: 7 }), "");
