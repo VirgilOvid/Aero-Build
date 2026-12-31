@@ -7,7 +7,7 @@ import { inShort, nextDay, onDay, Shape, title } from "./Desk.jsx";
 import { ftpReason } from "./ftp.mjs";
 import { ZONES } from "./IntervalProfileChart";
 import { SportIcon } from "./ActivityTotals.jsx";
-import { canChange, doneText, SessionRows, TodayRun } from "./Sessions.jsx";
+import { canChange, CHOOSE, doneText, SessionRows, TodayRun } from "./Sessions.jsx";
 import { isChecked } from "./sessions.mjs";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Picks, Row } from "./Menu.jsx";
@@ -117,6 +117,7 @@ function Run({ ride, sports }) {
                 <Row label="Skip today" tone="danger" onClick={pick(() => sports.sessions.remove(main.id))} />
               </>
             )}
+            {sports.sessions.recordings(main).length > 0 && <Row label={CHOOSE} onClick={pick(() => sports.onPick(main))} />}
             {main.by && <Row label="Don’t count" onClick={pick(() => sports.sessions.notThis(main))} />}
             <Row label="Add a ride" onClick={pick(ride.onLibrary)} />
           </div>
@@ -184,7 +185,7 @@ function ChangeSheet({ ride, ftp, onAlternatives, onClose }) {
 }
 
 export default function MobileToday({
-  sports, // The runs and swims of today: { list, today, profile, sessions, onMove }
+  sports, // The runs and swims of today: { list, today, profile, sessions, onMove, onPick }
   ride,
   coach,
   matches,
