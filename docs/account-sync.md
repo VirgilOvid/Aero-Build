@@ -31,17 +31,18 @@ another rider's account takes them over, Aero asks.
 
 | Item | One for each | Value |
 | --- | --- | --- |
-| `profile` | group of fields | Name, FTP, weight, heart rates, experience, levels, units |
+| `profile` | group of fields | Name, FTP, weight, heart rates, experience, levels, units, and whether the space game is on |
 | `favorite` | workout | `true` |
 | `plan` | rider (`current`) | The plan's settings and phases |
 | `day` | date | The workout, and its place in the plan |
 | `workout` | custom or imported workout | The whole workout. An edited one has a new id (`custom.mjs`) |
 | `ride` | finished ride | The summary. Its recording is a separate file |
+| `space` | entry in the log book of the space game | What it paid or cost. A new device gets a year of them in under 0.2 MB |
 
 The login to Intervals.icu, its API key, syncs too, but apart from the items. See below.
 
 These stay on the device: the keys for the AI coach, paired sensors and trainer, sound and pedal
-settings, which services are on, the unfinished ride, and the downloaded library.
+settings, whether Intervals.icu and the AI coach are on, the unfinished ride, and the downloaded library.
 
 ## Tables
 

@@ -81,7 +81,9 @@ export function createAccount({ call, now = Date.now }) {
       if (stopped()) throw new Stopped();
     };
     return {
-      fresh: newRider,
+      // Before it was in the account, the game could be on at one device and off at another. Then
+      // it's on: a device where it was off says nothing until the rider turns it off there.
+      fresh: { ...newRider, useSpace: false },
       check: readItem,
       now,
       async read() {

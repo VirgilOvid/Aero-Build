@@ -38,7 +38,8 @@ export type State = {
 export const newState = (): State => ({ version: 0, known: {}, edited: {} });
 
 /** Fields that only make sense together are one item. A field that isn't here stays on
- * the device: sound, pedal and trainer settings, and which services it uses. */
+ * the device: sound, pedal and trainer settings, and which services it uses. The space game
+ * is no service: its log book is in the account, so whether it's on is too. */
 const PROFILE = [
   ["name"],
   ["riderType"],
@@ -60,6 +61,7 @@ const PROFILE = [
   ["mastersMode"],
   ["fullCatalog"],
   ["imperial"],
+  ["useSpace"],
 ];
 /** Where the FIT file is matters only on that computer. As in sync.py. */
 const HERE = ["fitFile", "fitFilename"];
