@@ -71,7 +71,7 @@ const timeOff: Check = (v) =>
 const session: Check = (v) =>
   map(plain)(v) && day(v.day) && text(60)(v.workout) && /^(run|swim)\./.test(v.workout) && moment(v.plan) &&
   number(0, 200)(v.week) && [v.on, v.was].every((d) => d === undefined || day(d)) &&
-  [v.by, v.not, v.wasId, v.phase, v.weekRole].every((t) => t === undefined || text()(t)) &&
+  [v.by, v.not, v.pick, v.wasId, v.phase, v.weekRole].every((t) => t === undefined || text()(t)) &&
   [v.part, v.seconds, v.meters, v.tss].every((n) => n === undefined || number(0)(n));
 
 /** An entry in the log book of the space game (space/rules.mjs). */

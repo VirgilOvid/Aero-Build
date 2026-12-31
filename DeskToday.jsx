@@ -5,7 +5,7 @@ import { Bars, Connected, Facts, Head, Item, nextDay, onDay, Popover, span, titl
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
 import { SportIcon } from "./ActivityTotals.jsx";
-import { canChange, doneText, SessionLine, TodayRun, TodaySessions } from "./Sessions.jsx";
+import { canChange, CHOOSE, doneText, SessionLine, TodayRun, TodaySessions } from "./Sessions.jsx";
 import { isChecked } from "./sessions.mjs";
 import { UPDATE_HINT } from "./training.mjs";
 
@@ -71,7 +71,7 @@ export default function DeskToday({
   onPlan,
   onDayOpen,
   open,
-  sports, // The runs and swims of today: { list, today, profile, sessions, onMove }
+  sports, // The runs and swims of today: { list, today, profile, sessions, onMove, onPick }
 }) {
   const also = sports.list.filter((s) => s !== main);
   const change = main ? (
@@ -90,6 +90,7 @@ export default function DeskToday({
                 <hr />
               </>
             )}
+            {sports.sessions.recordings(main).length > 0 && <Item label={CHOOSE} onClick={pick(() => sports.onPick(main))} />}
             {main.by && <Item label="Don’t count" onClick={pick(() => sports.sessions.notThis(main))} />}
             <Item label="Add a ride" onClick={pick(onLibrary)} />
           </>

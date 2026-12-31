@@ -60,7 +60,8 @@ final class AppScreen implements AutoCloseable {
     void finishSetup() throws Exception {
         String open = "Boolean(document.querySelector('.welcome'))";
         waitFor(open + " || JSON.parse(localStorage.getItem('aero:profile') || '{}').welcomed === true", "true");
-        for (int i = 0; i < 7 && "true".equals(run(open)); i++) {
+        // More than the setup has pages, so that a new one doesn't stop every test.
+        for (int i = 0; i < 15 && "true".equals(run(open)); i++) {
             run("[...document.querySelectorAll('.welcome-foot button')].at(-1).click()");
             SystemClock.sleep(300);
         }

@@ -52,6 +52,7 @@ import { useSpace } from "./space/useSpace.js";
 import { byHand, calendarOf, matchSessions, nextSession, onlyHere } from "./sessions.mjs";
 import { pauseSessions, recentSport, replaceSessions } from "./sports.mjs";
 import { useSessions } from "./useSessions.js";
+import { Recordings } from "./Sessions.jsx";
 import { sportOfGoal } from "./volume.mjs";
 import { useLevels } from "./useLevels.js";
 import { useOlder } from "./useOlder.js";
@@ -638,7 +639,25 @@ function AeroTrainerApp({ notice, onRestore }) {
       },
     },
     onMove: (s) => openSchedule({ ...s.workout, session: s.id }, s.day),
+    onPick: (s) => setPicking(s.id),
   };
+  // Which recording is a run or a swim of the plan? Both builds ask for it in their own frame.
+  const [picking, setPicking] = useState("");
+  const picked = picking && Object.values(sessions.days).flat().find((s) => s.id === picking);
+  const recordingChoice = picked && (
+    <Recordings
+      desk={!android}
+      s={picked}
+      imperial={profile.imperial}
+      sessions={sessions}
+      onClose={() => setPicking("")}
+      onChoose={(activity) => {
+        setPicking("");
+        sessions.choose(picked.id, String(activity.id));
+        showToast(`${activity.name || "Recording"} counts as ${picked.workout.name}`);
+      }}
+    />
+  );
   // Without Intervals.icu, only the runs of the plan tell how much somebody runs.
   const recentSports = useMemo(() => {
     const all = [...history, ...onlyHere(sessions.all, profile, history)];
@@ -2001,6 +2020,7 @@ function AeroTrainerApp({ notice, onRestore }) {
             />
           )}
         </main>
+        {recordingChoice}
         {scheduleModalWorkout && (
           <ScheduleDialog
             workout={scheduleModalWorkout}
@@ -2288,6 +2308,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       {bankedScreen}
       {changeScreen}
       {timeOffScreen}
+      {recordingChoice}
       {scheduleModalWorkout && (
         <ScheduleSheet
           workout={scheduleModalWorkout}

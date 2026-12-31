@@ -20,7 +20,7 @@ const format = (key, options) => at(key).toLocaleDateString(undefined, options);
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
 export default function MobileCalendar({
-  sports, // Runs and swims: { today, profile, sessions, onMove }
+  sports, // Runs and swims: { today, profile, sessions, onMove, onPick }
   openAt, // A day
   today,
   monthly,
