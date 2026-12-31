@@ -143,6 +143,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          # GitHub's computers for a private repository have no room for the usual 6 GB.
+          disk-size: 4096M
           working-directory: android
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -packet-streamer-endpoint default
           # A simulated trainer and strap join the emulator's Bluetooth.
