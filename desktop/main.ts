@@ -7,6 +7,7 @@ import {
   installDeb,
   installedRelease,
   installKind,
+  noteInstall,
   releasesUrl,
   reopenApp,
   replaceApp,
@@ -646,16 +647,12 @@ function handlers() {
   const dataHome =
     process.env.XDG_DATA_HOME || path.join(app.getPath("home"), ".local/share");
   const installDir = path.join(testing ? store : dataHome, "aero-desktop");
-  const installed = installedRelease(
-    path.dirname(process.execPath),
-    app.getVersion(),
-    root,
-  );
   const kind = (mac || process.arch === "x64") && app.isPackaged ? installKind(installDir, process.execPath) : "";
   // A copy without an installation on Windows can still install the new version.
   const loose = !kind && app.isPackaged && process.platform === "win32" && process.arch === "x64";
   const how = loose ? "windows" : kind;
   const downloads = how === "folder" ? installDir : path.join(store, "updates");
+  const installed = installedRelease(path.dirname(process.execPath), app.getVersion(), root, downloads);
   tidy(downloads, installed, how === "folder" ? process.execPath : "");
   const relaunch = (execPath: string) => app.relaunch({ execPath, args: process.argv.slice(1) });
   let hasDeb = false;
@@ -672,6 +669,7 @@ function handlers() {
       if (how === "deb") {
         if (!hasDeb) await installDeb(folder);
         hasDeb = true;
+        noteInstall(downloads, folder);
         // A ride can start while Linux waits for the password.
         if (updates!.riding) throw Error("Aero is updated. Restart it after the ride.");
         return relaunch(process.execPath);
@@ -680,6 +678,7 @@ function handlers() {
         if (how === "folder") activateRelease(installDir, process.execPath, folder, reopen ? relaunch : () => {});
         else if (how === "mac") replaceApp(process.execPath, folder, reopen ? reopenApp : () => {});
         else await runSetup(folder, reopen, !loose);
+        noteInstall(downloads, folder);
       } catch {
         throw Error(mac ? "macOS blocked it. Get the new version from GitHub." : "Could not install it. Restart Aero and try again.");
       }
