@@ -7,6 +7,10 @@ on:
       tag:
         type: string
         required: true
+      # "passed" leaves the device tests out.
+      tested:
+        type: string
+        default: ''
   pull_request:
     branches: [main]
   push:
@@ -106,6 +110,7 @@ jobs:
           if-no-files-found: error
   # Key storage, the workouts in the app and the file picker need a real Android WebView.
   device-tests:
+    if: inputs.tested != 'passed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:

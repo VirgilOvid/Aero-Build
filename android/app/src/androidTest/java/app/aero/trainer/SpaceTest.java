@@ -67,10 +67,10 @@ public class SpaceTest {
                 app.startRide();
                 app.waitFor("Boolean(document.querySelector('.sp-earning'))", "true");
                 app.picture("Ride portrait in space");
-                assertEquals("\"\"", app.run(ScreensTest.CUT_OFF));
+                app.assertRideFits();
                 app.turn(true);
                 app.picture("Ride landscape in space");
-                assertEquals("\"\"", app.run(ScreensTest.CUT_OFF));
+                app.assertRideFits();
                 app.turn(false);
             } finally {
                 app.space(false);

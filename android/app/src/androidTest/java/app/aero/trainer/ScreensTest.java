@@ -93,7 +93,7 @@ public class ScreensTest {
             app.picture("Ride portrait");
             app.turn(true);
             app.picture("Ride landscape");
-            assertEquals("\"\"", app.run(CUT_OFF));
+            app.assertRideFits();
             assertEquals("\"Pause\"", app.run(PLAY));
             app.turn(false);
             assertEquals("\"Pause\"", app.run(PLAY));
