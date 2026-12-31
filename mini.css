@@ -128,7 +128,7 @@
   font-size: .83em;
   font-weight: 500;
 }
-.mini-brand svg { width: 1.4em; height: 1.3em; }
+.mini-brand svg { width: 1.3em; height: 1.3em; }
 .aero-mini > .mini-brand { display: none; grid-area: l; }
 .mini-plot .mini-brand { position: absolute; left: .75em; top: .65em; }
 .mini-plot .mini-zoom {

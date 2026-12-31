@@ -5,6 +5,7 @@ import { Bluetooth, Check, ChevronsRight, GripVertical, Heart, Maximize2, Pause,
 import { Bars } from "./Desk.jsx";
 import { formatTime } from "./IntervalProfileChart";
 import { miniLayout, miniTimeline } from "./miniLayout.mjs";
+import { Logo } from "./space/look.jsx";
 import { MiniShip } from "./space/Flight.jsx";
 import { wattsOf } from "./training.mjs";
 import "./mini.css";
@@ -12,10 +13,7 @@ import "./mini.css";
 function Brand() {
   return (
     <span className="mini-brand">
-      <svg viewBox="0 0 28 24" aria-hidden="true">
-        <rect width="28" height="24" rx="5" fill="#090e14" />
-        <path fill="#66e5ef" d="M4 11l6-6h5l-6 6zm1 8 6-7h5l-6 7zm9-8 6-6h5l-6 6zm1 8 6-7h4l-6 7z" />
-      </svg>
+      <Logo />
       Aero
     </span>
   );
