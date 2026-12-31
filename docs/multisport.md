@@ -1,5 +1,7 @@
 # Runs and swims in a plan
 
+**These plans are too much training and must not be released as they are.** The amounts below will be rebuilt on [the running method](running.md). The matching stays.
+
 A plan can have runs and swims next to its rides. Choose the days in **Plan → Days**. Triathlon goals ask for them, and other goals have **Add runs or swims**. Without run or swim days, a plan is the same as before.
 
 This is the first of three steps. Later ones could send the workouts to a watch, and change the plan after hard or missed runs. For now Aero plans, shows and checks off.
