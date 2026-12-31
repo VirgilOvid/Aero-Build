@@ -163,7 +163,7 @@ test("The machines that help do what they say", () => {
   assert.equal(shipState({ ...base, ...given(0, HELP, 5) }, now).off, 0.1);
   assert.equal(help(given(9, HELP, 3), "oort", START), 24);
   assert.equal(help(given(9, HELP, 3), "oort", START - 1), 0);
-  assert.equal(helps(3, 1, 2), "Rides fly 3 → 6% further");
+  assert.equal(helps(3, 1, 2), "Training flies 3 → 6% further");
   assert.equal(helps(3, 5, null, {}), "Voyages 5% faster");
 });
 
