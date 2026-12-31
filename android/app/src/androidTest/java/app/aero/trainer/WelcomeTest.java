@@ -82,6 +82,9 @@ public class WelcomeTest {
             app.tap(other);
             app.waitFor(TITLE, "\"Intervals.icu?\"");
             app.tap(other);
+            app.waitFor(TITLE, "\"Which sport?\"");
+            app.picture("Setup sport");
+            app.tap(next);
             app.waitFor(TITLE, "\"Rider\"");
             app.picture("Setup rider");
             assertEquals("\"true \"", app.run(next + ".disabled + ' ' + " + field("Weight") + ".value"));
@@ -139,9 +142,9 @@ public class WelcomeTest {
             app.restart("localStorage.removeItem('aero:space'); const p = JSON.parse(localStorage.getItem('aero:profile'));" +
                 " delete p.welcomed; delete p.useSpace; p.saved = true; localStorage.setItem('aero:profile', JSON.stringify(p))");
             app.waitFor(TITLE, "\"Aero account?\"");
-            // The rider is known, so those two pages only go on.
-            String known = "['Rider', 'FTP'].includes(" + TITLE + ")";
-            for (int i = 0; i < 6 && !"\"Space game?\"".equals(app.run(TITLE)); i++) {
+            // The rider is known, so those pages only go on.
+            String known = "['Which sport?', 'Rider', 'FTP'].includes(" + TITLE + ")";
+            for (int i = 0; i < 7 && !"\"Space game?\"".equals(app.run(TITLE)); i++) {
                 app.run("(" + known + " ? " + next + " : " + other + ").click()");
                 Thread.sleep(300);
             }

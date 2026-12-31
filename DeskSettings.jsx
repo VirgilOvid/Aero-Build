@@ -8,6 +8,7 @@ import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
 import { CatalogField, ExperienceField, Field, Group, Row, Status, Switch, UnitsField, WeightField } from "./Menu.jsx";
 import { PhonePanel } from "./PhoneSync.jsx";
+import { SportField } from "./PlanFields.jsx";
 import { RideOptions } from "./RideOptions";
 import { RiderSettings } from "./Riders.jsx";
 import { SpaceSwitch } from "./space/on.jsx";
@@ -64,6 +65,7 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
         />
         {number("maxHr", "Max heart rate", 90, 240)}
         {number("restingHr", "Resting heart rate", 25, 160)}
+        <SportField value={profile.sport} onChange={(sport) => change({ sport })} />
         <ExperienceField value={profile.experience} onChange={(experience) => change({ experience })} />
         <UnitsField imperial={profile.imperial} onChange={(imperial) => change({ imperial })} />
         {intervals && (

@@ -1,6 +1,6 @@
 # Runs and swims in a plan
 
-A plan can have runs and swims next to its rides. Choose the days in **Plan → Days**. Triathlon goals ask for them, and other goals have **Add runs or swims**. Without run or swim days, a plan is the same as before.
+A plan can have runs and swims next to its rides. Choose the days in **Plan → Days**. Triathlon goals ask for them, and other goals on the bike have **Add runs or swims**. Plans for a run have [their own rules](running.md). Without run or swim days, a plan is the same as before.
 
 This is the first of three steps. Later ones could send the workouts to a watch, and change the plan after hard or missed runs. For now Aero plans, shows and checks off.
 
@@ -27,7 +27,7 @@ Less is always possible, with shorter rides or the **Run time** and **Swim time*
 
 **The level of a runner** is the running of the last four weeks: regular from 1 h 30 a week, experienced from 3 h 30. The experience on the bike doesn't count. Without Intervals.icu, **Runs now** asks for it.
 
-**No running yet.** The first runs are 30 minutes with walks between, from 8 minutes of running to 24 in six steps, one a week. Aero says so when a plan has too few weeks to build up the runs for its goal.
+**No running yet.** The first long run is 30 minutes, without walks between. Aero says so when a plan has too few weeks to build up the runs for its goal.
 
 **Easy weeks** are as long as the week before. The long run is a quarter shorter, and the bike gets its time.
 
@@ -65,7 +65,7 @@ Four athletes with a 16-week plan, before and after the rules above:
 
 | | Hours a week | Biggest week | Hard workouts in a week | Weeks without a free day |
 | --- | ---: | ---: | ---: | ---: |
-| Olympic, never ran | 6.1 → 4.6 | 7.7 → 5.7 | 4 → 2 | 0 → 0 |
+| Olympic, never ran | 6.1 → 4.6 | 7.7 → 5.9 | 4 → 2 | 0 → 0 |
 | Olympic, runs 1½ h a week | 7.0 → 6.1 | 8.6 → 8.0 | 5 → 3 | 0 → 0 |
 | Half, runs 2½ h a week | 11.0 → 8.7 | 12.8 → 10.1 | 4 → 3 | 15 → 0 |
 | Full, runs 3 h a week | 14.0 → 11.4 | 16.4 → 14.2 | 4 → 3 | 15 → 0 |

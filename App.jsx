@@ -48,9 +48,10 @@ import { useSpaceOn } from "./space/on.jsx";
 import Ship, { RideBanked, the } from "./space/Ship.jsx";
 import { expedition, weekState } from "./space/rules.mjs";
 import { useSpace } from "./space/useSpace.js";
-import { byHand } from "./sessions.mjs";
+import { byHand, nextSession, onlyHere } from "./sessions.mjs";
 import { pauseSessions, recentSport, replaceSessions } from "./sports.mjs";
 import { useSessions } from "./useSessions.js";
+import { sportOfGoal } from "./volume.mjs";
 import { useLevels } from "./useLevels.js";
 import { useOlder } from "./useOlder.js";
 import { useOutside } from "./useOutside.js";
@@ -637,9 +638,9 @@ function AeroTrainerApp({ notice, onRestore }) {
     },
     onMove: (s) => openSchedule({ ...s.workout, session: s.id }, s.day),
   };
-  // Without Intervals.icu, only what was marked as done tells how much somebody runs.
+  // Without Intervals.icu, only the runs of the plan tell how much somebody runs.
   const recentSports = useMemo(() => {
-    const all = [...history, ...byHand(sessions.all, profile)];
+    const all = [...history, ...onlyHere(sessions.all, profile, history)];
     const of = (sport) => {
       const recent = recentSport(all, sport, today);
       return since || recent.minutes ? recent : undefined;
@@ -699,6 +700,8 @@ function AeroTrainerApp({ notice, onRestore }) {
 
   const planReady = archiveReady && catalog.length > 0;
   const hasPlan = !!planMeta && !(planMeta.config?.startDate && planOver(planMeta.config, today));
+  /** What Today is about: "ride", "run" or "tri" */
+  const sport = hasPlan ? sportOfGoal(planMeta.config?.disciplineId) : (profile.sport ?? "ride");
   const planParts = useMemo(
     () => ({
       plans, planMeta, library: CALENDAR_LIBRARY, levels, experience: profile.experience, rider: coachProfile,
@@ -706,13 +709,18 @@ function AeroTrainerApp({ notice, onRestore }) {
     }),
     [plans, planMeta, CALENDAR_LIBRARY, levels, coachProfile, replaced, today],
   );
-  // Who runs and swims for the plan isn't away without a ride.
-  const lastDay = [rideDays.at(-1), ...Object.values(sessions.all).flatMap((s) => (s.by || s.done ? (s.on ?? s.day) : []))].filter(Boolean).sort().at(-1);
+  // Who runs and swims for the plan isn't away without a ride, also with runs that weren't in it.
+  const { runDays, swimDays } = planMeta?.config ?? {};
+  const lastDay = [
+    rideDays.at(-1),
+    ...Object.values(sessions.all).flatMap((s) => (s.by || s.done ? (s.on ?? s.day) : [])),
+    ...history.filter(({ type = "" }) => (runDays?.length && /Run$/.test(type)) || (swimDays?.length && /Swim$/.test(type))).map((a) => a.day),
+  ].filter(Boolean).sort().at(-1);
   // One question at a time: after a break, first how to come back. And with another FTP
   // the plan changes anyway.
   const away = useMemo(
-    () => (planReady && !syncing ? daysAway({ plans, planMeta, lastRide: lastDay, today }) : null),
-    [planReady, syncing, plans, planMeta, lastDay, today],
+    () => (planReady && !syncing ? daysAway({ plans, planMeta, lastRide: lastDay, today, others: Object.keys(sessions.days) }) : null),
+    [planReady, syncing, plans, planMeta, lastDay, today, sessions.days],
   );
   // The time off that isn't over. A break that the rider rode on after is none.
   const timeOff = planMeta?.timeOff && !planMeta.timeOff.kept && planMeta.timeOff.to >= today ? planMeta.timeOff : null;
@@ -771,7 +779,8 @@ function AeroTrainerApp({ notice, onRestore }) {
   const swapHint = trafficLight.state !== "GREEN" && !!todayPlannedWorkout?.isKeyStress;
   function applyGeneratedPlan(preview, replaceFuture, soon, runsAndSwims) {
     const { added, ...next } = replacePlan({ ...planParts, soon }, preview, replaceFuture);
-    if (!added) {
+    const others = Object.values(runsAndSwims);
+    if (!added && !others.length) {
       showToast("These days already have workouts");
       return false;
     }
@@ -783,8 +792,8 @@ function AeroTrainerApp({ notice, onRestore }) {
       return true;
     }
     setMonthly(true);
-    openCalendar({ view: "month", day: Object.keys(preview.planMap).sort()[0] });
-    showToast(added + Object.keys(runsAndSwims).length + " workouts added");
+    openCalendar({ view: "month", day: [...Object.keys(preview.planMap), ...others.map((s) => s.day)].sort()[0] });
+    showToast(added + others.length + " workouts added");
     return true;
   }
   const syncRequest = useRef(null);
@@ -1412,13 +1421,17 @@ function AeroTrainerApp({ notice, onRestore }) {
     const coming = Object.keys(plans)
       .filter((key) => key > today && planMeta?.dayMeta?.[key] && find(plans[key]))
       .sort()[0];
+    // Nobody gets a ride for today who trains for a run, and has none in the plan.
     const rest =
-      !planned && !own && !ridden && hasPlan && planMeta.config?.startDate <= today && rideAnyway !== today;
+      !planned && !own && !ridden && rideAnyway !== today && (sport === "run" || (hasPlan && planMeta.config?.startDate <= today));
     const fixed = planned || own || (ridden && find(ridden.workoutId));
     const workout = rest ? null : fixed || primaryWorkout;
     const done = !!workout && ridden?.workoutId === workout.id;
     const short = done && shortfall(ridden, workout) === "early";
-    const meta = planned && planMeta?.dayMeta?.[today];
+    const others = sessions.days[today] ?? [];
+    const main = rest && (others.find((s) => s.sport === "run") ?? others[0]);
+    const later = nextSession(sessions.days, today);
+    const meta = main || (planned && planMeta?.dayMeta?.[today]);
     const { state, brief } = trafficLight;
     const relief = workout && state !== "GREEN" ? easyDay(workout) : null;
     const easy = relief?.easy;
@@ -1469,11 +1482,14 @@ function AeroTrainerApp({ notice, onRestore }) {
       workout,
       suggested: !rest && !fixed,
       rest,
+      main, // The run of today, if there is no ride
+      noPlan: rest && !hasPlan,
+      sport,
       kicker: short
         ? `${Math.round(ridden.seconds / 60)} of ${workout.durationMin} min done`
         : done
           ? "Done today"
-        : rest
+        : rest && !main
           ? offToday ? "Paused" : ""
           : meta && planMeta.config.startDate <= today
             ? `${meta.weekRole === "Deload" ? "Easy week" : meta.phase}, week ${meta.week} of ${planMeta.config.totalWeeks}`
@@ -1489,9 +1505,14 @@ function AeroTrainerApp({ notice, onRestore }) {
       options,
       alternates,
       hint,
-      event: rest && planMeta.config.eventDate === today,
+      event: rest && hasPlan && planMeta.config?.eventDate === today,
       update: rest && updateToday,
-      next: rest && coming && { key: coming, workout: find(plans[coming]) },
+      next:
+        !rest || main || !hasPlan || !(coming || later)
+          ? null
+          : coming && !(later?.day < coming)
+            ? { key: coming, workout: find(plans[coming]), name: title(find(plans[coming])) }
+            : { key: later.day, workout: later.workout, name: later.workout.name },
       scale,
       onStart: () => launch({ workout, scale }),
       onUse: (w) => (swapHint && w.id === easy?.id ? relief.run() : rideToday(w)),
@@ -1555,7 +1576,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               <b>{pendingUnfinished ? "Unfinished ride" : "Unsaved ride"}</b> · {title(pending.workout)}, {formatTime(pending.samples.length)}
             </Notice>
           )}
-          {!profile.saved && !planned?.isRampTest && (
+          {!profile.saved && !planned?.isRampTest && (sport !== "run" || planned) && (
             <Notice
               actions={
                 <>
@@ -1764,6 +1785,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       first={[lastRide ? addDaysStr(lastRide, 1) : "", planMeta.config?.startDate ?? "", addDaysStr(today, -28)].sort().at(-1)}
       today={today}
       plan={planParts}
+      sessions={sessions.all}
       onApply={(next) => savePlan(next, away || timeOff ? "Plan changed" : "Plan paused")}
       onRemove={offToday ? backEarly : () => savePlan(withoutTimeOff(plans, planMeta), "Plan is back")}
       onKeep={keepAfterBreak}
@@ -2086,7 +2108,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               onPlan={() => openTab("planner")}
               offerIntervals={intervalsOn && !intervalsApiKey}
               onConnect={openAccount}
-              findFtp={!profile.saved && !todayPlannedWorkout?.isRampTest}
+              findFtp={!profile.saved && !todayPlannedWorkout?.isRampTest && (sport !== "run" || !!todayPlannedWorkout)}
               onRampTest={startRampTest}
               onKeepFtp={() => setProfile((prev) => ({ ...prev, saved: true }))}
               away={awayNote}

@@ -4,7 +4,7 @@ import { maxMinutes } from "./focused.mjs";
 import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, steadyAt, tooMuchFor } from "./levels.mjs";
 import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
-import { fitRides, runDaysFor, sportDays, sportWeeks } from "./volume.mjs";
+import { fitRides, isRunning, runDaysFor, runLevel, sportDays, sportWeeks, taperWeeks } from "./volume.mjs";
 
 // ============================================================================
 // 1. DISCIPLINE & PHASE CATALOG (Aligned with Training Plans.docx)
@@ -149,6 +149,43 @@ export const DISCIPLINES = [
     specialty: "tri_full",
     keyZonesBuild: ["endurance", "tempo", "sweet"],
     keyZonesSpec: ["tempo", "endurance", "sweet"],
+  },
+  // Running, with the bike in between
+  {
+    id: "run_5k",
+    group: "Running",
+    name: "5K",
+    build: "general_build",
+    specialty: "run_5k",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
+  },
+  {
+    id: "run_10k",
+    group: "Running",
+    name: "10K",
+    build: "general_build",
+    specialty: "run_10k",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
+  },
+  {
+    id: "run_half",
+    group: "Running",
+    name: "Half Marathon",
+    build: "general_build",
+    specialty: "run_half",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
+  },
+  {
+    id: "run_marathon",
+    group: "Running",
+    name: "Marathon",
+    build: "general_build",
+    specialty: "run_marathon",
+    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
+    keyZonesSpec: ["endurance"],
   },
 ];
 
@@ -408,6 +445,13 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
 // ============================================================================
 /** `event` is the number of days before the event in the last week, or 0 without one. */
 function allocatePhases(totalWeeks, disciplineId, event) {
+  if (isRunning(disciplineId)) {
+    const taper = taperWeeks(disciplineId, totalWeeks, event);
+    const rem = totalWeeks - taper;
+    const specialty = rem < 6 ? Math.min(2, Math.floor(rem / 2)) : Math.max(2, Math.round(rem * 0.28));
+    const build = rem < 6 ? rem - specialty : Math.max(2, Math.round(rem * 0.35));
+    return { base: rem - build - specialty, build, specialty, taper };
+  }
   if (disciplineId === "general_fitness" && !event) {
     const base = Math.max(4, Math.round(totalWeeks * 0.55));
     return { base, build: Math.max(0, totalWeeks - base), specialty: 0, taper: 0 };
@@ -767,7 +811,7 @@ function easyWeeks(weeks, cycle, taper) {
 }
 
 const allOf = ({ run, swim, ride }) => Math.round(run + swim + ride);
-const pickRunDays = ({ long, hard }) => ({ longRun: long, hardRun: hard });
+const pickRunDays = ({ long, hard }) => ({ longRun: long, hardRuns: hard });
 
 /** A running plan can also be made anew `from` a day on: its weeks stay what they are, and
  * its hard rides go on from the rider's levels. `hardBefore`: the day before was hard. `now`
@@ -788,12 +832,13 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     baseStyle = "general",
     experience: chosen = "intermediate",
     mastersMode = false,
-    includeRampTest = false,
-    retest = false, // A ramp test in easy weeks
+    includeRampTest: firstTest = false,
+    retest: testAgain = false, // A ramp test in easy weeks
     ftp = 200,
     weightKg = 75,
     runDays = [], // The runs and swims are in sports.mjs.
     swimDays = [],
+    longRunDay = null, // For a runner who has one
   } = config;
 
   const experience = MOST_WORK[chosen] ? chosen : "intermediate";
@@ -813,13 +858,16 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   const levels = progressionLevels || defaultProgressionLevels(ftp, weightKg, experience);
   const phases = allocatePhases(totalWeeks, discipline.id, lastDays);
   const isMastersOrBeginner = mastersMode || experience === "beginner";
-  const cycleLen = isMastersOrBeginner ? 3 : 4; // 2:1 vs 3:1
+  // A plan for a run goes by the running. An edited one keeps the level that it began with.
+  const runner = isRunning(discipline.id) ? (config.runLevel ?? runLevel(now.run, discipline.id)) : null;
+  const [includeRampTest, retest] = [firstTest, testAgain].map((test) => test && runner === null);
+  const cycleLen = mastersMode || (runner === null ? isMastersOrBeginner : runner < 2) ? 3 : 4; // 2:1 vs 3:1
   const given = Object.fromEntries(Object.entries(available).map(([d, t]) => [d, t > 0 ? dayLimit(t) : 0]));
   const chosenDays = rideDays
     ? [0, 1, 2, 3, 4, 5, 6].filter((d) => rideDays.includes(d))
     : Object.keys(given).map(Number).filter((d) => given[d] > 0);
   let long = [];
-  if (chosenDays.length > 1) {
+  if (chosenDays.length > 1 && runner === null) {
     // The longest day. The weekend goes first when two are equal.
     const longest = [6, 0, 5, 4, 3, 2, 1].reduce((best, d) => (given[d] > (given[best] || 0) ? d : best));
     long = rideDays ? [6, 0, 5, 4, 3, 2, 1].filter((d) => chosenDays.includes(d) && longRideDays.includes(d)) : [longest];
@@ -827,7 +875,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   // With runs or swims, all sports share the days, the time and the hard workouts of a week.
   const sports =
     runDays.length || swimDays.length
-      ? sportDays({ rideDays: chosenDays, long, runDays, swimDays, disciplineId: discipline.id, experience, mastersMode, now })
+      ? sportDays({ rideDays: chosenDays, long, runDays, swimDays, disciplineId: discipline.id, experience, mastersMode, now, level: runner ?? undefined, longOn: longRunDay })
       : null;
   const days = sports?.ride ?? chosenDays;
   const weekMinutes = rideDays
@@ -838,10 +886,10 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
 
   const maxKeySessions = Math.min(sports?.hardRides ?? 3, isMastersOrBeginner || days.length <= 4 || weeklyHours <= 4 ? 2 : 3);
   // The hard rides leave good days for the runs. One of them is worth less than a hard run.
-  const runsWith = (hard) => runDaysFor(sports.run, { hard, long, wantHard: sports.hardRun, level: sports.level });
+  const runsWith = (hard) => runDaysFor(sports.run, { hard, long, wantHard: sports.wantHard, level: sports.level, longOn: longRunDay });
   const costOfRuns = (rides) => {
     const { cost, hard } = runsWith(rides);
-    return cost + (sports.hardRun && hard === null ? 6 : 0);
+    return cost + 6 * (sports.wantHard - hard.length);
   };
   const shape = shapeWeek(days, maxKeySessions, long, [], sports?.run.length ? costOfRuns : undefined);
   // A week by time starts from these lengths. Some goals need more of it for the long ride,
@@ -853,7 +901,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         weekMinutes,
         Object.fromEntries(days.map((d) => [d, long.includes(d) ? longShare : shape.hard.includes(d) ? 1 : 0.9])),
       )
-    : Object.fromEntries(Object.entries(given).map(([d, minutes]) => [d, d == sports?.free ? 0 : minutes]));
+    : Object.fromEntries(Object.entries(given).map(([d, minutes]) => [d, days.includes(+d) ? minutes : 0]));
 
   const weeks = [];
   const planMap = {};
@@ -1115,6 +1163,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     config: {
       ...config,
       startDate,
+      ...(runner !== null && { runLevel: runner }),
       ...(rideDays ? { rideDays: chosenDays, weeklyHours, longRideDays: long } : { dayMinutes: given }),
       totalWeeks,
       disciplineName: discipline.name,

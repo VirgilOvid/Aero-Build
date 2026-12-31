@@ -26,6 +26,7 @@ import { FOCUSED as rows } from "../focused.mjs";
 import { difficulty, intervalEffort, kindOf, STRONG } from "../levels.mjs";
 import { coachQuery, libraryId, recommend } from "../search.mjs";
 
+const RIDING = DISCIPLINES.filter((d) => d.group !== "Running"); // The others are in running.test.mjs.
 const library = BUILTIN.map(workout);
 const FOCUSED = rows.map(workout);
 
@@ -91,7 +92,7 @@ test("Plan Builder honors the start, the days, their limits and 0 consecutive ke
 });
 
 test("All 15 Training Plans.docx disciplines generate valid plans", () => {
-  for (const disc of DISCIPLINES) {
+  for (const disc of RIDING) {
     const plan = generateTrainingPlan(
       {
         startDate: "2027-01-04",
@@ -203,7 +204,7 @@ test("Limits of each day, hard-day spacing and Masters cap across disciplines", 
       startDate: "2027-01-04",
       dayMinutes,
       totalWeeks: 4 + (i % 24),
-      disciplineId: DISCIPLINES[i % DISCIPLINES.length].id,
+      disciplineId: RIDING[i % RIDING.length].id,
       baseStyle: ["general", "traditional", "polarized"][i % 3],
       mastersMode: !!(i % 3),
       includeRampTest: !!(i % 2),
@@ -238,7 +239,7 @@ test("A plan by weekly time builds up to that time, and has long rides on the ch
     const longRideDays = rideDays.filter((d) => (i + d) % 3 === 0);
     const n = rideDays.length;
     const weeklyHours = Math.min(n * 4, n / 2 + (i % 21) / 2);
-    const config = { startDate: "2027-01-04", rideDays, longRideDays, weeklyHours, totalWeeks: 4 + (i % 24), disciplineId: DISCIPLINES[i % DISCIPLINES.length].id, mastersMode: !!(i % 3), includeRampTest: i % 4 === 0 };
+    const config = { startDate: "2027-01-04", rideDays, longRideDays, weeklyHours, totalWeeks: 4 + (i % 24), disciplineId: RIDING[i % RIDING.length].id, mastersMode: !!(i % 3), includeRampTest: i % 4 === 0 };
     const plan = generateTrainingPlan(config, library);
     const about = JSON.stringify(config);
     const { long, hard, testFits } = plan.shape;
@@ -346,7 +347,7 @@ test("Beginners get less work in a hard ride than experienced riders", () => {
 test("Easy weeks are full aerobic weeks without intensity", () => {
   for (const experience of ["beginner", "intermediate", "experienced"])
     for (const [rideDays, weeklyHours] of [[[2, 4, 6], 3], [[0, 2, 4, 6], 7], [[0, 2, 3, 4, 5, 6], 15]])
-      for (const { id: disciplineId } of DISCIPLINES) {
+      for (const { id: disciplineId } of RIDING) {
         const { weeks } = generateTrainingPlan({ startDate: "2027-01-04", rideDays, longRideDays: [6], weeklyHours, disciplineId, experience, totalWeeks: 16 }, FOCUSED);
         weeks.forEach((week, i) => {
           if (week.weekRole !== "Deload") return;
@@ -498,7 +499,7 @@ test("Many hours don’t change the goal or the choice of the base training", ()
 
 test("No planned ride is one that hardly anyone can finish", () => {
   for (const all of [library, wide, FOCUSED])
-    for (const { id: disciplineId } of DISCIPLINES)
+    for (const { id: disciplineId } of RIDING)
       for (const experience of ["beginner", "intermediate", "experienced"]) {
         const plan = generateTrainingPlan({ startDate: "2027-01-04", dayMinutes: { 2: 90, 4: 90, 6: 180, 0: 90 }, totalWeeks: 24, disciplineId, experience }, all);
         for (const { workout: ride, slot, date } of plan.weeks.flatMap((w) => w.days))

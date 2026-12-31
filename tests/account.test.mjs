@@ -109,13 +109,21 @@ describe("Items from the account", () => {
     const { next, dayMeta } = mergeSchedule({}, preview, true, null);
     const { config, phases, createdAt } = preview;
     const local = {
-      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true, runPace: 285, swimPace: 105 },
+      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true, runPace: 285, swimPace: 105, sport: "run" },
       sessions,
       favorites: ["w-ss-60"], plans: next, planMeta: { config, phases, dayMeta, createdAt }, workouts: { [ID]: row }, rides: { r1: log },
     };
     const items = Object.entries(toItems(JSON.parse(JSON.stringify(local))));
     assert.ok(items.length > 20);
     for (const [key, value] of items) assert.deepEqual(readItem(key, value), value, key);
+    // One for a run, without any ride
+    const race = generateTrainingPlan(
+      { startDate: "2026-06-22", dayMinutes: {}, totalWeeks: 10, disciplineId: "run_10k", runDays: [2, 4, 6, 0], longRunDay: 0 },
+      BUILTIN.map(buildWorkout),
+    );
+    const plan = JSON.parse(JSON.stringify({ config: race.config, phases: race.phases }));
+    assert.equal(plan.config.runLevel, 0);
+    assert.deepEqual(readItem("plan/current", plan), plan);
   });
   test("what a screen can't show is left out", () => {
     for (const [key, value] of [
