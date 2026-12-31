@@ -2,16 +2,18 @@
 // it, and the workout below. The two bars rest while riding (rideBars.mjs).
 // WorkoutHUD.jsx keeps all ride state.
 import React from "react";
-import { Bluetooth, Check, FastForward, PictureInPicture2, Pause, Play, Settings2 } from "lucide-react";
+import { Bluetooth, Check, FastForward, Minus, PictureInPicture2, Pause, Play, Plus, Settings2 } from "lucide-react";
 import { title } from "./Desk.jsx";
 import { modes } from "./Devices";
 import { formatTime, IntervalProfileChart, Key } from "./IntervalProfileChart";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
+import { RidePaused } from "./RidePaused.jsx";
 import { controlLabel } from "./shared/controls";
 import { Earning } from "./space/Earning.jsx";
 import { Flight } from "./space/Flight.jsx";
 import { wattsOf } from "./training.mjs";
+import { useHeld } from "./useHeld.js";
 
 const Box = ({ label, value, unit, name, color, children, ...rest }) => (
   <div className={"ride-box " + (name || "")} {...rest}>
@@ -46,7 +48,9 @@ export default function DeskRide({
   hw,
   profile,
   message,
+  waiting,
   inRamp,
+  canAdd,
   unpaired,
   act,
   wide,
@@ -54,6 +58,8 @@ export default function DeskRide({
 }) {
   const { state: s, desktop } = hw;
   const { route } = s;
+  const less = useHeld(() => act("less"), intensityPct <= 50);
+  const more = useHeld(() => act("more"), intensityPct >= 150);
   const measured = requiredMetric(route) === "watts";
   const meter = meterNames[route.watts];
   const match = route.mode === "match";
@@ -63,7 +69,7 @@ export default function DeskRide({
   const hrZone = s.hr != null && profile.maxHr ? Math.round((s.hr / profile.maxHr) * 100) + "% of max" : "";
   const hrFrom = s.sources.hr && (s.sources.hr === "belt" ? "Strap" : "Trainer");
   const rpmFrom = s.sources.rpm && (s.devices[s.sources.rpm] || s.sources.rpm);
-  const waiting = route.rpm !== "auto" && !s.sources.rpm;
+  const noCadence = route.rpm !== "auto" && !s.sources.rpm;
   const soon = ride.isPlaying && partLeft <= 10 && part.next;
   return (
     <div className="desk ride-desk" data-wide={wide || undefined}>
@@ -115,6 +121,8 @@ export default function DeskRide({
             <span>Hold to end</span>
           </button>
         </header>
+        <div className="ride-main">
+        <RidePaused waiting={waiting} />
         <div className="ride-mid">
           <div className="ride-boxes">
             <Box label={<><Key line="hr" /> Heart rate</>} title={hrFrom} value={s.hr ?? "–"} unit="bpm">
@@ -153,7 +161,7 @@ export default function DeskRide({
             </Box>
             <Box label={<><Key line="rpm" /> Cadence</>} title={rpmFrom} value={s.rpm ?? "–"} unit="rpm">
               <span className="under">
-                {waiting ? "Waiting for the sensor" : currentBlock.cadenceTarget && "Target " + currentBlock.cadenceTarget}
+                {noCadence ? "Waiting for the sensor" : currentBlock.cadenceTarget && "Target " + currentBlock.cadenceTarget}
               </span>
             </Box>
           </div>
@@ -194,26 +202,51 @@ export default function DeskRide({
             />
           </div>
         </div>
+        </div>
         <footer>
-          <button type="button" className="btn" aria-label="5% easier" onClick={() => act("down")}>
-            −5%
-          </button>
-          <button type="button" className="btn" aria-label={`Intensity ${intensityPct}%, back to 100%`} onClick={() => act("reset")}>
-            {intensityPct}%
-          </button>
-          <button type="button" className="btn" aria-label="5% harder" onClick={() => act("up")}>
-            +5%
-          </button>
-          <button type="button" className="btn go" disabled={ride.releasing} onClick={() => (unpaired ? ride.settings() : ride.toggle())}>
+          <div className="ride-tune" role="group" aria-label="Workout intensity">
+            <p>
+              Workout intensity
+              {intensityPct !== 100 && (
+                <button type="button" className="text-btn" onClick={() => act("reset")}>
+                  Reset
+                </button>
+              )}
+            </p>
+            <div>
+              <button type="button" className="btn" aria-label="Less intensity" {...less}>
+                <Minus size={22} />
+              </button>
+              <output>{intensityPct}%</output>
+              <button type="button" className="btn" aria-label="More intensity" {...more}>
+                <Plus size={22} />
+              </button>
+            </div>
+          </div>
+          <button type="button" className="btn go" disabled={ride.releasing} onClick={(e) => {
+            e.currentTarget.blur(); // Or Enter would press it again.
+            if (unpaired) ride.settings();
+            else ride.toggle();
+          }}>
             {unpaired ? <Bluetooth size={20} /> : ride.isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
             {unpaired ? "Connect" : ride.isPlaying ? "Pause" : ride.hasPoints ? "Resume" : "Start"}
           </button>
-          <button type="button" className={inRamp ? "btn main" : "btn"} onClick={() => act("right")}>
-            {inRamp ? <Check size={18} /> : <FastForward size={18} />} {inRamp ? "Done" : "Skip"}
-          </button>
-          <button type="button" className="btn" onClick={() => act("left")}>
-            +1 min
-          </button>
+          <div className="ride-tune" role="group" aria-label="Interval">
+            <p>Interval</p>
+            <div>
+              <button type="button" className="btn" onClick={() => act("left")}>
+                +1 min
+              </button>
+              {canAdd && (
+                <button type="button" className="btn" onClick={() => act("again")}>
+                  +1 interval
+                </button>
+              )}
+              <button type="button" className={inRamp ? "btn main" : "btn"} onClick={() => act("right")}>
+                {inRamp ? <Check size={18} /> : <FastForward size={18} />} {inRamp ? "Done" : "Skip"}
+              </button>
+            </div>
+          </div>
         </footer>
       </div>
     </div>

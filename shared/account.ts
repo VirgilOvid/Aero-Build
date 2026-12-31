@@ -22,6 +22,8 @@ export type Local = {
   space?: Record<string, Data>;
   /** The runs and swims of the plan (sports.mjs), by id. */
   sessions?: Record<string, Data>;
+  /** What the rider did before, from Intervals.icu (past.mjs): rows by month. */
+  past?: Record<string, unknown[][]>;
 };
 
 /** By "kind/id". */
@@ -80,7 +82,7 @@ const text = (value: unknown) =>
   );
 export const same = (a: unknown, b: unknown) => a === b || text(a) === text(b);
 
-export function toItems({ profile, favorites, plans, planMeta, workouts, rides, space, sessions }: Local): Items {
+export function toItems({ profile, favorites, plans, planMeta, workouts, rides, space, sessions, past }: Local): Items {
   const items: Items = {};
   for (const fields of PROFILE) {
     const value = pick(profile, fields);
@@ -100,6 +102,7 @@ export function toItems({ profile, favorites, plans, planMeta, workouts, rides, 
   for (const [id, log] of Object.entries(rides)) items["ride/" + id] = omit(log, HERE);
   for (const [id, entry] of Object.entries(space ?? {})) items["space/" + id] = entry;
   for (const [id, session] of Object.entries(sessions ?? {})) items["session/" + id] = session;
+  for (const [month, rows] of Object.entries(past ?? {})) items["past/" + month] = { rows };
   return items;
 }
 
@@ -153,6 +156,7 @@ export function fromItems(items: Items, local: Local): Local {
         of("session").filter(([, s]) => s.done || s.by || (plan && (s.plan === plan.createdAt || s.day < (plan.config?.startDate ?? "")))),
       ),
     }),
+    ...(local.past && { past: Object.fromEntries(of("past").map(([month, { rows }]) => [month, rows])) }),
   };
 }
 

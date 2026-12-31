@@ -52,9 +52,11 @@ import { useSpace } from "./space/useSpace.js";
 import { byHand, calendarOf, matchSessions, nextSession, onlyHere } from "./sessions.mjs";
 import { pauseSessions, recentSport, replaceSessions } from "./sports.mjs";
 import { useSessions } from "./useSessions.js";
+import { Recordings } from "./Sessions.jsx";
 import { sportOfGoal } from "./volume.mjs";
 import { useLevels } from "./useLevels.js";
-import { useOlder } from "./useOlder.js";
+import { notIn } from "./past.mjs";
+import { past as pastStore, usePast } from "./pastStore.mjs";
 import { useOutside } from "./useOutside.js";
 import {
   KINDS,
@@ -587,10 +589,11 @@ function AeroTrainerApp({ notice, onRestore }) {
   const { time: timeChip, focus: vibeChip } = selectedChips(pref);
   const [swap, setSwap] = useState(false);
   // Rides that only another app has. Aero's own come back from Intervals.icu too.
-  const past = useOlder(intervalsApiKey, since);
-  const groups=useMemo(()=>reconcile([...past.older,...activities,...Object.values(data.rides)],data.rules),[activities,past.older,data.rides,data.rules])
+  // The newest ones are in both, and those from Intervals.icu go first.
+  const past = usePast();
+  const groups=useMemo(()=>reconcile([...past.list,...activities,...Object.values(data.rides)],data.rules),[activities,past.list,data.rides,data.rules])
   const history=useMemo(()=>groups.filter(g=>g.best).map(g=>g.best),[groups])
-  const elsewhere=useMemo(()=>history.filter(a=>!logs.some(log=>sameRide(log,a))),[history,logs])
+  const elsewhere=useMemo(()=>notIn(logs,history,sameRide),[history,logs])
   const {digests:localProfiles,left:profilesLeft}=useDigests(logs)
   const ability=useMemo(()=>capability([...elsewhere.filter(a=>!data.rules[a.id]?.model),...logs.flatMap(l=>{
     const best=localProfiles[l.id]?.best
@@ -638,7 +641,25 @@ function AeroTrainerApp({ notice, onRestore }) {
       },
     },
     onMove: (s) => openSchedule({ ...s.workout, session: s.id }, s.day),
+    onPick: (s) => setPicking(s.id),
   };
+  // Which recording is a run or a swim of the plan? Both builds ask for it in their own frame.
+  const [picking, setPicking] = useState("");
+  const picked = picking && Object.values(sessions.days).flat().find((s) => s.id === picking);
+  const recordingChoice = picked && (
+    <Recordings
+      desk={!android}
+      s={picked}
+      imperial={profile.imperial}
+      sessions={sessions}
+      onClose={() => setPicking("")}
+      onChoose={(activity) => {
+        setPicking("");
+        sessions.choose(picked.id, String(activity.id));
+        showToast(`${activity.name || "Recording"} counts as ${picked.workout.name}`);
+      }}
+    />
+  );
   // Without Intervals.icu, only the runs of the plan tell how much somebody runs.
   const recentSports = useMemo(() => {
     const all = [...history, ...onlyHere(sessions.all, profile, history)];
@@ -671,7 +692,8 @@ function AeroTrainerApp({ notice, onRestore }) {
   // Runs, swims and rides from elsewhere count in the game too (space/others.mjs).
   const others = useMemo(() => {
     const matched = since ? matchSessions(sessions.all, history, { from: since, today, profile }) : sessions.all;
-    return { activities: elsewhere, days: calendarOf(matched, profile, today), waits: (activity) => outside.waits(activity) };
+    // Only when Intervals.icu answered, as a ride of the plan has to be compared first.
+    return { activities: elsewhere.filter((a) => !a.kept), days: calendarOf(matched, profile, today), waits: (activity) => outside.waits(activity) };
   }, [elsewhere, history, sessions.all, since, today, profile.runPace, profile.swimPace, profile.imperial]);
   const spacePlan = useMemo(() => withRuns(planMeta, others.days), [planMeta, others]);
   const space = useSpace({
@@ -919,6 +941,21 @@ function AeroTrainerApp({ notice, onRestore }) {
     setSyncing(false);
     refused.current = athlete.reason?.message.replace(/^Athlete • /, "") || "";
     return includeProfile && athlete.status === "fulfilled" ? athlete.value : null;
+  }
+  useEffect(() => {
+    if (!since) return;
+    void pastStore.recent(activities, since, dayKey());
+    if (activeWorkoutSession) return;
+    let stopped = false;
+    void pastStore.fill(intervalsApiKey, () => stopped);
+    return () => {
+      stopped = true;
+    };
+  }, [activities, since, !activeWorkoutSession]);
+  /** Also looks through the whole history once more. */
+  async function importNow(includeProfile) {
+    await pastStore.again();
+    return sync(includeProfile);
   }
   const [override, setOverride] = useState(null);
   const findWorkouts = (query, ignoreReadiness) =>
@@ -1946,7 +1983,6 @@ function AeroTrainerApp({ notice, onRestore }) {
               logs={logs}
               activities={history}
               since={past.since}
-              reach={past.reach}
               outside={outside}
               library={CALENDAR_LIBRARY}
               fitness={fitness}
@@ -1985,7 +2021,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               intervalsOn={intervalsOn}
               aiOn={aiOn}
               onSwitch={switchConnection}
-              sync={sync}
+              sync={importNow}
               syncing={syncing}
               syncMessage={syncMessage}
               fitness={fitness}
@@ -2001,6 +2037,7 @@ function AeroTrainerApp({ notice, onRestore }) {
             />
           )}
         </main>
+        {recordingChoice}
         {scheduleModalWorkout && (
           <ScheduleDialog
             workout={scheduleModalWorkout}
@@ -2204,7 +2241,6 @@ function AeroTrainerApp({ notice, onRestore }) {
               logs={logs}
               activities={history}
               since={past.since}
-              reach={past.reach}
               outside={outside}
               library={CALENDAR_LIBRARY}
               ftp={profile.ftp}
@@ -2288,6 +2324,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       {bankedScreen}
       {changeScreen}
       {timeOffScreen}
+      {recordingChoice}
       {scheduleModalWorkout && (
         <ScheduleSheet
           workout={scheduleModalWorkout}
@@ -2327,7 +2364,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           p={provider}
           on={intervalsOn}
           onSwitch={switchConnection("useIntervals")}
-          sync={sync}
+          sync={importNow}
           syncing={syncing}
           syncMessage={syncMessage}
           onClose={() => setSheet("")}

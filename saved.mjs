@@ -84,6 +84,10 @@ export const reload = () => values.clear();
 export const noteRides = (...ids) =>
   edit(() => noteItems(own, ids.map((id) => "ride/" + id)));
 
+/** Months of the history that changed (past.mjs). */
+export const notePast = (months) =>
+  edit(() => noteItems(own, months.map((month) => "past/" + month)));
+
 /** Imported workouts that came or went, as rows. */
 export function noteWorkouts(before, after) {
   const without = (rows, others) => {

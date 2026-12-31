@@ -15,12 +15,13 @@ const MOST = {
 /** The plans for a run (docs/running.md), for new, regular and experienced runners: the runs and
  * the hard ones in a week, the biggest week and the longest run. `from` is the running a week
  * that makes a regular and an experienced runner, `taper` the part of it in the last weeks,
- * `needed` the long run that the race needs, and `weeks` the usual length. */
+ * `needed` the long run that the race needs, `weeks` the usual length, and `second` the part of
+ * the long run that a medium-long one beside it has. */
 const RUNNING = {
   run_5k: { from: [90, 180], runs: [3, 4, 5], hard: [1, 1, 2], run: [120, 180, 315], long: [45, 65, 85], taper: [0.6], needed: 0, weeks: 10 },
-  run_10k: { from: [110, 195], runs: [3, 4, 5], hard: [1, 1, 2], run: [150, 225, 340], long: [60, 80, 100], taper: [0.6], needed: 45, weeks: 10 },
-  run_half: { from: [140, 205], runs: [4, 5, 5], hard: [1, 1, 2], run: [215, 270, 375], long: [95, 110, 120], taper: [0.75, 0.5], needed: 80, weeks: 14 },
-  run_marathon: { from: [190, 240], runs: [4, 5, 6], hard: [1, 2, 2], run: [375, 400, 450], long: [160, 160, 160], taper: [0.8, 0.6, 0.4], needed: 120, weeks: 18 },
+  run_10k: { from: [110, 195], runs: [3, 4, 5], hard: [1, 1, 2], run: [150, 225, 340], long: [60, 80, 100], taper: [0.6], needed: 45, weeks: 10, second: 0.7 },
+  run_half: { from: [140, 205], runs: [4, 5, 5], hard: [1, 1, 2], run: [215, 270, 375], long: [95, 110, 120], taper: [0.75, 0.5], needed: 80, weeks: 14, second: 0.65 },
+  run_marathon: { from: [190, 240], runs: [4, 5, 6], hard: [1, 2, 2], run: [375, 400, 450], long: [160, 160, 160], taper: [0.8, 0.6, 0.4], needed: 120, weeks: 18, second: 0.6 },
 };
 export const isRunning = (disciplineId) => disciplineId in RUNNING;
 /** What a goal is for: "ride", "run" or "tri" */
@@ -82,6 +83,15 @@ const near = (a, b) => [1, 6].includes((a - b + 7) % 7);
 const after = (a, b) => (a - b + 7) % 7 === 1;
 const weekend = (d) => [0, 6].includes(d);
 
+/** The day for a medium-long run beside the long one, or null: the one after it or before it,
+ * and at the weekend if there's a choice. It isn't a day for a hard run, and it needs a week
+ * with at least four runs. */
+function secondDay(days, long, hard) {
+  if (long === null || days.length < 4) return null;
+  const beside = [(long + 1) % 7, (long + 6) % 7].filter((d) => days.includes(d) && !hard.includes(d));
+  return beside.find(weekend) ?? beside[0] ?? null;
+}
+
 /** How many days in a row are big ones: a hard workout, the long ride or the long run. */
 function inARow(big) {
   let [row, most] = [0, 0];
@@ -92,10 +102,10 @@ function inARow(big) {
 /** The weekdays for the long run and the hard ones (0=Sun), next to the hard and the long
  * rides of a normal week. `long` is null and `hard` has less than `wantHard` of them if there
  * is no good day. `longOn` is the runner's day for the long run, and `cost` tells how well
- * they fit. */
-export function runDaysFor(days, { hard = [], long = [], wantHard = 1, level = 1, longOn = null }) {
+ * they fit. With `pair`, a medium-long run can be beside the long one, on the day `second`. */
+export function runDaysFor(days, { hard = [], long = [], wantHard = 1, level = 1, longOn = null, pair = 0 }) {
   const free = days.filter((d) => !long.includes(d));
-  let best = { long: null, hard: [], cost: free.length ? Infinity : 0 };
+  let best = { long: null, hard: [], second: null, cost: free.length ? Infinity : 0 };
   // A new runner has the long run on fresh legs.
   const longCost = (d) =>
     (hard.includes(d) ? 6 : 0) + (hard.some((h) => near(h, d)) ? 1.5 : 0) +
@@ -109,8 +119,15 @@ export function runDaysFor(days, { hard = [], long = [], wantHard = 1, level = 1
     for (const some of sets) {
       if (some.includes(a)) continue;
       const row = inARow([...hard, ...long, a, ...some]);
-      const cost = longCost(a) + some.reduce((n, d) => n + hardCost(d, a), 0) + 6 * (wantHard - some.length) + 6 * Math.max(0, row - 2);
-      if (cost < best.cost) best = { long: a, hard: some, cost };
+      const second = pair ? secondDay(days, a, some) : null;
+      // Two long days together, the longer one first, with a free day after them or at least no
+      // hard one. This decides only between days that are as good otherwise, and not for new
+      // runners.
+      const first = second !== null && after(second, a);
+      const next = ((first ? second : a) + 1) % 7;
+      const two = second === null || !level ? 0 : (first ? 0 : 0.25) + (days.includes(next) ? 0.5 : 0) + (some.includes(next) ? 1 : 0) - 0.75;
+      const cost = longCost(a) + some.reduce((n, d) => n + hardCost(d, a), 0) + 6 * (wantHard - some.length) + 6 * Math.max(0, row - 2) + two;
+      if (cost < best.cost) best = { long: a, hard: some, second, cost };
     }
   // In the order after the long run
   return { ...best, hard: [...best.hard].sort((a, b) => ((a - best.long + 7) % 7) - ((b - best.long + 7) % 7)) };
@@ -119,7 +136,8 @@ export function runDaysFor(days, { hard = [], long = [], wantHard = 1, level = 1
 /** Which of the chosen days get what. One day of the week stays free, whatever was chosen.
  * New runners run three times a week and never on two days in a row, regular ones four times
  * and experienced ones five times. A plan for a race has its own number, and the bike only
- * gets days without a run. */
+ * gets days without a run. `pair` is the part of the long run for a medium-long one, or 0. New
+ * runners have a shorter one. */
 export function sportDays({ rideDays, long, runDays = [], swimDays = [], disciplineId, experience, mastersMode, now = {}, level = runLevel(now.run, disciplineId), longOn }) {
   const race = RUNNING[disciplineId];
   const mostRuns = race ? Math.min(6, race.runs[level] + (now.run?.minutes >= MANY)) : 3 + level;
@@ -141,7 +159,7 @@ export function sportDays({ rideDays, long, runDays = [], swimDays = [], discipl
   for (let set = 0; set < 128; set++) {
     const some = open.filter((d) => (set >> d) & 1);
     if (some.length > mostRuns || (apart && some.some((a) => some.some((b) => near(a, b))))) continue;
-    const { cost } = runDaysFor(some, { long, wantHard: hardOf(some.length), level, longOn });
+    const { cost } = runDaysFor(some, { long, wantHard: hardOf(some.length), level, longOn, pair: race?.second });
     // Runs in a row, and one after the long ride of a new runner, are the first to go.
     const score = some.length * 20 - (some.length ? cost : 0) - some.filter((a) => some.some((b) => after(a, b))).length -
       (level ? 0 : some.filter((d) => long.includes(d)).length * 5);
@@ -153,7 +171,7 @@ export function sportDays({ rideDays, long, runDays = [], swimDays = [], discipl
   // for a race has nothing hard on the bike.
   if (race) {
     const ride = without(rideDays).filter((d) => !run.includes(d));
-    return { level, free, ride, run, bricks: 0, swim, wantHard: hardOf(run.length), hardSwim: false, hardRides: 0 };
+    return { level, free, ride, run, bricks: 0, swim, wantHard: hardOf(run.length), hardSwim: false, hardRides: 0, pair: (race.second ?? 0) * (level ? 1 : 0.8) };
   }
   const hardRun = isTriathlon(disciplineId) && level > 0 && run.length > 1;
   const hardSwim = isTriathlon(disciplineId) && hardest > 2 && swim.length > 1;

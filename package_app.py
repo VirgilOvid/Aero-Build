@@ -254,8 +254,8 @@ def build(options):
         # Updates come from the repository that built this package. See desktop/updates.ts.
         if repo := os.environ.get("GITHUB_REPOSITORY"):
             meta["releases"] = repo
-        if os.environ.get("GITHUB_REF_TYPE") == "tag":
-            meta["release"] = os.environ["GITHUB_REF_NAME"]
+        if release := os.environ.get("AERO_RELEASE"):
+            meta["release"] = release
         (app / "package.json").write_text(
             json.dumps(dict(**meta, productName="Aero Trainer")), encoding="utf8"
         )

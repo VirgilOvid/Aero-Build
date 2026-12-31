@@ -8,11 +8,13 @@ import { formatTime, IntervalProfileChart, Key } from "./IntervalProfileChart";
 import { title } from "./Desk.jsx";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
+import { RidePaused } from "./RidePaused.jsx";
 import { haptic } from "./platform.mjs";
 import { COLORS } from "./space/colors.js";
 import { Earning } from "./space/Earning.jsx";
 import { Flight } from "./space/Flight.jsx";
 import { wattsOf } from "./training.mjs";
+import { useHeld } from "./useHeld.js";
 
 function Tile({ label, value, unit, color, children, ...rest }) {
   const Tag = rest.onClick ? "button" : "div";
@@ -54,7 +56,10 @@ export default function MobileRide({
   hw,
   profile,
   message,
+  waiting,
+  ask,
   inRamp,
+  canAdd,
   unpaired,
   act,
   bars,
@@ -70,12 +75,17 @@ export default function MobileRide({
     haptic();
     act(action);
   };
+  // The first step can be felt, and not all that follow while it's held.
+  const turn = (action) => (count) => (count ? act(action) : press(action)());
+  const less = useHeld(turn("less"), intensityPct <= 50);
+  const more = useHeld(turn("more"), intensityPct >= 150);
   const nextSoon = ride.isPlaying && partLeft <= 10;
   // The ride over other apps, where Android adds its own buttons (DevicePlugin.java).
   const mini = (
     <section className="ride-mini">
-      {!ride.isPlaying && message && <p>{message}</p>}
-      <div>
+      {(ask || (!ride.isPlaying && message)) && <p>{ask || message}</p>}
+      <RidePaused waiting={waiting} />
+      <div hidden={!!waiting}>
         <span>Power</span>
         <span>Target</span>
         <span>{nextSoon && part.next ? wattsOf(part.next, ftp, intensityPct) : `Step ${part.at}/${part.of}`}</span>
@@ -122,6 +132,8 @@ export default function MobileRide({
             : message}
         </span>
       </p>
+
+      <RidePaused waiting={waiting} />
 
       <section className="ride-power">
         <span className="ride-label">
@@ -203,26 +215,41 @@ export default function MobileRide({
 
       <section className="ride-controls">
         <div className="ride-intensity" role="group" aria-label="Intensity">
-          <button aria-label="Intensity down 5 percent" onClick={press("down")}>
+          <button aria-label="Less intensity" {...less}>
             <Minus size={22} />
           </button>
           <button aria-label="Reset intensity to 100 percent" onClick={press("reset")}>
-            {intensityPct}%
+            <b>{intensityPct}%</b>
+            <small>Intensity</small>
           </button>
-          <button aria-label="Intensity up 5 percent" onClick={press("up")}>
+          <button aria-label="More intensity" {...more}>
             <Plus size={22} />
           </button>
         </div>
         <div className="ride-steps">
-          <button onClick={press("left")}>+1 min</button>
-          <button onClick={press("right")}>
-            {inRamp ? "Done" : "Skip"} {inRamp ? <Check size={18} /> : <FastForward size={18} />}
+          <button aria-label="One more minute" onClick={press("left")}>
+            <b>+1</b>
+            <small>min</small>
+          </button>
+          {canAdd && (
+            <button aria-label="One more interval" onClick={press("again")}>
+              <b>+1</b>
+              <small>interval</small>
+            </button>
+          )}
+          <button aria-label={inRamp ? "Done" : "Skip interval"} onClick={press("right")}>
+            {inRamp ? <Check size={18} /> : <FastForward size={18} />}
+            <small>{inRamp ? "Done" : "Skip"}</small>
           </button>
         </div>
         <button
           className={"ride-play " + (ride.isPlaying ? "ride-pause" : "")}
           disabled={ride.releasing}
-          onClick={unpaired ? ride.settings : press("playPause")}
+          onClick={(e) => {
+            e.currentTarget.blur(); // Or a key would press it again.
+            if (unpaired) ride.settings();
+            else press("playPause")();
+          }}
         >
           {unpaired ? (
             <Bluetooth size={24} />

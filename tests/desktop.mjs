@@ -757,7 +757,12 @@ try {
       json: { ctl: 40, atl: 61, hrv: 60, restingHR: 52, sleepSecs: 25200 },
     }),
   );
-  await w.route("**/api/activities", (r) => r.fulfill({ json: [] }));
+  // Years ago, so that only the whole history has them.
+  const longAgo = [["i1", "2019-07-01"], ["i2", "2024-03-03"]].map(([id, day]) => ({ id, day, start: day + "T08:00:00Z", name: "Before Aero", type: "Run", source: "GARMIN_CONNECT", seconds: 3000, tss: 40 }));
+  await w.route("**/api/activities", (r) => {
+    const { from, day } = r.request().postDataJSON();
+    return r.fulfill({ json: longAgo.filter((a) => a.day >= from && a.day <= day) });
+  });
   let athleteCalls = 0;
   await w.route("**/api/athlete", (r) => {
     athleteCalls++;
@@ -796,8 +801,11 @@ try {
     await loaded;
     await settings("Connections");
     await w.waitForFunction((key) => document.querySelector('.stack input[type="password"]').value === key, login ?? "");
-    assert.equal(await icu.getByRole("button", { name: /^Disconnect On every device$/ }).count(), login ? 1 : 0);
+    assert.equal(await icu.getByRole("button", { name: /^Disconnect Also removes its activities, on every device$/ }).count(), login ? 1 : 0);
     if (login) await waitText("Fitness 40 · Fatigue 61");
+    // The history comes and goes with the login.
+    if (login) await waitText("2 since 2019");
+    else await icu.getByText("Activities", { exact: true }).waitFor({ state: "hidden" });
     if (version === 2) await shot("connections-shared");
     await settings("Account and sync");
     await panel.getByText("Synced just now").waitFor();
@@ -812,7 +820,8 @@ try {
   const { age, ...told } = account.logins.at(-1);
   assert.deepEqual(told, { action: "login", service: "intervals", since: 4, login: null });
   assert.ok(age >= 0 && age < 60000);
-  // The same login once more.
+  // The same login once more. From here on it's a rider without a history.
+  longAgo.length = 0;
   account.login = { version: 6, login: "fixture-icu" };
   const reloaded = w.waitForRequest((r) => r.url().endsWith("/api/wellness"));
   await panel.getByRole("button", { name: "Sync now" }).click();
@@ -1020,6 +1029,7 @@ try {
     hr: 129,
     kph: 20,
     sources: { watts: "trainer", rpm: "power", hr: "belt", kph: "trainer" },
+    ageMs: { watts: 100, rpm: 100, hr: 100, kph: 100 },
     features: { erg: true, resistance: true, grade: true },
     owner: false,
   });
@@ -1111,6 +1121,12 @@ try {
     // Back to a window, which started as large as the screen.
     await w.waitForFunction(() => outerWidth < screen.availWidth * 0.95 && outerHeight < screen.availHeight * 0.95);
   }
+  // The intensity goes up by 1%, with a way back.
+  const tune = w.getByRole("group", { name: "Workout intensity" });
+  await tune.getByRole("button", { name: "More intensity" }).click();
+  await tune.getByText("101%").waitFor();
+  await tune.getByRole("button", { name: "Reset" }).click();
+  await tune.getByText("100%").waitFor();
   // A small window over all others, so that a film has the screen. The ride goes on behind it.
   {
     const shown = () =>
@@ -1172,7 +1188,17 @@ try {
     assert.ok(fits, "mini player values should fit inside their tiles");
     const easy = calls.at(-1);
     await mini.getByRole("button", { name: "Adjust intensity" }).click();
-    await mini.getByRole("button", { name: "5% harder" }).click();
+    // Each click is 1%, and holding goes on until it's let go.
+    const more = mini.getByRole("button", { name: "More intensity" });
+    await more.click();
+    await mini.getByRole("button", { name: "Intensity 101%, back to 100%" }).waitFor();
+    await more.dispatchEvent("pointerdown", { button: 0 });
+    await mini.waitForFunction(() => parseInt(document.querySelector(".mini-adjust button:nth-child(2)").textContent) > 104);
+    await more.dispatchEvent("pointerup");
+    const raised = mini.getByRole("button", { name: /^Intensity \d+%, back to 100%$/ });
+    const held = await raised.innerText();
+    await mini.waitForTimeout(400);
+    assert.equal(await raised.innerText(), held);
     // The click closes its own window, sometimes before Playwright hears that it worked.
     const expand = async () => {
       await mini.getByRole("button", { name: "Expand" }).click().catch((e) => {
@@ -1180,12 +1206,11 @@ try {
       });
       await large();
     };
-    await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).waitFor();
     for (let tries = 0; calls.at(-1) <= easy; tries++) {
       assert.ok(tries < 60, `The trainer still gets ${calls.at(-1)} W`);
       await mini.waitForTimeout(50);
     }
-    await mini.getByRole("button", { name: "Intensity 105%, back to 100%" }).click();
+    await raised.click();
     await mini.getByRole("button", { name: "Close intensity controls" }).click();
     await mini.getByRole("button", { name: "Pause" }).click();
     await mini.getByRole("button", { name: "Resume" }).waitFor();
@@ -1245,10 +1270,13 @@ try {
   await clickWait(w, "Workout Control");
   await key("Up");
   assert.ok((await body()).includes("105%"));
+  // Neither the settings nor an option in them pause the ride.
+  const riding = calls.length;
   await key("Q");
   await w.getByRole("dialog").waitFor();
-  await w.waitForTimeout(250);
-  assert.equal(calls.at(-1), null);
+  await waitText("Workout running");
+  await waitText("Pause to change sensors");
+  await shot("quick-riding");
   await navigate("rb", true);
   const smoothing = w.getByLabel("Power shown");
   assert.ok(await smoothing.evaluate((el) => document.activeElement === el));
@@ -1260,8 +1288,34 @@ try {
   await navigate("a", true);
   assert.equal(await sounds.isChecked(), false);
   await navigate("b", true);
+  await clickWait(w, "Pause");
+  for (let tries = 0; calls.length < riding + 2; tries++) {
+    assert.ok(tries < 60, "The ride stands still");
+    await w.waitForTimeout(50);
+  }
+  assert.ok(!calls.slice(riding).includes(null));
+  // While the rider pedals, a key pauses with the second press.
+  await key("Space");
+  await waitText("Press again to pause");
+  assert.ok(!calls.slice(riding).includes(null));
+  await shot("ride-ask");
+  await w.waitForTimeout(300);
+  await key("Space");
+  await clickWait(w, "Resume");
+  await w.locator(".ride-main > .ride-paused").getByText("Paused").waitFor();
+  assert.equal(calls.at(-1), null);
+  await shot("ride-paused");
+  // One press is enough when nobody pedals.
+  await key("Space");
+  await clickWait(w, "Pause");
+  assert.equal(await w.locator(".ride-paused").count(), 0);
+  const { watts, rpm } = state;
+  Object.assign(state, { watts: 0, rpm: 0 });
+  await w.locator(".ride-box", { hasText: "Cadence" }).getByText(/^0\s*rpm$/).waitFor();
+  await key("P");
   await clickWait(w, "Resume");
   assert.equal(calls.at(-1), null);
+  Object.assign(state, { watts, rpm });
   // It never closes Aero during a ride. Quick settings can end the ride, and stay open.
   const quick = w.getByRole("dialog");
   if (mac) await w.evaluate(() => window.aero.close());
@@ -1364,7 +1418,7 @@ try {
   await clickWait(w, "Resume");
   await waitText("No power yet");
   assert.equal(calls.at(-1), null);
-  assert.equal(starts.length, 3);
+  assert.equal(starts.length, 4);
   const paused = calls.length;
   state.watts = 183;
   await w.waitForTimeout(1800);
@@ -1888,8 +1942,10 @@ try {
     }),
   );
   const asked = [];
-  await w.route("**/api/streams", (r) => {
+  // A slow answer: the list loads again meanwhile.
+  await w.route("**/api/streams", async (r) => {
     asked.push(r.request().postDataJSON().id);
+    await new Promise((done) => setTimeout(done, 3000));
     return r.fulfill({ json: { time: seconds, watts: seconds.map(() => Math.round(ftp * 0.66)), heartrate: seconds.map(() => 130) } });
   });
   await w.reload();

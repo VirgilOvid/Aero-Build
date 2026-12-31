@@ -504,6 +504,48 @@ html[data-android] .aero-quick > :last-child {
     "chart" minmax(72px, 1fr)
     "controls" auto / minmax(0, 1fr);
 }
+/* A ride that doesn't run (RidePaused.jsx), on the phone, the desktop and in the small windows. */
+.ride-paused {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: min(5cqh, 24px);
+  padding: 8px;
+  container-type: size;
+  background: #000000e6;
+  color: #fff;
+  text-align: center;
+}
+.ride-paused b {
+  font: 800 min(22cqw, 36cqh) / 1 Inter, sans-serif;
+  letter-spacing: -0.04em;
+}
+.ride-paused span {
+  font-size: clamp(11px, min(5cqw, 14cqh), 40px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ride > .ride-paused {
+  position: relative;
+  grid-area: status-start / 1 / chart-end / -1;
+}
+.ride-ask {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 50;
+  width: max-content;
+  max-width: 94vw;
+  padding: 0.6em 0.9em;
+  background: #000000e6;
+  color: #fff;
+  font: 700 clamp(22px, 4.4vw, 60px) / 1.1 Inter, sans-serif;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
 /* While riding, the buttons lie over the workout for a moment (rideBars.mjs). */
 .ride > :is(.ride-head, .ride-status, .ride-controls) {
   transition:
@@ -549,7 +591,14 @@ html[data-mini] .ride-mini {
   background: inherit;
   text-align: center;
 }
-.ride-mini > * {
+.ride-mini > .ride-paused {
+  position: relative;
+  flex: 1;
+}
+.ride-mini > [hidden] {
+  display: none;
+}
+.ride-mini > :is(div:not(.ride-paused, [hidden]), footer, p) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.1fr);
   align-items: baseline;
@@ -838,6 +887,16 @@ html[data-mini]:not(:has(.ride)) body::after {
   font-size: 15px;
   font-weight: 700;
 }
+.ride-controls :is(.ride-intensity, .ride-steps) button:has(small) {
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+}
+.ride-controls small {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 500;
+}
 .ride-intensity {
   grid-area: intensity;
 }
@@ -946,6 +1005,9 @@ html[data-mini]:not(:has(.ride)) body::after {
   .ride-body .ride-label {
     font-size: clamp(12px, 1.8vmin, 17px);
     white-space: normal;
+  }
+  .ride > .ride-paused {
+    grid-area: time-start / 1 / chart-end / -1;
   }
   .ride-controls {
     grid-template: "end intensity play steps" 56px / 1fr 1.2fr 1.4fr 1.2fr;

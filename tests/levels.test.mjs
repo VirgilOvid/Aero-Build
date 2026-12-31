@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTIN } from "../builtin.mjs";
-import { difficulty, EFFORTS, feltEasy, intervalEffort, kindOf, PROGRESS, riddenLevel, shortfall, USUAL_EFFORT } from "../levels.mjs";
+import { difficulty, EFFORTS, feltEasy, intervalEffort, kindOf, PROGRESS, riddenLevel, shortfall, toExplain, USUAL_EFFORT } from "../levels.mjs";
 import { defaultProgressionLevels, evaluatePostRideAdaptation, LEVEL_RULES, recountLevels } from "../planner.mjs";
 import { fitWorkout, rideSummary, workout } from "../training.mjs";
 
@@ -134,12 +134,54 @@ test("After a ride that was cut short or turned down, only “Too hard” or a v
   assert.ok(after(2, { stop: 2400 }).level > 2);
 });
 
+/** Turned down from this block on. The hard ones of `threshold` are 1, 3 and 5. */
+const from = (block, pct) => (i) => (i < block ? 100 : pct);
+/** Turned down for some seconds of the ride. */
+const press = (at, seconds, pct = 95, w = threshold) => {
+  const { log, samples } = ride(w);
+  for (const row of samples.slice(at, at + seconds)) [row[5], row[6]] = [Math.round((row[5] * pct) / 100), pct];
+  return { log: { ...log, minIntensityPct: pct }, samples };
+};
+
 test("What a ride lacked decides which question its end asks", () => {
-  const is = (options) => shortfall(ride(threshold, options).log, threshold);
+  const is = (options) => {
+    const { log, samples } = ride(threshold, options);
+    return toExplain(log, threshold, samples);
+  };
   assert.deepEqual(
-    [{}, { stop: 2400 }, { scale: () => 90 }, { scale: () => 95 }, { scale: () => 99 }, { pauses: [900] }].map(is),
-    ["", "early", "eased", "eased", "", "paused"],
+    [{}, { stop: 2400 }, { scale: from(1, 90) }, { scale: from(5, 95) }, { scale: from(1, 99) }, { pauses: [900] }, { held: (i) => (i === 5 ? 0.85 : 1) }].map(is),
+    ["", "early", "eased", "eased", "", "paused", "low"],
   );
+  // Without the seconds of the ride, its lowest intensity decides.
+  assert.deepEqual([95, 99].map((pct) => shortfall(ride(threshold, { scale: () => pct }).log, threshold)), ["eased", ""]);
+});
+
+test("A wrong key, an easier warm-up or rest, and a ride that began with less aren't a struggle", () => {
+  const asks = ({ log, samples }, w = threshold) => toExplain(log, w, samples);
+  assert.equal(asks(press(900, 1)), "", "a second of an interval");
+  assert.equal(asks(press(900, 170)), "", "less than a tenth of the work");
+  assert.equal(asks(press(900, 181)), "eased");
+  assert.equal(asks(ride(threshold, { scale: (i) => (i % 2 ? 100 : 85) })), "", "everything but the work");
+  for (const pct of [90, 80]) assert.equal(asks(ride(threshold, { scale: () => pct })), "", `began at ${pct}%`);
+  assert.equal(asks(ride(threshold, { scale: (i) => (i < 3 ? 90 : 80) })), "eased", "began at 90%, and turned down again");
+  // None of them says anything about the rider.
+  for (const { log, samples } of [press(900, 1), press(900, 170), ride(threshold, { scale: () => 90 })]) {
+    const { updatedLevels, uncorroboratedHard } = evaluatePostRideAdaptation(log, threshold, rider({ threshold: 4.6 }), samples);
+    assert.deepEqual([updatedLevels.threshold, uncorroboratedHard], [4.6, false]);
+  }
+  // An easy ride has no hard part, so all of it counts, without its warm-up.
+  const easy = workout({ id: "easy", name: "Easy", blocks: [["Warm-up", 600, 50, null], ["Steady", 3000, 68, null], ["Cool-down", 300, 45, null]] });
+  assert.equal(kindOf(easy), "endurance");
+  assert.deepEqual([press(0, 500, 90, easy), press(900, 200, 90, easy), press(900, 400, 90, easy)].map((r) => asks(r, easy)), ["", "", "eased"]);
+});
+
+test("“I didn’t struggle” takes the mark off, and what was ridden still counts", () => {
+  const fine = { failureCauseCode: "none" };
+  for (const options of [{ scale: from(1, 85), rpe: 8 }, { scale: from(1, 85), rpe: 10 }, { held: () => 0.85 }, { pauses: [900], rpe: 10 }]) {
+    assert.deepEqual([after(4.6, { ...options, ...fine }).level, after(4.6, { ...options, ...fine }).tooHard], [4.6, false], JSON.stringify(options));
+  }
+  assert.ok(after(4.6, { held: () => 0.85 }).tooHard);
+  assert.ok(after(2, { scale: from(5, 90), ...fine }).level > 2);
 });
 
 test("Leaving early, a tired day and a bad day don't lower the level", () => {
