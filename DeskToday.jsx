@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, Play } from "lucide-react";
 import { Bars, Connected, Facts, Head, Item, nextDay, onDay, Popover, span, title, Toggle } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
+import { SessionLine, TodaySessions } from "./Sessions.jsx";
 import { UPDATE_HINT } from "./training.mjs";
 
 /** One line above the workout that needs an answer. */
@@ -66,6 +67,7 @@ export default function DeskToday({
   onPlan,
   onDayOpen,
   open,
+  sports, // The runs and swims of today: { list, today, profile, sessions, onMove }
 }) {
   const change = (
     <Popover label={workout ? "Change workout" : "Choose a ride"} icon={<ChevronDown size={16} />}>
@@ -107,7 +109,7 @@ export default function DeskToday({
           <p className="sub">
             {[onDay(today, { weekday: "long" }), kicker, workout?.brief].filter(Boolean).join(" · ")}
           </p>
-          <h2 className="hero-name">{workout ? title(workout) : update ? UPDATE_HINT : rest ? (event ? "Event day" : "Rest day") : "Choose a ride"}</h2>
+          <h2 className="hero-name">{workout ? title(workout) : update ? UPDATE_HINT : rest ? (event ? "Event day" : sports.list.length ? "No ride" : "Rest day") : "Choose a ride"}</h2>
         </div>
         {change}
       </div>
@@ -146,6 +148,7 @@ export default function DeskToday({
           )}
         </div>
       )}
+      {sports.list.length > 0 && <TodaySessions label={workout ? "Also today" : "Today"} {...sports} />}
       {alternates.length > 0 && <Others label="Alternates" rows={alternates} onUse={onUse} />}
       {trainNow.length > 0 && <Others label="Train now" rows={trainNow} now={workout} onUse={onTrainNow} />}
       <section className="this-week">
@@ -161,7 +164,7 @@ export default function DeskToday({
           </button>
         </div>
         <ol className="week-strip">
-          {week.map(({ key, workout: w, name, minutes, done, off, update }) => (
+          {week.map(({ key, workout: w, name, minutes, done, off, update, sports: others }) => (
             <li key={key}>
               <button
                 type="button"
@@ -179,9 +182,12 @@ export default function DeskToday({
                     <span title={w ? w.name : name}>{w ? title(w) : name}</span>
                     {minutes != null && <small>{span(minutes)}</small>}
                   </>
-                ) : (
+                ) : others.length > 0 && !update ? null : (
                   <span className="sub">{update ? "Update Aero" : off ? "Paused" : hasPlan ? "Rest" : "–"}</span>
                 )}
+                {others.map((s) => (
+                  <SessionLine key={s.id} s={s} show="time" />
+                ))}
               </button>
             </li>
           ))}

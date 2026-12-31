@@ -13,6 +13,11 @@ const Runner = ({ size }) => (
 );
 const ICONS = { indoor: Bike, outdoor: Bike, run: Runner, swim: Waves, walk: Footprints, strength: Dumbbell, ski: Snowflake };
 
+export function SportIcon({ sport, size }) {
+  const Icon = ICONS[sport];
+  return <Icon size={size} />;
+}
+
 /** ["1 h 05", "22.4 mi"], or what is known of it */
 export const amounts = ({ kind, seconds, meters }, imperial) =>
   [seconds > 0 && span(Math.round(seconds / 60)), distance(meters, imperial, kind)?.join(" ")].filter(Boolean);

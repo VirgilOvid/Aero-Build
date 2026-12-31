@@ -122,6 +122,7 @@ export function createDevice(aero: Aero, key: string, clock = 0) {
     planMeta: null,
     workouts: {},
     rides: {},
+    sessions: {},
   };
   let state: State = newState();
   const recordings = new Map<string, unknown>();

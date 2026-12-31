@@ -251,6 +251,36 @@ test("two plans made offline don't mix, and the rider's own days stay", async ()
   assert.equal(rows.length, 0);
 });
 
+test("runs and swims go along with their plan", async () => {
+  const { list: [phone, computer], wait } = await devices(aero, 2);
+  const run = (day: string, createdAt: number) => ({ day, workout: "run.easy.30", plan: createdAt, phase: "Base", week: 1 });
+  phone!.edit((l) => {
+    Object.assign(l, plan(1, "2026-12-01", { "2026-12-02": "a", "2026-12-30": "a" }));
+    l.sessions = { "2026-12-03.run.1": run("2026-12-03", 1), "2026-12-05.run.1": run("2026-12-05", 1), "2026-12-29.run.1": run("2026-12-29", 1) };
+  });
+  await phone!.sync();
+  await computer!.sync();
+  assert.equal(Object.keys(computer!.local.sessions!).length, 3);
+  // One is matched on the phone, another one is moved on the computer.
+  wait(1000);
+  phone!.edit((l) => void (l.sessions!["2026-12-03.run.1"] = { ...run("2026-12-03", 1), by: "i77", part: 98 }));
+  computer!.edit((l) => void (l.sessions!["2026-12-05.run.1"] = { ...run("2026-12-06", 1), was: "2026-12-05" }));
+  for (const d of [phone!, computer!, phone!]) await d.sync();
+  assert.deepEqual(synced(phone!), synced(computer!));
+  assert.equal(computer!.local.sessions!["2026-12-03.run.1"]!.by, "i77");
+  assert.equal(phone!.local.sessions!["2026-12-05.run.1"]!.day, "2026-12-06");
+  // Another plan on the computer: what is done stays, and what is left of the old one goes.
+  wait(1000);
+  computer!.edit((l) => {
+    Object.assign(l, plan(2, "2026-12-22", { "2026-12-31": "b" }));
+    const { "2026-12-03.run.1": done } = l.sessions!;
+    l.sessions = { "2026-12-03.run.1": done!, "2026-12-30.run.2": run("2026-12-30", 2) };
+  });
+  for (const d of [computer!, phone!, computer!, phone!]) await d.sync();
+  assert.deepEqual(synced(phone!), synced(computer!));
+  assert.deepEqual(Object.keys(phone!.local.sessions!).sort(), ["2026-12-03.run.1", "2026-12-30.run.2"]);
+});
+
 test("a ride shows up only together with its recording", async () => {
   const { list: [phone], key } = await devices(aero, 1);
   const change = { kind: "ride", id: "r1", value: { id: "r1" }, base: 0, age: 0 };
