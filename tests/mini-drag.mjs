@@ -47,6 +47,7 @@ try {
     mini.on("pageerror", err => errors.push(err.message));
     await mini.locator('.mini-grip').waitFor();
   };
+  await main.waitForTimeout(1700);
   await button(main,"Start").click();
   await button(main,"Pause").waitFor();
   await open();
@@ -92,7 +93,7 @@ try {
   assert.deepEqual(errors,[]);
 } catch(e) {
   console.error(e,errors);
-  await (mini && !mini.isClosed()?mini:main).screenshot({path:'mini-shots/error.png',timeout:3000}).catch(()=>{});
+  await (mini && !mini.isClosed()?mini:main).screenshot({path:'mini-shots/error-'+process.argv[2]+'.png',timeout:3000}).catch(()=>{});
   throw e;
 } finally {
   await app.evaluate(({app})=>app.exit(0)).catch(()=>{});

@@ -20,6 +20,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
+      - run: node node_modules/electron/install.js
       - run: npm run build
       - name: Install local service for UI test
         run: |
