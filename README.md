@@ -187,7 +187,11 @@ npm start
 
 `python package_app.py`, then `npm run installer`, makes the installer for the system it runs on in `release/`. `node tests/installer.mjs` installs it, updates it from inside Aero and removes it, so run it only on a disposable computer. On an Intel Mac, `python package_app.py --apple-chip`, then `npm run installer -- arm64`, makes the files for a Mac with an Apple chip.
 
-To release, set the version in `package.json`, which is best raised right after the last release, because a test build only gets the releases from its own version on. Then push a tag such as `v0.4.12`, or `v0.4.12-build.2` for a rebuild. GitHub builds and tests all systems and attaches all files to a draft release. When it has no Mac free, the release starts without those files. **Re-run failed jobs** adds them. Aero offers the update once you publish that draft. Only files built for the tag know which release they are, so don't attach files of another build. With **Set as a pre-release** it's a test build, which computers only get by themselves if they already have one. Each repository's builds look for updates in that same repository.
+**Merging `release-notes/<version>.md` for the version in `package.json` into `main` releases it.** GitHub builds and tests all systems, sets the tag and publishes the files with those notes. The checks of a pull request say when merging it does that. If something fails, nothing goes out: select **Re-run failed jobs**, or merge a fix. The version is best raised right after the last release, without its notes, because a test build only gets the releases from its own version on.
+
+A tag such as `v0.4.12-build.2` makes a draft instead, for example for a test build. When GitHub has no Mac free, the draft starts without those files. **Re-run failed jobs** adds them. Aero offers the update once you publish the draft. With **Set as a pre-release** it's a test build, which computers only get by themselves if they already have one.
+
+Only files built for a release know which one they are, so don't attach files of another build. Each repository's builds look for updates in that same repository.
 
 ### Desktop checks
 
