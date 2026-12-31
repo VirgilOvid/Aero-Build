@@ -38,6 +38,7 @@ export default function Welcome({
   const sign = useSignIn();
   // The account knows the rider already. Decided once, so that no step comes or goes.
   const [met, setMet] = useState(false);
+  const [playing, setPlaying] = useState(false); // It also knows whether the game is on.
   const key = p.data.intervals?.trim();
   const icu = !!key && (linked === key || p.shared === key);
   const inSpace = profile.useSpace === true;
@@ -128,6 +129,7 @@ export default function Welcome({
                   disabled: !account.loaded,
                   run: () => {
                     setMet(!!profile.saved);
+                    setPlaying(profile.useSpace != null);
                     go(step + 1);
                   },
                 },
@@ -285,7 +287,7 @@ export default function Welcome({
             other: { label: "No thanks", run: () => use("useAi", false) },
           },
     // The game explains itself after this.
-    {
+    !playing && {
       title: inSpace ? "The game is on" : "Space game?",
       body: (
         <div className="sp-beside">
