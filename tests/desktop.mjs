@@ -1150,6 +1150,14 @@ try {
     // A blank page can't load the fonts itself.
     await mini.waitForFunction(() => ["Inter", "DM Mono", "Public Sans"].every((name) => [...document.fonts].some((font) => font.family.includes(name) && font.status === "loaded")));
     if (process.env.AERO_SHOTS) await mini.screenshot({ path: join(process.env.AERO_SHOTS, "mini.png") });
+    const fits = await mini.evaluate(() =>
+      [...document.querySelectorAll(".mini-card b, .mini-card small")].every((text) => {
+        if (!text.offsetWidth) return true;
+        const box = text.parentElement.getBoundingClientRect();
+        const r = text.getBoundingClientRect();
+        return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1;
+      }));
+    assert.ok(fits, "mini player values should fit inside their tiles");
     const easy = calls.at(-1);
     await mini.getByRole("button", { name: "Adjust intensity" }).click();
     await mini.getByRole("button", { name: "5% harder" }).click();

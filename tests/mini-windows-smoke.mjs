@@ -41,6 +41,7 @@ try {
   await open();
   console.log("initial",await inspect());
   assert.ok(Math.abs((await inspect()).opacity - 0.94)<0.01);
+  const allIssues=[];
   for(const [width,height,layout] of [[960,118,'strip'],[784,230,'stack'],[552,340,'chart'],[350,108,'compact'],[396,520,'pip']]){
     await app.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows().find(x=>x.isAlwaysOnTop()).setBounds(bounds), {x:22,y:30,width,height});
     await mini.locator('[data-layout="'+layout+'"]').waitFor();
@@ -54,11 +55,16 @@ try {
         const r=el.getBoundingClientRect();
         if(r.bottom>innerHeight+1||r.right>innerWidth+1||r.width===0||r.height===0)problems.push(el.className);
       }
+      for(const el of document.querySelectorAll('.mini-card b,.mini-card small,.mini-card span,.mini-keys button')) {
+        if(!el.offsetWidth)continue;
+        const r=el.getBoundingClientRect(), b=el.parentElement.getBoundingClientRect();
+        if(r.left<b.left-1||r.right>b.right+1||r.top<b.top-1||r.bottom>b.bottom+1||el.scrollWidth>el.clientWidth+1&&el.tagName!=='SMALL')problems.push([el.parentElement.className,el.innerText,el.scrollWidth,el.clientWidth]);
+      }
       return problems;
     });
     console.log(layout,await inspect(),issues);
     await mini.screenshot({path:'mini-shots/'+layout+'.png'});
-    assert.deepEqual(issues,[]);
+    if(issues.length)allIssues.push({layout,issues});
   }
   const initial=await inspect();
   assert.equal(initial.resizable,true);
@@ -92,6 +98,7 @@ try {
   console.log("restored",restored);
   assert.deepEqual(restored,moved);
   assert.deepEqual(errors,[]);
+  assert.deepEqual(allIssues,[]);
 } catch(e) {
   console.error(e,errors);
   await (mini && !mini.isClosed()?mini:main).screenshot({path:'mini-shots/error.png',timeout:3000}).catch(()=>{});

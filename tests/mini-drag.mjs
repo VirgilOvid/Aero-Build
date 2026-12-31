@@ -88,9 +88,12 @@ try {
   await button(mini,"Resume").waitFor();
   await mini.close();
   await open();
+  for(let count=0;count<4;count++){
   const returned=await inspect();
   console.log("reopened",returned);
   for(const key of ["width","height","x","y"])assert.ok(Math.abs(returned[key]-resized[key])<=1,key);
+  if(count < 3){await mini.close();await open();}
+  }
   assert.deepEqual(errors,[]);
 } catch(e) {
   console.error(e,errors);
