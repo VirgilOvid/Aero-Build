@@ -291,7 +291,7 @@ export default function Welcome({
         <div className="sp-beside">
           <Hero ghost={ALL_PARTS} />
           <Points
-            items={["Every ride builds and flies a ship", "Training stays the same"]}
+            items={["Every workout builds and flies a ship", "Training stays the same"]}
           />
         </div>
       ),

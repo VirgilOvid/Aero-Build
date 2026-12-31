@@ -26,7 +26,7 @@ export const CREW = [
     job: "Medic",
     kinds: ["recovery"],
     type: "Recovery",
-    first: "recovery ride",
+    first: "recovery workout",
     story: [
       "Came aboard with a heating pad and no watch.",
       "Put a chair in the engine room. It’s always taken.",
@@ -43,7 +43,7 @@ export const CREW = [
     job: "Navigator",
     kinds: ["endurance"],
     type: "Endurance",
-    first: "endurance ride",
+    first: "endurance workout",
     story: [
       "Brought paper maps, just in case.",
       "Counts the hours in songs. Knows a lot of songs.",
@@ -60,7 +60,7 @@ export const CREW = [
     job: "Engineer",
     kinds: ["tempo", "sweet"],
     type: "Sweet spot and tempo",
-    first: "sweet spot or tempo ride",
+    first: "sweet spot or tempo workout",
     story: [
       "Came aboard with one toolbox and a spare chain.",
       "Fixed the coffee machine first.",
@@ -77,7 +77,7 @@ export const CREW = [
     job: "Pilot",
     kinds: ["threshold"],
     type: "Threshold",
-    first: "threshold ride",
+    first: "threshold workout",
     story: [
       "Learned to fly before learning to park.",
       "Holds a line so steady that the soup stays flat.",
@@ -94,7 +94,7 @@ export const CREW = [
     job: "Botanist",
     kinds: ["vo2"],
     type: "VO₂ max",
-    first: "VO₂ max ride",
+    first: "VO₂ max workout",
     story: [
       "Carried a fern through the airlock. It lived.",
       "Turned a storage room into a small jungle.",
@@ -124,7 +124,7 @@ export const CREW = [
   },
 ];
 
-const place = (kind) => CREW.findIndex((member) => member.kinds.includes(kind));
+export const place = (kind) => CREW.findIndex((member) => member.kinds.includes(kind));
 /** Whose ride it is, as a place in CREW. A ride without a workout is an endurance ride. In an
  * `easy` week of the plan, endurance rides are there to recover. */
 export function seat(workout, easy) {

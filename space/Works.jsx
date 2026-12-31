@@ -70,7 +70,7 @@ export const Cargo = ({ value, size = 0.7, low }) => (
 export const Power = ({ works, now }) => (
   <span className={"sp-power" + (works.on ? "" : " sp-short")}>
     <Zap size={16} fill="currentColor" aria-hidden />
-    {works.on ? "Until " + untilWhen(works.until, now) : "Off until the next ride"}
+    {works.on ? "Until " + untilWhen(works.until, now) : "Off until the next workout"}
   </span>
 );
 

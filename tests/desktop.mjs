@@ -1492,7 +1492,7 @@ try {
   await w.getByRole("dialog", { name: "Ride saved" }).waitFor();
   await shot("space-banked");
   await click("Go to ship");
-  for (const title of ["The ship", "An hour on the bike", "Full weeks"]) {
+  for (const title of ["The ship", "An hour of training", "Full weeks"]) {
     await guide.getByRole("heading", { name: title, exact: true }).waitFor();
     await shot("space-" + title.toLowerCase().replaceAll(" ", "-"));
     await guide.getByRole("button", { name: "Continue", exact: true }).click();
@@ -1650,7 +1650,7 @@ try {
   // The year on one picture. It must reach the clipboard and a file whole.
   await click("Patches");
   await w.getByRole("button", { name: /^Flight report/ }).click();
-  await w.getByRole("img", { name: /^\d{4}: 1 rides?, / }).waitFor();
+  await w.getByRole("img", { name: /^\d{4}: 1 workouts?, / }).waitFor();
   await click("Copy");
   await waitText("Copied");
   assert.deepEqual(await app.evaluate(({ clipboard }) => clipboard.readImage().getSize()), { width: 1080, height: 1350 });
@@ -1885,6 +1885,26 @@ try {
   await w.locator(".rides > li").nth(1).waitFor({ state: "detached" });
   assert.deepEqual(asked, ["i9"]);
   assert.equal(calls.length, paused);
+  // In the game it counts all the same, and so does a run.
+  await w.route("**/api/activities", (r) =>
+    r.fulfill({
+      json: [
+        { id: "i9", day: yesterday, start: yesterday + "T08:00:00Z", name: "Along the river", type: "Ride", seconds: 3700, tss: 45 },
+        { id: "i10", day: yesterday, start: yesterday + "T12:00:00Z", name: "Up the hill", type: "Run", seconds: 1800, tss: 40 },
+      ],
+    }),
+  );
+  await settings("Connections");
+  await refresh();
+  await settings("Ride");
+  await w.getByLabel("Space game").check();
+  await w.waitForFunction(() => JSON.parse(localStorage.getItem("aero:space"))["ride-icu-i10"]);
+  const paid = await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space")));
+  assert.deepEqual(["ride-icu-i9", "ride-icu-i10"].map((id) => [paid[id].sport, paid[id].sec, paid[id].done]), [[0, 3700, true], [1, 1800, true]]);
+  await shipPage.click();
+  await click("Stores");
+  await w.getByRole("heading", { name: "Last workout" }).waitFor();
+  await shot("space-others");
   console.log(
     "Paused recovery, original FTP, completed checkpoint and save without control passed",
   );
