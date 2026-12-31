@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useAccount } from "./account.mjs";
 import { AccountPanel } from "./Account.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, IntervalsFields, PastRow, without } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
@@ -157,10 +157,11 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
                 sync(includeProfile);
               }}
             />
+            {key && <PastRow />}
             {key && (
               <Row
                 label="Disconnect"
-                note={own.on && "On every device"}
+                note={without(own)}
                 tone="danger"
                 onClick={() => p.keep({ ...data, intervals: "" })}
               />

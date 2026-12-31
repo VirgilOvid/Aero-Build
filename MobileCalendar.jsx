@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Flag, Plus } from "lucide-react";
 import { ActivityTotals, amounts } from "./ActivityTotals.jsx";
+import { Years } from "./Years.jsx";
 import { Sheet } from "./AndroidShell";
 import { inShort, Shape, title } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
@@ -36,7 +37,6 @@ export default function MobileCalendar({
   logs,
   activities,
   since,
-  reach,
   outside,
   library,
   ftp,
@@ -49,6 +49,7 @@ export default function MobileCalendar({
 }) {
   const [selected, select] = useState(openAt ?? today);
   const [open, setOpen] = useState("");
+  const [yearly, setYearly] = useState(false);
   const find = (id) => findWorkout(library, id);
   const day = (key) => {
     const did = deeds({ logs, activities, from: key, to: key });
@@ -82,9 +83,6 @@ export default function MobileCalendar({
   const month = monthly
     ? Array.from({ length: count }, (_, i) => day(addDaysStr(first, i))).map((d) => ({ ...d, shows: dayShows({ ...d, external: d.other }, today) }))
     : [];
-  useEffect(() => {
-    if (monthly) void reach(first);
-  }, [monthly, first, reach]);
   const move = (by) => {
     const next = at(first);
     next.setMonth(next.getMonth() + by);
@@ -149,8 +147,9 @@ export default function MobileCalendar({
             {[
               [false, "Week"],
               [true, "Month"],
+              ["years", "Years"],
             ].map(([value, name]) => (
-              <button key={name} type="button" aria-pressed={monthly === value} onClick={() => setMonthly(value)}>
+              <button key={name} type="button" aria-pressed={(yearly ? "years" : monthly) === value} onClick={() => (setYearly(value === "years"), value !== "years" && setMonthly(value))}>
                 {name}
               </button>
             ))}
@@ -169,7 +168,14 @@ export default function MobileCalendar({
             />
           </div>
         )}
-        {monthly ? (
+        {yearly ? (
+          <Years logs={logs} activities={activities} today={today} onOpen={(month) => {
+            chosen.current = today.startsWith(month) ? today : month + "-01";
+            select(chosen.current);
+            setMonthly(true);
+            setYearly(false);
+          }} />
+        ) : monthly ? (
           <div className="menu-rows month">
             <div className="month-head">
               <button type="button" className="icon-button" aria-label="Previous month" onClick={() => move(-1)}>
@@ -225,7 +231,7 @@ export default function MobileCalendar({
       </div>
 
       <div className="menus">
-        {monthly ? (
+        {yearly ? null : monthly ? (
           <div ref={list} className="day-list">
             <Group title={format(selected, { weekday: "long", month: "short", day: "numeric" })}>
               {details(day(selected))}

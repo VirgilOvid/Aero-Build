@@ -757,7 +757,12 @@ try {
       json: { ctl: 40, atl: 61, hrv: 60, restingHR: 52, sleepSecs: 25200 },
     }),
   );
-  await w.route("**/api/activities", (r) => r.fulfill({ json: [] }));
+  // Years ago, so that only the whole history has them.
+  const longAgo = [["i1", "2019-07-01"], ["i2", "2024-03-03"]].map(([id, day]) => ({ id, day, start: day + "T08:00:00Z", name: "Before Aero", type: "Run", source: "GARMIN_CONNECT", seconds: 3000, tss: 40 }));
+  await w.route("**/api/activities", (r) => {
+    const { from, day } = r.request().postDataJSON();
+    return r.fulfill({ json: longAgo.filter((a) => a.day >= from && a.day <= day) });
+  });
   let athleteCalls = 0;
   await w.route("**/api/athlete", (r) => {
     athleteCalls++;
@@ -796,8 +801,11 @@ try {
     await loaded;
     await settings("Connections");
     await w.waitForFunction((key) => document.querySelector('.stack input[type="password"]').value === key, login ?? "");
-    assert.equal(await icu.getByRole("button", { name: /^Disconnect On every device$/ }).count(), login ? 1 : 0);
+    assert.equal(await icu.getByRole("button", { name: /^Disconnect Also removes its activities, on every device$/ }).count(), login ? 1 : 0);
     if (login) await waitText("Fitness 40 · Fatigue 61");
+    // The history comes and goes with the login.
+    if (login) await waitText("2 since 2019");
+    else await icu.getByText("Activities", { exact: true }).waitFor({ state: "hidden" });
     if (version === 2) await shot("connections-shared");
     await settings("Account and sync");
     await panel.getByText("Synced just now").waitFor();
@@ -812,7 +820,8 @@ try {
   const { age, ...told } = account.logins.at(-1);
   assert.deepEqual(told, { action: "login", service: "intervals", since: 4, login: null });
   assert.ok(age >= 0 && age < 60000);
-  // The same login once more.
+  // The same login once more. From here on it's a rider without a history.
+  longAgo.length = 0;
   account.login = { version: 6, login: "fixture-icu" };
   const reloaded = w.waitForRequest((r) => r.url().endsWith("/api/wellness"));
   await panel.getByRole("button", { name: "Sync now" }).click();
