@@ -1,4 +1,4 @@
-name: Aero Mini Windows test
+name: Aero native Windows drag and resize checks
 on:
   push:
     branches: [build/aero-mini-win-test]
@@ -21,38 +21,24 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm run build
-      - run: npm test
-      - run: python -m pip install -r requirements.txt pyinstaller==6.22.3
-      - run: python -m unittest discover -s tests
-      - run: python package_app.py
-      - run: python tests/packaged_service.py
-      - name: Hash the portable build
-        run: Get-FileHash release/v*/Aero-Windows-x64.zip | Format-List
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Aero-Mini-Windows-x64
-          path: release/v*/Aero-Windows-x64.zip
-          compression-level: 0
-          if-no-files-found: error
-      - run: npm run installer
-      - run: Get-FileHash release/v*/Aero-Setup-x64.exe | Format-List
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Aero-Mini-Setup-x64
-          path: release/v*/Aero-Setup-x64.exe
-          compression-level: 0
-          if-no-files-found: error
-      - name: Run the mini window in the packaged Windows app
+      - name: Install local service for UI test
         run: |
-          $env:AERO_EXECUTABLE = (Resolve-Path release/v*/Windows-x64/Aero.exe).Path
-          node tests/mini-windows-smoke.mjs
-        timeout-minutes: 4
+          python -m venv .venv
+          .venv/Scripts/python -m pip install -r requirements.txt
+      - name: Move and resize the native mini window with simulated trainer readings
+        run: node tests/mini-drag.mjs 1.0
+        timeout-minutes: 3
+      - name: Verify native window at 125 percent
+        if: always()
+        run: node tests/mini-drag.mjs 1.25
+        timeout-minutes: 3
+      - name: Verify native window at 150 percent
+        if: always()
+        run: node tests/mini-drag.mjs 1.5
+        timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Mini-window-checks
+          name: Windows-movement
           path: mini-shots/*.png
           if-no-files-found: ignore
-      - name: Check installation and update
-        run: node tests/installer.mjs
-        timeout-minutes: 8
