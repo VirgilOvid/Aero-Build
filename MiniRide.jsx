@@ -61,7 +61,7 @@ function Sensor({ name, label, value, heart }) {
 
 function Mini(props) {
   const { view, part, partLeft, elapsedSec, totalSec, watts, targetWatts, intensityPct, ftp, zone,
-    ride, hw, message, waiting, ask, inRamp, unpaired, act, onClose, remaining, onToggleTotal } = props;
+    ride, hw, message, waiting, ask, inRamp, unpaired, act, onClose, remaining, ends, onToggleTotal } = props;
   const [size, setSize] = useState(() => miniLayout(view.innerWidth, view.innerHeight));
   const [intervalLeft, setIntervalLeft] = useState(true);
   const [adjust, setAdjust] = useState(false);
@@ -100,9 +100,9 @@ function Mini(props) {
         <small>{zone.short}{intensityPct !== 100 && " · " + intensityPct + "%"}</small>
       </button>
       <button type="button" className="mini-card mini-total" title="Toggle time left and time ridden" onClick={onToggleTotal}>
-        <span>{remaining ? "▴" : "▾"} Total</span>
+        <span>{remaining ? "▴ Left" : "▾ Ridden"}</span>
         <b>{formatTime(remaining ? totalSec - elapsedSec : elapsedSec)}</b>
-        <small>{remaining ? "left" : "ridden"}</small>
+        <small>{ends && "Ends " + ends}</small>
       </button>
       <button type="button" className="mini-card mini-interval" title={stepName + "Step " + step + " · Toggle interval time"}
         onClick={() => setIntervalLeft(!intervalLeft)}>

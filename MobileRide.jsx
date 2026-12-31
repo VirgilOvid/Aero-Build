@@ -44,6 +44,7 @@ export default function MobileRide({
   elapsedSec,
   totalSec,
   remaining,
+  ends,
   onToggleTotal,
   watts,
   targetWatts,
@@ -173,7 +174,12 @@ export default function MobileRide({
       <section className="ride-time">
         <Tile label="Interval" value={formatTime(partLeft)} />
         <Tile
-          label={remaining ? "Total left" : "Elapsed"}
+          label={
+            <>
+              {remaining ? "Left" : "Ridden"}
+              {ends && <i>Ends {ends}</i>}
+            </>
+          }
           value={formatTime(remaining ? totalSec - elapsedSec : elapsedSec)}
           onClick={onToggleTotal}
         />

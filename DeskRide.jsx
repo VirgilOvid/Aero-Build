@@ -36,6 +36,7 @@ export default function DeskRide({
   elapsedSec,
   totalSec,
   remaining,
+  ends,
   onToggleTotal,
   watts,
   targetWatts,
@@ -169,6 +170,11 @@ export default function DeskRide({
             <button type="button" className="text-btn" title="Show the other time" onClick={onToggleTotal}>
               <strong>{formatTime(remaining ? totalSec - elapsedSec : elapsedSec)}</strong> {remaining ? "left" : "ridden"}
             </button>
+            {ends && (
+              <span>
+                Ends <strong>{ends}</strong>
+              </span>
+            )}
             <span>
               <strong>{ride.kcal ?? "–"}</strong> kcal
             </span>

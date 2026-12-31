@@ -1242,6 +1242,7 @@ try {
   }
   const onRide = await w.locator(".ride-frame").innerText();
   assert.match(onRide, /\d+ kcal/);
+  assert.match(onRide, /Ends\s+\d+:\d\d/);
   assert.doesNotMatch(onRide, /km\/h|mph/);
   // Pointing at an interval shows its averages so far.
   // The buttons lie over the lower part of the chart.
