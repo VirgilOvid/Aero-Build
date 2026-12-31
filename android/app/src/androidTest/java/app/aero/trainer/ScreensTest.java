@@ -99,14 +99,19 @@ public class ScreensTest {
             assertEquals("\"Pause\"", app.run(PLAY));
             assertEquals("true", app.run("window.sameApp"));
 
-            // Back pauses and opens Quick settings. The app must stay in front.
+            // Back opens Quick settings, and the ride goes on. The app must stay in front.
             app.back();
+            app.waitFor("document.querySelector('dialog[open]')?.textContent.includes('Workout running')", "true");
+            assertEquals("\"Pause\"", app.run(PLAY));
+            app.run("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Pause').click()");
             app.waitFor("document.querySelector('dialog[open]')?.textContent.includes('Workout paused')", "true");
             assertEquals("\"Resume\"", app.run(PLAY));
             app.picture("Quick settings");
             app.back();
             app.waitFor("document.querySelectorAll('dialog[open]').length", "0");
             assertEquals("\"Resume\"", app.run(PLAY));
+            assertEquals("\"Paused\"", app.run("document.querySelector('.ride > .ride-paused b').textContent"));
+            app.picture("Paused");
             assertEquals("\"visible\"", app.run("document.visibilityState"));
         }
     }

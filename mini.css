@@ -158,6 +158,13 @@
   pointer-events: none;
   border-radius: .5em;
 }
+/* A pause covers the numbers. The buttons stay. */
+.aero-mini .ride-paused { inset: auto; position: relative; z-index: 2; width: 100%; height: 100%; }
+[data-layout="strip"] .ride-paused { grid-area: 1 / p-start / 2 / b-end; }
+[data-layout="stack"] .ride-paused { grid-area: 1 / p-start / 3 / b-end; }
+[data-layout="chart"] .ride-paused { grid-area: 1 / 1 / 3 / -1; }
+[data-layout="pip"] .ride-paused { grid-area: 2 / 1 / 6 / -1; }
+[data-layout="compact"] .ride-paused { grid-area: 1 / t-start / 3 / i-end; }
 .mini-adjust {
   grid-area: p;
   z-index: 3;

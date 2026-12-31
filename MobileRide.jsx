@@ -8,6 +8,7 @@ import { formatTime, IntervalProfileChart, Key } from "./IntervalProfileChart";
 import { title } from "./Desk.jsx";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
+import { RidePaused } from "./RidePaused.jsx";
 import { haptic } from "./platform.mjs";
 import { COLORS } from "./space/colors.js";
 import { Earning } from "./space/Earning.jsx";
@@ -55,6 +56,8 @@ export default function MobileRide({
   hw,
   profile,
   message,
+  waiting,
+  ask,
   inRamp,
   canAdd,
   unpaired,
@@ -80,8 +83,9 @@ export default function MobileRide({
   // The ride over other apps, where Android adds its own buttons (DevicePlugin.java).
   const mini = (
     <section className="ride-mini">
-      {!ride.isPlaying && message && <p>{message}</p>}
-      <div>
+      {(ask || (!ride.isPlaying && message)) && <p>{ask || message}</p>}
+      <RidePaused waiting={waiting} />
+      <div hidden={!!waiting}>
         <span>Power</span>
         <span>Target</span>
         <span>{nextSoon && part.next ? wattsOf(part.next, ftp, intensityPct) : `Step ${part.at}/${part.of}`}</span>
@@ -128,6 +132,8 @@ export default function MobileRide({
             : message}
         </span>
       </p>
+
+      <RidePaused waiting={waiting} />
 
       <section className="ride-power">
         <span className="ride-label">
@@ -239,7 +245,11 @@ export default function MobileRide({
         <button
           className={"ride-play " + (ride.isPlaying ? "ride-pause" : "")}
           disabled={ride.releasing}
-          onClick={unpaired ? ride.settings : press("playPause")}
+          onClick={(e) => {
+            e.currentTarget.blur(); // Or a key would press it again.
+            if (unpaired) ride.settings();
+            else press("playPause")();
+          }}
         >
           {unpaired ? (
             <Bluetooth size={24} />

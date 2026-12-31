@@ -89,9 +89,23 @@ jobs:
           AERO_EXECUTABLE="$RUNNER_TEMP/app/Aero.app/Contents/MacOS/Aero" npm run test:desktop
         timeout-minutes: 8
       - run: python share.py
+      # The cache has 10 GB. Artifacts of a private repository have 500 MB, and a release is
+      # larger. So only a build that someone started by hand has artifacts.
+      - name: Keep the files for the release
+        if: needs.version.outputs.tag != ''
+        shell: bash
+        run: mkdir -p built/Aero-${{ matrix.os }} && mv release/v*/Aero-* release/v*/SHA256SUMS built/Aero-${{ matrix.os }}/
+      - uses: actions/cache/save@v4
+        if: needs.version.outputs.tag != ''
+        with:
+          key: release-${{ github.run_id }}-Aero-${{ matrix.os }}.${{ github.run_attempt }}
+          path: built/Aero-${{ matrix.os }}
+          enableCrossOsArchive: true
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Aero-${{ matrix.os }}
+          retention-days: 3
           path: |
             release/v*/Aero-*
             release/v*/SHA256SUMS
@@ -127,9 +141,21 @@ jobs:
           ditto -x -k release/v*/Aero-Mac-arm64.zip "$RUNNER_TEMP/app"
           python tests/mac_app.py "$RUNNER_TEMP/app/Aero.app" arm64
           python tests/packaged_service.py "$RUNNER_TEMP/app/Aero.app/Contents"
+      - name: Keep the files for the release
+        if: needs.version.outputs.tag != ''
+        shell: bash
+        run: mkdir -p built/Aero-apple-chip && mv release/v*/Aero-Mac-arm64.* built/Aero-apple-chip/
+      - uses: actions/cache/save@v4
+        if: needs.version.outputs.tag != ''
+        with:
+          key: release-${{ github.run_id }}-Aero-apple-chip.${{ github.run_attempt }}
+          path: built/Aero-apple-chip
+          enableCrossOsArchive: true
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Aero-apple-chip
+          retention-days: 3
           path: release/v*/Aero-Mac-arm64.*
           if-no-files-found: error
 
@@ -163,10 +189,42 @@ jobs:
         run: |
           failed=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and (.name != "test-and-package (macos-26)" or (.steps | length) > 0)) | .name')
           [ -z "$failed" ] || { echo "::error::Not released, because this failed: ${failed//$'\n'/, }"; exit 1; }
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          path: built
-          pattern: Aero-*
+          key: release-${{ github.run_id }}-Aero-ubuntu-22.04.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-ubuntu-22.04.
+          path: built/Aero-ubuntu-22.04
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-windows-latest.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-windows-latest.
+          path: built/Aero-windows-latest
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-macos-26.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-macos-26.
+          path: built/Aero-macos-26
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-macos-26-intel.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-macos-26-intel.
+          path: built/Aero-macos-26-intel
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-apple-chip.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-apple-chip.
+          path: built/Aero-apple-chip
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-android.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-android.
+          path: built/Aero-android
+          enableCrossOsArchive: true
       # The app's device tests can fail after it was packaged.
       - if: needs.android.result != 'success'
         run: rm -rf built/Aero-android

@@ -8,6 +8,7 @@ import { modes } from "./Devices";
 import { formatTime, IntervalProfileChart, Key } from "./IntervalProfileChart";
 import { meterNames } from "./meters.mjs";
 import { requiredMetric } from "./motion.mjs";
+import { RidePaused } from "./RidePaused.jsx";
 import { controlLabel } from "./shared/controls";
 import { Earning } from "./space/Earning.jsx";
 import { Flight } from "./space/Flight.jsx";
@@ -47,6 +48,7 @@ export default function DeskRide({
   hw,
   profile,
   message,
+  waiting,
   inRamp,
   canAdd,
   unpaired,
@@ -67,7 +69,7 @@ export default function DeskRide({
   const hrZone = s.hr != null && profile.maxHr ? Math.round((s.hr / profile.maxHr) * 100) + "% of max" : "";
   const hrFrom = s.sources.hr && (s.sources.hr === "belt" ? "Strap" : "Trainer");
   const rpmFrom = s.sources.rpm && (s.devices[s.sources.rpm] || s.sources.rpm);
-  const waiting = route.rpm !== "auto" && !s.sources.rpm;
+  const noCadence = route.rpm !== "auto" && !s.sources.rpm;
   const soon = ride.isPlaying && partLeft <= 10 && part.next;
   return (
     <div className="desk ride-desk" data-wide={wide || undefined}>
@@ -119,6 +121,8 @@ export default function DeskRide({
             <span>Hold to end</span>
           </button>
         </header>
+        <div className="ride-main">
+        <RidePaused waiting={waiting} />
         <div className="ride-mid">
           <div className="ride-boxes">
             <Box label={<><Key line="hr" /> Heart rate</>} title={hrFrom} value={s.hr ?? "–"} unit="bpm">
@@ -157,7 +161,7 @@ export default function DeskRide({
             </Box>
             <Box label={<><Key line="rpm" /> Cadence</>} title={rpmFrom} value={s.rpm ?? "–"} unit="rpm">
               <span className="under">
-                {waiting ? "Waiting for the sensor" : currentBlock.cadenceTarget && "Target " + currentBlock.cadenceTarget}
+                {noCadence ? "Waiting for the sensor" : currentBlock.cadenceTarget && "Target " + currentBlock.cadenceTarget}
               </span>
             </Box>
           </div>
@@ -198,6 +202,7 @@ export default function DeskRide({
             />
           </div>
         </div>
+        </div>
         <footer>
           <div className="ride-tune" role="group" aria-label="Workout intensity">
             <p>
@@ -218,7 +223,11 @@ export default function DeskRide({
               </button>
             </div>
           </div>
-          <button type="button" className="btn go" disabled={ride.releasing} onClick={() => (unpaired ? ride.settings() : ride.toggle())}>
+          <button type="button" className="btn go" disabled={ride.releasing} onClick={(e) => {
+            e.currentTarget.blur(); // Or Enter would press it again.
+            if (unpaired) ride.settings();
+            else ride.toggle();
+          }}>
             {unpaired ? <Bluetooth size={20} /> : ride.isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
             {unpaired ? "Connect" : ride.isPlaying ? "Pause" : ride.hasPoints ? "Resume" : "Start"}
           </button>

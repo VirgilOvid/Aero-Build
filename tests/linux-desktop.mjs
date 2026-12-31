@@ -205,7 +205,6 @@ try {
   await w.route("**/api/control", (r) => {
     const data = r.request().postDataJSON();
     if (data.start) starts.push({ at: Date.now(), motion: data.motion });
-    if (data.watts === null) paused = Date.now();
     state.owner = data.watts !== null;
     if (lost && state.owner)
       return r.fulfill({ status: 400, json: { error: "Power signal lost" } });
@@ -213,12 +212,21 @@ try {
   });
   await click("Start ride");
   await click("Skip");
-  await visible("Auto-start • Cadence");
+  await visible("Not started");
+  await visible(/^Starts in \d+ s$/);
   await w.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await w.waitForTimeout(1350);
   assert.ok(starts[0].at - first >= 9900);
   await click("Pause");
-  await visible("Auto-resume • Cadence");
+  // The rider asked for it. It takes a stop before pedaling resumes the ride.
+  await visible("Stop, then pedal to resume");
+  await w.waitForTimeout(5500);
+  assert.equal(starts.length, 1);
+  Object.assign(state, { watts: 0, rpm: 0 });
+  await visible(/^Pedal to resume$/);
+  Object.assign(state, { watts: 190, rpm: 80 });
+  paused = Date.now();
+  await visible(/^Resumes in \d s$/);
   await w.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await w.waitForTimeout(1100);
   assert.ok(starts[1].at - paused >= 4900);
@@ -271,6 +279,9 @@ try {
   console.log(
     "Recorded independent power and verified three scheduled interval tones in Web Audio",
   );
+  // The buttons rest while riding, until the mouse moves.
+  await w.mouse.move(400, 300);
+  await w.mouse.move(430, 300);
   await click("Pause");
 } finally {
   await app?.close();
