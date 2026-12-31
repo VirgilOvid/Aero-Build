@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deeds, distance, hasRoute, kindOf, missing, totals } from "../totals.mjs";
+import { deeds, distance, hasRoute, kindOf, totals } from "../totals.mjs";
 
 const at = (day, time = "08:00") => day + `T${time}:00Z`;
 const activity = (id, day, type, more) => ({ id, day, start: at(day), seconds: 3600, type, ...more });
@@ -89,12 +89,4 @@ test("only an activity outdoors can have a map", () => {
   assert.equal(hasRoute({ ...known, type: "Run" }), true);
   for (const change of [{ map: false }, { trainer: true }, { type: "VirtualRide" }, { type: "VirtualRun" }, { type: null }])
     assert.equal(hasRoute({ ...known, ...change }), false, JSON.stringify(change));
-});
-
-test("the calendar asks only for the days that aren't there yet", () => {
-  assert.equal(missing("2026-11-01", ""), null, "nothing is loaded yet");
-  assert.equal(missing("2026-11-01", "2026-09-26"), null);
-  assert.equal(missing("2026-09-26", "2026-09-26"), null);
-  assert.deepEqual(missing("2026-09-01", "2026-09-26"), { from: "2026-09-01", day: "2026-09-25" });
-  assert.deepEqual(missing("2026-02-01", "2026-03-01"), { from: "2026-02-01", day: "2026-02-28" });
 });

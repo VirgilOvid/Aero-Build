@@ -329,6 +329,20 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             [(x["meters"], x["kcal"], x["map"]) for x in json.loads(res.text)],
             [(None, None, False), (8047, 610, True)],
         )
+        # Years of them come with fewer fields, or whole if the days are missing.
+        req = MagicMock(
+            match_info={"op": "activities"},
+            json=AsyncMock(return_value={**body, "brief": True}),
+        )
+        with patch("aero.fetch", AsyncMock(return_value=[row])) as call:
+            res = await api(req)
+        self.assertEqual(len(json.loads(res.text)), 1)
+        self.assertEqual(call.await_count, 1)
+        self.assertIn("stream_types", call.call_args.kwargs["params"]["fields"])
+        with patch("aero.fetch", AsyncMock(side_effect=[[{"id": 7}], [row]])) as call:
+            res = await api(req)
+        self.assertEqual(len(json.loads(res.text)), 1)
+        self.assertNotIn("fields", call.call_args.kwargs["params"])
         body = {"key": "sample", "id": "i123"}
         req = MagicMock(
             match_info={"op": "streams"}, json=AsyncMock(return_value=body)

@@ -1,6 +1,5 @@
 // What the rider did in some days: Aero's rides and the activities on Intervals.icu.
 import { BIKES, outsideId, sameRide } from "./outside.mjs";
-import { addDaysStr } from "./planner.mjs";
 
 /** In this order on the screen. Whatever isn't here is "Other". */
 export const KINDS = {
@@ -30,10 +29,6 @@ export function kindOf({ type, trainer, source }) {
   const kind = TYPES.find(([, types]) => types.test(type))?.[0] ?? "other";
   return kind === "outdoor" && (trainer || type === "VirtualRide") ? "indoor" : kind;
 }
-
-/** What to ask Intervals.icu for, to know everything from a day on. `since` is the first
- * day that is known, or empty. */
-export const missing = (from, since) => (since && from < since ? { from, day: addDaysStr(since, -1) } : null);
 
 /** Whether an activity can have a route to show. A virtual one isn't a place. */
 export const hasRoute = (activity) => activity.map && !!activity.type && !activity.trainer && !activity.type.startsWith("Virtual");

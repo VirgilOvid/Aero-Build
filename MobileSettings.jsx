@@ -4,7 +4,7 @@ import { useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
 import { UpdateSection } from "./MobileUpdates.jsx";
 import { BackupSection } from "./Files.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, IntervalsFields, PastRow, without } from "./Connections.jsx";
 import { CatalogField, Group, Row, Status, Switch } from "./Menu.jsx";
 import { ComputerSheet } from "./PhoneSync.jsx";
 import { coaches } from "./Providers";
@@ -51,10 +51,11 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
               disabled={syncing}
               onChange={(value) => p.set({ ...data, includeProfile: value })}
             />
+            {key && <PastRow />}
             {key && (
               <Row
                 label="Disconnect"
-                note={own.on && "On every device"}
+                note={without(own)}
                 tone="danger"
                 onClick={() => p.keep({ ...data, intervals: "" })}
               />
