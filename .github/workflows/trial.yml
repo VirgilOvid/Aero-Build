@@ -1,34 +1,46 @@
-name: Mac trial
+name: Skip trial
 on:
   push:
-    branches: [claude/cache-trial]
+    branches:
+    - claude/cache-trial
 permissions:
   contents: read
 jobs:
-  mac:
-    runs-on: macos-26
-    timeout-minutes: 14
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      linux: ${{ steps.before.outputs.linux }}
+      android: ${{ steps.before.outputs.android }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: npm ci
-      - run: npm run build
-      - run: python -m pip install -q -r requirements.txt pyinstaller==6.22.3
-      - run: python package_app.py
-      - run: npm run installer
-      - run: |
-          ditto -x -k release/v*/Aero-Mac-*.zip "$RUNNER_TEMP/app"
-          echo "AERO_EXECUTABLE=$RUNNER_TEMP/app/Aero.app/Contents/MacOS/Aero" >> "$GITHUB_ENV"
-      - name: Fixed test
-        timeout-minutes: 4
-        run: node tests/desktop.mjs
-      - name: Old test
-        if: always()
-        timeout-minutes: 4
-        run: node tests/desktop-old.mjs
+    - id: before
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: "commits=repos/$GITHUB_REPOSITORY/commits\ncode() { gh api \"$commits/$1\" --jq .commit.tree.sha; }\npassed() {\n  gh api -X GET \"$commits/$head/check-runs\" -f check_name=\"$1\" --jq '[.check_runs[] | select(.app.slug == \"github-actions\").conclusion] | length > 0 and all(. == \"success\")' | grep -qx true\n}\nhead=$(gh api \"$commits/ef418a5e337e57c7f2df68c0def02c45349cc6be\" --jq '.parents[1].sha // empty') || head=\n[ -n \"$head\" ] && new=$(code \"ef418a5e337e57c7f2df68c0def02c45349cc6be\") && [ \"$new\" = \"$(code \"$head\")\" ] || { echo \"This may not be exactly the code of a merged branch. All tests run.\"; exit 0; }\nfor one in 'linux=test-and-package (ubuntu-22.04)' android=device-tests; do\n  if passed \"${one#*=}\"; then echo \"${one%%=*}=passed\" | tee -a \"$GITHUB_OUTPUT\"; else echo \"${one#*=} runs again.\"; fi\ndone\n"
+  skipped:
+    needs: version
+    uses: ./.github/workflows/called.yml
+    with:
+      tested: ${{ needs.version.outputs.android }}
+    secrets: inherit
+  full:
+    needs: version
+    uses: ./.github/workflows/called.yml
+    with:
+      tested: ${{ needs.version.outputs.nothing }}
+    secrets: inherit
+  after:
+    needs:
+    - version
+    - skipped
+    - full
+    if: '!cancelled()'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+    - run: echo RESULT skipped=${{ needs.skipped.result }} full=${{ needs.full.result }} linux=${{ needs.version.outputs.linux }} android=${{ needs.version.outputs.android }}
+    - if: runner.os != 'Linux' || needs.version.outputs.linux != 'passed'
+      run: echo RESULT npm test ran

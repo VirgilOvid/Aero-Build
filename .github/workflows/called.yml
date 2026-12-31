@@ -1,0 +1,22 @@
+name: Called
+on:
+  workflow_call:
+    inputs:
+      tested:
+        type: string
+        default: ''
+  push:
+    branches:
+    - claude/cache-trial
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+    - run: echo apk
+  device-tests:
+    if: inputs.tested != 'passed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+    - run: echo device tests ran
