@@ -3,7 +3,7 @@
 // to six times. Every refit takes a step on one of the ship's two paths: another shape, and
 // something that no other ship can do, which then goes up to level 10.
 //
-// It's all by time on the bike, never by watts. The rider's choices are entries in the log
+// It's all by time, never by watts. The rider's choices are entries in the log
 // book: `fly-<time>` is the ship for the rides from then on, `refit-<ship>-<path>-<step>` a
 // refit, `gear-<id>-<level>` a level, and `hull-<time>` the shape to show. What a ship did
 // on a ride is in the entry of the ride (`plus_…`), so later changes don't touch it.
@@ -32,7 +32,7 @@ export const FLEET = [
         id: "racer",
         name: "Racer",
         gear: [
-          { id: "afterburner", name: "Afterburner", first: 20, each: 3, say: (n) => `First hour of a ride: ${n}% further` },
+          { id: "afterburner", name: "Afterburner", first: 20, each: 3, say: (n) => `First hour of a workout: ${n}% further` },
           { id: "slingshot", name: "Slingshot", first: 20, each: 3, say: (n) => `Two weeks after an arrival: ${n}% further` },
           { id: "warp", name: "Warp drive", first: 0.5, each: 0.15, say: (n) => `${n}% further for every place reached` },
         ],
@@ -80,8 +80,8 @@ export const FLEET = [
         id: "tanker",
         name: "Tanker",
         gear: [
-          { id: "bunkers", name: "Bunkers", first: 20, each: 4, say: (n) => `Rides pay ${n}% more fuel` },
-          { id: "generators", name: "Generators", first: 30, each: 6, say: (n) => `Rides give ${n}% more power` },
+          { id: "bunkers", name: "Bunkers", first: 20, each: 4, say: (n) => `Training pays ${n}% more fuel` },
+          { id: "generators", name: "Generators", first: 30, each: 6, say: (n) => `Training gives ${n}% more power` },
           { id: "refinery", name: "Refinery", always: true, first: 10, each: 4, say: (n) => `Fuel for projects ${n}% cheaper` },
         ],
       },
@@ -90,7 +90,7 @@ export const FLEET = [
         name: "Trader",
         gear: [
           { id: "containers", name: "Containers", first: 1, each: 1, say: (n) => `Every hour brings ${n} more ${n === "1" ? "hour" : "hours"} of cargo` },
-          { id: "auction", name: "Auction", first: 20, each: 4, say: (n) => `Rides pay ${n}% more alloy` },
+          { id: "auction", name: "Auction", first: 20, each: 4, say: (n) => `Training pays ${n}% more alloy` },
           { id: "route", name: "Trade route", first: 2, each: 0.5, say: (n) => `Every hour brings ${n} crystal` },
         ],
       },

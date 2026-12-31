@@ -106,7 +106,7 @@ function Site({ one, works, next, stock, onBegin, onBurn }) {
           {running ? (
             <div>
               <Blocks part={running.part} of={20} label={`${Math.floor(100 * running.part)}% of level ${level + 1}`} />
-              <p>{weeks(running.left)} of riding left</p>
+              <p>{weeks(running.left)} of training left</p>
             </div>
           ) : (
             <div>
@@ -115,7 +115,7 @@ function Site({ one, works, next, stock, onBegin, onBurn }) {
                   name === "cargo" ? <Cargo key={name} value={short(n)} low={n > stock.cargo} /> : <Amount key={name} name={name} value={n} short={n > stock[name]} />,
                 )}
               </div>
-              <p>{weeks(one.weeks)} of riding</p>
+              <p>{weeks(one.weeks)} of training</p>
             </div>
           )}
           {!running && (

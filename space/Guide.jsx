@@ -52,12 +52,12 @@ export default function Guide({ space, week, onDone }) {
       body: (
         <div className="sp-beside">
           <Hero ghost={ALL_PARTS} />
-          <p>Every ride builds the ship and flies it to the stars.</p>
+          <p>Every ride, run and swim builds the ship and flies it to the stars.</p>
         </div>
       ),
     },
     {
-      title: "An hour on the bike",
+      title: "An hour of training",
       body: (
         <>
           <ul className="sp-pays">
@@ -82,7 +82,7 @@ export default function Guide({ space, week, onDone }) {
       title: "Full weeks",
       body: (
         <>
-          <Points items={["Finish the week’s rides for a bonus", "Easy weeks count the same", "The ship flies on rest days too"]} />
+          <Points items={["Finish the week’s workouts for a bonus", "Easy weeks count the same", "The ship flies on rest days too"]} />
           <Week week={week} />
         </>
       ),
@@ -101,7 +101,7 @@ export default function Guide({ space, week, onDone }) {
           </div>
           <Points
             items={[
-              flown ? "The latest rides already count" : "The first ride launches the ship",
+              flown ? "The latest workouts already count" : "The first workout launches the ship",
               android && "Devices moved to the top",
             ].filter(Boolean)}
           />

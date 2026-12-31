@@ -1,13 +1,13 @@
 // The paint shop: colors, patterns and flames for the ship. Some are for sale, and the
 // best ones come from training. Paint changes nothing but the look.
-import { finished } from "./rides.mjs";
+import { finished, withOthers } from "./rides.mjs";
 import { entries, RESOURCES, shipState } from "./rules.mjs";
 
 /** What the best paints ask for. None of it is about riding harder. `so` is how far the
  * rider is. */
 const GOALS = {
-  hours: { how: (n) => `${n.toLocaleString("en-US")} hours ridden`, so: (facts) => facts.hours },
-  rides: { how: (n) => `${n} finished rides`, so: (facts) => facts.rides },
+  hours: { how: (n) => `${n.toLocaleString("en-US")} hours of training`, so: (facts) => facts.hours },
+  rides: { how: (n) => `${n} finished workouts`, so: (facts) => facts.rides },
   weeks: { how: (n) => `${n} full weeks`, so: (facts) => facts.weeks },
   easy: { how: (n) => `${n} easy weeks as planned`, so: (facts) => facts.easy },
   plans: { how: () => "One finished plan", so: (facts) => facts.plans },
@@ -59,7 +59,8 @@ export const PAINTS = [
   { id: "flame-rainbow", kind: "flame", name: "Rainbow", goal: ["weeks", 104] },
 ];
 
-/** What the rider has done so far. `logs` are all rides, also those from before the game. */
+/** What the rider has done so far. `logs` are all rides, also those from before the game.
+ * What other apps recorded is in the book. */
 function factsOf(book, logs) {
   const weeks = entries(book, "week");
   let lowest = Infinity;
@@ -70,7 +71,7 @@ function factsOf(book, logs) {
       lowest = Math.min(lowest, log.rampCalculatedFtp);
     }
   return {
-    hours: Math.floor(logs.reduce((sum, log) => sum + log.seconds, 0) / 3600),
+    hours: Math.floor(withOthers(book, logs).reduce((sum, log) => sum + log.seconds, 0) / 3600),
     rides: entries(book, "ride").filter(finished).length,
     weeks: weeks.filter((week) => week.full).length,
     easy: weeks.filter((week) => week.easy).length,

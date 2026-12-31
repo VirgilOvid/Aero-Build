@@ -11,6 +11,7 @@ import {
   installedRelease,
   installKind,
   newerBuild,
+  noteInstall,
   releaseAsset,
   replaceApp,
   tidy,
@@ -68,6 +69,28 @@ test("A test build gets the release of its version", () => {
   assert.equal(newerBuild(rows, "0.4.5", name), "v0.4.5");
   assert.equal(newerBuild(rows, "v0.4.5", name), "");
   assert.equal(newerBuild(rows, "0.4.6", name), "");
+});
+test("A release without its tag inside is installed only once", (t) => {
+  const dir = temporary(t);
+  const rows = [{ ...release, tag_name: "v0.4.5" }];
+  const resources = join(dir, "resources/app");
+  fs.mkdirSync(resources, { recursive: true });
+  fs.writeFileSync(join(resources, "package.json"), JSON.stringify({ version: "0.4.5" }));
+  const downloads = join(dir, "updates");
+  const installed = (version) => installedRelease(dir, version, resources, downloads);
+  assert.equal(newerBuild(rows, installed("0.4.5"), name), "v0.4.5");
+  noteInstall(downloads, join(downloads, ".download-v0.4.5")); // No folder, so no note, and no error
+  assert.equal(installed("0.4.5"), "0.4.5");
+  fs.mkdirSync(downloads);
+  noteInstall(downloads, join(downloads, ".download-v0.4.5"));
+  assert.equal(installed("0.4.5"), "v0.4.5");
+  assert.equal(newerBuild(rows, installed("0.4.5"), name), "");
+  assert.equal(newerBuild([{ ...release, tag_name: "v0.4.6" }, ...rows], installed("0.4.5"), name), "v0.4.6");
+  // Setup didn't get to it, so this is still the old version.
+  assert.equal(newerBuild(rows, installed("0.4.4"), name), "v0.4.5");
+  // What the package says counts first.
+  fs.writeFileSync(join(resources, "package.json"), JSON.stringify({ release: "v0.4.5-build.7" }));
+  assert.equal(installed("0.4.5"), "v0.4.5-build.7");
 });
 test("Only a computer with a test build gets test builds", () => {
   const row = (tag_name, prerelease) => ({ ...release, tag_name, prerelease });

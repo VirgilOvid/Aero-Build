@@ -297,9 +297,9 @@ describe("Upgrades", () => {
     const pay = (book) => settle({ ...start, ...book }, { rides: [ride(WEEK[0], hours(100))], plans: {}, planMeta: null, ...after })["ride-r2026-11-02"];
     assert.deepEqual([pay(whole).fuel, pay(buy(whole, 0, 1)).fuel, pay(buy(buy(whole, 0, 1), 0, 1)).fuel], [9900, 10080, 10260]);
     assert.equal(pay(buy(whole, 0, 2)).alloy, 5040);
-    assert.equal(perk(0, 1), "Fly 10% further per ride");
-    assert.equal(perk(0, 1, 2), "Fly 10 → 12% further per ride");
-    assert.equal(perk(5, 5), "27 alloy and 9 crystal every week with a ride");
+    assert.equal(perk(0, 1), "Fly 10% further per workout");
+    assert.equal(perk(0, 1, 2), "Fly 10 → 12% further per workout");
+    assert.equal(perk(5, 5), "27 alloy and 9 crystal every week with a workout");
   });
 
   test("strong shields also help with a second missed ride, but a missed ride is no full week", () => {

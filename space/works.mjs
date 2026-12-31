@@ -96,7 +96,7 @@ export const makes = (place, machine, level) =>
 /** Where a place takes one of two ways, and from which level on: of its best machine, or of
  * a whole colony (SIZES). Whatever the rider chose stays. A new colony chooses again. */
 export const PATHS = [
-  { level: 10, ways: [{ name: "Night shift", note: "Always 50% more" }, { name: "Race crew", note: "Double for a day after each ride" }] },
+  { level: 10, ways: [{ name: "Night shift", note: "Always 50% more" }, { name: "Race crew", note: "Double for a day after each workout" }] },
   { level: 20, ways: [{ name: "Cabins", note: "Crew helps twice as much" }, { name: "Convoy", note: "Neighbors make 30% more" }] },
   { level: 35, ways: [{ name: "Tool shop", note: "Levels cost 30% less" }, { name: "Overdrive", note: "Overtime makes double" }] },
 ];

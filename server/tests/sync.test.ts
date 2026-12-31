@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { devices, FRESH, pack, plan, start, synced, workout, type Aero } from "./aero.ts";
+import { devices, FRESH, pack, plan, start, synced, TIME, workout, type Aero, type TestDevice } from "./aero.ts";
 
 let aero: Aero;
 before(async () => void (aero = await start()));
@@ -154,6 +154,31 @@ test("the first device sets the profile; a second one adds its rides and workout
   assert.deepEqual(Object.keys(rides), ["old"]);
 });
 
+test("the space game goes along, with its log book", async () => {
+  const entry = (paid: number) => ({ at: 1.8e12, week: "2026-12-14", place: null, paid: { cargo: paid } });
+  const game = (d: TestDevice) => [d.local.profile.useSpace, Object.keys(d.local.space ?? {}).sort()];
+  const { list: [phone, computer, fresh] } = await devices(aero, 3);
+  for (const d of [phone!, computer!, fresh!]) d.put((l) => void (l.space = {}));
+  // Each device had its own switch. The one where it's off is the first in the account.
+  phone!.put((l) => void (l.profile.useSpace = false));
+  computer!.put((l) => {
+    l.profile.useSpace = true;
+    l.space = { "start-2026-12-14": entry(0), "ride-1": entry(5) };
+  });
+  for (const d of [phone!, computer!, phone!, fresh!]) await d.sync();
+  for (const d of [phone!, computer!, fresh!]) assert.deepEqual(game(d), [true, ["ride-1", "start-2026-12-14"]]);
+  // Both add to it without a connection.
+  phone!.edit((l) => void (l.space!["ride-2"] = entry(3)));
+  fresh!.edit((l) => void (l.space!["part-plane-tanks"] = entry(0)));
+  for (const d of [phone!, fresh!, phone!, computer!]) await d.sync();
+  for (const d of [phone!, computer!, fresh!]) assert.equal(game(d)[1].length, 4);
+  // Off is off everywhere, and nothing gets lost.
+  TIME.now += 1000;
+  computer!.edit((l) => void (l.profile.useSpace = false));
+  for (const d of [computer!, phone!, fresh!]) await d.sync();
+  for (const d of [phone!, computer!, fresh!]) assert.deepEqual([game(d)[0], game(d)[1].length], [false, 4]);
+});
+
 test("removing something removes it everywhere, and it can come back", async () => {
   const { list: [phone, computer], wait } = await devices(aero, 2);
   phone!.edit((l) => {
@@ -249,6 +274,36 @@ test("two plans made offline don't mix, and the rider's own days stay", async ()
   // The other plan's days are gone from the account too.
   const { rows } = await aero.db.query("SELECT id FROM items WHERE id = '2026-12-30' AND value IS NOT NULL");
   assert.equal(rows.length, 0);
+});
+
+test("runs and swims go along with their plan", async () => {
+  const { list: [phone, computer], wait } = await devices(aero, 2);
+  const run = (day: string, createdAt: number) => ({ day, workout: "run.easy.30", plan: createdAt, phase: "Base", week: 1 });
+  phone!.edit((l) => {
+    Object.assign(l, plan(1, "2026-12-01", { "2026-12-02": "a", "2026-12-30": "a" }));
+    l.sessions = { "2026-12-03.run.1": run("2026-12-03", 1), "2026-12-05.run.1": run("2026-12-05", 1), "2026-12-29.run.1": run("2026-12-29", 1) };
+  });
+  await phone!.sync();
+  await computer!.sync();
+  assert.equal(Object.keys(computer!.local.sessions!).length, 3);
+  // One is matched on the phone, another one is moved on the computer.
+  wait(1000);
+  phone!.edit((l) => void (l.sessions!["2026-12-03.run.1"] = { ...run("2026-12-03", 1), by: "i77", part: 98 }));
+  computer!.edit((l) => void (l.sessions!["2026-12-05.run.1"] = { ...run("2026-12-06", 1), was: "2026-12-05" }));
+  for (const d of [phone!, computer!, phone!]) await d.sync();
+  assert.deepEqual(synced(phone!), synced(computer!));
+  assert.equal(computer!.local.sessions!["2026-12-03.run.1"]!.by, "i77");
+  assert.equal(phone!.local.sessions!["2026-12-05.run.1"]!.day, "2026-12-06");
+  // Another plan on the computer: what is done stays, and what is left of the old one goes.
+  wait(1000);
+  computer!.edit((l) => {
+    Object.assign(l, plan(2, "2026-12-22", { "2026-12-31": "b" }));
+    const { "2026-12-03.run.1": done } = l.sessions!;
+    l.sessions = { "2026-12-03.run.1": done!, "2026-12-30.run.2": run("2026-12-30", 2) };
+  });
+  for (const d of [computer!, phone!, computer!, phone!]) await d.sync();
+  assert.deepEqual(synced(phone!), synced(computer!));
+  assert.deepEqual(Object.keys(phone!.local.sessions!).sort(), ["2026-12-03.run.1", "2026-12-30.run.2"]);
 });
 
 test("a ride shows up only together with its recording", async () => {

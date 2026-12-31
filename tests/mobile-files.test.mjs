@@ -71,6 +71,10 @@ const settings = {
     dayMeta: { "2026-12-24": { phase: "Base", week: 1, slot: "Key" } },
     createdAt: START,
   },
+  sessions: {
+    "2026-12-24.run.mbxyz": { day: "2026-12-24", workout: "run.threshold.40.4x5", plan: START, phase: "Base", week: 1, weekRole: "Build", by: "i77 i78", part: 97, seconds: 2330, meters: 7400, tss: 51.5, on: "2026-12-25" },
+    "2026-12-25.swim.mbxyz": { day: "2026-12-26", workout: "swim.endurance.30.4x200", plan: START, phase: "Base", week: 1, weekRole: "Build", was: "2026-12-25", done: true },
+  },
   route: { mode: "erg", watts: "power", wheel: 2105, level: 0 },
   controls: { workoutMap: { ...controlDefaults.workoutMap, a: "right" } },
   space: {

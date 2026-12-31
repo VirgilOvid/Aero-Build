@@ -18,6 +18,7 @@ import { projects } from "./projects.mjs";
 import { did, nameOf } from "./refits.mjs";
 import { canRefit, firstStep, Paths, Step } from "./Refits.jsx";
 import Report from "./Report.jsx";
+import { withOthers } from "./rides.mjs";
 import { firstYear, years } from "./report.mjs";
 import { blocked, expedition, expeditions, LEVELS, PARTS, perk, price, refitting, shipState, SHIPS, STOPS, voyages, weekState } from "./rules.mjs";
 import { SALVAGE, salvage } from "./salvage.mjs";
@@ -60,11 +61,12 @@ function useNew(shown) {
   return [(id) => !known.includes(id), (id) => known.includes(id) || setKnown([...known, id])];
 }
 
-export default function Ship({ space, logs, plans, planMeta, today, workoutOf, onGuide, notify }) {
+export default function Ship({ space, logs: rides, plans, planMeta, today, workoutOf, onGuide, notify }) {
   const [page, setPage] = useState("ship");
   const [reporting, setReporting] = useState(false);
   const { book, now } = space;
   const state = useMemo(() => shipState(book, now), [book, now]);
+  const logs = useMemo(() => withOthers(book, rides), [book, rides]);
   const earned = useMemo(() => patches(book, logs), [book, logs]);
   const flown = useMemo(() => expeditions(book), [book]);
   const sky = useMemo(() => atlas(book), [book]);
@@ -274,7 +276,7 @@ export function Eta({ state, onTrip }) {
       ) : days == null ? (
         <>
           <b className="sp-num">{next.name}</b>
-          <span>Ride to {state.far ? "keep flying" : "launch"}</span>
+          <span>Train to {state.far ? "keep flying" : "launch"}</span>
         </>
       ) : (
         <>
@@ -567,7 +569,7 @@ function Stores({ state, week, book, logs, onGuide }) {
       {last && (
         <section className="sp-card">
           <div className="sp-line">
-            <h2>Last ride</h2>
+            <h2>Last workout</h2>
             <span>{title(last)}</span>
           </div>
           <div className="sp-gains">
@@ -591,7 +593,7 @@ const Gain = ({ name, value }) => (
   </span>
 );
 
-/** The rides of this week, and what is left to do for its bonus. */
+/** The workouts of this week, and what is left to do for its bonus. */
 export function Week({ week }) {
   return (
     <section className="sp-card">
@@ -602,7 +604,7 @@ export function Week({ week }) {
         </span>
       </div>
       <Blocks part={week.done / week.goal} of={week.goal} tone="week" />
-      <p>{week.full ? "Bonus earned" : week.byPlan ? "Finish all planned rides for a bonus" : "Finish 3 workouts for a bonus"}</p>
+      <p>{week.full ? "Bonus earned" : week.byPlan ? "Finish the whole plan for a bonus" : "Finish 3 workouts for a bonus"}</p>
     </section>
   );
 }
@@ -622,7 +624,7 @@ function Patches({ list, flown, now, year, onReport }) {
           <p>{now.fact}</p>
           {now.on && !now.earned && (
             <div className="sp-line">
-              <Blocks part={now.done / now.goal} of={now.goal} tone="week" label={`${now.done} of ${now.goal} rides`} />
+              <Blocks part={now.done / now.goal} of={now.goal} tone="week" label={`${now.done} of ${now.goal} workouts`} />
               <span className="sp-num">
                 {now.done} of {now.goal}
               </span>
@@ -632,8 +634,8 @@ function Patches({ list, flown, now, year, onReport }) {
             {now.earned
               ? "Patch earned"
               : now.on
-                ? `Rides until ${day(now.to, -1)}`
-                : `${now.goal} rides from ${day(now.from)}`}
+                ? `Workouts until ${day(now.to, -1)}`
+                : `${now.goal} workouts from ${day(now.from)}`}
           </p>
         </div>
       </section>
@@ -768,7 +770,7 @@ function Crew({ people }) {
                   </small>
                   <span className="sp-story">{latest.story}</span>
                   <Blocks part={part} of={16} />
-                  <small>{next ? `${left} ${left === 1 ? "ride" : "rides"} to ${next}` : "Highest rank"}</small>
+                  <small>{next ? `${left} ${left === 1 ? "workout" : "workouts"} to ${next}` : "Highest rank"}</small>
                 </span>
               </button>
               {open === id && (
@@ -932,7 +934,7 @@ export function RideBanked({ log, added, note, week, expedition, book, logs, wor
           {expedition.on && !expedition.earned && ride.done && (
             <div className="sp-extra sp-scanned">
               <h2>{expedition.name}</h2>
-              <Blocks part={expedition.done / expedition.goal} of={expedition.goal} tone="week" label={`${expedition.done} of ${expedition.goal} rides`} />
+              <Blocks part={expedition.done / expedition.goal} of={expedition.goal} tone="week" label={`${expedition.done} of ${expedition.goal} workouts`} />
             </div>
           )}
           {!scan.news.length && !scan.all && ride.sec > 0 && (

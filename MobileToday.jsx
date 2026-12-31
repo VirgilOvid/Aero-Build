@@ -1,11 +1,14 @@
 // The Today screen of the Android app: the ride of today, then ways to change it. A
 // planned ride gets the room. A suggestion only has it on a day without one.
 import React, { useState } from "react";
-import { CalendarPlus, Check, Play, Shuffle } from "lucide-react";
+import { ArrowRight, CalendarPlus, Check, Play, Shuffle } from "lucide-react";
 import { Sheet } from "./AndroidShell";
 import { inShort, nextDay, onDay, Shape, title } from "./Desk.jsx";
 import { ftpReason } from "./ftp.mjs";
 import { ZONES } from "./IntervalProfileChart";
+import { SportIcon } from "./ActivityTotals.jsx";
+import { canChange, doneText, SessionRows, TodayRun } from "./Sessions.jsx";
+import { isChecked } from "./sessions.mjs";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Picks, Row } from "./Menu.jsx";
 import { COLORS } from "./space/colors.js";
@@ -82,18 +85,66 @@ function Workout({ ride, backup, ftp, mode, onSwap, onChange }) {
   );
 }
 
-function RestDay({ kicker, event, update, next }) {
+/** The run of today, or the swim, in place of a ride */
+function Run({ ride, sports }) {
+  const { main } = ride;
+  const { color } = ZONES[main.workout.zone];
+  const [open, setOpen] = useState(false);
+  const pick = (work) => () => {
+    setOpen(false);
+    work();
+  };
+  return (
+    <section className="today-hero" style={{ borderColor: color + "45", "--zone": color }}>
+      <p style={{ color }}>
+        {isChecked(main) && <Check size={16} strokeWidth={3} aria-hidden="true" />}
+        {[ride.kicker, doneText(main)].filter(Boolean).join(" • ")}
+      </p>
+      <h2 className="session-head">
+        <SportIcon sport={main.sport} size={26} /> {main.workout.name}
+      </h2>
+      <TodayRun s={main} {...sports}>
+        <button type="button" className="round-button" aria-label="Change workout" onClick={() => setOpen(true)}>
+          <Shuffle size={20} />
+        </button>
+      </TodayRun>
+      {open && (
+        <Sheet label="Change workout" onClose={() => setOpen(false)}>
+          <div className="menu-rows">
+            {canChange(main, sports.today) && (
+              <>
+                <Row label="Move to another day" onClick={pick(() => sports.onMove(main))} />
+                <Row label="Skip today" tone="danger" onClick={pick(() => sports.sessions.remove(main.id))} />
+              </>
+            )}
+            {main.by && <Row label="Don’t count" onClick={pick(() => sports.sessions.notThis(main))} />}
+            <Row label="Add a ride" onClick={pick(ride.onLibrary)} />
+          </div>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+function RestDay({ kicker, event, update, next, onPlan }) {
   return (
     <section className="today-hero today-rest">
       {kicker && <p>{kicker}</p>}
-      <h2>{update ? UPDATE_HINT : event ? "Event day" : "Rest day"}</h2>
+      <h2>{update ? UPDATE_HINT : event ? "Event day" : onPlan ? "No plan" : "Rest day"}</h2>
       {next && (
         <>
           <p className="menu-note">
-            Next: {nextDay(next.key)} • {title(next.workout)}
+            Next: {nextDay(next.key)} • {next.name}
           </p>
           <Shape workout={next.workout} />
         </>
+      )}
+      {onPlan && (
+        <div className="today-actions">
+          <button type="button" className="today-start" onClick={onPlan}>
+            <ArrowRight size={20} /> Make a plan
+          </button>
+        </div>
       )}
     </section>
   );
@@ -133,6 +184,7 @@ function ChangeSheet({ ride, ftp, onAlternatives, onClose }) {
 }
 
 export default function MobileToday({
+  sports, // The runs and swims of today: { list, today, profile, sessions, onMove }
   ride,
   coach,
   matches,
@@ -179,7 +231,9 @@ export default function MobileToday({
     ["HRV", load.hrv],
     ["Rest HR", load.rhr],
   ].filter(([, value]) => value !== "—");
-  const { workout, suggested, rest, planned, hint } = ride;
+  const { workout, suggested, rest, planned, hint, main } = ride;
+  const runner = ride.sport === "run";
+  const also = sports.list.filter((s) => s !== main);
   const [changing, setChanging] = useState(false);
 
   return (
@@ -255,10 +309,17 @@ export default function MobileToday({
             onSwap={onSwap}
             onChange={() => setChanging(true)}
           />
+        ) : main ? (
+          <Run ride={ride} sports={sports} />
         ) : rest ? (
-          <RestDay kicker={ride.kicker} event={ride.event} update={ride.update} next={ride.next} />
+          <RestDay kicker={ride.kicker} event={ride.event} update={ride.update} next={ride.next} onPlan={ride.noPlan && onPlan} />
         ) : (
           <p className="menu-status">No workout fits</p>
+        )}
+        {also.length > 0 && (
+          <Group title={workout || main ? "Also today" : "Today"}>
+            <SessionRows {...sports} list={also} />
+          </Group>
         )}
         {planned && hint && (
           <div className="menu-rows">
@@ -271,6 +332,11 @@ export default function MobileToday({
       )}
 
       <div className="menus">
+        {runner ? !main && (
+          <Group>
+            <Row label="Add a ride" onClick={ride.onLibrary} />
+          </Group>
+        ) : (
         <Group title={suggested || (!rest && !workout) ? undefined : "Something else"}>
           <Picks label="Minutes" columns={5} options={times} on={(id) => id === time} onPick={(id) => onAdjust("time", id)} />
           <Picks
@@ -296,6 +362,8 @@ export default function MobileToday({
             />
           )}
         </Group>
+        )}
+        {(load || offerIntervals || !ride.noPlan) && (
         <Group title={load ? "Readiness" : undefined}>
           {load && !(planned && hint) && (
             <Row label={ready} note={light.brief}>
@@ -316,10 +384,11 @@ export default function MobileToday({
             </dl>
           )}
           {offerIntervals && (
-            <Row label="Connect Intervals.icu" note="Fitness, sleep and HRV" onClick={onConnect} />
+            <Row label="Connect Intervals.icu" note={ride.sport === "ride" ? "Fitness, sleep and HRV" : "Runs from a watch, fitness and sleep"} onClick={onConnect} />
           )}
-          <Row label={hasPlan ? "Plan" : "Make a plan"} onClick={onPlan} />
+          {!ride.noPlan && <Row label={hasPlan ? "Plan" : "Make a plan"} onClick={onPlan} />}
         </Group>
+        )}
       </div>
     </div>
   );

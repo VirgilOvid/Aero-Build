@@ -4,6 +4,9 @@ import { Check, ChevronDown, ChevronRight, Play } from "lucide-react";
 import { Bars, Connected, Facts, Head, Item, nextDay, onDay, Popover, span, title, Toggle } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
+import { SportIcon } from "./ActivityTotals.jsx";
+import { canChange, doneText, SessionLine, TodayRun, TodaySessions } from "./Sessions.jsx";
+import { isChecked } from "./sessions.mjs";
 import { UPDATE_HINT } from "./training.mjs";
 
 /** One line above the workout that needs an answer. */
@@ -35,6 +38,8 @@ const Others = ({ label, rows, now, onUse }) => (
 export default function DeskToday({
   today,
   workout,
+  main, // A run or a swim in place of the ride
+  noPlan,
   rest,
   event,
   update,
@@ -66,8 +71,32 @@ export default function DeskToday({
   onPlan,
   onDayOpen,
   open,
+  sports, // The runs and swims of today: { list, today, profile, sessions, onMove }
 }) {
-  const change = (
+  const also = sports.list.filter((s) => s !== main);
+  const change = main ? (
+    <Popover label="Change workout" icon={<ChevronDown size={16} />}>
+      {(close) => {
+        const pick = (work) => () => {
+          close();
+          work();
+        };
+        return (
+          <>
+            {canChange(main, today) && (
+              <>
+                <Item label="Move to another day" onClick={pick(() => sports.onMove(main))} />
+                <Item label="Skip today" onClick={pick(() => sports.sessions.remove(main.id))} />
+                <hr />
+              </>
+            )}
+            {main.by && <Item label="Don’t count" onClick={pick(() => sports.sessions.notThis(main))} />}
+            <Item label="Add a ride" onClick={pick(onLibrary)} />
+          </>
+        );
+      }}
+    </Popover>
+  ) : (
     <Popover label={workout ? "Change workout" : "Choose a ride"} icon={<ChevronDown size={16} />}>
       {(close) => {
         const pick = (work) => () => {
@@ -105,11 +134,17 @@ export default function DeskToday({
       <div className="line today-top">
         <div className="grow">
           <p className="sub">
-            {[onDay(today, { weekday: "long" }), kicker, workout?.brief].filter(Boolean).join(" · ")}
+            {[onDay(today, { weekday: "long" }), kicker, main ? doneText(main) : workout?.brief].filter(Boolean).join(" · ")}
           </p>
-          <h2 className="hero-name">{workout ? title(workout) : update ? UPDATE_HINT : rest ? (event ? "Event day" : "Rest day") : "Choose a ride"}</h2>
+          <h2 className={"hero-name" + (main ? " session-head" : "")}>
+            {main ? (
+              <>
+                <SportIcon sport={main.sport} size={30} /> {main.workout.name} {isChecked(main) && <Check size={26} strokeWidth={3} aria-label="done" />}
+              </>
+            ) : workout ? title(workout) : update ? UPDATE_HINT : rest ? (event ? "Event day" : noPlan ? "No plan" : "Rest day") : "Choose a ride"}
+          </h2>
         </div>
-        {change}
+        {!noPlan && change}
       </div>
       {workout ? (
         <>
@@ -132,26 +167,34 @@ export default function DeskToday({
             )}
           </div>
         </>
+      ) : main ? (
+        <TodayRun desk s={main} {...sports} />
       ) : (
         <div className="line">
+          {noPlan && (
+            <button type="button" className="btn go big" data-pad-first onClick={onPlan}>
+              Make a plan
+            </button>
+          )}
           {next && (
             <p className="sub">
-              Next: {nextDay(next.key)} · {title(next.workout)}, {span(next.workout.durationMin)}
+              Next: {nextDay(next.key)} · {next.name}, {span(next.workout.durationMin)}
             </p>
           )}
           {rest && (
-            <button type="button" className="btn" onClick={onRideAnyway}>
-              Ride anyway
+            <button type="button" className={"btn" + (noPlan ? " big" : "")} onClick={onRideAnyway}>
+              {noPlan ? "Ride" : "Ride anyway"}
             </button>
           )}
         </div>
       )}
+      {also.length > 0 && <TodaySessions label={workout || main ? "Also today" : "Today"} {...sports} list={also} />}
       {alternates.length > 0 && <Others label="Alternates" rows={alternates} onUse={onUse} />}
       {trainNow.length > 0 && <Others label="Train now" rows={trainNow} now={workout} onUse={onTrainNow} />}
       <section className="this-week">
         <div className="line">
           <h2 className="grow">This week</h2>
-          {!hasPlan && (
+          {!hasPlan && !noPlan && (
             <button type="button" className="btn" onClick={onPlan}>
               Make a plan
             </button>
@@ -161,7 +204,12 @@ export default function DeskToday({
           </button>
         </div>
         <ol className="week-strip">
-          {week.map(({ key, workout: w, name, minutes, done, off, update }) => (
+          {week.map(({ key, workout: ride, name, minutes, done, off, update, sports: all }) => {
+            // Without a ride, the run has its place.
+            const run = !ride && !name && !update && all[0];
+            const w = run ? run.workout : ride;
+            const others = run ? all.slice(1) : all;
+            return (
             <li key={key}>
               <button
                 type="button"
@@ -171,20 +219,30 @@ export default function DeskToday({
               >
                 <small>
                   {onDay(key, { weekday: "short" })} {+key.slice(8)}
-                  {done && <Check size={14} strokeWidth={3} aria-label="done" />}
+                  {(run ? isChecked(run) : done) && <Check size={14} strokeWidth={3} aria-label="done" />}
                 </small>
                 {w || name ? (
                   <>
                     {w && <Bars intervals={w.intervals} />}
-                    <span title={w ? w.name : name}>{w ? title(w) : name}</span>
-                    {minutes != null && <small>{span(minutes)}</small>}
+                    <span title={w ? w.name : name}>{run ? w.name : w ? title(w) : name}</span>
+                    {run ? (
+                      <small className="session-mini" data-state={run.state || undefined}>
+                        <SportIcon sport={run.sport} size={14} /> {span(w.durationMin)}
+                      </small>
+                    ) : (
+                      minutes != null && <small>{span(minutes)}</small>
+                    )}
                   </>
-                ) : (
+                ) : others.length > 0 && !update ? null : (
                   <span className="sub">{update ? "Update Aero" : off ? "Paused" : hasPlan ? "Rest" : "–"}</span>
                 )}
+                {others.map((s) => (
+                  <SessionLine key={s.id} s={s} show="time" />
+                ))}
               </button>
             </li>
-          ))}
+            );
+          })}
         </ol>
       </section>
     </>

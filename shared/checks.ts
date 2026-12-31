@@ -6,7 +6,7 @@ import { loadControls } from "./controls.ts";
 /** What the screens keep in localStorage and a backup has. API keys are never there:
  * they stay in KeyVault.java. Sensors are paired again on a new phone. A new entry
  * needs a check in `readers`. */
-export const SETTINGS = ["profile", "favorites", "plans", "planMeta", "route", "controls", "space"];
+export const SETTINGS = ["profile", "favorites", "plans", "planMeta", "sessions", "route", "controls", "space"];
 
 export type Ride = { id: string; updated: number; data: Record<string, any> };
 /** An imported workout. Row in mobile/catalog.ts. */
@@ -67,6 +67,13 @@ const timeOff: Check = (v) =>
   list((ride) => map(plain)(ride) && day(ride.day) && text()(ride.id), 200)(v.dropped) &&
   Object.values(v).every((field) => plain(field) || field === v.dropped);
 
+/** A planned run or swim (sports.mjs). */
+const session: Check = (v) =>
+  map(plain)(v) && day(v.day) && text(60)(v.workout) && /^(run|swim)\./.test(v.workout) && moment(v.plan) &&
+  number(0, 200)(v.week) && [v.on, v.was].every((d) => d === undefined || day(d)) &&
+  [v.by, v.not, v.wasId, v.phase, v.weekRole].every((t) => t === undefined || text()(t)) &&
+  [v.part, v.seconds, v.meters, v.tss].every((n) => n === undefined || number(0)(n));
+
 /** An entry in the log book of the space game (space/rules.mjs). */
 const entry: Check = (v) => {
   if (!object(v)) return false;
@@ -102,6 +109,9 @@ const readers: Record<string, (value: any) => unknown> = {
       levelsDay: day, // Of the last ride that counted for the levels
       ftpKept: day, // When the rider last kept their FTP (ftp.mjs)
       notPlanned: text(2000), // Rides that the rider took off the plan (useOutside.js)
+      runPace: number(120, 900), // At threshold: seconds a km, and 100 m
+      swimPace: number(40, 400),
+      sport: text(10), // "ride", "run" or "tri": what a new plan starts with
       look: text(200), // The paint of the ship (space/paint.mjs)
       saved: flag,
       imperial: flag,
@@ -138,12 +148,24 @@ const readers: Record<string, (value: any) => unknown> = {
         longRideDays: days,
         longFrom: number(0, 1440),
         restDays: days,
+        runDays: days,
+        runHours: number(0, 40),
+        runNow: number(0, 40),
+        runLevel: number(0, 2), // How much the runner ran when the plan began (volume.mjs)
+        longRunDay: number(0, 6),
+        swimDays: days,
+        swimHours: number(0, 40),
+        swimNow: number(0, 40),
       }),
     };
   },
   space: (v) =>
     object(v)
       ? Object.fromEntries(Object.entries(v).filter(([id, value]) => /^[\x21-\x7e]{1,200}$/.test(id) && entry(value)))
+      : undefined,
+  sessions: (v) =>
+    object(v)
+      ? Object.fromEntries(Object.entries(v).filter(([id, value]) => /^[\w.-]{1,80}$/.test(id) && session(value)))
       : undefined,
   // trainer.ts checks these again before it uses them.
   route: (v) => (map(plain)(v) ? v : undefined),
@@ -245,6 +267,8 @@ export function readItem(key: string, value: any): unknown {
       if (meta === undefined) return { workout };
       return map(plain)(meta) && number(0, 1e15)(plan) ? { workout, meta, plan } : undefined;
     }
+    case "session":
+      return (readers.sessions({ [id]: value }) as Record<string, unknown>)[id];
     case "workout":
       return mine(readWorkout(value));
     case "ride":

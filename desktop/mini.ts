@@ -1,32 +1,33 @@
-// The ride as a small window over all others, so that a film in any app has the screen.
-// The page opens it and draws in it (MiniRide.jsx). Aero's own window hides meanwhile.
-import { screen } from "electron";
 import type { Rectangle } from "electron";
 
 export const MINI = "aero-mini";
-export const LEAST = { width: 440, height: 96 };
+export const LEAST = { width: 340, height: 96 };
 
-const inside = (a: Rectangle, b: Rectangle) =>
-  a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1;
-
-/** Where it was last, or at the bottom of `area`, in the middle. */
-export function miniBounds(last: unknown, area: Rectangle): Rectangle {
-  const saved = last as Rectangle | undefined;
-  const known = saved && [saved.x, saved.y, saved.width, saved.height].every(Number.isSafeInteger);
-  if (known && saved.width >= LEAST.width && saved.height >= LEAST.height)
-    if (screen.getAllDisplays().some((d) => inside(saved, d.workArea)))
-      return { x: saved.x, y: saved.y, width: saved.width, height: saved.height };
-  const width = Math.round(Math.min(area.width, Math.max(640, Math.min(1200, area.width * 0.52))));
-  const height = Math.round(width * 0.15);
-  return { x: area.x + Math.round((area.width - width) / 2), y: area.y + area.height - height, width, height };
+export function opacityPercent(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(40, Math.min(100, Math.round(value))) : 95;
 }
 
-/** The larger part of the screen, above or below the small window, for Plex. */
-export function besides(mini: Rectangle, area: Rectangle): Rectangle {
-  const above = mini.y - area.y;
-  const below = area.y + area.height - mini.y - mini.height;
-  const height = Math.max(above, below);
-  // In the middle of the screen, it lies over Plex.
-  if (height < area.height * 0.6 || height > area.height) return area;
-  return { x: area.x, y: above >= below ? area.y : area.y + area.height - height, width: area.width, height };
+function usable(b: Rectangle, area: Rectangle) {
+  // Old pointer-driven moves could grow the window to the whole work area.
+  // Full-width strips and full-height side panels are both intentional.
+  if (b.width >= area.width * 0.95 && b.height >= area.height * 0.95) return false;
+  return b.x >= area.x - 1 && b.y >= area.y - 1 &&
+    b.x + b.width <= area.x + area.width + 1 && b.y + b.height <= area.y + area.height + 1;
+}
+
+/** Coordinates from Electron are device-independent. Only ever set them at creation. */
+export function miniBounds(last: unknown, area: Rectangle, workAreas: Rectangle[] = [area]): Rectangle {
+  const saved = last as Rectangle | undefined;
+  if (saved && [saved.x, saved.y, saved.width, saved.height].every(Number.isSafeInteger) &&
+      saved.width >= LEAST.width && saved.height >= LEAST.height &&
+      workAreas.some((a) => usable(saved, a))) {
+    const { x, y, width, height } = saved;
+    return { x, y, width, height };
+  }
+  const width = Math.max(LEAST.width, Math.round(area.width * 0.96));
+  const height = Math.min(area.height, width >= 940 ? Math.max(104, Math.min(148, Math.round(width / 13))) : 188);
+  const x = area.x + Math.round((area.width - width) / 2);
+  const y = area.y + Math.max(0, area.height - height - 18);
+  return { x, y, width, height };
 }

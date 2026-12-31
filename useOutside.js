@@ -102,6 +102,10 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
 
   return {
     busy,
+    /** Whether a ride still has to be compared with the plan. */
+    waits: (activity) =>
+      !!apiKey &&
+      candidates({ activities: [activity], logs, plans, find, today, from: dayKey(-LOOK_BACK), compared: compared(), off: off(setting("profile")) }).length > 0,
     /** The places of an activity, for its map. */
     track: (id, signal) => api("track", { key: apiKey, id }, signal),
     /** The rider says that a ride is the planned one. */
