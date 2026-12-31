@@ -8,7 +8,7 @@ import { own } from "../own.mjs";
 import { android, haptic } from "../platform.mjs";
 import { Art, artSize, Blocks, Building, ColonyArt, count, Face, Machine, Salvage, WORK_SIZE, WorkArt } from "./Art.jsx";
 import { CREW } from "./crew.mjs";
-import { cost, SIZES } from "./outposts.mjs";
+import { cost, SIZES, WORLDS } from "./outposts.mjs";
 import { affordable, RESOURCES } from "./rules.mjs";
 import { GIVES, SALVAGE } from "./salvage.mjs";
 import { Amount, useScale } from "./Ship.jsx";
@@ -187,7 +187,9 @@ export function Place({ works, spot, cargo, now, people, beyond, has, onUpgrade,
   }, [spark]);
   const next = colony && SIZES[spot.size + 1];
   const times = (n) => "×" + +n.toFixed(1);
+  const world = colony && WORLDS[spot.world];
   const tags = [
+    world?.note && { name: `${world.name}: ${world.note.toLowerCase()}` },
     colony && spot.known >= 1.05 && { name: "Experience " + times(spot.known), note: "From every level at home and at earlier colonies" },
     colony && spot.ground > 1 && { name: "Rich ground ×" + spot.ground, note: "Far stars have better ground" },
     ...spot.ways.map((way, path) => way !== null && { ...wayOf(path, way, colony), racing: path === 0 && way === 1 && works.race }),
@@ -289,7 +291,7 @@ function Machinery({ works, spot, colony, one, machine, cargo, now, beyond, has,
         <p>
           {helping
             ? colony
-              ? gives(machine, level, level ? next : 1)
+              ? gives(machine, level, level ? next : 1, spot.world)
               : helps(spot.index, level, next, beyond)
             : level
               ? `Level ${level} · ${short(one.makes)}/h`

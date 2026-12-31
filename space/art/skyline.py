@@ -17,7 +17,7 @@ from outposts import GOLD, WIDE, Drawing
 
 HIGH = 104
 FLOOR = 93  # Behind the front edge of the ground.
-SIZES = 6
+SIZES = 8
 # Edge in the light, wall, wall in the shade. The ones in the back are darker.
 FAR = [(52, 60, 86), (30, 35, 53), (20, 24, 38)]
 MID = [(74, 84, 116), (42, 49, 72), (27, 32, 49)]
@@ -119,8 +119,44 @@ def hub():
     return d
 
 
+def starport():
+    """A ring around the whole world, through the station."""
+    d = Drawing(WIDE, HIGH)
+    for x in range(WIDE):
+        y = 8 + ((x - 180) / 180) ** 2 * 26
+        d.fill(x, y, x, y + 2, lambda a, b, y=y: [ICE, MIST, SKY][min(2, b - math.floor(y))])
+        if x % 24 < 2:
+            d.fill(x, y - 1, x, y + 3, WHITE if x % 24 == 0 else SKY)
+        elif x % 6 == 0:
+            d.dot(x, y + 1, GOLD[1])
+        if x % 48 == 24:
+            d.line(x, y + 4, x, y + 8, NAVY), d.fill(x - 1, y + 9, x + 1, y + 11, MIST), d.dot(x, y + 10, RED)
+    return d
+
+
+def wonder():
+    """Two golden towers with a light on top."""
+    d = Drawing(WIDE, HIGH)
+    for x, top in ((99, 20), (263, 26)):
+        for y in range(top, FLOOR + 1):
+            half = 3 + 8 * ((y - top) / (FLOOR - top)) ** 1.7
+            d.fill(x - half, y, x + half, y, lambda a, b, half=half: GOLD[0] if a < x - half + 1.5 else GOLD[1] if a < x + half * 0.1 else GOLD[2] if a < x + half * 0.7 else GOLD[3])
+            if (y - top) % 9 == 4:
+                d.fill(x - half, y, x + half, y, GOLD[3])
+            elif (y - top) % 9 in (7, 8):
+                for a in range(math.ceil(x - half) + 2, math.floor(x + half) - 1, 3):
+                    d.dot(a, y, WHITE)
+        d.line(x, top - 7, x, top - 1, GOLD[0])
+        for a, b in ((0, -9), (-1, -9), (1, -9), (0, -10), (0, -8)):
+            d.dot(x + a, top + b, WHITE)
+        for n in range(3, 8, 2):
+            for a, b in ((n, 0), (-n, 0), (0, -n), (n - 1, n - 1), (1 - n, 1 - n), (n - 1, 1 - n), (1 - n, n - 1)):
+                d.dot(x + a, top - 9 + b, GOLD[1] if n < 5 else GOLD[2])
+    return d
+
+
 if __name__ == "__main__":
-    layers = [village, town, city, metropolis, capital, hub]
+    layers = [village, town, city, metropolis, capital, hub, starport, wonder]
     assert len(layers) == SIZES
     sheet = Image.new("RGBA", (WIDE, HIGH * SIZES))
     for i, draw in enumerate(layers):

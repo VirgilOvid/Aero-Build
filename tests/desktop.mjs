@@ -1615,7 +1615,7 @@ try {
   });
   await w.reload();
   await shipPage.click();
-  assert.deepEqual(await tabs(), ["Ship", "Trip", "Outposts", "Colonies", "Atlas", "Crew", "Patches"]);
+  assert.deepEqual(await tabs(), ["Ship", "Trip", "Outposts", "Projects", "Colonies", "Atlas", "Crew", "Patches"]);
   // The first building of a colony is free, and the others cost what the ship has on board.
   await click("Colonies");
   const colony = w.getByRole("region", { name: "Colony at Alpha Centauri" });
@@ -1660,6 +1660,8 @@ try {
   await w.evaluate(async () => {
     const space = JSON.parse(localStorage.getItem("aero:space"));
     space["work-moon-0-10"] = { at: Date.now() - 1000, paid: { cargo: 0 } };
+    // The cargo of 100 hours pays for the telescope.
+    space["salvage-99-0"] = { at: Date.now() - 500, hours: 100 };
     localStorage.setItem("aero:space", JSON.stringify(space));
     await window.aero.savePreference("space", space);
   });
@@ -1671,6 +1673,15 @@ try {
   await w.getByRole("region", { name: "Choose one" }).waitFor({ state: "detached" });
   await waitText("Night shift");
   assert.ok(await w.evaluate(() => "path-moon-0-0" in JSON.parse(localStorage.getItem("aero:space"))));
+  // One project at a time, and the next rides build it.
+  await click("Projects");
+  const project = w.getByRole("region", { name: "Telescope" });
+  await project.getByRole("button", { name: "Build", exact: true }).click();
+  await project.getByText("1 week of training left").waitFor();
+  assert.deepEqual(await w.evaluate(() => JSON.parse(localStorage.getItem("aero:space"))["project-telescope-1"].paid), { cargo: 2000 });
+  await shot("space-project");
+  await w.getByRole("button", { name: /^Star gate/ }).click();
+  await w.getByRole("region", { name: "Star gate" }).getByRole("button", { name: "After Telescope", disabled: true }).waitFor();
   await click("Trip");
   // The next star is chosen on the map.
   const map = w.locator(".sp-map"),
@@ -1679,6 +1690,7 @@ try {
   await zoom.getByRole("button", { name: "Stars", pressed: true }).waitFor();
   await map.getByRole("button", { name: "Sirius" }).click();
   await w.getByRole("heading", { name: "Sirius" }).waitFor();
+  await waitText("Crystal world");
   // A star that's not offered can be read about.
   // Another one can be in front of it, but the keyboard finds it.
   await map.getByRole("button", { name: "Vega" }).press("Enter");

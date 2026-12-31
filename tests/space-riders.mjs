@@ -3,7 +3,8 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 import { atlas } from "../space/atlas.mjs";
 import { CREW, crew } from "../space/crew.mjs";
 import { BUILDINGS, cost } from "../space/outposts.mjs";
-import { affordable, blocked, build, depart, outposts, PARTS, price, settle, settleIn, shipState, voyages } from "../space/rules.mjs";
+import { projects } from "../space/projects.mjs";
+import { affordable, begin, blocked, build, burn, depart, outposts, PARTS, price, settle, settleIn, shipState, voyages } from "../space/rules.mjs";
 import { decide, salvage } from "../space/salvage.mjs";
 import { LENGTHS } from "../space/stars.mjs";
 import { choose, DOUBLE, HELP, PLANT, send, upgrade, works } from "../space/works.mjs";
@@ -117,7 +118,7 @@ function simulate(rides, share, weeks) {
       if (d < 6 && recent.at(-1)?.day !== day) continue;
       const added = settle(book, { rides: recent, plans, planMeta: { dayMeta }, minutesOf: Number, now, today: day });
       book = more(book, added);
-      for (const id of Object.keys(added)) if (id.startsWith("stop-") || id.startsWith("expedition-") || id.startsWith("size-")) note(w, id);
+      for (const id of Object.keys(added)) if (/^(stop|expedition|size|built)-/.test(id)) note(w, id);
       // The rest is once a week, on Sunday.
       if (d < 6) continue;
       const { found } = atlas(book);
@@ -133,6 +134,18 @@ function simulate(rides, share, weeks) {
         note(w, `salvage-${number}`);
         book = { ...book, ...decide(book, number % 2, shipState(book, now).pays, now) };
       }
+      // The project that costs the least comes first. Parts of the ship need crystal too, so
+      // they only spend half of what they have. Fuel that's left over goes into it.
+      const { has } = shipState(book, now);
+      for (const one of (projects(book, now)?.list ?? []).toSorted((a, b) => a.level - b.level || a.index - b.index)) {
+        if ((one.cost?.crystal ?? 0) * 2 > has.crystal || (one.cost?.alloy ?? 0) * 2 > has.alloy) continue;
+        const added = begin(book, one.id, now);
+        if (!Object.keys(added).length) continue;
+        note(w, Object.keys(added)[0]);
+        book = { ...book, ...added };
+        break;
+      }
+      for (let old = null; old !== book && shipState(book, now).has.fuel > 8000; ) book = more((old = book), burn(book, now));
       const people = aboard.flatMap(({ steps }, who) => (steps.length ? [who] : []));
       book = visit(book, people, now, (name) => note(w, name));
       // They choose the next star on the Sunday after an arrival, each length in turn.

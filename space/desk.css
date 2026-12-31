@@ -726,6 +726,24 @@
 .desk .sp-hands button:not([aria-pressed="true"]):hover {
   background: var(--key);
 }
+.desk .sp-begin {
+  grid-template-columns: minmax(0, 420px) 180px;
+  gap: 40px;
+  padding: 16px 36px;
+  background: var(--panel);
+}
+.desk .sp-does {
+  margin-left: auto;
+}
+.desk .sp-stock {
+  justify-content: flex-start;
+  gap: 32px;
+  height: 56px;
+  padding: 0 36px;
+}
+.desk .sp-stock .sp-num {
+  font-size: 28px;
+}
 .desk .sp-sum {
   padding: 24px 36px;
 }
@@ -918,13 +936,26 @@
 }
 
 /* Narrow windows. The ride's message gets a line of its own beside the new counter. */
+@media (max-width: 1240px) {
+  .desk .sp-tabs button {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+}
 @media (max-width: 1080px) {
   .desk .sp-head {
-    gap: 16px;
+    gap: 12px;
+    padding: 22px 24px 20px;
+  }
+  .desk .sp-head h1 {
+    min-width: 0;
   }
   .desk .sp-tabs button {
-    padding: 0 9px;
-    font-size: 14px;
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .desk .sp-head .sp-num {
+    font-size: 30px;
   }
   .ride-frame > header {
     flex-wrap: wrap;

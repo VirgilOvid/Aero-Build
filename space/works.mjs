@@ -8,7 +8,9 @@
 // half days, so three hours are enough for a week. What is left over is kept for a holiday.
 // Once nothing more can be kept, they work overtime, so more riding always makes more.
 // Without power they wait, and nothing is lost.
-import { BUILDINGS, PLACES, sizeOf, supply } from "./outposts.mjs";
+import { FINDS } from "./atlas.mjs";
+import { better, BUILDINGS, PLACES, sizeOf, supply, WORLDS } from "./outposts.mjs";
+import { PROJECTS } from "./projects.mjs";
 import { hoursOf, share } from "./rides.mjs";
 
 const HOUR = 3600000;
@@ -40,7 +42,7 @@ export const HELP = 2;
 /** Every fifth level doubles what a machine makes. */
 export const DOUBLE = 5;
 /** The highest level of what makes cargo, and of a machine. */
-const TOP = 60;
+const TOP = 100;
 export const most = (machine) => (machine === HELP ? 5 : TOP);
 
 /** What the first level makes in an hour and costs, on the Moon. At each further place both
@@ -61,9 +63,9 @@ const HELPS = {
   moon: { each: 2, say: (n) => `Ship parts ${n}% cheaper` },
   mars: { each: 10, say: (n) => `Crew +${n}%` },
   belt: { each: 40, say: (n) => `Moon & Mars +${n}%` },
-  jupiter: { each: 3, say: (n) => `Rides fly ${n}% further`, beyond: [1, (n) => `Voyages ${n}% faster`] },
+  jupiter: { each: 3, say: (n) => `Training flies ${n}% further`, beyond: [1, (n) => `Voyages ${n}% faster`] },
   saturn: { each: 40, say: (n) => `Belt & Jupiter +${n}%` },
-  uranus: { each: 8, say: (n) => `Rides give ${n}% more power` },
+  uranus: { each: 8, say: (n) => `Training gives ${n}% more power` },
   neptune: { each: 15, say: (n) => `All outposts +${n}%` },
   pluto: { each: 3, say: (n) => `Machines ${n}% cheaper` },
   voyager: { each: 1, say: (n) => `+${n} crystal a week` },
@@ -123,11 +125,16 @@ const grows = (building, level) => (GROWS.makes[building] ?? 0) * level * 2 ** M
 /** What the level after the first one costs, in the colony's own cargo. */
 export const growthOf = (building, level, number = 0, off = 0) =>
   round(GROWS.costs[building] * GROWS.more[building] ** (level - 2) * (1 + REMOTE * number) * (1 - off));
-/** What a level of a building that helps does. */
-export const gives = (building, level, next) => {
+/** What a level of a building that helps does, at a kind of world. */
+export const gives = (building, level, next, world = 0) => {
+  const times = better(world, building);
   const say = (by) => [level, next].filter(Boolean).map(by).join(" → ");
-  return building === PLANT ? `Colony +${say((l) => 100 * PLANT_HELPS * l)}%` : building === DISH ? `${say(supply)} crystal a week` : "";
+  return building === PLANT ? `Colony +${say((l) => 100 * PLANT_HELPS * times * l)}%` : building === DISH ? `${say((l) => times * supply(l))} crystal a week` : "";
 };
+
+/** The size that the star market counts (SIZES). */
+const CITY = 3;
+const city = ({ sizes }) => sizes.length > CITY;
 
 const PLACE = new Map(WORKS.map(({ id }, i) => [id, i]));
 const STAR_PLACE = new Map(PLACES.map((place) => [place.id, place]));
@@ -137,7 +144,10 @@ const BUILDING = new Map(BUILDINGS.map(({ id }, i) => [id, i]));
 function step(id, entry) {
   const { at } = entry;
   const [kind, where, what, level] = id.split("-");
-  if (kind === "ride") return { at, power: entry.sec === undefined ? WEEK * share(entry) : POWER * hoursOf(entry) };
+  if (kind === "ride") return { at, power: entry.sec === undefined ? WEEK * share(entry) : POWER * hoursOf(entry), hours: hoursOf(entry), scan: share(entry) };
+  if (kind === "part" || /^up\d$/.test(kind)) return { at, ship: 1 };
+  if (kind === "project") return { at, spent: entry.paid?.cargo ?? 0 };
+  if (kind === "built") return { at, built: where };
   if (kind === "stop") return STAR_PLACE.has(where) ? { at, opens: where } : null;
   if (kind === "job") return { at, who: entry.who, place: entry.place ?? null };
   if (kind === "salvage") return entry.hours || entry.days || entry.boost ? { at, ...entry } : null;
@@ -173,11 +183,11 @@ export function help(book, id, when) {
 /** The crystal that all observatories send in a week. */
 export function supplies(book, when) {
   let sum = 0;
-  for (const { id } of PLACES) {
+  for (const { id, world } of PLACES) {
     if (!(book[`base-${id}-dish`]?.at <= when)) continue;
     let level = 1;
     while (book[`grow-${id}-${DISH}-${level + 1}`]?.at <= when) level++;
-    sum += supply(level);
+    sum += better(world, DISH) * supply(level);
   }
   return sum;
 }
@@ -201,7 +211,9 @@ function replay(book, now, since) {
   const all = [...homes];
   const byId = new Map(homes.map((spot) => [spot.id, spot]));
   const jobs = new Map();
-  let [cargo, ever, stars, boost] = [0, 0, 0, 0];
+  let [cargo, ever, stars, boost, ship, scanned, finds] = [0, 0, 0, 0, 0, 0, 0];
+  /** What the projects do (projects.mjs), by their ids. */
+  const built = Object.fromEntries(PROJECTS.map(({ id }) => [id, 0]));
   let [from, until, race] = [-Infinity, -Infinity, -Infinity];
   let racing = false;
   /** Whether the rates have to be found again. Many levels are often bought at one moment. */
@@ -224,17 +236,19 @@ function replay(book, now, since) {
     const worker = workers();
     const [people, neptune, belt, saturn] = ["mars", "neptune", "belt", "saturn"].map(helped);
     const convoys = colonies.filter(({ ways }) => ways[1] === 1).length;
+    const home = (1 + built.telescope * finds) * (1 + built.shipyard * ship) * (1 + built.reactor);
+    const away = (1 + built.gate) * (1 + built.market * colonies.filter(city).length);
     let known = 0;
     for (const [i, spot] of homes.entries()) {
       known += LEARNED.home * (spot.levels[0] + spot.levels[1]);
       spot.more =
-        neptune * (1 + (STAR * stars) / 100) * (i < 2 ? belt : i < 4 ? saturn : 1) * (1 + HOME * convoys) *
+        home * neptune * (1 + (STAR * stars) / 100) * (i < 2 ? belt : i < 4 ? saturn : 1) * (1 + HOME * convoys) *
         (homes[i - 1]?.ways[1] === 1 ? CONVOY : 1) * (homes[i + 1]?.ways[1] === 1 ? CONVOY : 1);
     }
     for (const spot of colonies) {
       spot.known = 1 + known;
       known += LEARNED.colony * spot.total;
-      spot.more = spot.known * spot.ground * (1 + PLANT_HELPS * spot.levels[PLANT]);
+      spot.more = away * spot.known * spot.ground * (1 + PLANT_HELPS * better(spot.world, PLANT) * spot.levels[PLANT]);
     }
     for (const spot of all) {
       spot.more *= (1 + boost / 100) * times(spot, worker(spot.id), people) * (spot.ways[0] === 0 ? SHIFT : spot.ways[0] === 1 && racing ? RACE : 1);
@@ -287,17 +301,26 @@ function replay(book, now, since) {
         racing = true;
         stale = true;
       }
+      // The rides also scan the sky (atlas.mjs).
+      scanned += step.scan;
+      const found = Math.min(FINDS.length, Math.floor(scanned + 1e-6));
+      stale ||= found > finds && built.telescope > 0;
+      finds = found;
       charge(step.at, step.power);
+      if (built.elevator) make(built.elevator * 100 * step.hours, step.at >= since);
       continue;
     }
     if (step.opens) {
-      const { name, weeks } = STAR_PLACE.get(step.opens);
+      const { name, weeks, world } = STAR_PLACE.get(step.opens);
       const number = colonies.length;
-      const colony = { ...blank(step.opens, BUILDINGS.length), name, number, at: step.at, cargo: 0, ground: groundOf(weeks), home: settlers(number), sizes: [step.at] };
+      const colony = { ...blank(step.opens, BUILDINGS.length), name, number, at: step.at, cargo: 0, world, ground: groundOf(weeks), home: settlers(number), sizes: [step.at] };
       colonies.push(colony);
       all.push(colony);
       byId.set(step.opens, colony);
-    } else if (step.hours) make(step.hours, step.at >= since);
+    } else if (step.built) built[step.built] += PROJECTS.find(({ id }) => id === step.built).each / 100;
+    else if (step.spent !== undefined) cargo -= step.spent;
+    else if (step.ship) ship++;
+    else if (step.hours) make(step.hours, step.at >= since);
     else if (step.days) charge(step.at, step.days);
     else if (step.boost) boost += step.boost;
     else if (step.who !== undefined) jobs.set(step.who, { place: step.place, at: step.at });
@@ -316,7 +339,7 @@ function replay(book, now, since) {
       if (step.level <= had) continue;
       spot.levels[step.machine] = step.level;
       spot.total += step.level - had;
-      spot.alone = spot.levels.reduce((sum, level, i) => sum + (spot.number === undefined ? makes(PLACE.get(spot.id), i, level) : grows(i, level)), 0);
+      spot.alone = spot.levels.reduce((sum, level, i) => sum + (spot.number === undefined ? makes(PLACE.get(spot.id), i, level) : better(spot.world, i) * grows(i, level)), 0);
       if (spot.number !== undefined) for (let size = spot.sizes.length; size <= sizeOf(spot.total); size++) spot.sizes[size] = step.at;
     }
     stale = true;
@@ -386,6 +409,10 @@ function replay(book, now, since) {
     /** Until when a race crew makes more. */
     race: race > now ? race : null,
     boost,
+    /** What some of the projects count. */
+    finds,
+    ship,
+    cities: colonies.filter(city).length,
     /** In the order in which the rider reached their stars. */
     colonies: colonies.map((spot) => ({
       ...STAR_PLACE.get(spot.id),
@@ -405,10 +432,10 @@ function replay(book, now, since) {
         return {
           name,
           level,
-          makes: grows(building, level) * spot.more,
-          more: (grows(building, level + 1) - grows(building, level)) * spot.more,
+          makes: better(spot.world, building) * grows(building, level) * spot.more,
+          more: better(spot.world, building) * (grows(building, level + 1) - grows(building, level)) * spot.more,
           /** The first level costs fuel, alloy and crystal instead (rules.mjs). */
-          ...prices(level || Infinity, tallest(building), spot.cargo, building >= PLANT, (level) => growthOf(building, level, spot.number, saves(spot))),
+          ...prices(level || Infinity, tallest(building), spot.cargo, building >= PLANT, (level) => growthOf(building, level, spot.number, 1 - (1 - saves(spot)) * (1 - (WORLDS[spot.world].off ?? 0)))),
         };
       }),
     })),
@@ -448,9 +475,10 @@ export function send(book, who, id, now = Date.now()) {
  * behind the point. */
 export function short(n, digits) {
   if (n < 1000) return String(Math.floor(n));
-  const size = Math.min(5, Math.floor(Math.log10(n) / 3 + 1e-9));
+  const size = Math.min(SHORT.length - 1, Math.floor(Math.log10(n) / 3 + 1e-9));
   const part = n / 1000 ** size;
   // Never more than there is, or something would seem affordable too early.
   const cut = (d) => Math.floor(part * 10 ** d + 1e-6) / 10 ** d;
-  return (digits ? cut(digits).toFixed(digits) : String(cut(part < 100 ? 1 : 0))) + ["", "k", "M", "B", "T", "Q"][size];
+  return (digits ? cut(digits).toFixed(digits) : String(cut(part < 100 ? 1 : 0))) + SHORT[size];
 }
+const SHORT = ["", "k", "M", "B", "T", "Q", "Qi", "Sx", "Sp", "Oc"];

@@ -39,7 +39,7 @@ Some things take a number of weeks, like a voyage or a find. Their week is **the
 
 Simulated riders who do their whole plan have the first ship after 3 to 5 weeks. With 3 hours a week the trip takes about a year, with 5 hours nine months, and with 12 hours five.
 
-Nobody waits longer than 4 weeks for something new, for 3 years. `tests/space-years.test.mjs` checks it with simulated riders who play by the real rules, also when they skip some of their rides or half of them. Somebody with only three rides a week who skips half of them can have a few weeks without any ride, and then it can take 5 or 6. `tests/space-five-years.test.mjs` has five years for riders who miss nothing, and the longest wait for the big things: ships, parts, upgrades, stars and colonies. In the first three years it's 2 to 4 weeks, and in all five 3 to 5. A change may only make these numbers better.
+Nobody waits longer than 4 weeks for something new, for 3 years. `tests/space-years.test.mjs` checks it with simulated riders who play by the real rules, also when they skip some of their rides or half of them. Somebody with only three rides a week who skips half of them can have a few weeks without any ride, and then it can take 5 or 6. `tests/space-five-years.test.mjs` has five years for riders who miss nothing, and the longest wait for the big things: ships, parts, upgrades, stars and colonies. It's 3 weeks at most, in all five years. A change may only make these numbers better.
 
 ## The voyages
 
@@ -103,7 +103,7 @@ There's one at every stop from the Moon to the Oort cloud, ten in all, and they 
 - **Every ride powers them.** An hour is two and a half days of power, easy or hard, planned or not, so three hours are enough for a week. Up to 14 days are kept, for a holiday of two weeks.
 - **More riding always makes more.** What doesn't fit into the store is **overtime**: they make the cargo of those days at once. So an hour is always worth the same.
 - **Without power they wait.** Nothing breaks, runs out or gets lost.
-- Every fifth level of a machine doubles what it makes, up to level 60. The machine that helps has five levels. **Buy max** takes as many levels as there's cargo for, up to the next doubling.
+- Every fifth level of a machine doubles what it makes, up to level 100. The machine that helps has five levels. **Buy max** takes as many levels as there's cargo for, up to the next doubling.
 - The farther a place, the more its machines make and cost. A new place starts slowly and then overtakes the ones before it.
 - Somebody of the crew can work at each place, and it makes twice as much. Everybody has three or four places where they feel at home, and there it's three times as much. So a plan without sprints, and without Kit, loses next to nothing.
 - Every building at a star makes all of these outposts 4% better.
@@ -124,8 +124,8 @@ There's one at every stop from the Moon to the Oort cloud, ten in all, and they 
 | Oort cloud | Comet net, Snowplow | Lighthouse: 8 alloy in every week with a workout |
 
 - `space/works.mjs` has all of it, with the numbers at the top. The cargo isn't saved: it follows from the rides, the machines and the jobs in the log book, each with its time. So two devices agree, also after both bought something without a connection.
-- A level is the entry `work-<place>-<machine>-<level>`, and a job is `job-<person>-<time>`. Several levels at once are one entry, for the highest of them. With the colonies that's at most 6,300 entries in five years.
-- Simulated riders buy 470 to 850 levels in the first year, and 20 to 40 in the fifth, when the colonies are what grows. More hours always get further, but a rider with 3 hours a week has more than 80% of the levels of one with 12. Somebody whose trip was over when the outposts came gets one new place about every week.
+- A level is the entry `work-<place>-<machine>-<level>`, and a job is `job-<person>-<time>`. Several levels at once are one entry, for the highest of them. With the colonies that's at most 7,700 entries in five years.
+- Simulated riders buy 620 to 1,050 levels in the first year, and 65 to 100 in the fifth, when the colonies are what grows. More hours always get further, but a rider with 3 hours a week has more than 80% of the levels of one with 12. Somebody whose trip was over when the outposts came gets one new place about every week.
 - `space/Works.jsx` has the pages. `space/art/works.py` draws the machines, 48 by 64 pixels each, into `works.png`, and the ground of each place into `worklands.png`.
 
 ## The choices
@@ -152,7 +152,7 @@ Some things ask the rider to pick one of two. Both are good, neither can be undo
 
 ## The colonies
 
-Every star is a new start, with a colony that begins from nothing. It has five buildings and cargo of its own, and grows from a camp to a village, a town, a city, a metropolis, a capital and a hub.
+Every star is a new start, with a colony that begins from nothing. It has five buildings and cargo of its own, and grows from a camp to a village, a town, a city, a metropolis, a capital, a hub, a star port and a wonder.
 
 | Building | What it does |
 | --- | --- |
@@ -162,13 +162,52 @@ Every star is a new start, with a colony that begins from nothing. It has five b
 | Observatory | Sends crystal in every week with a workout: 5, and 2 more with each level |
 
 - **Nothing that was earned is taken away.** The ship, the outposts and all colonies stay, and all of them keep working. Only the new place starts small.
-- **Each one grows faster.** The crew learns from every level at home and at earlier colonies. That's the experience on the page. A rider with 8 hours a week has the first city after about 5 weeks, and later ones after 2 or 3.
+- **Each one grows faster.** The crew learns from every level at home and at earlier colonies. That's the experience on the page. A rider with 8 hours a week has the first city after about 3 weeks, and most later ones after 1 or 2.
 - **Farther stars have better ground**: 25% more cargo after 12 weeks of travel, and 50% more after 16.
 - The first level of a building costs fuel, alloy and crystal, 5% more at every further star. From Alpha Centauri on, **fuel no longer burns** and is kept for this. All other levels cost the colony's own cargo.
 - Every size pays alloy and crystal once, by the weeks of the way. So many short trips pay no better than a few long ones.
 - Each building at a star still makes all outposts at home 4% better.
 - `space/outposts.mjs` has the buildings and the sizes, and `space/works.mjs` lets them work. A building is the entry `base-<star>-<building>`, a level `grow-<star>-<building>-<level>`, and a size `size-<star>-<number>`. Buildings from before the colonies are still there.
-- `space/Colonies.jsx` has the page. `space/art/outposts.py` draws four kinds of ground into `grounds.png`, and three styles of the buildings into `outposts.png`. The number of the colony decides which ones it has, so two in a row never look alike. `space/art/skyline.py` draws the town behind them, which grows with each size, into `skyline.png`.
+- `space/Colonies.jsx` has the page. `space/art/outposts.py` draws the ground of each world into `grounds.png`, and three styles of the buildings into `outposts.png`. The number of the colony decides which style it has, so two in a row never look alike. `space/art/skyline.py` draws the town behind them, which grows with each size, into `skyline.png`.
+
+**Worlds.** Every star has its own kind of world, and something is better there. The card of a star shows it before the rider chooses.
+
+| World | What is better |
+| --- | --- |
+| Ocean | Homes make three times as much |
+| Forest | The garden makes three times as much |
+| Desert | The landing pad makes ten times as much |
+| Lava | The power plant helps twice as much |
+| Ice | Levels cost 30% less |
+| Crystal | The observatory sends three times as much |
+
+- Alpha Centauri has a rocky one, where everything is as usual.
+- `WORLDS` and `KINDS` in `space/outposts.mjs` have them. The stars are real, and their worlds are made up. Two stars in a row of the same length are never of the same kind.
+- They follow from the star and aren't in the log book, so a colony from before has its world too.
+
+## The projects
+
+Large things that take weeks, like a telescope on the Moon. The rider chooses one, and every workout builds a part of it. The picture shows how far it is.
+
+| Project | Where | What each level does |
+| --- | --- | --- |
+| Telescope | Moon | Outposts +0.5% for every find in the atlas |
+| Space elevator | Mars | Every hour of training brings 2 hours of cargo |
+| Shipyard | Asteroid belt | Outposts +0.5% for every ship level |
+| Reactor | Jupiter | Outposts +50% |
+| Ring station | Saturn | Training pays 5% more |
+| Drone hangar | Uranus | Crew finds come 10% faster |
+| Star gate | First colony | Colonies +25% |
+| Star market | Second colony | Colonies +5% for every city |
+
+- **One at a time**, so the choice matters. Nothing can be missed: the others wait.
+- **Only time counts**, by the rider's own week, as for a voyage. A level takes 1, 3, 4, 5 and 5 weeks, and training more gets it done sooner. Rides, runs and swims count by their time, and power changes nothing.
+- Of the training before the choice, at most half a week counts. So a workout that finishes one isn't lost on the next, and nobody has to choose on the same day.
+- The first two levels cost cargo, the next two crystal, and the fifth crystal and alloy. Then the drawing is complete. Five golden levels follow, four weeks each and more expensive every time.
+- **Fuel has a use again.** From Alpha Centauri on, 2,000 of it make a level a week shorter, and 2,000 more each further time. The last week is always ridden.
+- They connect what stood alone: finds, ship levels and cities now make the outposts or the colonies better. Patches, crew ranks and expeditions still pay nothing.
+- `space/projects.mjs` has them, and `space/Projects.jsx` the page. A choice is the entry `project-<name>-<level>`, the end of it `built-<name>-<level>`, and fuel `burn-<name>-<level>-<number>`. If two devices each chose one without a connection, one is built after the other.
+- `space/art/projects.py` draws them, 180 by 100 pixels each, into `projects.png`: a column for each one and a row for each level. A new project goes at the end.
 
 ## The paint shop
 
@@ -237,7 +276,7 @@ Six people, one for each kind of riding. The first finished ride of their kind b
 
 - `space/rules.mjs` has all rules and no screens. `tests/space.test.mjs` tests them.
 - `space/on.jsx` has the switch.
-- The game is a log book: `ride-<id>`, `week-<Monday>`, `crate-<Monday>`, `stop-<name>`, `voyage-<star>`, `base-<star>-<building>`, `grow-<star>-<building>-<level>`, `size-<star>-<number>`, `work-<place>-<machine>-<level>`, `path-<place>-<number>-<way>`, `salvage-<number>-<way>`, `job-<person>-<time>`, `paint-<name>`, `plan-<last day>`, `expedition-<year>-<month>`, `part-<ship>-<part>`, and `up2-<ship>-<part>` to `up5-` for its levels. Entries are only added, and what you have is their sum. That's why two devices can both add some without a connection.
+- The game is a log book: `ride-<id>`, `week-<Monday>`, `crate-<Monday>`, `stop-<name>`, `voyage-<star>`, `base-<star>-<building>`, `grow-<star>-<building>-<level>`, `size-<star>-<number>`, `work-<place>-<machine>-<level>`, `path-<place>-<number>-<way>`, `salvage-<number>-<way>`, `project-<name>-<level>`, `built-<name>-<level>`, `burn-<name>-<level>-<number>`, `job-<person>-<time>`, `paint-<name>`, `plan-<last day>`, `expedition-<year>-<month>`, `part-<ship>-<part>`, and `up2-<ship>-<part>` to `up5-` for its levels. Entries are only added, and what you have is their sum. That's why two devices can both add some without a connection.
 - What a ride paid stays, also when the FTP, the plan or the ship changes later.
 - `space/useSpace.js` pays every ride that isn't in the book yet, from its recording. That includes rides from other devices, and rides from the two weeks before the game was first turned on.
 - `space/others.mjs` has what counts besides the rides in Aero. Such an entry has the place of its sport in a list as `sport`, and its id is `ride-icu-<id>`, or `ride-hand-<session>` for what the rider checked off. The training load only decides who of the crew it helps.
