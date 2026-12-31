@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. Moving to a new phone copies the WebView's folder, which
+     has all the app's data. API keys are in no_backup, which Android never copies.
+     Google's cloud backup is off. It ends at 25 MB, a handful of rides, and then
+     stops without a word, so it would bring back an old copy. Heart rate also
+     shouldn't be uploaded without asking. Settings has Back up for that. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="app_webview" />
+    </device-transfer>
+</data-extraction-rules>

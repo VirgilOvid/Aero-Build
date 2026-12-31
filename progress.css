@@ -1,0 +1,317 @@
+/* "Your progress" (Progress.jsx) and its charts, on the phone and the desktop. */
+.progress {
+  --ground: #12171f;
+  --quiet: #94a3b8;
+  --hair: #ffffff14;
+  --mark: #34d399;
+  --easy: #609af6;
+  --moderate: #e8776f;
+  --hard: #c9241b;
+  --gap: 16px;
+  --pad: 16px;
+  --head: 50px;
+  display: grid;
+  gap: var(--gap);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.desk .progress {
+  --ground: var(--panel);
+  --quiet: var(--soft);
+  --hair: var(--line);
+  --mark: var(--go);
+  --gap: 22px;
+  --pad: 22px;
+  --head: 38px;
+  gap: var(--gap);
+  max-width: none;
+}
+html[data-android] .progress {
+  --ground: var(--card);
+  --quiet: var(--dim);
+  --hair: var(--line);
+  --mark: var(--tint);
+}
+.progress > .segments button {
+  flex: 1;
+}
+@media (min-width: 600px) {
+  .progress > .segments {
+    justify-self: start;
+  }
+}
+/* Two parts side by side are as high as each other, and so are their rows. */
+.progress-pair,
+.progress-both {
+  display: grid;
+  gap: var(--gap);
+}
+.progress-pair:empty {
+  display: none;
+}
+@media (min-width: 800px) {
+  .progress {
+    max-width: 1200px;
+  }
+  .progress-pair,
+  .progress-both {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  /* The list starts below the edge of the part on the right. */
+  .progress-both {
+    gap: calc(var(--gap) + 2 * var(--pad));
+  }
+  .progress-part header {
+    min-height: var(--head);
+  }
+}
+.progress-part {
+  min-width: 0;
+  padding: 16px var(--pad) 14px;
+  border-radius: 24px;
+  background: var(--ground);
+}
+.desk .progress-part {
+  gap: 0;
+  align-content: start;
+  padding: 12px var(--pad) 16px;
+  border-radius: 14px;
+}
+html[data-android] .progress-part {
+  border-radius: 0;
+}
+.progress-part h2 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.desk .progress-part h2 {
+  font-size: 17px;
+}
+.progress-part header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.progress-split i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+}
+.progress .part-0 {
+  background: var(--easy);
+}
+.progress .part-1 {
+  background: var(--moderate);
+}
+.progress .part-2 {
+  background: var(--hard);
+}
+.progress .part-now {
+  background: var(--mark);
+}
+.progress .part-ever {
+  background: var(--quiet);
+}
+/* The value at the left edge, and what it means at the right one. */
+.progress-now {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+/* As high without a value. */
+.progress-now::before {
+  width: 0;
+  margin-right: -12px;
+  content: "\200b";
+  font-size: 32px;
+  line-height: 1.2;
+}
+.progress-now > span + span {
+  margin-left: auto;
+  text-align: right;
+}
+.progress-now b {
+  color: #f3f5f7;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.progress-now.progress-split {
+  --between: 20px;
+  column-gap: var(--between);
+  white-space: nowrap;
+}
+.progress-now.progress-split::before {
+  margin-right: calc(-1 * var(--between));
+}
+@media (max-width: 400px) {
+  .progress-now.progress-split {
+    --between: 10px;
+    font-size: 14px;
+  }
+}
+.progress-now.progress-split > span + span {
+  margin-left: 0;
+}
+.progress-now.progress-split b {
+  font-size: inherit;
+  letter-spacing: 0;
+}
+.progress-soft {
+  margin: 6px 0 4px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.progress-part li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.progress-part li:not(:first-child) {
+  border-top: 1px solid var(--hair);
+}
+.progress-name {
+  flex: none;
+  width: 92px;
+}
+.progress-part li b {
+  flex: none;
+  min-width: 40px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+.progress-part li small {
+  flex: none;
+  width: 64px;
+  color: var(--quiet);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.progress-part li small.progress-best {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.progress-part .progress-best + b {
+  min-width: 66px;
+}
+/* The levels go from 1 to 10. A thin mark shows the level from before. */
+.progress-bar {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--hair);
+}
+.progress-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--mark);
+}
+.progress-bar u {
+  position: absolute;
+  top: -4px;
+  width: 6px;
+  height: 16px;
+  margin-left: -3px;
+  border: solid var(--ground);
+  border-width: 0 2px;
+  background: #f3f5f7;
+}
+.progress-guess .progress-bar i {
+  opacity: 0.35;
+}
+.progress-guess b {
+  color: var(--quiet);
+}
+
+.chart {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.chart svg {
+  display: block;
+  overflow: visible;
+}
+.chart text {
+  fill: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-grid {
+  stroke: var(--hair);
+}
+.chart-cross {
+  stroke: var(--quiet);
+}
+.chart-zero {
+  stroke: var(--quiet);
+  stroke-opacity: 0.6;
+}
+.chart-part-0 {
+  fill: var(--mark);
+}
+[aria-label="Hours by intensity"] .chart-part-0 {
+  fill: var(--easy);
+}
+.chart-part-1 {
+  fill: var(--moderate);
+}
+.chart-part-2 {
+  fill: var(--hard);
+}
+.chart-line {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart-dot {
+  fill: var(--mark);
+  opacity: 0.4;
+}
+.chart-mark {
+  fill: var(--mark);
+  stroke: var(--ground);
+  stroke-width: 2;
+}
+.chart-line.chart-before {
+  stroke: var(--quiet);
+}
+.chart-mark.chart-before {
+  fill: var(--quiet);
+}
+.chart-tip {
+  position: absolute;
+  top: 0;
+  padding: 1px 6px;
+  background: var(--ground);
+  color: var(--quiet);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart-tip b {
+  color: #f3f5f7;
+  font-weight: 600;
+}

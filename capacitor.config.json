@@ -1,0 +1,16 @@
+{
+  "appId": "app.aero.trainer",
+  "appName": "Aero",
+  "webDir": "dist-mobile",
+  "loggingBehavior": "none",
+  "appendUserAgent": "AeroIndoor",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

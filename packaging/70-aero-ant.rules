@@ -1,0 +1,2 @@
+# ANT USB2 and USB-m receivers, only for the active local desktop user.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0fcf", ATTR{idProduct}=="1008|1009", TAG+="uaccess"

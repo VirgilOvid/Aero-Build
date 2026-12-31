@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dynastream ANTUSB2 (0x1008) and ANTUSB-m (0x1009), vendor 0x0FCF. -->
+<resources>
+    <usb-device vendor-id="4047" product-id="4104" />
+    <usb-device vendor-id="4047" product-id="4105" />
+</resources>

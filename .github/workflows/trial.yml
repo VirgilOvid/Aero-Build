@@ -1,71 +1,30 @@
-name: Cache trial
-'on':
+name: Mac trial
+on:
   push:
-    branches:
-    - claude/cache-trial
+    branches: [claude/cache-trial]
 permissions:
   contents: read
 jobs:
-  keep:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
-    strategy:
-      matrix:
-        os:
-        - ubuntu-22.04
-        - windows-latest
-        - macos-26-intel
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 14
     steps:
-    - shell: bash
-      run: mkdir -p release/v9 && head -c 9000000 /dev/urandom > release/v9/Aero-${{ matrix.os }}.zip && echo hi > release/v9/Aero-run-${{ matrix.os }} && chmod +x release/v9/Aero-run-${{ matrix.os }} &&
-        (cd release/v9 && (sha256sum Aero-* || shasum -a 256 Aero-*) > SHA256SUMS)
-    - name: Keep the files for the release
-      shell: bash
-      run: mkdir -p built/Aero-${{ matrix.os }} && mv release/v*/Aero-* release/v*/SHA256SUMS built/Aero-${{ matrix.os }}/
-    - uses: actions/cache/save@v4
-      with:
-        key: release-${{ github.run_id }}-Aero-${{ matrix.os }}.${{ github.run_attempt }}
-        path: built/Aero-${{ matrix.os }}
-        enableCrossOsArchive: true
-  get:
-    needs: keep
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    steps:
-    - uses: actions/cache/restore@v4
-      with:
-        key: release-${{ github.run_id }}-Aero-ubuntu-22.04.${{ github.run_attempt }}
-        restore-keys: release-${{ github.run_id }}-Aero-ubuntu-22.04.
-        path: built/Aero-ubuntu-22.04
-        enableCrossOsArchive: true
-    - uses: actions/cache/restore@v4
-      with:
-        key: release-${{ github.run_id }}-Aero-windows-latest.${{ github.run_attempt }}
-        restore-keys: release-${{ github.run_id }}-Aero-windows-latest.
-        path: built/Aero-windows-latest
-        enableCrossOsArchive: true
-    - uses: actions/cache/restore@v4
-      with:
-        key: release-${{ github.run_id }}-Aero-macos-26.${{ github.run_attempt }}
-        restore-keys: release-${{ github.run_id }}-Aero-macos-26.
-        path: built/Aero-macos-26
-        enableCrossOsArchive: true
-    - uses: actions/cache/restore@v4
-      with:
-        key: release-${{ github.run_id }}-Aero-macos-26-intel.${{ github.run_attempt }}
-        restore-keys: release-${{ github.run_id }}-Aero-macos-26-intel.
-        path: built/Aero-macos-26-intel
-        enableCrossOsArchive: true
-    - uses: actions/cache/restore@v4
-      with:
-        key: release-${{ github.run_id }}-Aero-apple-chip.${{ github.run_attempt }}
-        restore-keys: release-${{ github.run_id }}-Aero-apple-chip.
-        path: built/Aero-apple-chip
-        enableCrossOsArchive: true
-    - uses: actions/cache/restore@v4
-      with:
-        key: release-${{ github.run_id }}-Aero-android.${{ github.run_attempt }}
-        restore-keys: release-${{ github.run_id }}-Aero-android.
-        path: built/Aero-android
-        enableCrossOsArchive: true
-    - run: find built -type f -exec ls -l {} +; for d in built/*/; do (cd "$d" && sha256sum -c SHA256SUMS); done; test "$(ls built | wc -l)" = 3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - run: python -m venv .venv && .venv/bin/python -m pip install -q -r requirements.txt
+      - name: Fixed test
+        if: always()
+        timeout-minutes: 4
+        run: node tests/desktop.mjs
+      - name: Old test
+        if: always()
+        timeout-minutes: 4
+        run: node tests/desktop-old.mjs

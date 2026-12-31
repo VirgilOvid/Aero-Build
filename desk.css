@@ -1,0 +1,2067 @@
+/* The desktop: Desk*.jsx, and the shared lists of Menu.jsx in the same look.
+   Four text sizes (24, 17, 15, 14), one green button for each screen, no boxes
+   in boxes. Zone colours are only for workouts. */
+.desk {
+  --go: #34d399;
+  --text: #f3f5f7;
+  --soft: #a4abb5;
+  --panel: #15181c;
+  --key: #1e2227;
+  --key-on: #292e35;
+  --line: #2a2f36;
+  --warn: #fcd34d;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.desk.app {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #0b0d10;
+}
+.desk main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1360px;
+  min-height: 100vh;
+  margin-inline: auto;
+  padding: 24px 36px 28px;
+  background: none;
+}
+/* A tall window has room to spare. The pages take their share of it at the top and
+   between their parts, instead of leaving all of it at the bottom. The library fills
+   every window anyway. */
+.desk main:not([data-page="library"]) {
+  --air: clamp(0px, 15vh - 100px, 72px);
+  gap: calc(20px + var(--air) * 0.4);
+  padding-block: calc(24px + var(--air)) calc(28px + var(--air));
+}
+.desk main > *,
+.desk main > section > * {
+  min-width: 0;
+}
+.desk button:not(:disabled),
+.desk :is(select, summary, label) {
+  cursor: pointer;
+}
+.desk h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.desk h2 {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.desk small {
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+.desk .sub {
+  color: var(--soft);
+}
+.desk :is(.warn, .danger) {
+  color: var(--warn);
+}
+.desk .danger {
+  color: #fda4af;
+}
+.desk .ok {
+  color: var(--go);
+}
+.desk .line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk .wrap {
+  flex-wrap: wrap;
+}
+.desk .grow {
+  flex: 1;
+  min-width: 0;
+}
+.desk .stack,
+.desk section,
+.desk fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.desk .stack {
+  gap: 26px;
+}
+.desk hr {
+  margin: 8px 12px;
+  border-color: #3a414b;
+}
+.desk :focus-visible {
+  outline: 2px solid var(--go);
+  outline-offset: 2px;
+}
+.desk input[type="range"]:focus-visible {
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+.desk [tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* Buttons */
+.desk .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 9px;
+  background: var(--key);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.desk .btn:not(:disabled):hover {
+  background: var(--key-on);
+}
+.desk .btn[aria-pressed="true"] {
+  background: #39404a;
+  box-shadow: inset 0 0 0 1px var(--go);
+}
+.desk .btn.go {
+  background: var(--go);
+  color: #04150e;
+  font-weight: 600;
+}
+.desk .btn.go:not(:disabled):hover {
+  background: #4be0ab;
+}
+.desk .btn.big {
+  min-height: 52px;
+  padding: 0 34px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+.desk .btn.more {
+  margin: 18px auto 0;
+  display: flex;
+}
+.desk .text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  color: var(--soft);
+  font-weight: 500;
+}
+.desk .text-btn:not(:disabled):hover {
+  color: var(--text);
+}
+.desk .link {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.desk .pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.desk .pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6b7480;
+}
+.desk .pill[data-ready="true"]::before {
+  background: var(--go);
+}
+.desk button.pill {
+  min-height: 38px;
+}
+.desk button.pill:hover {
+  color: var(--text);
+}
+.desk .segments {
+  border-radius: 9px;
+  background: var(--key);
+}
+.desk .segments button {
+  min-width: max-content;
+  min-height: 32px;
+  border-radius: 7px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+.desk .segments button:is([aria-pressed="true"], [aria-current]) {
+  background: #39404a;
+  color: var(--text);
+}
+.desk .toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--soft);
+}
+.desk input.switch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  appearance: none;
+  border: 0;
+  border-radius: 12px;
+  background: #3a414b;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+.desk .switch::after {
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+}
+.desk .switch:checked {
+  background: var(--go);
+}
+.desk .switch:checked::after {
+  background: #fff;
+  transform: translateX(18px);
+}
+.desk input[type="range"] {
+  width: 100%;
+  height: 26px;
+  accent-color: var(--go);
+}
+.desk .field {
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--key);
+  color: var(--text);
+  font-size: 15px;
+}
+.desk .field::placeholder {
+  color: #7f8894;
+}
+
+/* The menu on the left */
+[data-bare] .desk.app main {
+  padding-top: max(72px, 24px + var(--air, 0px));
+}
+[data-bare] .ride-frame > header {
+  margin-right: 142px;
+}
+/* A low window has the page's head in line with them. */
+@media (max-height: 860px) {
+  [data-bare] .desk.app main {
+    padding-top: 20px;
+  }
+  [data-bare] .desk.app main .head {
+    min-height: 38px;
+  }
+  [data-bare] .desk.app main :is(.head, .sp-head) {
+    margin-right: 142px;
+  }
+}
+/* What stays while the page scrolls is below them. */
+[data-bare] .desk .details {
+  top: max(72px, 24px + var(--air, 0px));
+}
+/* What moves the window. */
+.window-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 180px;
+  z-index: 89;
+  height: 18px;
+  -webkit-app-region: drag;
+}
+[data-bare] .side .logo,
+[data-bare] .desk.app main :is(.head, .sp-head),
+[data-bare] .desk.app main :is(.head, .sp-head)::before {
+  -webkit-app-region: drag;
+}
+[data-bare] .desk.app main :is(.head, .sp-head) > :not(h1) {
+  -webkit-app-region: no-drag;
+}
+/* And the space above it */
+[data-bare] .desk.app main :is(.head, .sp-head) {
+  position: relative;
+}
+[data-bare] .desk.app main :is(.head, .sp-head)::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: 54px;
+}
+/* In line with the top bar of a ride, and gone with it. */
+.window-buttons {
+  position: fixed;
+  top: 20px;
+  right: 32px;
+  z-index: 90;
+  display: flex;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+  transition: opacity 250ms;
+}
+.ride-desk:has([data-bars="rest"]) ~ .window-buttons {
+  opacity: 0;
+  pointer-events: none;
+}
+.window-buttons button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--key);
+}
+.window-buttons button:hover {
+  background: var(--key-on);
+}
+.window-buttons button:last-child:hover {
+  background: #be123c;
+  color: #fff;
+}
+/* The corner of the screen closes too. */
+.window-buttons button:last-child::after {
+  position: absolute;
+  top: -20px;
+  right: -32px;
+  width: 70px;
+  height: 58px;
+  content: "";
+}
+.desk .side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  padding: 22px 14px 16px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.desk :is(.side, .side nav) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.desk .side nav {
+  flex: 1;
+}
+.desk .logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 8px 22px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.desk .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--soft);
+  font-weight: 500;
+  text-align: left;
+}
+.desk .nav-item > span:not(.sr-only) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .nav-item:hover {
+  color: var(--text);
+}
+.desk .nav-item[aria-current] {
+  background: var(--key);
+  color: var(--text);
+}
+.desk .side-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: auto;
+}
+.desk .side-end .btn {
+  white-space: normal;
+}
+.desk .rider {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+/* A long name makes room for the button beside it. */
+.desk .rider > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.desk .switch-rider {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 42px;
+  border-radius: 9px;
+  color: var(--soft);
+}
+.desk .switch-rider:hover {
+  background: var(--key);
+  color: var(--text);
+}
+.desk .side-end b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #3b4350;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The head of a page */
+.desk .head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+}
+.desk .head h1 {
+  margin-right: auto;
+}
+.desk .under-head {
+  margin-top: -14px;
+}
+.desk .notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 12px;
+  background: #2b2413;
+}
+.desk .notice b {
+  font-weight: 600;
+}
+.desk .notice .btn {
+  background: #ffffff14;
+}
+.desk .notice .btn.main {
+  background: var(--warn);
+  color: #1c1503;
+}
+
+/* A small menu below a button */
+.desk .popover {
+  position: relative;
+  flex: none;
+}
+.desk .pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: max-content;
+  min-width: 250px;
+  max-width: 380px;
+  padding: 8px;
+  border: 1px solid #3a414b;
+  border-radius: 14px;
+  background: #20242a;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
+}
+.desk .item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  text-align: left;
+}
+.desk .item:not(:disabled):hover {
+  background: #2b3038;
+}
+.desk .item.danger {
+  color: #fda4af;
+}
+.desk .item small {
+  display: block;
+}
+.desk .item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.desk .range {
+  display: grid;
+  gap: 4px;
+  min-width: 300px;
+  padding: 8px 12px;
+}
+.desk .range b {
+  font-weight: 500;
+}
+.desk .range summary {
+  width: max-content;
+  padding-block: 6px;
+  color: var(--soft);
+}
+.desk .range details .line {
+  padding-top: 4px;
+}
+.desk .range .field {
+  width: 100%;
+}
+.desk .pick {
+  min-height: 46px;
+  padding: 0 12px;
+}
+
+/* The parts of a plan, two in a row */
+/* Workouts */
+.desk .prescription {
+  color: var(--soft);
+  font-size: 14px;
+}
+.desk .prescription summary {
+  cursor: pointer;
+}
+.desk .prescription p {
+  margin: 10px 0 5px;
+}
+.desk .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--soft);
+}
+.desk .facts b {
+  color: var(--text);
+  font-weight: 600;
+}
+.desk .facts.large {
+  gap: 4px 28px;
+  font-size: 17px;
+}
+.desk .hero-name {
+  font-size: 40px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.desk .today-top {
+  align-items: flex-end;
+}
+.desk .today-top .sub {
+  margin-bottom: 6px;
+}
+.desk .today-chart {
+  /* Not `flex: 1`. Its 0% is the height of the content here, and the chart is as high as
+     its frame was before. */
+  flex: 1 1 0px;
+  min-height: 150px;
+  max-height: 46vh;
+}
+/* Other rides for today, in columns of one width. */
+.desk .others > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.desk .others button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--panel);
+  line-height: 1.35;
+  text-align: left;
+}
+.desk .others button:hover {
+  background: var(--key);
+}
+.desk .others [aria-pressed="true"] {
+  border-color: var(--go);
+}
+.desk .others .bars {
+  flex: none;
+  width: 84px;
+  height: 36px;
+}
+.desk .others b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .hint {
+  margin-left: auto;
+  color: var(--soft);
+  text-align: right;
+}
+.desk .week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+.desk .week-strip button {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding-top: 9px;
+  border-top: 3px solid var(--line);
+  line-height: 1.35;
+  text-align: left;
+}
+.desk .week-strip button:hover {
+  background: var(--panel);
+}
+.desk .week-strip small:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.desk .week-strip .bars {
+  height: calc(34px + var(--air, 0px) * 0.4);
+  margin: 5px 0 3px;
+}
+.desk .week-strip .lucide,
+.desk .month svg,
+.desk .list svg.lucide-check,
+.desk .recorded h2 svg {
+  display: inline;
+  color: var(--go);
+}
+.desk .week-strip button > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.desk .week-strip [aria-current] small:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Library */
+.desk .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.desk .find {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--soft);
+}
+.desk .find:focus-within {
+  border-color: var(--go);
+}
+.desk .find input::placeholder {
+  text-overflow: ellipsis;
+}
+.desk .find input {
+  width: 100%;
+  height: 100%;
+  outline: 0;
+  background: none;
+  color: var(--text);
+}
+.desk .filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.desk .filter:hover {
+  background: var(--key);
+}
+.desk .filter.set {
+  border-color: var(--go);
+  color: var(--go);
+}
+.desk .cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.desk .card {
+  padding: 15px 16px 14px;
+  border-radius: 13px;
+  background: var(--panel);
+  text-align: left;
+}
+.desk .card:hover {
+  background: #1f242a;
+}
+.desk .card b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .length .menu-step {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+}
+.desk .card .card-head {
+  align-items: baseline;
+}
+.desk .card small {
+  flex: none;
+  color: var(--soft);
+}
+.desk .card .power-chart {
+  margin: 12px 0 11px;
+}
+.desk .split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  gap: 22px;
+}
+.desk .details {
+  position: sticky;
+  top: calc(24px + var(--air, 0px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.desk .details > .line {
+  align-items: flex-start;
+  gap: 10px;
+}
+.desk .details > .line > .btn {
+  flex: 1;
+  padding-inline: 10px;
+}
+.desk .recorded {
+  display: grid;
+  gap: 8px;
+}
+
+.desk .similar {
+  min-width: 220px;
+}
+
+/* Calendar */
+.desk .month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--line);
+}
+.desk .month > * {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: clamp(84px, 13.2vh, 142px);
+  padding: 9px 8px;
+  background: #0f1215;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+.desk .month > small {
+  height: 34px;
+  padding: 7px 10px;
+}
+.desk .month > button:hover {
+  background: var(--key);
+}
+.desk .month > button[aria-pressed="true"] {
+  background: #1a2c25;
+}
+.desk .month > button:focus {
+  outline-offset: -3px;
+}
+.desk .month > button[aria-current] > span {
+  color: var(--text);
+  font-weight: 600;
+}
+.desk .month span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.desk .month b {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 7px;
+  padding-left: 7px;
+  border-left: 3px solid var(--line);
+  color: var(--text);
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.desk .totals {
+  margin-top: 12px;
+}
+.activity-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 12px 14px;
+  color: #a4abb5;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.activity-totals p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.activity-totals b {
+  color: #f3f5f7;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.activity-totals small {
+  display: block;
+  min-height: 1.45em;
+  color: #f3f5f7;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.desk .activity-totals {
+  margin-top: 14px;
+}
+.done-list {
+  color: var(--soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.done-list li {
+  display: flex;
+  gap: 6px;
+  overflow: hidden;
+  max-height: 19px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.done-list p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 7px;
+}
+.desk .done-list svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--soft);
+}
+/* In a day of the month, the distance has its own line if there is no room beside the time. */
+.desk .month .done-list {
+  width: calc(100% + 6px);
+  margin-top: auto;
+}
+.desk .month .done-list :is(li, p) {
+  column-gap: 5px;
+}
+.desk .month .done-list li:only-child {
+  max-height: 38px;
+}
+.desk .month button b {
+  -webkit-line-clamp: 2;
+}
+@media (min-width: 1241px) and (max-height: 929px) {
+  .desk .month button:has(> .done-list li:nth-child(2), > .done-list span:nth-child(2)) b {
+    -webkit-line-clamp: 1;
+  }
+}
+.desk .list .done-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.desk .recorded .facts:has(> :nth-child(4)) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 4px 28px;
+}
+.route-map {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #171b20;
+}
+.route-map svg {
+  display: block;
+  width: 100%;
+}
+/* The map is made for paper. This turns its white into black, and keeps the colors. */
+.route-map g {
+  filter: invert(1) hue-rotate(180deg) saturate(0.55) brightness(1.1) contrast(0.85);
+}
+.route-map polyline {
+  fill: none;
+  stroke: #ff7a1a;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.route-map button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-height: 0;
+  padding: 2px 7px;
+  border-radius: 8px 0 0;
+  background: rgb(0 0 0 / 0.65);
+  color: #c6ccd4;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.desk .list > li:not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+.desk .list > li > button:only-child,
+.desk .list > li:not(:has(> button:only-child)) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: calc(60px + var(--air, 0px) * 0.25);
+  padding: 9px 2px;
+  text-align: left;
+}
+.desk .list > li > button:only-child {
+  width: calc(100% + 24px);
+  margin-inline: -12px;
+  padding-inline: 14px;
+  border-radius: 9px;
+}
+.desk .list > li > button:only-child:hover {
+  background: var(--panel);
+}
+.desk .list > li > button[aria-pressed="true"] {
+  background: #1a2c25;
+}
+.desk .list small {
+  display: block;
+}
+.desk .list button.name {
+  max-width: 100%;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.desk .list button.name:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.desk .list .when {
+  flex: none;
+  width: 104px;
+}
+.desk .list .amount {
+  flex: none;
+  width: 76px;
+  white-space: nowrap;
+  text-align: right;
+}
+.desk .list .mini {
+  flex: none;
+  width: 84px;
+  height: 30px;
+}
+.desk .list .facts {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.desk .state {
+  flex: none;
+}
+.desk .state.on {
+  color: var(--go);
+}
+.desk .state.warn {
+  color: var(--warn);
+}
+.desk .live small.warn {
+  color: var(--warn);
+}
+
+/* Plan */
+.desk .pop .fields {
+  width: 340px;
+}
+
+/* Devices */
+.desk .live {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.desk .live > div {
+  padding: calc(17px + var(--air, 0px) * 0.15) 18px;
+  border-radius: 13px;
+  background: var(--panel);
+}
+.desk .live small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .live b {
+  display: block;
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.desk .live b span {
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.desk .live .field {
+  width: 100%;
+  margin-top: 10px;
+}
+/* Only in the open list. The closed menu has the device above it. */
+.desk .live option[data-device]::after {
+  content: attr(data-device);
+  color: var(--soft);
+}
+
+/* Settings */
+.desk .settings {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 720px);
+  align-items: start;
+  gap: 34px;
+}
+.desk .groups {
+  position: sticky;
+  top: calc(24px + var(--air, 0px));
+  display: grid;
+  gap: 2px;
+}
+.desk .menu-title {
+  min-height: 0;
+  padding: 0 0 4px;
+}
+.desk .menu-title h2 {
+  color: var(--text);
+  font-size: 17px;
+}
+.desk .menu-rows {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+.desk .menu-rows > :not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.desk .menu-row {
+  min-height: 58px;
+  padding: 9px 2px;
+}
+.desk .menu-tall {
+  padding: 11px 2px;
+}
+.desk button.menu-row:not(:disabled):hover {
+  background: var(--panel);
+}
+.desk .menu-label {
+  font-size: 15px;
+}
+.desk .menu-note {
+  color: var(--soft);
+  font-size: 14px;
+}
+.desk :is(.menu-value, .menu-unit) {
+  color: var(--soft);
+}
+.desk .menu-unit {
+  font-size: 14px;
+}
+.desk .phase-names {
+  grid-template-columns: repeat(2, auto auto 1fr);
+}
+.desk :is(.menu-input, .menu-select) {
+  height: 38px;
+  border-radius: 8px;
+  background-color: var(--key);
+  color: var(--text);
+  font-size: 15px;
+}
+.desk .menu-input {
+  width: 116px;
+}
+.desk .menu-input-wide {
+  width: 200px;
+}
+.desk .menu-input-full {
+  width: 100%;
+}
+.desk .menu-select {
+  padding: 0 10px;
+}
+.desk .menu-action {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--key);
+  color: var(--text);
+}
+.desk .menu-row input[type="range"] {
+  height: 26px;
+}
+.desk .menu-status {
+  padding: 0;
+  color: var(--soft);
+  font-size: 14px;
+}
+.desk .with-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk .with-button .btn {
+  flex: none;
+}
+.desk .zones {
+  display: grid;
+  grid-template-columns: 55fr 20fr 15fr 15fr 15fr 25fr 25fr;
+  gap: 3px;
+}
+.desk .zones li {
+  padding-top: 7px;
+  border-top: 12px solid;
+  line-height: 1.35;
+}
+.desk .zones small {
+  display: block;
+}
+.desk .binds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  column-gap: 34px;
+}
+.desk .binds > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.desk .binds small {
+  display: block;
+}
+.desk .key {
+  min-width: 104px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--key);
+  font-weight: 500;
+}
+.desk .key[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--go);
+}
+/* Also where there is none, so that all keys stand in one column. */
+.desk .clear {
+  justify-content: center;
+  width: 16px;
+}
+.desk .clear:disabled {
+  visibility: hidden;
+}
+.desk .pair {
+  display: grid;
+  gap: 10px;
+}
+.desk .pair dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 18px;
+}
+.desk .pair dt {
+  color: var(--soft);
+}
+.desk .pair dd {
+  font-weight: 600;
+  user-select: text;
+}
+
+.desk .pop :is(.field, .menu-input, .menu-select) {
+  background-color: #2f353d;
+}
+
+/* Questions over the page */
+.desk .dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: safe center;
+  overflow-y: auto;
+  padding: 20px;
+  background: rgb(2 4 6 / 0.72);
+}
+/* A question can come up over the setup. */
+.desk .dialog:has(.answers) {
+  z-index: 80;
+}
+.desk .answers > .btn {
+  flex: 1;
+}
+.desk .dialog > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  width: min(500px, 100%);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+.desk .dialog[data-wide] > div {
+  width: min(680px, 100%);
+}
+.desk .dialog h2 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.desk .dialog h2 + .text-btn {
+  margin: -6px -4px 0 0;
+}
+.desk .dialog .sub {
+  margin-top: -12px;
+}
+.desk .dialog .btn:not(.go) {
+  background: #262b32;
+}
+.desk .dialog :is(.menu-input, .menu-select) {
+  background-color: #262b32;
+}
+.desk .picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  container-type: normal;
+}
+.desk .picks[data-pairs] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.desk .picks > span {
+  grid-column: 1 / -1;
+  font-weight: 500;
+}
+.desk .dialog .btn[aria-pressed="true"] {
+  background: #1a2c25;
+}
+.desk .week-picks {
+  padding: 0;
+  gap: 4px;
+}
+.desk .week-picks button {
+  color: var(--soft);
+  font-size: 14px;
+  border-radius: 10px;
+}
+.desk .week-picks button:hover {
+  background: #262b32;
+}
+.desk .week-picks b {
+  color: var(--text);
+  font-weight: 600;
+}
+.desk .week-picks button[aria-pressed="true"] {
+  background: #1a2c25;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--go);
+}
+.desk .feelings button {
+  border-radius: 12px;
+  background: #262b32;
+  font-weight: 500;
+}
+.desk .feelings button[aria-pressed="true"] {
+  background: #1a2c25;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--go);
+}
+.desk .feelings button:hover,
+.desk .dialog button.menu-row:not(:disabled):hover {
+  background: #2e343c;
+}
+.desk .dialog button.menu-row {
+  width: calc(100% + 20px);
+  margin-inline: -10px;
+  padding-inline: 12px;
+  border-radius: 8px;
+}
+.desk .toast,
+.desk.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 80;
+  max-width: min(520px, calc(100vw - 48px));
+  padding: 12px 18px;
+  border: 1px solid #3a414b;
+  border-radius: 12px;
+  background: #20242a;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
+  color: var(--text);
+}
+.desk.toast {
+  top: 74px;
+  bottom: auto;
+}
+.desk .toast button,
+.desk.toast button {
+  margin-left: 14px;
+  color: var(--go);
+  font-weight: 600;
+}
+
+/* The setup on first start, and the steps of a plan */
+.desk .welcome {
+  place-items: safe center;
+  background: #0b0d10;
+}
+.desk .welcome[data-in-page] {
+  position: static;
+  place-items: start center;
+  overflow: visible;
+  padding: 0;
+  background: none;
+}
+.desk [data-in-page] .welcome-card {
+  width: min(560px, 100%);
+  padding: 12px 24px 0;
+}
+/* The button stays in view when a step is longer than the window, and so does the field
+   that a controller is on. */
+.desk [data-in-page] .welcome-page :focus {
+  scroll-margin-bottom: 140px;
+}
+.desk [data-in-page] .welcome-foot {
+  position: sticky;
+  bottom: 0;
+  margin-inline: -24px;
+  padding: 12px 24px 20px;
+  border-radius: 0 0 18px 18px;
+  background: var(--panel);
+}
+.desk .welcome-card {
+  border-color: var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+.desk .welcome-page > h2 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.desk .welcome-page > .menu > .menu-title h2 {
+  font-size: 15px;
+}
+.desk .welcome-points {
+  color: var(--text);
+  font-size: 15px;
+}
+.desk .welcome-points svg {
+  color: var(--go);
+}
+.desk .big-button {
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--go);
+  color: #04150e;
+  font-size: 17px;
+  font-weight: 600;
+}
+.desk .quiet-button {
+  border-radius: 12px;
+  color: var(--soft);
+  font-weight: 500;
+}
+.desk .quiet-button:hover {
+  color: var(--text);
+}
+.desk .day-picks button {
+  border-radius: 10px;
+  background: var(--key);
+  font-weight: 500;
+}
+.desk .day-picks button[aria-pressed="true"] {
+  background: #1a2c25;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--go);
+}
+
+/* The ride */
+.ride-desk {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  background: #0b0d10;
+  user-select: none;
+}
+.ride-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  height: 100%;
+  padding: 20px 32px 24px;
+}
+.ride-desk[data-wide] .ride-frame {
+  width: min(100vw, 177.78vh);
+  height: auto;
+  max-height: 100vh;
+  aspect-ratio: 16 / 9;
+}
+.desk .ride-frame h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk .ride-prompt {
+  overflow: hidden;
+  color: var(--warn);
+  text-align: center;
+  text-overflow: ellipsis;
+}
+.desk .hold {
+  position: relative;
+  overflow: hidden;
+}
+.desk .hold i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #be123c;
+}
+.desk .hold span {
+  position: relative;
+}
+/* The numbers and the workout. The cover of a pause lies over both. */
+.ride-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: inherit;
+  min-height: 0;
+}
+/* In a small window, the numbers reach into the gap above them. */
+.ride-main > .ride-paused {
+  top: -18px;
+}
+/* The target in the middle, and what the rider does close around it. */
+.ride-mid {
+  display: grid;
+  flex: 1.15;
+  align-content: center;
+  gap: clamp(10px, 2.6vh, 32px);
+  min-height: 0;
+  container-type: inline-size;
+}
+.ride-boxes {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr 2fr 1.7fr 1fr;
+  align-items: center;
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+.ride-box {
+  min-width: 0;
+  color: var(--soft);
+  text-align: center;
+  --size: clamp(34px, min(4.9cqw, 10vh), 92px);
+}
+.ride-box:is(.power, .time) {
+  --size: clamp(52px, min(7.6cqw, 15vh), 144px);
+}
+.ride-box.time {
+  --size: clamp(46px, min(6.6cqw, 15vh), 124px);
+}
+.ride-box.target {
+  --size: clamp(76px, min(11cqw, 21vh), 210px);
+}
+/* The unit hangs at the side, so the number itself is in the middle. */
+.ride-box > b {
+  display: table;
+  margin: 0 auto;
+  color: var(--text);
+  font-size: var(--size);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ride-box > b.long {
+  font-size: calc(var(--size) * 0.74);
+  line-height: 1.46;
+}
+.ride-box > b span {
+  display: inline-block;
+  width: 0;
+  margin: 0 -6px 0 6px;
+  color: var(--soft);
+  font-size: clamp(15px, 1.3cqw, 22px);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+}
+/* One line each, so that changing numbers never move anything. */
+.ride-box .under {
+  display: block;
+  min-height: 1.5em;
+  overflow: hidden;
+  font-size: clamp(15px, 1.5cqw, 24px);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ride-box .under i {
+  margin-left: 4px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--zone) 32%, transparent);
+  color: var(--text);
+  font-size: 0.8em;
+  font-style: normal;
+}
+.ride-box .lock {
+  position: relative;
+  display: block;
+  width: min(100%, 300px);
+  height: 8px;
+  margin: 8px auto 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #2a2f36 42%, #1f6b50 42% 58%, #2a2f36 58%);
+}
+.ride-box .lock i {
+  position: absolute;
+  top: -5px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  transition: left 200ms;
+}
+.ride-sums {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px 40px;
+  color: var(--soft);
+  font-size: clamp(16px, 1.5cqw, 24px);
+  font-variant-numeric: tabular-nums;
+}
+.ride-sums .text-btn {
+  align-items: baseline;
+  color: inherit;
+  font-size: inherit;
+}
+.ride-sums strong {
+  color: var(--text);
+  font-size: 1.5em;
+  font-weight: 600;
+}
+.ride-plot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.ride-plot > div:last-child {
+  flex: 1;
+  min-height: 0;
+}
+.ride-plot > p {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: clamp(18px, 1.7vw, 28px);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ride-plot b {
+  color: var(--text);
+}
+.ride-plot .soon {
+  color: var(--warn);
+}
+.desk .axis {
+  width: 78px;
+}
+.desk .axis-minute {
+  width: 34px;
+}
+.desk .axis > .leading-none {
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+.desk [class*="text-["] {
+  font-size: 14px;
+}
+/* The play button is in the middle, below the target. */
+.ride-frame > footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 32px;
+  width: max-content;
+  margin-inline: auto;
+}
+.ride-tune {
+  display: grid;
+  gap: 8px;
+}
+.ride-tune > p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 20px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.desk .ride-tune .text-btn {
+  min-height: 20px;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ride-tune > div {
+  display: flex;
+  gap: 2px;
+}
+.ride-tune :is(output, .btn) {
+  flex: 1 0 auto;
+}
+.ride-tune output {
+  display: grid;
+  place-items: center;
+  min-width: 112px;
+  background: var(--panel);
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* While riding, the buttons lie over the workout for a moment. The numbers stay where they are. */
+.ride-frame > :is(header, footer) {
+  transition:
+    opacity 250ms,
+    transform 250ms;
+}
+.ride-frame:not([data-bars="still"]) > footer {
+  position: absolute;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  padding: 14px 20px 20px;
+  border-radius: 16px;
+  background: #0b0d10;
+  outline: 1px solid var(--line);
+  box-shadow: 0 10px 40px #000a;
+}
+.ride-frame[data-bars="rest"] > :is(header, footer) {
+  opacity: 0;
+  pointer-events: none;
+}
+.ride-frame[data-bars="rest"] > header {
+  transform: translateY(-16px);
+}
+.ride-frame[data-bars="rest"] > footer {
+  transform: translateY(24px);
+}
+.ride-desk:has([data-bars="rest"]) {
+  cursor: none;
+}
+/* The mouse lies somewhere. It isn't pointing at the workout any more. */
+.ride-desk:has([data-bars="rest"]) .ride-plot {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ride-frame > :is(header, footer) {
+    transition: none;
+  }
+}
+.desk .ride-frame > footer .btn {
+  min-height: 56px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.desk .ride-frame > footer .go {
+  min-width: 180px;
+}
+@media (max-width: 1000px) {
+  .ride-frame > footer {
+    gap: 14px;
+  }
+  .desk .ride-frame > footer .btn {
+    padding: 0 14px;
+  }
+  .desk .ride-frame > footer .go {
+    min-width: 140px;
+  }
+}
+.aero-quick.desk {
+  height: min(92vh, 820px);
+  background: var(--panel);
+  border-color: var(--line);
+}
+.aero-quick.desk :is(.quick-head, .quick-foot) {
+  background: #1a1e23;
+}
+.aero-quick.desk :is(.text-xs) {
+  font-size: 14px;
+}
+.aero-quick.desk .quick-head + div {
+  flex: 1;
+  padding: 20px;
+}
+.aero-quick.desk .live {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.aero-quick.desk .live > div {
+  background: #1e2329;
+}
+
+/* Narrow windows */
+@media (max-width: 1240px) {
+  .desk .split:has(.month) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk .split:has(.month) .details {
+    top: auto;
+    bottom: 16px;
+    box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgb(0 0 0 / 0.55);
+  }
+  /* The month and the chosen day fit in the window together. */
+  .desk .month > :is(button, div) {
+    height: clamp(56px, (100vh - 352px - var(--air) * 2.4) / var(--weeks), 142px);
+    scroll-margin-bottom: 240px;
+  }
+  .desk .month:has(~ .activity-totals) > :is(button, div) {
+    height: clamp(56px, (100vh - 412px - var(--air) * 2.4) / var(--weeks), 142px);
+  }
+  .desk .month b {
+    margin-top: 4px;
+    -webkit-line-clamp: 2;
+  }
+  .desk .month .done-list {
+    display: none;
+  }
+  /* Two activities of a day beside each other, with the map on the left */
+  .desk .split:has(.month) .details:not(:has(> .power-chart)):has(> .recorded) {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+  .desk .split:has(.month) .details:not(:has(> .power-chart)) > :not(.recorded) {
+    grid-column: 1 / -1;
+  }
+  .desk .split:has(.month) .recorded {
+    align-content: start;
+  }
+  .desk .split:has(.month) .recorded > .btn {
+    justify-self: start;
+  }
+  .desk .split:has(.month) .recorded:has(.route-map) {
+    grid-template-columns: 184px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  .desk .split:has(.month) .recorded:has(.route-map) > * {
+    grid-column: 2;
+  }
+  .desk .split:has(.month) .recorded > .route-map {
+    grid-area: 1 / 1 / span 5;
+    align-self: start;
+  }
+  /* A message lies above the buttons of the day. */
+  .desk.app:has(.month) .toast {
+    bottom: 148px;
+  }
+  .desk .split:has(.month) .details:has(> .power-chart) {
+    grid-template-columns: 150px minmax(0, 1fr) 270px;
+    gap: 6px 18px;
+    padding: 14px 16px;
+  }
+  .desk .split:has(.month) .details > .power-chart {
+    grid-area: 1 / 1 / 4 / 2;
+    align-self: center;
+    height: 88px;
+  }
+  .desk .split:has(.month) .details:has(> .power-chart) > :is(.btn, .line) {
+    grid-column: 3;
+  }
+  .desk .split:has(.month) .details:has(> .power-chart) > .btn {
+    grid-row: 1 / 3;
+  }
+  .desk .split:has(.month) .details:has(> .power-chart) > .line {
+    grid-row: 3;
+  }
+  /* What was ridden on the left, the plan on the right. */
+  .desk .split:has(.month) .details:has(> .power-chart):has(> .recorded) {
+    grid-auto-flow: dense;
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+  .desk .split:has(.month) .details:has(> .recorded) > .power-chart {
+    display: none;
+  }
+  .desk .split:has(.month) .details:has(> .power-chart):has(> .recorded) > * {
+    grid-area: auto / 2;
+  }
+  .desk .split:has(.month) .details:has(> .power-chart):has(> .recorded) > small:first-child {
+    grid-column: 1 / -1;
+  }
+  .desk .split:has(.month) .details:has(> .power-chart) > .recorded.recorded {
+    grid-area: auto / 1 / span 4;
+    align-content: start;
+    justify-items: start;
+  }
+}
+/* Low days have room for one whole line. */
+@media (max-width: 1240px) and (max-height: 820px) {
+  .desk .month button b {
+    -webkit-line-clamp: 1;
+  }
+}
+@media (max-width: 1080px) {
+  .desk main {
+    padding-inline: 24px;
+  }
+  .desk .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desk .hero-name {
+    font-size: 34px;
+  }
+  .desk .others button {
+    gap: 10px;
+    padding-inline: 10px;
+  }
+  .desk .others .bars {
+    width: 48px;
+  }
+  .desk .settings {
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 24px;
+  }
+  .ride-frame {
+    padding-inline: 20px;
+  }
+  .desk .list .facts {
+    gap: 4px 12px;
+  }
+}
+@media (max-width: 860px) {
+  .desk.app {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .desk .side {
+    padding-inline: 9px;
+  }
+  .desk :is(.logo span, .side .nav-item > span:not(.sr-only)) {
+    display: none;
+  }
+  .desk .logo {
+    margin-inline: 9px;
+  }
+  .desk .rider {
+    flex-direction: column;
+  }
+  .desk .side .btn {
+    padding: 6px 2px;
+    font-size: 14px;
+  }
+  .desk :is(.split, .settings) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk :is(.details, .groups) {
+    position: static;
+  }
+  .desk .groups {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .desk .groups .nav-item {
+    width: auto;
+  }
+  .desk .live {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desk .list .mini {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .ride-frame {
+    gap: 12px;
+    padding-block: 12px;
+  }
+  .ride-desk ~ .window-buttons {
+    top: 12px;
+  }
+  .desk .ride-frame > footer .btn {
+    min-height: 46px;
+  }
+}
+/* Today fits in a low window, also with a week of rides. */
+@media (max-height: 800px) {
+  .desk main[data-page="today"]:not([data-page="library"]) {
+    gap: 14px;
+    padding-bottom: 20px;
+  }
+  .desk .today-chart {
+    min-height: 100px;
+  }
+  .desk .others {
+    gap: 8px;
+  }
+  .desk .others button {
+    min-height: 0;
+    padding-block: 5px;
+  }
+}
+@media (max-height: 700px) {
+  .desk .today-chart {
+    min-height: 84px;
+  }
+}
+
+/* Who's riding? (WhoRides.jsx) */
+.desk.who {
+  background: #000;
+}
+.desk.who main {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 44px;
+  padding: 40px 32px;
+}
+.desk.who h1 {
+  font-size: 34px;
+}
+.desk .who-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+.desk .who-list button {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: 172px;
+  padding: 22px 12px 18px;
+  border-radius: 18px;
+  font-size: 18px;
+  font-weight: 500;
+}
+.desk .who-list button:hover,
+.desk .who-list button[data-busy] {
+  background: var(--key);
+}
+.desk .who-list b {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  background: #0b3d91;
+  font-size: 44px;
+  font-weight: 600;
+}
+.desk .who-list .new {
+  color: var(--soft);
+}
+.desk .who-list .new b {
+  border: 2px dashed #77777a;
+  background: none;
+}
+.desk .who-list span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk.who [role="status"] {
+  min-height: 1.5em;
+  color: var(--soft);
+}

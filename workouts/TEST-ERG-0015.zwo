@@ -1,0 +1,24 @@
+<workout_file>
+  <author>Aero</author>
+  <name>Trainer Check 15</name>
+  <description>Check baseline power and three 30-second steps. Stay seated in one gear. Follow the cadence cues, avoid sprints and compare the same workout in each mode.</description>
+  <sportType>bike</sportType>
+  <workout>
+    <SteadyState Duration="60" Power="0.45" Cadence="85"/>
+    <SteadyState Duration="60" Power="0.52" Cadence="85"/>
+    <SteadyState Duration="60" Power="0.6" Cadence="85"/>
+    <SteadyState Duration="60" Power="0.68" Cadence="85"/>
+    <SteadyState Duration="120" Power="0.75" Cadence="85"/>
+    <SteadyState Duration="60" Power="0.52" Cadence="85"/>
+    <SteadyState Duration="30" Power="1.05" Cadence="85"/>
+    <SteadyState Duration="30" Power="0.55" Cadence="85"/>
+    <SteadyState Duration="30" Power="1.05" Cadence="85"/>
+    <SteadyState Duration="30" Power="0.55" Cadence="85"/>
+    <SteadyState Duration="30" Power="1.05" Cadence="85"/>
+    <SteadyState Duration="30" Power="0.55" Cadence="85"/>
+    <SteadyState Duration="120" Power="0.82" Cadence="85"/>
+    <SteadyState Duration="60" Power="0.55" Cadence="85"/>
+    <SteadyState Duration="60" Power="0.5" Cadence="85"/>
+    <SteadyState Duration="60" Power="0.4" Cadence="85"/>
+  </workout>
+</workout_file>

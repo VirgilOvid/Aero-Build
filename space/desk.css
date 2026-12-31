@@ -1,0 +1,945 @@
+/* Aero's look on the desktop, over desk.css, which has the layout: black, blue and red, square
+   corners, Inter for headings and buttons, DM Mono for numbers. look.css has the phone's.
+
+   Red is the main action and the current page. Blue is what's selected. Green only says
+   that something is ready. */
+.desk {
+  --red: #f64137;
+  --blue: #1c67e3;
+  --tint: #288bff;
+  /* desk.css has it for all kinds of accents. Those that are no outline are below. */
+  --go: var(--tint);
+  --ready: #47da84;
+  --text: #fff;
+  --soft: #b9b9bb;
+  --panel: #17171b;
+  --key: #2e2e32;
+  --key-on: #3b3b40;
+  --line: #444447;
+  --edge: #77777a;
+  --warn: #ffb224;
+  /* The game asks for these, which only a phone has. */
+  --bar: 0px;
+  --top: 0px;
+  --right: 0px;
+  --bottom: 0px;
+  --left: 0px;
+  font-family: "Public Sans", sans-serif;
+}
+.desk:is(.app, .ride-desk),
+.desk .welcome {
+  background: #000;
+}
+/* Only what is really round stays round. */
+.desk *:not(.pill, .side-end b),
+.desk *::after,
+.desk.toast,
+.aero-quick.desk {
+  border-radius: 0 !important;
+}
+.desk :is(h1, h2, h3, button, .btn, .nav-item, .logo, .item) {
+  font-family: Inter, sans-serif;
+}
+.desk h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.desk h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.desk small {
+  font-family: "Public Sans", sans-serif;
+}
+.desk .danger {
+  color: #ff6b62;
+}
+.desk :is(.ok, .state.on) {
+  color: var(--ready);
+}
+.desk hr {
+  border-color: var(--line);
+}
+
+/* Buttons */
+.desk .btn {
+  font-weight: 600;
+}
+/* Darker than the red elsewhere, so that small white text on it reads well. */
+.desk .btn.go,
+.desk .big-button {
+  background: #dc3025;
+  color: #fff;
+  font-weight: 700;
+}
+.desk .btn.go:not(:disabled):hover,
+.desk .big-button:not(:disabled):hover {
+  background: #c9271d;
+}
+.desk .btn.big {
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+.desk .link {
+  color: var(--tint);
+}
+.desk .pill[data-ready="true"]::before {
+  background: var(--ready);
+}
+.desk .segments {
+  gap: 2px;
+  padding: 0;
+  background: none;
+}
+.desk .segments button {
+  min-height: 38px;
+  padding-inline: 16px;
+  background: var(--key);
+  color: #fff;
+  font-weight: 600;
+}
+.desk .segments button:hover {
+  background: var(--key-on);
+}
+/* What is selected */
+.desk .btn[aria-pressed="true"],
+.desk .segments button:is([aria-pressed="true"], [aria-current]),
+.desk :is(.month > button, .week-picks button, .feelings button, .day-picks button, .key, .dialog .btn)[aria-pressed="true"],
+.desk .list > li > button[aria-pressed="true"] {
+  background: var(--blue);
+  box-shadow: none;
+  color: #fff;
+}
+.desk :is(.month > button, .week-picks button, .list > li > button)[aria-pressed="true"] :is(small, span, b, .sub) {
+  color: #fff;
+}
+.desk .month > button[aria-pressed="true"] b {
+  outline: 0;
+}
+.desk .filter.set {
+  border-color: var(--tint);
+  background: #0b3d91;
+  color: #fff;
+}
+.desk .card:hover {
+  background: #202026;
+}
+.desk input.switch {
+  background: #58585b;
+}
+.desk .switch:checked {
+  background: var(--blue);
+}
+.desk input[type="range"] {
+  appearance: none;
+  background: linear-gradient(90deg, var(--blue) var(--at, 0%), var(--edge) var(--at, 0%)) center / 100% 4px no-repeat;
+}
+.desk input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+}
+.desk input[type="checkbox"]:not(.switch) {
+  accent-color: var(--blue);
+}
+.desk :is(.field, .menu-input, .menu-select, .find) {
+  border: 1px solid var(--edge);
+  background-color: var(--panel);
+}
+.desk .pop :is(.field, .menu-input, .menu-select),
+.desk .dialog :is(.menu-input, .menu-select) {
+  background-color: #000;
+}
+.desk :is(.find input, .field)::placeholder {
+  color: var(--soft);
+}
+
+/* The menu on the left */
+.desk .side {
+  padding-inline: 0;
+}
+.desk .logo {
+  margin: 0 18px 22px;
+  letter-spacing: -0.02em;
+}
+.desk .nav-item {
+  position: relative;
+  padding-inline: 20px;
+  font-weight: 600;
+}
+.desk .nav-item[aria-current] {
+  background: none;
+  color: #fff;
+}
+.desk .nav-item[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  background: var(--red);
+}
+.desk .side-end .btn {
+  margin-inline: 14px;
+}
+.desk .side-end b {
+  background: #0b3d91;
+}
+.desk .groups .nav-item {
+  padding-inline: 16px;
+}
+
+/* Messages and small menus */
+.desk .notice {
+  border-left: 4px solid var(--warn);
+  background: var(--panel);
+}
+.desk .notice .btn {
+  background: var(--key);
+}
+/* Not red: a page has one main action. */
+.desk .notice .btn.main {
+  border: 2px solid var(--tint);
+  background: none;
+  color: #fff;
+}
+.desk .pop {
+  border-color: var(--edge);
+  background: #202026;
+}
+.desk .item:not(:disabled):hover {
+  background: var(--key);
+}
+.desk .toast,
+.desk.toast {
+  border: 0;
+  background: #fff;
+  color: #000;
+  font-weight: 600;
+}
+/* Beside the menu and above the ship's name, where it never covers a button. */
+.desk:has(.space) > .toast {
+  bottom: 88px;
+  right: auto;
+  left: 224px;
+}
+@media (max-width: 860px) {
+  .desk:has(.space) > .toast {
+    left: 88px;
+  }
+}
+.desk .dialog {
+  background: #000000bf;
+}
+.desk .dialog > div {
+  border: 0;
+  border-top: 3px solid var(--red);
+}
+.desk .dialog .btn:not(.go, [aria-pressed="true"]),
+.desk .feelings button:not([aria-pressed="true"]) {
+  background: var(--key);
+}
+.desk :is(.week-picks, .feelings) button:not([aria-pressed="true"]):hover,
+.desk .dialog button.menu-row:not(:disabled):hover {
+  background: var(--key-on);
+}
+
+/* Workouts */
+.desk .hero-name {
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+.desk .facts b,
+.desk .month span,
+.desk .week-picks b {
+  font-family: "DM Mono", monospace;
+  font-weight: 400;
+}
+.desk .facts.large b {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.desk .month > * {
+  background: #000;
+}
+.desk .month > button:not([aria-pressed="true"]):hover {
+  background: var(--panel);
+}
+.desk .month > button[aria-current="date"] > span:first-child {
+  width: max-content;
+  padding: 0 5px;
+  margin-left: -5px;
+  background: #fff;
+  color: #000;
+}
+.desk .live b,
+.ride-box > b {
+  font-family: "DM Mono", monospace;
+  font-weight: 400;
+  letter-spacing: -0.07em;
+}
+.desk .live b span,
+.ride-box > b span {
+  margin-left: 6px;
+  font-family: "Public Sans", sans-serif;
+  white-space: normal;
+}
+
+/* The chart */
+.desk svg rect.cursor-crosshair {
+  rx: 0;
+}
+.desk .today-chart svg rect.cursor-crosshair {
+  fill-opacity: 1;
+}
+.desk div:has(+ .axis) {
+  border-bottom: 1px solid var(--edge);
+}
+.desk .axis {
+  border: 0;
+  font-family: "DM Mono", monospace;
+}
+.desk .axis > .leading-none {
+  font-size: 13px;
+  font-weight: 400;
+}
+.desk .axis > .font-extrabold {
+  color: #fff;
+}
+.desk svg line[stroke-dasharray="6 5"] {
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.desk svg line[stroke-dasharray="3 5"] {
+  stroke: none;
+}
+.desk svg:has(rect.cursor-crosshair) > :is(polyline, line.pointer-events-none) {
+  stroke: #fff;
+}
+
+/* The setup, and the rows it shares with the phone */
+.desk .welcome-card {
+  border: 0;
+}
+.desk :is(.welcome-head, .phase-names, .menu-note, .menu-value, .menu-unit) {
+  color: var(--soft);
+}
+.desk .phase-names > span {
+  color: #fff;
+}
+.desk .menu-more {
+  color: #fff;
+}
+.desk .day-picks button {
+  background: var(--key);
+  color: #fff;
+}
+.desk .day-picks button[aria-pressed="true"] {
+  background: var(--blue);
+}
+.desk .steps {
+  display: flex;
+  gap: 4px;
+}
+.desk .steps i {
+  flex: 1;
+  height: 4px;
+  background: var(--line);
+}
+.desk .steps .done {
+  background: #fff;
+}
+.desk .steps .now {
+  background: var(--red);
+}
+.desk .welcome-page > h2 {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+/* The ride */
+.desk .hold i {
+  background: #c41d14;
+}
+.ride-boxes {
+  gap: 2px;
+}
+.ride-box .lock {
+  height: 8px;
+  background: linear-gradient(90deg, var(--key) 42%, var(--blue) 42% 58%, var(--key) 58%);
+}
+.ride-box .lock i {
+  top: -5px;
+  width: 6px;
+  height: 18px;
+  margin-left: -3px;
+}
+.ride-plot {
+  padding-inline: 0;
+  background: none;
+}
+.desk .ride-frame > footer .go {
+  font-size: 20px;
+}
+.quick-running {
+  padding-bottom: 12px;
+  color: var(--warn);
+}
+.desk .sp-earning {
+  min-width: 92px;
+}
+.aero-quick.desk {
+  border: 0;
+  border-top: 3px solid var(--red);
+}
+.aero-quick.desk :is(.quick-head, .quick-foot) {
+  border-color: var(--line);
+  background: var(--panel);
+  backdrop-filter: none;
+}
+.aero-quick.desk .quick-head svg {
+  color: #fff;
+}
+.aero-quick.desk .text-amber-300 {
+  color: var(--warn);
+}
+.aero-quick.desk .live > div {
+  background: #000;
+}
+.aero-quick.desk::backdrop {
+  background: #000000bf;
+}
+
+/* ------------------------------------------------------------- The game -- */
+.desk main:has(> .space) {
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
+/* As high as the window, below the window's buttons. */
+.desk .space:not(.sp-banked, .sp-guide) {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+}
+.desk .sp-head {
+  position: static;
+  gap: 24px;
+  height: auto;
+  padding: 22px 36px 20px;
+}
+.desk .sp-head h1 {
+  min-width: 96px;
+}
+.desk .sp-head .sp-num {
+  margin-left: auto;
+  white-space: nowrap;
+  line-height: 38px;
+}
+.desk .sp-tabs {
+  position: static;
+  display: flex;
+}
+.desk .sp-tabs button {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+.desk .sp-tabs button:not([aria-current]):hover,
+.desk .sp-acts .sp-side:hover {
+  background: var(--key-on);
+}
+.desk .sp-parts button:not([aria-pressed="true"]):hover {
+  background: var(--key);
+}
+.desk .sp-main {
+  background: #dc3025;
+}
+.desk .sp-main:not(:disabled):hover {
+  background: #c9271d;
+}
+
+.desk .sp-yard {
+  display: grid;
+  grid-template: "stage has" auto "stage build" 1fr / minmax(0, 1fr) clamp(330px, 30vw, 440px);
+}
+.desk .sp-stage {
+  grid-area: stage;
+  min-height: 300px;
+}
+/* The name of the ship is below it. */
+.desk .sp-stage > .sp-hull {
+  bottom: 64px;
+}
+.desk .sp-yard .sp-has {
+  grid-area: has;
+  height: 56px;
+  padding: 0 24px;
+}
+.desk .sp-build {
+  grid-area: build;
+}
+.desk .sp-parts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 2px;
+}
+.desk .sp-parts button {
+  gap: 4px;
+  height: 84px;
+  font-size: 14px;
+}
+.desk .sp-part {
+  height: auto;
+  padding: 24px;
+}
+.desk .sp-part h2 {
+  font-size: 24px;
+  line-height: 30px;
+}
+.desk .sp-part p {
+  font-size: 15px;
+}
+.desk .sp-cost {
+  margin-top: 16px;
+}
+.desk .sp-part .sp-acts {
+  margin-top: 20px;
+}
+.desk .sp-eta {
+  top: 24px;
+  left: 36px;
+}
+.desk .sp-eta b {
+  font-size: 64px;
+  line-height: 54px;
+}
+.desk .sp-eta span {
+  font-size: 15px;
+}
+.desk .sp-switch {
+  inset: auto 0 24px;
+  justify-content: center;
+  gap: 16px;
+}
+.desk .sp-switch h2 {
+  min-width: 170px;
+  text-align: center;
+  font-size: 22px;
+}
+
+/* The map is as large as the window allows, and the card is over it. */
+.desk .sp-trip {
+  min-height: 440px;
+}
+.desk .sp-map {
+  position: absolute;
+  inset: 0;
+}
+.desk .sp-map button > span {
+  font-size: 17px;
+  line-height: 20px;
+}
+.desk .sp-over {
+  top: 20px;
+  left: 36px;
+}
+.desk .sp-over h2 {
+  font-size: 24px;
+  line-height: 38px;
+}
+.desk .sp-levels {
+  position: absolute;
+  top: 20px;
+  right: 36px;
+}
+.desk .sp-levels button {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+.desk .sp-levels button:not([aria-pressed="true"]):hover {
+  background: var(--key-on);
+}
+.desk .sp-place {
+  position: absolute;
+  right: 36px;
+  bottom: 32px;
+  width: 344px;
+  min-height: 0;
+  gap: 14px;
+  padding: 22px;
+}
+.desk .sp-place h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.desk .sp-place .sp-num {
+  font-size: 34px;
+  line-height: 30px;
+}
+.desk .sp-place .sp-main {
+  height: 48px;
+}
+.desk button.sp-has:hover {
+  background: var(--key);
+}
+.desk .sp-cargo {
+  height: 56px;
+  padding: 0 36px;
+}
+.desk .sp-power {
+  font-size: 15px;
+}
+.desk .sp-places {
+  display: flex;
+}
+.desk .sp-places button {
+  flex: 0 1 76px;
+  height: 60px;
+}
+.desk .sp-places button:not([aria-pressed="true"]):hover {
+  background: var(--key-on);
+}
+.desk .sp-work {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.desk .sp-view {
+  position: relative;
+  top: 0;
+  flex: 1 0 312px;
+  /* The picture has the size of this, and not the other way around. */
+  contain: size;
+}
+.desk .sp-outpost > .sp-above:first-child {
+  inset: 12% 8% auto auto;
+  margin: 0;
+}
+.desk .sp-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 40px;
+  min-height: 60px;
+  padding: 10px 36px;
+}
+.desk .sp-about > * {
+  padding: 0;
+}
+.desk .sp-work-name {
+  justify-content: flex-start;
+}
+.desk .sp-work-name > span {
+  font-size: 15px;
+}
+.desk .sp-machines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+.desk .sp-grows {
+  grid-template-columns: auto 200px auto;
+}
+.desk .sp-took {
+  margin-left: auto;
+}
+.desk .sp-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 2px 24px;
+  padding: 16px 36px;
+  background: var(--panel);
+}
+.desk .sp-ways {
+  margin: 0;
+}
+.desk .sp-ways button {
+  padding: 14px 20px;
+}
+.desk .sp-ways button:hover {
+  background: var(--tint);
+}
+.desk .sp-many {
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 0 36px;
+  border: 0;
+}
+/* Five beside each other, each with its button below. */
+.desk .sp-colony .sp-machines {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.desk .sp-colony .sp-machines li {
+  grid-template: minmax(76px, 1fr) auto / minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.desk .sp-colony .sp-top {
+  align-self: center;
+}
+/* Its picture is right above it. */
+.desk .sp-machines li > .sp-art {
+  display: none;
+}
+.desk .sp-machines li {
+  grid-template-columns: minmax(0, 1fr) 104px;
+  min-height: 108px;
+  gap: 0 24px;
+  padding: 16px 20px;
+  border: 0;
+  background: var(--panel);
+}
+.desk .sp-machines li:first-child {
+  padding-left: 36px;
+}
+.desk .sp-machines li:last-child {
+  padding-right: 36px;
+}
+.desk .sp-worker {
+  grid-template-columns: 54px auto auto 1fr;
+  gap: 0 16px;
+  padding: 16px 36px;
+  border: 0;
+}
+.desk .sp-worker > .sp-line-button {
+  margin-left: 24px;
+  padding: 0 20px;
+}
+.desk .sp-hands {
+  grid-template-columns: repeat(6, 132px);
+}
+.desk .sp-buy {
+  background: #dc3025;
+}
+.desk .sp-buy:not(:disabled):hover {
+  background: #c9271d;
+}
+.desk .sp-hands button:not([aria-pressed="true"]):hover {
+  background: var(--key);
+}
+.desk .sp-sum {
+  padding: 24px 36px;
+}
+.desk .sp-away-page {
+  max-width: none;
+  margin: 0;
+  padding: 0 36px 32px;
+}
+.desk .sp-away-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  column-gap: 40px;
+}
+.desk .sp-away-end {
+  position: static;
+  max-width: 480px;
+}
+.desk .sp-reached {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  column-gap: 40px;
+}
+.desk .sp-reached li:nth-child(n) button {
+  height: 100%;
+  border-top: 1px solid var(--line);
+}
+.desk .sp-reached button:hover b {
+  color: var(--tint);
+}
+.desk .sp-page {
+  max-width: 1160px;
+  padding: 12px 36px 36px;
+}
+.desk .sp-page:not(.sp-badges, .sp-report, .sp-atlas, .sp-reached) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-auto-flow: dense;
+  align-items: start;
+  column-gap: 40px;
+}
+.desk .sp-page > :is(.sp-store, .sp-note) {
+  grid-column: 1;
+}
+.desk .sp-store {
+  grid-template-columns: 64px 1fr auto;
+  gap: 10px 16px;
+  padding: 18px 0;
+}
+.desk .sp-card {
+  grid-column: 2;
+  margin: 0;
+  padding: 20px;
+}
+.desk .sp-card + .sp-card {
+  grid-row: 2 / span 3;
+}
+.desk .sp-patches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  column-gap: 40px;
+}
+.desk .sp-patches li {
+  height: 100px;
+}
+
+.desk .sp-expedition {
+  grid-template-columns: 72px 1fr;
+  gap: 20px;
+  max-width: 640px;
+}
+.desk .sp-to-report {
+  width: 100%;
+  max-width: 640px;
+  margin-top: 12px;
+}
+.desk .sp-report {
+  max-width: 640px;
+  margin: 0;
+}
+.desk .sp-flown {
+  grid-template-columns: repeat(6, 1fr);
+  max-width: 900px;
+}
+.desk .sp-flown h3 {
+  font-size: 14px;
+}
+
+.desk .sp-crew {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  align-items: start;
+  column-gap: 40px;
+}
+.desk .sp-crew > li {
+  border: 0;
+}
+.desk .sp-member {
+  padding: 18px 0;
+}
+.desk button.sp-member:hover {
+  background: none;
+}
+.desk button.sp-member:hover b {
+  color: var(--tint);
+}
+.desk .sp-atlas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  align-items: start;
+  column-gap: 40px;
+}
+.desk :is(.sp-scan, .sp-later-sets) {
+  grid-column: 1 / -1;
+}
+.desk .sp-scan {
+  margin-bottom: 14px;
+}
+.desk .sp-set + .sp-set {
+  border: 0;
+}
+.desk .sp-finds {
+  justify-content: start;
+}
+.desk .sp-finds button:hover {
+  background: var(--key);
+}
+
+.desk .sp-how {
+  grid-column: 1;
+  width: auto;
+  justify-self: start;
+  padding: 0 24px;
+}
+/* On the card of a setup */
+.desk .sp-guide .sp-card {
+  grid-column: auto;
+}
+.desk .sp-guide :is(.sp-card, .sp-has) {
+  background: #000;
+}
+.desk .sp-hero .sp-eta {
+  top: 14px;
+  left: 16px;
+}
+.desk .sp-hero .sp-eta b {
+  font-size: 44px;
+  line-height: 38px;
+}
+
+.desk .sp-banked-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: safe center;
+  gap: 48px;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 36px 0;
+}
+.desk .sp-banked-top {
+  align-content: center;
+}
+.desk .sp-banked h1 {
+  font-size: 56px;
+  line-height: 60px;
+}
+.desk .sp-banked .sp-card {
+  margin-top: 2px;
+}
+.desk .sp-banked > .sp-acts {
+  max-width: 1080px;
+  padding: 0 36px 12px;
+}
+
+/* The ship above the workout during a ride. */
+.desk .sp-flight {
+  --fly: 44px;
+  margin: 0 84px 0 40px;
+}
+@media (max-height: 760px) {
+  .desk .sp-flight {
+    --fly: 30px;
+  }
+}
+@media (max-height: 640px) {
+  .desk .sp-flight {
+    display: none;
+  }
+}
+
+/* Narrow windows. The ride's message gets a line of its own beside the new counter. */
+@media (max-width: 1080px) {
+  .desk .sp-head {
+    gap: 16px;
+  }
+  .desk .sp-tabs button {
+    padding: 0 9px;
+    font-size: 14px;
+  }
+  .ride-frame > header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .ride-frame > header h1 {
+    flex: 1;
+  }
+  .desk .ride-prompt {
+    flex: 1 0 100%;
+    order: 1;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .desk .ride-prompt:empty {
+    display: none;
+  }
+}
