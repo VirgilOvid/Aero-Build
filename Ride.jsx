@@ -54,6 +54,7 @@ export function useRide({
     points: resume?.samples || [],
     minIntensityPct: resume?.minIntensityPct ?? (intensityPct || 100),
     ergBailoutCount: resume?.ergBailoutCount ?? 0,
+    hardPause: 0, // When the rider paused in a hard block
   });
   const s = runtime.current;
   s.latest = {
@@ -97,13 +98,10 @@ export function useRide({
     setAutoHint("");
     if (s.stopping) return s.stopping;
     const active = s.running;
-    if (active && !s.ending && samples.length > s.segmentStart) {
-      try {
-        const cur = stepAt(s.latest.intervals, s.latest.elapsedSec).currentBlock;
-        if (cur && cur.pctFtp >= 85 && s.latest.elapsedSec < s.latest.totalSec - 15) {
-          s.ergBailoutCount += 1;
-        }
-      } catch {}
+    // Only a pause that the rider asked for, not a lost signal.
+    if (active && next === "stop" && !s.ending && samples.length > s.segmentStart) {
+      const cur = stepAt(s.latest.intervals, s.latest.elapsedSec).currentBlock;
+      if (cur?.pctFtp >= 85 && s.latest.elapsedSec < s.latest.totalSec - 15) s.hardPause = Date.now();
     }
     s.running = false;
     s.generation++;
@@ -159,6 +157,9 @@ export function useRide({
     }
     setQuick(false);
     setFault("");
+    // A drink or a wrong key takes less.
+    if (s.hardPause && Date.now() - s.hardPause > 30000) s.ergBailoutCount += 1;
+    s.hardPause = 0;
     s.segmentStart = samples.length;
     s.running = true;
     s.motion = null;
