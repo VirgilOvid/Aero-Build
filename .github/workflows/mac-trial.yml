@@ -23,34 +23,11 @@ jobs:
           git -C new worktree add ../old $OLD
           (cd new && npm ci --silent && npm run -s build) & a=$!
           (cd old && npm ci --silent && npm run -s build) & b=$!
-          python -m pip install -q -r new/requirements.txt
+          python -m venv new/.venv && new/.venv/bin/python -m pip install -q -r new/requirements.txt
+          ln -s ../new/.venv old/.venv
           wait $a && wait $b
       - run: |
           for n in 1 2 3; do
             node new/trial/source.mjs old "old $n" || echo "old $n broke"
             node new/trial/source.mjs new "new $n" || echo "new $n broke"
           done
-  installed:
-    runs-on: macos-26-intel
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [old, new]
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: |
-          cp trial/probe.mjs "$RUNNER_TEMP/probe.mjs"
-          if [ ${{ matrix.code }} = old ]; then git checkout -q $OLD; fi
-          cp "$RUNNER_TEMP/probe.mjs" tests/probe.mjs
-          sed -i '' -e 's|^import { skipSetup }|import { probe } from "./probe.mjs"; import { skipSetup }|' -e 's|^  await skipSetup(w);|  await probe(app, w, "${{ matrix.code }}"); await skipSetup(w);|' tests/installer.mjs
-          grep -c "probe(app" tests/installer.mjs
-      - run: npm ci --silent && npm run -s build
-      - run: python -m pip install -q -r requirements.txt pyinstaller==6.22.3 && python package_app.py > /dev/null
-      - run: npm run installer
-      - run: node tests/installer.mjs
