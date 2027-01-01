@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addOwn, MINUTES_TODAY, offerId, offersOf, otherLength, RUNS_TODAY } from "../offers.mjs";
 import { calendarOf, matchSessions } from "../sessions.mjs";
-import { partsOf, replaceSessions, sportWorkout } from "../sports.mjs";
+import { linesOf, partsOf, replaceSessions, sportWorkout } from "../sports.mjs";
 
 const paces = { runPace: 300, swimPace: 110 };
 
-test("the Library has every kind at every length, with at least two sets", () => {
+test("the Library has every kind at every length, with sets that fit", () => {
   for (const sport of ["run", "swim"])
     for (const minutes of [0, 90, 300, 600])
       for (const first of offersOf(sport, { recent: { minutes, longest: minutes / 3 }, paces })) {
@@ -16,7 +16,8 @@ test("the Library has every kind at every length, with at least two sets", () =>
             assert.ok(w, `${first}: ${id}`);
             assert.equal(partsOf(id).minutes % 5, 0);
             assert.ok(Math.abs(w.durationMin - partsOf(id).minutes) < 7, `${id} has ${w.durationMin} min`);
-            if (!/\.(easy|long)\./.test(id)) assert.ok(w.steps.filter((s) => s.set).length >= 2, id);
+            const { whole } = partsOf(id);
+            if (!/\.(easy|long)\./.test(id)) assert.ok(w.steps.filter((s) => s.set).length >= (whole ? 1 : 2), id);
             assert.ok(w.steps.every((s) => s.sec > 0));
           }
       }
@@ -25,6 +26,17 @@ test("the Library has every kind at every length, with at least two sets", () =>
 test("the Library goes from easy to hard", () => {
   const hard = offersOf("run", { paces }).slice(4).map((id) => sportWorkout(id, paces).main.effort);
   assert.deepEqual(hard, [...hard].sort((a, b) => a - b));
+});
+
+test("a run with a single piece has it at the end, and a ladder goes up and down", () => {
+  const steps = (id) => sportWorkout(id, paces).steps.map((s) => [s.name, s.sec / 60]);
+  assert.deepEqual(steps("run.finish.90.1x25"), [["Easy", 60], ["Marathon pace", 25], ["Cool-down", 5]]);
+  assert.deepEqual(steps("run.progression.60.1x15").map(([name]) => name), ["Easy", "Steady", "Tempo", "Cool-down"]);
+  const ladder = sportWorkout("run.ladder.50.1x3", paces);
+  assert.equal(ladder.name, "Ladder to 3 min");
+  assert.deepEqual(ladder.steps.filter((s) => s.set).map((s) => s.sec / 60), [1, 2, 3, 2, 1]);
+  assert.equal(linesOf(ladder, paces).find((line) => line.size.includes("-")).size, "1-2-3-2-1 min");
+  assert.equal(sportWorkout("run.tempo.50.1x25", paces).name, "Tempo 25 min");
 });
 
 test("an easy run fits the runner", () => {

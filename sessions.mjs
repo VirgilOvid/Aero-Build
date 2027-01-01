@@ -2,7 +2,7 @@
 // second (outside.mjs). Here the day, the sport and the length decide, because a watch does
 // the rest. The rules are in docs/multisport.md.
 import { addDaysStr, daysBetween } from "./planner.mjs";
-import { byDay, partsOf, SPORTS, sportOf, sportWorkout } from "./sports.mjs";
+import { AFTERWARDS, byDay, partsOf, SPORTS, sportOf, sportWorkout } from "./sports.mjs";
 import { kindOf } from "./totals.mjs";
 
 /** The part of the plan that has to be there for a run on its own day. */
@@ -172,11 +172,14 @@ export const notShown = (list, did) => list.filter((s) => !s.by || !did.some(({ 
 export const isChecked = (s) => (!!s.by || !!s.done) && s.state !== "short";
 
 /** The weeks of a plan (planWeeks) with its runs and swims. They also know the phase of a week
- * without a ride. */
+ * without a ride. The last one has the runs `after` the race. */
 export function withSports(weeks, startDate, days) {
   const next = weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, sports: [] })), minutes: { ride: w.totalMin } }));
-  for (const [date, list] of Object.entries(days)) {
-    const week = date >= startDate && next.find((w) => w.week === Math.floor(daysBetween(startDate, date) / 7) + 1);
+  for (const [date, all] of Object.entries(days)) {
+    const after = all.filter((s) => s.phase === AFTERWARDS && date >= startDate);
+    if (after.length && next.length) next.at(-1).after = [...(next.at(-1).after ?? []), ...after];
+    const list = all.filter((s) => !after.includes(s));
+    const week = list.length > 0 && date >= startDate && next.find((w) => w.week === Math.floor(daysBetween(startDate, date) / 7) + 1);
     if (!week) continue;
     let day = week.days.find((d) => d.date === date);
     if (!day) week.days.push((day = { date, workout: null }));

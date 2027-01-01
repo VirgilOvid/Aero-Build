@@ -23,6 +23,17 @@ const RUNNING = {
   run_half: { from: [140, 205], runs: [4, 5, 5], hard: [1, 1, 2], run: [215, 270, 375], long: [95, 110, 120], taper: [0.75, 0.5], needed: 80, weeks: 14, second: 0.65 },
   run_marathon: { from: [190, 240], runs: [4, 5, 6], hard: [1, 2, 2], run: [375, 400, 450], long: [160, 160, 160], taper: [0.8, 0.6, 0.4], needed: 120, weeks: 18, second: 0.6 },
 };
+/** What the race itself takes of its week, in minutes with the warm-up. Before a long one, all of
+ * the week is beside it. */
+export const RACE_DAY = { run_5k: 40, run_10k: 65, run_half: 0, run_marathon: 0 };
+/** After a race: the days without a run, and the part of the biggest week in each of the easy weeks.
+ * They are about a day for each mile of the race. */
+export const AFTER = {
+  run_5k: { off: 1, parts: [0.6] },
+  run_10k: { off: 2, parts: [0.5] },
+  run_half: { off: 3, parts: [0.25, 0.55] },
+  run_marathon: { off: 5, parts: [0.1, 0.3, 0.5] },
+};
 export const isRunning = (disciplineId) => disciplineId in RUNNING;
 /** What a goal is for: "ride", "run" or "tri" */
 export const sportOfGoal = (disciplineId) => (isRunning(disciplineId) ? "run" : isTriathlon(disciplineId) ? "tri" : "ride");
@@ -78,6 +89,8 @@ export function runLevel({ minutes = 0 } = {}, disciplineId) {
   const [regular, experienced] = RUNNING[disciplineId]?.from ?? [90, 210];
   return minutes >= experienced ? 2 : minutes >= regular ? 1 : 0;
 }
+/** The level of a runner for another race, by the minutes a week that the level needs. */
+export const levelFor = (level, race, other) => runLevel({ minutes: level ? RUNNING[race].from[level - 1] : 0 }, other);
 const levelOf = (experience) => Math.max(0, EXPERIENCE.indexOf(experience ?? "intermediate"));
 
 /** The most minutes a week for a run or swim plan of this goal. Who does more now keeps it. */
@@ -290,6 +303,10 @@ export function sportWeeks({ days, weeks, rides, current = 0, now = {}, config }
     return { ...runs, swim: swim[i], ride: Math.max(fewest, Math.min(rides[i], budget - run[i].run - swim[i])) };
   });
 }
+
+/** The biggest week of a plan for a race, from those that are left (sportWeeks): in the taper, the
+ * last one says how big it was. */
+export const biggestWeek = (disciplineId, weeks) => Math.max(...weeks.map((w) => w.run), weeks.at(-1).run / RUNNING[disciplineId].taper.at(-1));
 
 /** The lengths of a week's rides in `total` minutes, in steps of 15. The long ride is the last
  * one to get shorter. */

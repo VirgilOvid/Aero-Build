@@ -50,17 +50,21 @@ What they share:
 
 **7. A little speed for everyone, all year.** Strides of 20 seconds or short hills of 30, at the end of an easy run. Twice a week, or once next to a second hard run and for new runners. They are on the day after the long run only in a week with no other day for them and nothing else that is fast.
 
-**8. Speed, then threshold, then race pace.** Short, fast pieces come first in a plan, while the runs are short. New runners have hills instead. Threshold follows, and the pace of the race comes last.
+**8. Speed, then threshold, then race pace.** Short, fast pieces come first in a plan, while the runs are short. New runners have hills instead. Threshold follows, and the pace of the race comes last. In each phase the kinds of hard runs take turns, and their pieces get longer.
 
-**9. Few hard runs.** One a week for new and most regular runners, and two for experienced ones and at the marathon. Two need at least four runs a week. With **Extra recovery** it's one. Never two days in a row. For the half and the marathon, every second long run near the race has a part at race pace, and it counts as a hard run. About 80% of the week is easy.
+**9. Few hard runs.** One a week for new and most regular runners, and two for experienced ones and at the marathon. Two need at least four runs a week. With **Extra recovery** it's one. Never two days in a row. About 80% of the week is easy.
 
-**10. One longest run.** At most half of the week with three or four runs, 40% with five and 35% with six. No run is longer than 2 h 40. The easy ones take up to 75 minutes.
+**10. Race pace in the long run.** For the half and the marathon, from the threshold weeks on, every second long run has a part at race pace, and it counts as a hard run. The first one is easy and only ends at marathon pace. The next ones have pieces that get longer, and the last long run before the taper is easy again.
 
-**11. By feel first.** Easy means able to talk. Threshold is what somebody could hold for about an hour. A pace is only a guide, and hills, heat and a bad night change it.
+**11. One longest run.** At most half of the week with three or four runs, 40% with five and 35% with six. No run is longer than 2 h 40. The easy ones take up to 75 minutes.
 
-**12. Taper.** One week at 60% for the 5K and 10K. Two weeks at 75% and 50% for the half, and three at 80%, 60% and 40% for the marathon. The number of runs stays, and hard runs get short. The last three days are easy, and the day before the race is free.
+**12. By feel first.** Easy means able to talk. Threshold is what somebody could hold for about an hour. A pace is only a guide, and hills, heat and a bad night change it.
 
-**13. No catching up.** A missed run is gone. After time off, the first days have easy runs, and the plan goes on.
+**13. Taper.** One week at 60% for the 5K and 10K. Two weeks at 75% and 50% for the half, and three at 80%, 60% and 40% for the marathon. The number of runs stays, and hard runs get short. In the week of a 5K or 10K, the race is a part of this time, with 40 or 65 minutes. That week has race pace once more, and no run over 50 minutes. Its last three days are easy, and the day before the race is free.
+
+**14. Easy weeks after the race.** One after a 5K or 10K, two after a half and three after a marathon, all easy. They start with days off: one after a 5K, two after a 10K, three after a half and five after a marathon. The time grows from a tenth to half of the biggest week after a marathon, and from a quarter to a bit more than half after a half. The next plan for a race begins after these weeks. With an earlier start, its runs stay easy until then, up to an hour each. It has the level of the runner from before the race.
+
+**15. No catching up.** A missed run is gone. After time off, the first days have easy runs, and the plan goes on.
 
 There are no runs with walks between. Everybody runs from the first day.
 
@@ -91,9 +95,15 @@ Four days have room for about 7 hours and five for 8 h 30. The plan still starts
 
 | Phase | 5K and 10K | Half | Marathon |
 | --- | --- | --- | --- |
-| Base | Short hills, then 2 min pieces | The same | The same |
-| Build | Threshold, 5 min pieces | The same | The same |
-| Specialty | Race pace, 3 min pieces at the 5K and 5 at the 10K | Half pace, 8 min pieces, also in the long run | Marathon pace, 15 min pieces, in the long run |
+| Base | Short hills, 1 to 3 min pieces, ladders | Short hills, 1 and 2 min pieces, progression runs, ladders | The same |
+| Build | Threshold, in pieces of 5 to 10 min or in one of up to 20 | Threshold pieces, and tempo in one piece of up to 30 min. Long runs with a fast finish, then half pace | The same, with marathon pace in the long run |
+| Specialty | Race pace, 3 and 4 min pieces at the 5K, 5 and 8 at the 10K | Half pace, 10 and 12 min pieces, also in the long run | Marathon pace in the long run, in pieces of 15 to 30 min, and threshold |
+
+An experienced runner's second hard run has something else: fast pieces, ladders, or the pace of a shorter race. In a small week the pieces are shorter.
+
+- A **ladder** has fast pieces of 1, 2, 3, 2 and 1 min, or up to 4.
+- A **progression run** starts easy, goes on steady and ends at tempo.
+- A **fast finish** is a long run that ends at marathon pace.
 
 In one run, threshold and 10K pace take at most 10% of the week's running, fast pieces and 5K pace 8%, and half and marathon pace 15%.
 
@@ -139,18 +149,18 @@ What Aero makes for the usual start and length, without the race. Someone who st
 
 ### One week
 
-Half marathon, regular, week 8, with runs on Saturday and Sunday. 3 h 45 of running, and the bike:
+Half marathon, regular, week 9, with runs on Saturday and Sunday. 4 hours of running, and the bike:
 
 | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
 | --- | --- | --- | --- | --- | --- | --- |
-| Free | 40 min with 4 × 5 min threshold | 25 min easy, strides | 25 min easy, short hills | Bike, 60 min easy | 90 min easy | 45 min easy, the medium-long run |
+| Free | 40 min with 2 × 8 min threshold | 25 min easy, strides | 25 min easy, strides | Bike, 60 min easy | 95 min easy | 55 min easy, the medium-long run |
 
 ## Runs without a plan
 
-A plan isn't needed for a run. `offers.mjs` has the list: 12 kinds of runs and four of swims, from easy to hard.
+A plan isn't needed for a run. `offers.mjs` has the list: 15 kinds of runs and four of swims, from easy to hard.
 
 - **Today** suggests an easy run: 60% of the longest one of the last weeks, from 30 to 60 minutes, or 45 minutes if nothing is known. The runner can pick another length or kind. After a run from Intervals.icu there is no suggestion for that day.
-- **Library → Run** has every kind. A hard run has more sets with more running in the last weeks, as in a plan, and never fewer than two.
+- **Library → Run** has every kind. A hard run has more or longer sets with more running in the last weeks, as in a plan.
 - A run from the Library goes on today or on any other day, and replaces one that was chosen for that day before. It is checked off like a planned one.
 - A new plan keeps the chosen runs on days where it has none of its own.
 - With running as the sport, the phone has Progress in the menu. Devices opens from the pill at the top of the Library, and of Today when there is a ride.
@@ -182,6 +192,7 @@ Search extracts of these pages were read, not the full pages, books or papers. W
 - **The bike.** In [a review of seven trials](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2026.1843803/full), running and cycling groups didn't differ clearly in VO₂ max or running performance. The trials were small and short, and the bike doesn't prepare bones and tendons for running.
 - **Easier weeks.** Coaches differ. [Many cut the time](https://www.trailrunnermag.com/training/injuries-and-treatment-training/down-weeks-running/), by 15 to 75%. Aero keeps it, as in its cycling plans, and takes out the intensity and some of the impact.
 - **Taper.** Among [about 158,000 marathon runners](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8506252/), those with a strict taper of three weeks were faster than those who hardly tapered, by 5 and a half minutes in the median. Two strict weeks came close. That is a link, not a cause.
+- **After the race.** [A common rule](https://www.asics.com/pt/en-pt/running-advice/returning-to-training-after-your-marathon/) is a day without hard running for each mile of the race, so 26 after a marathon. [Brooks](https://www.brooksrunning.com/en_us/blog/training-workouts/post-marathon-recovery-plan.html) and [Outside](https://www.outsideonline.com/running/training/recovery/the-importance-of-recovery-after-a-marathon/) start with days off too. How much each of the weeks has is a coaching choice.
 - **The week.** Aero has no 10% rule for running plans. It's a habit, not a proven limit. A trial with 532 new runners, described in [a review](https://pmc.ncbi.nlm.nih.gov/articles/PMC6253751/), found no fewer injuries with 10% a week than with 24%. [A study of 873 new runners](https://pubmed.ncbi.nlm.nih.gov/25155475/) saw more injuries of some kinds above 30% in two weeks, but not clearly.
 - **Easy and hard.** In [a trial with 30 runners](https://pubmed.ncbi.nlm.nih.gov/23752040/), mostly easy training did slightly better over 10 km than more medium training. The difference wasn't significant.
 - **The paces.** The formulas are from *Oxygen Power* by Daniels and Gilbert (1979), and the percentages are close to those in *Daniels' Running Formula*. Neither book was read. The tests compare marathon, threshold and interval paces with published examples ([one](https://the5krunner.com/tools/running-calculators/vdot-calculator/, [two](https://test.knowt.com/note/a382dd53-8a7c-4d42-9c7a-b0ccb6e6aa80/part-2-Jack-Daniels-Running-Formula---)), and they agree to the second or nearly so. Their easy runs start at about the same pace and end a little sooner.

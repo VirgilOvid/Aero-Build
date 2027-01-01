@@ -93,8 +93,10 @@ export function sportText({ sport, steps }, { runPace, swimPace, imperial }, the
   const blocks = [];
   const sets = steps.filter((s) => s.set);
   const first = steps.findIndex((s) => s.set);
+  // The pieces of a ladder are all different.
+  const alike = sets.every((s) => s.sec === sets[0].sec && s.meters === sets[0].meters);
   for (let i = 0; i < steps.length; i++) {
-    if (i !== first) {
+    if (i !== first || !alike) {
       blocks.push({ head: headOf(steps[i].name), lines: [line(steps[i])] });
       continue;
     }

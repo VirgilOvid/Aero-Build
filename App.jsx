@@ -50,7 +50,7 @@ import { withRuns } from "./space/others.mjs";
 import { expedition, weekState } from "./space/rules.mjs";
 import { useSpace } from "./space/useSpace.js";
 import { byHand, calendarOf, matchSessions, nextSession, onlyHere } from "./sessions.mjs";
-import { aimOf, partsOf, pauseSessions, recentSport, replaceSessions, sportWorkout } from "./sports.mjs";
+import { AFTERWARDS, aimOf, easyAfter, partsOf, pauseSessions, recentSport, replaceSessions, sportWorkout } from "./sports.mjs";
 import { useSessions } from "./useSessions.js";
 import { offerId } from "./offers.mjs";
 import { Recordings } from "./Sessions.jsx";
@@ -795,6 +795,7 @@ function AeroTrainerApp({ notice, onRestore }) {
 
   const planReady = archiveReady && catalog.length > 0;
   const hasPlan = !!planMeta && !(planMeta.config?.startDate && planOver(planMeta.config, today));
+  const afterRace = !hasPlan && today <= easyAfter(planMeta?.config);
   /** What Today is about: "ride", "run" or "tri" */
   const sport = hasPlan ? sportOfGoal(planMeta.config?.disciplineId) : (profile.sport ?? "ride");
   const last = lastTab(sport, spaceOn);
@@ -895,7 +896,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       showToast("These days already have workouts");
       return false;
     }
-    savePlan(next, "", replaceSessions(sessions.all, runsAndSwims, preview.from));
+    savePlan(next, "", replaceSessions(sessions.all, runsAndSwims, preview.from, preview.config.startDate));
     setReplaced(null);
     setPlanEdit("");
     if (planEdit === "edit") {
@@ -1571,14 +1572,14 @@ function AeroTrainerApp({ notice, onRestore }) {
     const others = sessions.days[today] ?? [];
     const ran = sport === "run" && history.some((a) => a.day === today && sportKind(a) === "run");
     // A runner without a plan gets a run, as a cyclist gets a ride, until there was one.
-    const offered = rest && !hasPlan && sport === "run" && !others.length && !ran && { ...runOffer, offered: true, day: today };
+    const offered = rest && !hasPlan && !afterRace && sport === "run" && !others.length && !ran && { ...runOffer, offered: true, day: today };
     const first = others.find((s) => s.sport === "run");
     // For a runner, the run goes before a ride.
     const main = (rest && (first ?? others[0] ?? offered)) || (sport === "run" && first) || null;
     const later = nextSession(sessions.days, today);
     const inWeek = (meta) =>
       meta?.phase && planMeta?.config.startDate <= today &&
-      `${meta.weekRole === "Deload" ? "Easy week" : meta.phase}, week ${meta.week} of ${planMeta.config.totalWeeks}`;
+      (meta.phase === AFTERWARDS ? "After the race" : `${meta.weekRole === "Deload" ? "Easy week" : meta.phase}, week ${meta.week} of ${planMeta.config.totalWeeks}`);
     const { state, brief } = trafficLight;
     const relief = workout && state !== "GREEN" ? easyDay(workout) : null;
     const easy = relief?.easy;
@@ -1631,7 +1632,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       rest,
       main, // The run of today, if there is no ride or the athlete is a runner
       mainKicker: main && (inWeek(main) || (main.offered ? "Suggested" : main.own ? (main.done || main.by ? "" : "Chosen") : "Planned")),
-      noPlan: rest && !hasPlan && !main,
+      noPlan: rest && !hasPlan && !afterRace && !main,
       ran,
       sport,
       kicker: short
@@ -1651,7 +1652,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       event: rest && hasPlan && planMeta.config?.eventDate === today,
       update: rest && updateToday,
       next:
-        !rest || main || !hasPlan || !(coming || later)
+        !rest || main || !(hasPlan || afterRace) || !(coming || later)
           ? null
           : coming && !(later?.day < coming)
             ? { key: coming, workout: find(plans[coming]), name: title(find(plans[coming])) }

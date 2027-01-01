@@ -82,6 +82,9 @@ test("runs have one exact pace when it counts, and a range when it's easy", () =
   // Somebody who has a slower threshold there runs the same easy pace at more percent of it.
   assert.match(text("run.threshold.50.4x5", {}, { runPace: 300 }), /- 15m 80-89% pace/);
   assert.match(text("run.threshold.50.4x5", { imperial: true }, {}), /- 5m 7:39\/mi pace/);
+  // The pieces of a ladder aren't alike, so each has a line. A single one has no number.
+  assert.match(text("run.ladder.50.1x3", {}, { runPace: 285 }), /- 1m \S+ pace\n- 1m30s [^\n]+\n- 2m \S+ pace\n[^]+- 3m \S+ pace\n[^]+- 2m \S+ pace\n[^]+- 1m \S+ pace/);
+  assert.match(text("run.tempo.50.1x25", {}, { runPace: 285 }), /\n- 25m \S+ pace\n/);
   // Strides and hills have no pace, and neither has anybody without a race time.
   assert.match(text("run.strides.40.6", {}, { runPace: 285 }), /Main 6x\n- Quick and relaxed 20s\n- 1m 66-74% pace/);
   assert.match(text("run.hills.45.6"), /- Hard, uphill 30s/);

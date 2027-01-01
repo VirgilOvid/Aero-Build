@@ -14,7 +14,7 @@ import { paceText, shownPace } from "./sports.mjs";
 import { withSports } from "./sessions.mjs";
 import { dayNames, PHASES, ReplaceField, runText, runWeek, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
 import PlanSetup, { STEPS } from "./PlanSetup.jsx";
-import { addDaysStr, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
+import { addDaysStr, daysBetween, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
 import { spanOf } from "./timeoff.mjs";
 import { COLORS } from "./space/colors.js";
 import { usePlan } from "./usePlan.js";
@@ -41,6 +41,7 @@ export function PlanWeeks({ weeks, config, current, ftp, paces, openDay }) {
   const top = Math.max(1, ...weeks.map((w) => w.totalTss));
   const shown = weeks.find((w) => w.week === week) ?? weeks[0];
   const event = shown.week === last && config.eventDate;
+  const restWeeks = event && shown.after && Math.ceil(daysBetween(event, shown.after.at(-1).day) / 7);
   const kinds = [
     ...PHASES.filter(([name]) => weeks.some((w) => w.phase === name && !isEasy(w))),
     ...(weeks.some(isEasy) ? [["Easy", "easy", COLORS.easy]] : []),
@@ -118,6 +119,18 @@ export function PlanWeeks({ weeks, config, current, ftp, paces, openDay }) {
                 <span>
                   <span className="session-head">{config.disciplineName?.replace(/ \(.*\)/, "") ?? "Event"}</span>
                   <small>Event</small>
+                </span>
+              </div>
+            </li>
+          )}
+          {restWeeks > 0 && (
+            <li>
+              <div>
+                <small>{shortDay(shown.after[0].day)}</small>
+                <span className="plan-flag" aria-hidden="true"><SportIcon sport="run" size={20} /></span>
+                <span>
+                  <span className="session-head">After the race</span>
+                  <small>{restWeeks === 1 ? "1 easy week" : restWeeks + " easy weeks"}</small>
                 </span>
               </div>
             </li>

@@ -215,8 +215,8 @@ export function daysAway({ plans, planMeta, lastRide = "", today, others = [] })
   if (daysBetween(from, to) + 1 < 7) return null;
   const rides = [...Object.keys(dayMeta).filter((day) => untouched(plans, day, dayMeta[day])), ...others];
   if (!rides.some((day) => day >= from && day <= to)) return null;
-  // Nothing is left of a plan with an event.
-  if (config.eventDate && !rides.some((day) => day > to)) return null;
+  // Nothing is left of a plan before its event.
+  if (config.eventDate && !rides.some((day) => day > to && day < config.eventDate)) return null;
   return longer && !timeOff.kept ? { from: timeOff.from, to, ill: timeOff.ill, instead: true } : { from, to, ill: false, instead: false };
 }
 

@@ -10,12 +10,15 @@ const KINDS = {
     ["strides", 25, 90],
     ["hills", 30, 90],
     ["steady", 40, 120],
+    ["finish", 60, 180],
     ["marathon", 50, 150],
+    ["progression", 45, 90],
     ["tempo", 35, 90],
     ["half", 35, 120],
     ["threshold", 30, 90],
     ["ten", 30, 90],
     ["five", 30, 75],
+    ["ladder", 35, 75],
     ["fast", 30, 75],
   ],
   swim: [
@@ -48,12 +51,11 @@ export const leastOf = (kind) => limits("run", kind)[1];
 function usual(sport, kind, recent) {
   const [, least, most] = limits(sport, kind);
   const longest = recent?.longest || 75;
-  const minutes = kind === "long" ? longest : sport === "run" && kind === "easy" ? between(longest * 0.6, 30, 60) : sport === "run" ? 45 : 30;
+  const minutes = kind === "long" || kind === "finish" ? longest : sport === "run" && kind === "easy" ? between(longest * 0.6, 30, 60) : sport === "run" ? 45 : 30;
   return between(five(minutes), least, Math.min(most, 150));
 }
 
-/** The id of a workout for sportWorkout(). Its sets fit the week of the athlete, as in a plan,
- * and there are always two. */
+/** The id of a workout for sportWorkout(). Its sets fit the week of the athlete, as in a plan. */
 export function offerId(sport, kind, { minutes, recent, paces = {} } = {}) {
   const [, least, most] = limits(sport, kind);
   const time = between(five(minutes ?? usual(sport, kind, recent)), least, most);

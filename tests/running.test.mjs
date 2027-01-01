@@ -5,10 +5,10 @@ import { BUILTIN } from "../builtin.mjs";
 import { raceTime, readRace, thresholdOf, timeText } from "../paces.mjs";
 import { addDaysStr, daysBetween, generateTrainingPlan, planWeeks, riderLevels } from "../planner.mjs";
 import { calendarOf, nextSession, onlyHere, withSports } from "../sessions.mjs";
-import { paceText, partsOf, pausedCount, pauseSessions, planSports, runPaces, sportWorkout } from "../sports.mjs";
+import { AFTERWARDS, easyAfter, paceText, partsOf, pausedCount, pauseSessions, planSports, replaceSessions, runPaces, sportWorkout } from "../sports.mjs";
 import { comeBack, daysAway, takeTimeOff, withoutTimeOff } from "../timeoff.mjs";
 import { workout } from "../training.mjs";
-import { isRunning, longerRides, runLevel, runWarning, sportOfGoal, usualWeeks } from "../volume.mjs";
+import { isRunning, levelFor, longerRides, RACE_DAY, runLevel, runWarning, sportOfGoal, usualWeeks } from "../volume.mjs";
 
 const library = BUILTIN.map(workout);
 const START = "2027-01-04"; // A Monday
@@ -23,14 +23,19 @@ function make({ minutes = 210, longest = 70, now, from = START, ...more } = {}) 
     experience: "intermediate", retest: true, includeRampTest: true, runDays: [2, 3, 4, 6, 0], ...more,
   };
   const plan = generateTrainingPlan(config, library, LEVELS, { from, now: now ?? { ride: 60, run: { minutes, longest } } });
-  const sessions = Object.values(planSports(plan, { longest, paces })).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const all = Object.values(planSports(plan, { longest, paces })).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const sessions = all.filter((s) => s.phase !== AFTERWARDS);
   const weeks = plan.weeks.map((week) => {
     const days = week.days.map((d) => ({ ...d, ride: d.workout, run: sessions.find((s) => s.day === d.date) }));
     const list = days.filter((d) => d.run).map((d) => ({ ...partsOf(d.run.workout), id: d.run.workout, day: d.date, dow: d.dow, hard: sportWorkout(d.run.workout).isHard, mediumLong: !!d.run.mediumLong }));
     return { ...week, days, runs: list, run: list.reduce((n, r) => n + r.minutes, 0), long: Math.max(0, ...list.map((r) => r.minutes)) };
   });
-  return { plan, sessions, weeks };
+  return { plan, sessions, weeks, after: all.filter((s) => s.phase === AFTERWARDS) };
 }
+/** The minutes of a run that are hard */
+const fastOf = (run) => sportWorkout(run.id).steps.reduce((n, s) => n + (s.set ? s.sec / 60 : 0), 0);
+/** The longest run of a week */
+const longOf = (week) => week.runs.reduce((a, b) => (b.minutes > a.minutes ? b : a));
 
 const STARTS = [[0, 0], [45, 20], [120, 45], [225, 80], [330, 110]];
 const DAYS = [
@@ -71,9 +76,9 @@ test("The rules hold for every race, set of days and starting point", () => {
               }
               const hard = week.runs.filter((r) => r.hard);
               // Four fifths of the running are easy, and new runners have no short, fast pieces.
-              const inSets = hard.reduce((n, r) => n + r.reps * r.size, 0);
+              const inSets = hard.reduce((n, r) => n + fastOf(r), 0);
               assert.ok(inSets <= week.run * 0.21 + 1, `${at}: ${inSets} hard minutes of ${week.run}`);
-              if (!level) assert.ok(week.runs.every((r) => r.kind !== "fast"), at);
+              if (!level) assert.ok(week.runs.every((r) => !["fast", "ladder"].includes(r.kind)), at);
               const quick = week.runs.filter((r) => ["strides", "hills"].includes(r.kind));
               if (!level) assert.ok(quick.length <= (weeks[i + 1] ? 2 : 3), `${at}: ${quick.length} runs with strides`);
               // A medium-long run is an easy one beside the long run, in a week with room for it.
@@ -125,16 +130,121 @@ test("Hard running starts with speed, goes on with threshold and ends with the p
   for (const disciplineId of GOALS)
     for (const [minutes, longest] of [[205, 70], [330, 110]]) {
       const { weeks } = make({ disciplineId, minutes, longest, eventDate });
-      const kinds = (phase) => new Set(weeks.filter((w) => w.phase === phase).flatMap((w) => w.runs.filter((r) => r.hard).map((r) => r.kind)));
-      assert.deepEqual([...kinds("Base")], ["fast"], disciplineId);
-      assert.ok(kinds("Build").has("threshold") && !kinds("Build").has(RACE[disciplineId]), disciplineId);
-      assert.ok(kinds("Specialty").has(RACE[disciplineId]), disciplineId);
-      // Only the long races have hard parts in long runs, and never in the last one.
-      const long = weeks.map((w) => w.runs.reduce((a, b) => (b.minutes > a.minutes ? b : a)));
-      const inLong = weeks.map((w, i) => (w.phase === "Specialty" ? long[i].kind : "")).filter((k) => k === RACE[disciplineId]);
-      assert.equal(inLong.length > 0, ["run_half", "run_marathon"].includes(disciplineId), disciplineId);
-      assert.equal(long[weeks.findLastIndex((w) => w.weekRole === "Build")].kind, "long", disciplineId);
+      const hard = (phase) => weeks.filter((w) => w.phase === phase).flatMap((w) => w.runs.filter((r) => r.hard && r !== longOf(w)));
+      const kinds = (phase) => new Set(hard(phase).map((r) => r.kind));
+      const race = RACE[disciplineId];
+      const isLong = ["run_half", "run_marathon"].includes(disciplineId);
+      assert.ok(kinds("Base").has("fast") && kinds("Base").has("ladder"), disciplineId);
+      assert.equal(kinds("Base").has("progression"), isLong, disciplineId);
+      assert.ok([...kinds("Base")].every((kind) => ["fast", "ladder", "progression"].includes(kind)), disciplineId);
+      assert.ok(kinds("Build").has("threshold") && !kinds("Build").has(race), disciplineId);
+      assert.equal(kinds("Build").has("tempo"), isLong, disciplineId);
+      assert.ok(weeks.some((w) => w.phase === "Specialty" && w.runs.some((r) => r.kind === race)), disciplineId);
+      // Not the same run every week
+      for (const phase of ["Base", "Build"]) assert.ok(new Set(hard(phase).map((r) => `${r.kind} ${r.size}`)).size >= 3, `${disciplineId}: ${hard(phase).map((r) => r.id)}`);
+      // Only the long races have hard parts in long runs: in every second one from the threshold
+      // weeks on, first as a fast finish, and never in the last one.
+      const long = weeks.filter((w) => w.weekRole === "Build").map(longOf);
+      const inLong = long.map((r, i) => (r.hard ? i : -1)).filter((i) => i >= 0);
+      if (!isLong) assert.deepEqual(inLong, [], disciplineId);
+      else {
+        assert.ok(inLong.length >= 3 && inLong.every((at, i) => !i || at - inLong[i - 1] === 2), `${disciplineId}: ${inLong}`);
+        assert.deepEqual(inLong.map((at) => long[at].kind), ["finish", ...inLong.slice(1).map(() => race)], disciplineId);
+        const fast = inLong.map((at) => fastOf(long[at]));
+        assert.deepEqual(fast, [...fast].sort((a, b) => a - b), disciplineId);
+      }
+      assert.equal(long.at(-1).kind, "long", disciplineId);
     }
+});
+
+test("The week of the race has its own time, and the race is a part of it", () => {
+  const last = (disciplineId, totalWeeks, more) => make({ disciplineId, totalWeeks, minutes: 205, longest: 70, eventDate: addDaysStr(START, totalWeeks * 7 - 1), ...more });
+  for (const [disciplineId, totalWeeks, part] of [["run_5k", 10, 0.55], ["run_10k", 10, 0.55], ["run_half", 14, 0.35], ["run_marathon", 18, 0.3]]) {
+    const { weeks } = last(disciplineId, totalWeeks);
+    const most = Math.max(...weeks.map((w) => w.run));
+    const all = weeks.at(-1).run + RACE_DAY[disciplineId];
+    assert.ok(Math.abs(all / most - part) < 0.05, `${disciplineId}: ${all} of ${most}`);
+    assert.ok(weeks.at(-1).runs.every((r) => r.minutes <= 50), disciplineId);
+    // Its pace once more, and strides before the race
+    assert.equal(weeks.at(-1).runs.filter((r) => r.kind === RACE[disciplineId]).length, 1, disciplineId);
+    assert.equal(weeks.at(-1).runs.at(-1).kind, "strides", disciplineId);
+  }
+  // Without a race, all of the week is for the runs.
+  assert.ok(last("run_10k", 10, { eventDate: "" }).weeks.at(-1).run > last("run_10k", 10).weeks.at(-1).run + 30);
+});
+
+test("After a race there are easy weeks that grow, with days off first", () => {
+  for (const [disciplineId, count, off] of [["run_5k", 1, 1], ["run_10k", 1, 2], ["run_half", 2, 3], ["run_marathon", 3, 5]])
+    for (const runDays of [[2, 4, 0], [2, 3, 4, 6, 0], [1, 2, 3, 4, 5, 6, 0]]) {
+      const eventDate = addDaysStr(START, 18 * 7 - 1);
+      const { plan, weeks, after } = make({ disciplineId, runDays, totalWeeks: 18, eventDate });
+      const name = `${disciplineId} ${runDays}`;
+      const most = Math.max(...weeks.map((w) => w.run));
+      const each = Array.from({ length: count }, (_, i) => after.filter((s) => Math.ceil(daysBetween(eventDate, s.day) / 7) === i + 1));
+      assert.equal(each.flat().length, after.length, name);
+      assert.equal(easyAfter(plan.config), addDaysStr(eventDate, count * 7));
+      const minutes = each.map((list) => list.reduce((n, s) => n + partsOf(s.workout).minutes, 0));
+      assert.ok(minutes[0] > 0 && minutes.at(-1) <= most * 0.65 && minutes.every((m, i) => !i || m > minutes[i - 1]), `${name}: ${minutes} after ${most}`);
+      assert.ok(after.every((s) => daysBetween(eventDate, s.day) > off && runDays.includes(new Date(s.day + "T12:00:00").getDay())), name);
+      assert.ok(after.every((s) => !sportWorkout(s.workout).isHard && partsOf(s.workout).minutes <= 60 && s.weekRole === "Deload" && s.week > 18), name);
+      assert.deepEqual(after.map((s) => partsOf(s.workout).kind), after.map((_, i) => (i < after.length - 1 ? "easy" : "strides")), name);
+      assert.equal(new Set(after.map((s) => s.day)).size, after.length, name);
+      // The plan shows them below the race, not as one of its weeks.
+      const shown = withSports(planWeeks({ config: plan.config, phases: plan.phases, dayMeta: plan.dayMeta }, plan.planMap, library), START, calendarOf(planSports(plan), paces, START));
+      assert.equal(shown.length, 18);
+      assert.equal(shown.at(-1).after.length, after.length, name);
+      assert.ok(shown.flatMap((w) => w.days).every((d) => d.date <= eventDate), name);
+    }
+  // They are the same if the plan is edited in the last week, but for the steps of five minutes.
+  const of = ({ after }) => after.map((s) => partsOf(s.workout).minutes);
+  for (const disciplineId of GOALS) {
+    const whole = make({ disciplineId, totalWeeks: 18, eventDate: addDaysStr(START, 125), minutes: 260, longest: 90 });
+    const most = Math.max(...whole.weeks.map((w) => w.run));
+    const late = make({ ...whole.plan.config, from: addDaysStr(START, 119), now: { ride: 0, run: { minutes: most * 0.7, most, longest: 120 } } });
+    assert.equal(of(late).length, of(whole).length, disciplineId);
+    assert.ok(of(late).every((m, i) => Math.abs(m - of(whole)[i]) <= 5), `${disciplineId}: ${of(late)}, not ${of(whole)}`);
+  }
+  assert.equal(make().after.length, 0); // Without a race
+  assert.equal(easyAfter({ disciplineId: "gran_fondo", eventDate: START }), "");
+});
+
+test("The next plan keeps the easy weeks after the race, and the runner's level", () => {
+  const until = addDaysStr(START, 13);
+  const [normal, rested] = ["", until].map((easyUntil) => make({ disciplineId: "run_10k", minutes: 260, longest: 80, easyUntil }));
+  assert.ok(normal.weeks.slice(0, 2).some((w) => w.runs.some((r) => r.hard)));
+  assert.ok(rested.sessions.filter((s) => s.day <= until).every((s) => partsOf(s.workout).kind === "easy" && partsOf(s.workout).minutes <= 60));
+  const later = (made) => made.sessions.filter((s) => s.day > until).map((s) => s.workout);
+  assert.deepEqual(later(rested), later(normal));
+  // The quiet weeks say little about the runner.
+  assert.deepEqual([0, 1, 2].map((level) => levelFor(level, "run_marathon", "run_marathon")), [0, 1, 2]);
+  assert.deepEqual([levelFor(2, "run_marathon", "run_5k"), levelFor(1, "run_5k", "run_marathon"), levelFor(0, "run_5k", "run_10k")], [2, 0, 0]);
+  // Until the next plan starts, the easy runs after the race stay.
+  const session = (day, phase) => ({ [day]: { day, workout: "run.easy.30", phase } });
+  const old = { ...session("2027-01-12", AFTERWARDS), ...session("2027-01-14", "Base"), ...session("2027-01-19", AFTERWARDS) };
+  assert.deepEqual(Object.keys(replaceSessions(old, {}, "2027-01-11", "2027-01-18")), ["2027-01-12"]);
+  assert.deepEqual(Object.keys(replaceSessions(old, {}, "2027-01-11")), []);
+});
+
+test("The hard runs of a week stay the same when the plan is edited in the middle", () => {
+  for (const disciplineId of GOALS)
+    for (const eventDate of ["", addDaysStr(START, 16 * 7 - 1)]) {
+      const whole = make({ disciplineId, totalWeeks: 16, eventDate, minutes: 250, longest: 90 });
+      for (const week of [4, 8, 11]) {
+        const from = addDaysStr(START, week * 7);
+        const done = whole.weeks.slice(0, week);
+        const { weeks } = make({ ...whole.plan.config, from, minutes: done.at(-1).run, longest: Math.max(...done.map((w) => w.long)) });
+        const kinds = (list) => list.map((w) => w.runs.filter((r) => r.hard).map((r) => `${r.dow} ${r.kind}`).join());
+        assert.deepEqual(kinds(weeks), kinds(whole.weeks.slice(week)), `${disciplineId} ${eventDate} from week ${week + 1}`);
+      }
+    }
+});
+
+test("A small week has a hard run too", () => {
+  for (const disciplineId of GOALS) {
+    const { weeks } = make({ disciplineId, minutes: 95, longest: 35, runDays: [2, 4, 0], dayMinutes: {}, totalWeeks: 12 });
+    for (const week of weeks.filter((w) => w.weekRole === "Build" && w.phase !== "Base"))
+      assert.ok(week.runs.some((r) => r.hard), `${disciplineId} week ${week.week}: ${week.runs.map((r) => r.id)}`);
+  }
 });
 
 test("The taper has a part of the biggest week, and the longest run is two or three weeks before a long race", () => {
@@ -178,7 +288,7 @@ test("A runner can have up to 10 hours a week, and the bike on every day", () =>
           assert.ok(week.runs.length === 6 && week.runs.every((r) => r.minutes <= 160), name);
           // No easy run gets very long.
           assert.ok(week.runs.every((r) => r.minutes <= 95 || r.mediumLong || r.dow === made.plan.sports.longRun), `${name}: ${week.runs.map((r) => r.id)}`);
-          assert.ok(week.runs.filter((r) => r.hard).reduce((n, r) => n + r.reps * r.size, 0) <= week.run * 0.21 + 1, name);
+          assert.ok(week.runs.filter((r) => r.hard).reduce((n, r) => n + fastOf(r), 0) <= week.run * 0.21 + 1, name);
           if (i && week.weekRole === "Build") assert.ok(week.run <= Math.max(...made.weeks.slice(0, i).map((w) => w.run)) + 55, `${name} week ${week.week}: ${week.run}`);
         }
       }
@@ -384,6 +494,11 @@ test("Time off moves a plan without rides, and a break is noticed", () => {
   const held = takeTimeOff({ ...race, from, to });
   assert.equal(held.weeks, 0);
   assert.equal(pausedCount(race.sessions, undefined, held.planMeta.timeOff).dropped, Object.values(race.sessions).filter((s) => s.day >= from && s.day <= to).length);
+
+  // The days off after a race are no break.
+  const last = addDaysStr(START, 81);
+  for (const n of [85, 92, 100])
+    assert.equal(daysAway({ ...race, lastRide: last, today: addDaysStr(START, n), others: Object.values(race.sessions).map((s) => s.day) }), null);
 
   // Nothing was done for two weeks.
   const today = addDaysStr(START, 28);

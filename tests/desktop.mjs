@@ -548,7 +548,7 @@ try {
   await shelf.getByRole("button", { name: "Swim" }).click();
   await w.locator(".card", { hasText: "Easy swim" }).waitFor();
   await shelf.getByRole("button", { name: "Run" }).click();
-  assert.equal(await w.locator(".card").count(), 12);
+  assert.equal(await w.locator(".card").count(), 15);
   await shot("library-run");
   await w.locator(".card", { hasText: "Threshold" }).click();
   await length.getByRole("button", { name: "Longer" }).click();
