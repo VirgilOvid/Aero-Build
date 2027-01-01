@@ -21,6 +21,20 @@ const run = (day, more) => ({
 });
 const strava = (day) => ({ ...run(day), source: "STRAVA", name: null, type: null, seconds: null, meters: null, tss: null });
 
+test("the two heart rates that everybody once had aren't the rider's", () => {
+  const old = { name: "Ada", ftp: 210, maxHr: 184, restingHr: 47 };
+  localStorage.setItem("aero:profile", JSON.stringify(old));
+  reload();
+  assert.deepEqual(setting("profile"), { name: "Ada", ftp: 210 });
+  // Also when they come from the account of an older Aero. Any others stay.
+  put({ profile: { ...old, ftp: 220 } });
+  assert.deepEqual(setting("profile"), { name: "Ada", ftp: 220 });
+  put({ profile: { ...old, restingHr: 52 } });
+  assert.deepEqual(setting("profile"), { ...old, restingHr: 52 });
+  kept.delete("aero:profile");
+  reload();
+});
+
 describe("Rows by month", () => {
   test("an activity is the same after it was a row", () => {
     const activity = run("2019-07-01", { meters: 9000.46, rpe: 6 });

@@ -47,7 +47,9 @@ export function useSessions({ activities, since, today, profile }) {
       change(id, { workout, wasId: undefined, mediumLong: undefined });
       return () => change(id, { workout: was, wasId, mediumLong });
     },
-    check: (id, done) => change(id, { done: done || undefined }),
+    check: (id, done) => change(id, done ? { done } : { done: undefined, took: undefined, went: undefined }),
+    /** How long it `took` in seconds, or how far it `went` in meters */
+    enter: (id, did) => change(id, did),
     move: (id, day) => change(id, { day }),
     remove: (id, gone = true) => change(id, { gone: gone || undefined }),
     /** These activities aren't the planned one. */

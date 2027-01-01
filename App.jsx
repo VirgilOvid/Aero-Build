@@ -638,12 +638,16 @@ function AeroTrainerApp({ notice, onRestore }) {
   const manager=historyOpen&&<HistoryPanel data={data} logs={logs} groups={groups} ability={ability} ftp={profile.ftp} android={android} icu={intervalsApiKey} close={()=>openHistory(false)}/>
   const dailyHealth=useMemo(()=>intervalsOn&&wellness?.day===today?wellness:healthDays(data.wellness,today),[wellness,intervalsOn,data.wellness,today])
   const sessions = useSessions({ activities: history, since: archiveReady ? since : "", today, profile });
+  // Runs and swims that were checked off count in every list and chart, as those of a watch do.
+  const hand = useMemo(() => byHand(sessions.all, profile), [sessions.all, profile.runPace, profile.swimPace, profile.imperial]);
+  const alsoDone = useMemo(() => [...elsewhere, ...hand], [elsewhere, hand]);
   // The setup doesn't ask about the space game. Today does, once there is a workout for it.
   const offerGame = profile.useSpace == null && !!profile.welcomed && (logs.length > 0 || Object.values(sessions.all).some((s) => s.done));
   const playGame = (useSpace) => setProfile((prev) => ({ ...prev, useSpace }));
   const sportList = {
     today,
     profile,
+    hand,
     sessions: {
       ...sessions,
       remove(id) {
@@ -689,10 +693,10 @@ function AeroTrainerApp({ notice, onRestore }) {
   }, [runPick, recentSports, profile.runPace, profile.imperial]);
   const loadState = useMemo(
     () => ({
-      ...computeLocalLoadState(logs, [...elsewhere, ...byHand(sessions.all, profile)], today, dailyHealth),
+      ...computeLocalLoadState(logs, alsoDone, today, dailyHealth),
       ...recoverySigns(dailyHealth, today),
     }),
-    [logs, elsewhere, sessions.all, today,dailyHealth],
+    [logs, alsoDone, today,dailyHealth],
   );
   const trafficLight = useMemo(
     () => evaluateReadiness(loadState, recentLogs, tiredToday),
@@ -1942,7 +1946,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       levels={levels}
       lost={lost}
       today={today}
-      elsewhere={elsewhere}
+      elsewhere={alsoDone}
       intervalsKey={intervalsApiKey}
     />
   );
@@ -2395,7 +2399,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               rampRate={loadState.rampRate}
               logs={logs}
               recentLogs={recentLogs}
-              elsewhere={elsewhere}
+              elsewhere={alsoDone}
               library={CALENDAR_LIBRARY}
               sending={sending}
               exportRide={exportRide}

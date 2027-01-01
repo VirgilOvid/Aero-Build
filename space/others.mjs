@@ -62,7 +62,7 @@ export function otherRides({ activities, days, book, plans, planMeta, waits = ()
   for (const [day, all] of Object.entries(days))
     for (const s of all) {
       if (!s.done || s.by) continue;
-      const seconds = s.workout.durationMin * 60;
+      const { seconds } = s;
       // Nobody said when it was.
       const start = Math.min(new Date(day + "T12:00:00").getTime(), now - seconds * 1000);
       list.push({ id: "hand-" + s.id, name: s.workout.name, day, start, seconds, time: seconds, minutes: 0, sport: s.sport === "run" ? 1 : 2, crew: crew(kindOf(s.workout), day) });

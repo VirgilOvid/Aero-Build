@@ -3,7 +3,7 @@
 // on which days comes from volume.mjs. The rules and where they come from are in
 // docs/running.md and docs/multisport.md.
 import { easyDays } from "./timeoff.mjs";
-import { shareOf } from "./paces.mjs";
+import { RACES, raceTime, shareOf, timeText } from "./paces.mjs";
 import { addDaysStr, daysBetween } from "./planner.mjs";
 import { zone } from "./power.mjs";
 import { EASY_MOST, FIRST, inSteps, isRunning, longerRun, SHORTEST } from "./volume.mjs";
@@ -40,7 +40,7 @@ const SWIMS = {
 };
 /** The ones with a `cap` */
 const HARD_RUNS = Object.keys(RUNS).filter((kind) => RUNS[kind].cap);
-const EASY = { run: 0.78, swim: 0.86 };
+const EASY_SWIM = 0.86;
 
 const ID = /^(run|swim)\.([a-z]+)\.(\d{1,3})(?:\.(\d{1,2})(?:x(\d{1,3}))?)?$/;
 /** The parts of an id like "run.threshold.50.4x5", or null. The runs with walks of an older
@@ -60,6 +60,7 @@ export function sportWorkout(id, { runPace, swimPace, imperial } = {}) {
   if (!parts) return null;
   const { sport, kind, name, minutes, reps, size, effort, rest } = parts;
   const pace = parts.pace ?? shareOf(runPace || USUAL.run, parts.aim);
+  const easy = sport === "run" && shareOf(runPace || USUAL.run, RUNS.easy.aim);
   const steps = [];
   const total = minutes * 60;
   const step = (label, sec, share, look, more) => sec > 0 && steps.push({ name: label, sec: Math.round(sec), pace: share, effort: look, ...more });
@@ -71,27 +72,27 @@ export function sportWorkout(id, { runPace, swimPace, imperial } = {}) {
       const main = reps * hard + (reps - 1) * rest;
       // Short ones come at the end of the run. Other sets have more time before than after.
       const before = sec ? total - main - 180 : Math.round((total - main) * 0.6);
-      step(sec ? "Easy" : "Warm-up", before, EASY.run, 62);
+      step(sec ? "Easy" : "Warm-up", before, easy, 62);
       for (let i = 0; i < reps; i++) {
         step(name, hard, pace, effort, { set: true, feel });
         if (i < reps - 1) step("Easy", rest, 0.7, 50);
       }
-      step("Cool-down", total - main - before, EASY.run, 60);
+      step("Cool-down", total - main - before, easy, 60);
     }
   } else {
     // A swimmer counts lengths, so the distances are whole and the time follows.
     const hundred = (swimPace || USUAL.swim) * (imperial ? 0.9144 : 1);
     const swum = (meters, share) => ((meters / 100) * hundred) / share;
     const main = reps * swum(size, pace) + (reps - 1) * rest;
-    const spare = Math.max(0, total - main) / swum(50, EASY.swim);
+    const spare = Math.max(0, total - main) / swum(50, EASY_SWIM);
     const after = Math.max(1, Math.floor(spare * 0.3));
     const before = Math.max(2, Math.floor(spare - after));
-    step("Warm-up", swum(before * 50, EASY.swim), EASY.swim, 60, { meters: before * 50 });
+    step("Warm-up", swum(before * 50, EASY_SWIM), EASY_SWIM, 60, { meters: before * 50 });
     for (let i = 0; i < reps; i++) {
       step(name, swum(size, pace), pace, effort, { set: true, meters: size });
       if (i < reps - 1) step("Rest", rest, 0, 8);
     }
-    step("Cool-down", swum(after * 50, EASY.swim), EASY.swim, 58, { meters: after * 50 });
+    step("Cool-down", swum(after * 50, EASY_SWIM), EASY_SWIM, 58, { meters: after * 50 });
   }
   const seconds = steps.reduce((n, s) => n + s.sec, 0);
   const power = sport === "run" ? 2 : 3; // Water gets heavier faster.
@@ -163,6 +164,14 @@ export const runPaces = ({ runPace, imperial }) =>
     const pace = RUNS[kind].pace ?? shareOf(runPace, RUNS[kind].aim);
     const [seconds, unit] = shownPace("run", runPace, imperial);
     return [name, kind === "easy" ? aimOf("run", { pace }, { runPace, imperial }).replace(" " + unit, "") : paceText(seconds, pace)];
+  });
+
+/** What the runner can expect in each race: [["5K", "22:15", "7:10 /mi"], …] */
+export const raceTimes = ({ runPace, imperial }) =>
+  Object.entries(RACES).map(([id, [name, meters]]) => {
+    const seconds = raceTime(id, runPace);
+    const [pace, unit] = shownPace("run", (seconds * 1000) / meters, imperial);
+    return [name, timeText(seconds), `${paceText(pace)} ${unit}`];
   });
 
 /** The steps as the athlete reads them: the same ones in a row are one line. */

@@ -255,7 +255,7 @@ export default function DeskCalendar({
     );
   const waiting = logs.filter((l) => !l.uploaded).length;
   const load = sum(days, (d) => (d.plan?.tss ?? 0) + sum(d.sessions, (s) => s.workout.tss));
-  const done = sum(days, (d) => sum(d.rides, (r) => r.tss) + sum(d.sessions, (s) => (s.by ? s.tss : s.done && s.workout.tss)));
+  const done = sum(days, (d) => sum(d.rides, (r) => r.tss) + sum(d.sessions, (s) => ((s.by || s.done) && s.tss)));
   const heading =
     view === "rides"
       ? "Rides"
@@ -460,7 +460,7 @@ export default function DeskCalendar({
             <p className="sub totals">
               {load} TSS planned · {done} done
             </p>
-            <ActivityTotals imperial={imperial} logs={logs} activities={activities} since={since} from={days[0].key} to={days.at(-1).key} />
+            <ActivityTotals imperial={imperial} logs={logs} activities={[...activities, ...sports.hand]} since={since} from={days[0].key} to={days.at(-1).key} />
           </div>
           <DayPanel
             key={selected}

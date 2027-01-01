@@ -229,3 +229,11 @@ html[data-android] .facts {
   justify-content: center;
   gap: 7px;
 }
+/* The time and the distance of a run without a recording */
+.today-hero .session-did {
+  width: 100%;
+  margin-top: 12px;
+}
+.desk .session-did {
+  max-width: 340px;
+}

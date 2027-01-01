@@ -112,6 +112,8 @@ Steady runs are at 75% and tempo at 82%. Short hills and strides go by feel.
 
 A race that was typed in stays until the next one, also when Intervals.icu has a threshold pace. Without a race, that one counts, and the fields show the race time that fits it. `paces.mjs` has the formulas, and the profile keeps the pace at threshold and the race.
 
+A runner's profile has the race and its paces at the top, and the FTP at the end, for rides. **Progress** shows how far the runs of each week went, the longest one, and what the runner can expect in the four races. Those times follow from the one race too, so a marathon needs the training for it.
+
 ### The plans
 
 ![Running time per week for each distance and level](running-weeks.png)

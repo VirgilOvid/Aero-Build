@@ -287,6 +287,13 @@ export function RaceFields({ runPace, runRace, imperial, note, onChange }) {
     </>
   );
 }
+/** In the profile, for who runs or swims */
+export const PaceFields = ({ profile: { sport, runPace, runRace, swimPace, imperial }, onChange }) => (
+  <>
+    {(sport === "run" || sport === "tri" || runRace) && <RaceFields runPace={runPace} runRace={runRace} imperial={imperial} onChange={onChange} />}
+    {sport === "tri" && <SwimField value={swimPace} imperial={imperial} onChange={(swimPace) => onChange({ swimPace })} />}
+  </>
+);
 /** As a runner says it: the race if there is one, or the pace at threshold */
 export const runText = ({ runPace, runRace, imperial }) => {
   const [seconds, unit] = shownPace("run", runPace, imperial);

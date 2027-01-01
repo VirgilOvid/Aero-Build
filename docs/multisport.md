@@ -88,7 +88,7 @@ Runs and swims come from Intervals.icu, which gets them from the watch. `session
 
 From 80% on it's done, and below that it's short. The rest stays on the calendar as an extra run.
 
-**By hand.** **Mark as done** works without Intervals.icu. The planned load then counts in the fitness that Aero estimates, until a real run is there. That one takes its place. **Don't count** takes a wrong run off, and it doesn't come back.
+**By hand.** **Mark as done** works without Intervals.icu. The run then has the planned time and distance, and both can be changed. Without another distance, it follows the time, and the load always does. It counts in the fitness that Aero estimates, in Progress and in the sums of the calendar, until a real run is there. That one takes its place. **Undo** takes it off. **Don't count** takes a wrong run off, and it doesn't come back.
 
 **Choose recording** links a planned run or swim with one that Aero didn't find, or found wrongly. It lists those of the same sport from up to a week before or after, the nearest day first. The chosen one counts whatever its day and length, and before all the rules above. A recording counts only once: if another planned run had it, that one looks again.
 

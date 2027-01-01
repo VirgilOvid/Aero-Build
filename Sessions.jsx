@@ -5,11 +5,11 @@ import { Check, ChevronRight, MoreHorizontal } from "lucide-react";
 import { SportIcon } from "./ActivityTotals.jsx";
 import { Sheet } from "./AndroidShell";
 import { Bars, Dialog, Item, longDay, Numbers, Popover, shortDay, span } from "./Desk.jsx";
-import { Row } from "./Menu.jsx";
+import { Field, Row } from "./Menu.jsx";
 import { minuteSteps } from "./scale.mjs";
 import { isChecked } from "./sessions.mjs";
 import { aimOf, linesOf, paceText, shownPace, SPORTS } from "./sports.mjs";
-import { distance } from "./totals.mjs";
+import { distance, unitOf } from "./totals.mjs";
 import "./sessions.css";
 
 const from = (share) => share * 100 + "%";
@@ -80,12 +80,34 @@ export function inBrief({ workout }, profile) {
 }
 /** What was done of it, as "38 of 45 min" */
 export const doneText = (s) =>
-  s.by ? `${Math.round(s.seconds / 60)} of ${s.workout.durationMin} min` : s.done ? "Done" : s.state === "missed" ? "Not done" : "";
+  s.by || s.took ? `${Math.round(s.seconds / 60)} of ${s.workout.durationMin} min` : s.done ? "Done" : s.state === "missed" ? "Not done" : "";
 const actual = (s, imperial) => [
   [Math.round(s.seconds / 60), "min"],
   distance(s.meters, imperial, s.sport),
   s.tss != null && [Math.round(s.tss), "TSS"],
 ].filter(Boolean);
+
+/** How far and how long it was without a recording: as planned, until the athlete changes it.
+ * The distance follows the time, so it goes first: nothing changes below the cursor. */
+function Did({ s, imperial, sessions }) {
+  const [unit, length] = unitOf(s.sport, imperial);
+  const whole = s.sport === "swim";
+  return (
+    <div className="menu-rows session-did">
+      <Field
+        label="Distance"
+        unit={unit}
+        min={whole ? 25 : 0.1}
+        max={whole ? 30000 : 300}
+        step={whole ? 1 : 0.1}
+        value={s.meters ? +(s.meters / length).toFixed(whole ? 0 : 1) : null}
+        onChange={(far) => sessions.enter(s.id, { went: Math.round(far * length) })}
+      />
+      <Field label="Time" unit="min" min={1} max={1440} value={Math.round(s.seconds / 60)} onChange={(min) => sessions.enter(s.id, { took: min * 60 })} />
+    </div>
+  );
+}
+const byHand = (s) => !!s.done && !s.by;
 
 /** Moves or removes one that is still to come. */
 export const canChange = (s, today) => !s.by && !s.done && s.day >= today;
@@ -170,7 +192,10 @@ export function DeskSession({ s, first, today, profile, sessions, onMove, onPick
           <small>{["Planned " + span(workout.durationMin), s.on && "Done " + shortDay(s.on)].filter(Boolean).join(" · ")}</small>
         </>
       ) : (
-        <Plan workout={workout} profile={profile} />
+        <>
+          {byHand(s) && <Did s={s} imperial={profile.imperial} sessions={sessions} />}
+          <Plan workout={workout} profile={profile} />
+        </>
       )}
       {!s.by && <SessionButtons s={s} today={today} sessions={sessions} onMove={onMove} onPick={onPick} />}
     </div>
@@ -182,7 +207,7 @@ function SessionButtons({ s, today, sessions, onMove, onPick }) {
     <div className="line">
       {s.day <= today && (
         <button type="button" className={s.done ? "btn" : "btn go"} onClick={() => sessions.check(s.id, !s.done)}>
-          {s.done ? "Not done" : "Mark as done"}
+          {s.done ? "Undo" : "Mark as done"}
         </button>
       )}
       {sessions.recordings(s).length > 0 && (
@@ -210,6 +235,7 @@ export function SessionDialog({ s, today, profile, sessions, onMove, onPick, onC
     <Dialog label={`${SPORTS[s.sport]} · ${s.workout.name}`} onClose={onClose}>
       <p className="sub">{longDay(s.day)}</p>
       {s.by && <Numbers large rows={actual(s, profile.imperial)} />}
+      {byHand(s) && <Did s={s} imperial={profile.imperial} sessions={sessions} />}
       <Plan workout={s.workout} profile={profile} />
       {!s.by && <SessionButtons s={s} today={today} sessions={sessions} onMove={onMove} onPick={onPick} />}
     </Dialog>
@@ -220,7 +246,11 @@ export function SessionDialog({ s, today, profile, sessions, onMove, onPick, onC
 export function TodayRun({ desk, s, today, profile, sessions, children }) {
   return (
     <>
-      <Numbers large rows={s.by ? actual(s, profile.imperial) : planned(s.workout, profile.imperial)} />
+      {byHand(s) ? (
+        <Did s={s} imperial={profile.imperial} sessions={sessions} />
+      ) : (
+        <Numbers large rows={s.by ? actual(s, profile.imperial) : planned(s.workout, profile.imperial)} />
+      )}
       <PaceChart workout={s.workout} profile={profile} height={desk ? 200 : 150} />
       <Steps workout={s.workout} profile={profile} />
       {(!s.by || children) && (
@@ -233,7 +263,7 @@ export function TodayRun({ desk, s, today, profile, sessions, children }) {
               // A suggestion is only on the calendar once it's done.
               onClick={() => (s.offered ? sessions.add(s.day, s.workout.id, true) : sessions.check(s.id, !s.done))}
             >
-              {!s.done && <Check size={20} strokeWidth={3} />} {s.done ? "Not done" : "Mark as done"}
+              {!s.done && <Check size={20} strokeWidth={3} />} {s.done ? "Undo" : "Mark as done"}
             </button>
           )}
           {children}
@@ -322,22 +352,17 @@ export function SessionRows({ list, today, profile, sessions, onMove, onPick }) 
           label={s.workout.name}
           onClose={close}
           footer={
-            !s.by && s.day <= today && (
-              <button
-                onClick={() => {
-                  sessions.check(s.id, !s.done);
-                  close();
-                }}
-              >
-                {s.done ? "Not done" : "Mark as done"}
-              </button>
+            !s.by && !s.done && s.day <= today && (
+              <button onClick={() => sessions.check(s.id, true)}>Mark as done</button>
             )
           }
         >
           <p className="menu-note">{[SPORTS[s.sport], shortDay(s.day), doneText(s)].filter(Boolean).join(" • ")}</p>
           {s.by && <Numbers rows={actual(s, profile.imperial)} />}
+          {byHand(s) && <Did s={s} imperial={profile.imperial} sessions={sessions} />}
           <Plan workout={s.workout} profile={profile} />
           <div className="menu-rows">
+            {byHand(s) && <Row label="Undo" onClick={() => sessions.check(s.id, false)} />}
             {sessions.recordings(s).length > 0 && (
               <Row
                 label={CHOOSE}

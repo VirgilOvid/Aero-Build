@@ -545,9 +545,21 @@ try {
   await w.getByRole("heading", { name: /^Fast/ }).waitFor();
   await shot("today-run");
   await click("Mark as done");
-  await w.getByRole("button", { name: "Not done" }).waitFor();
+  await w.locator(".session-did").waitFor();
   assert.deepEqual(await chosenRuns(), ["run.fast.45 done"]);
-  await click("Not done");
+  // It was longer than planned, and Progress has it.
+  await w.getByLabel("Distance").fill("9.5");
+  await w.getByLabel("Time").fill("52");
+  await w.getByLabel("Time").blur();
+  await waitText("52 of 45 min");
+  await shot("today-run-done");
+  await open("progress");
+  await w.getByRole("heading", { name: "Running" }).waitFor();
+  await waitText("9.5 km");
+  await shot("progress-run");
+  await open("today");
+  await click("Undo");
+  assert.equal(await w.locator(".session-did").count(), 0);
   await click("Change workout");
   await click("Choose from Library");
   await w.locator(".card", { hasText: "Short hills" }).click();
@@ -1048,7 +1060,8 @@ try {
   await holds("FTP", "235");
   await holds("Weight", "176.4");
   await holds("Max heart rate", "190");
-  await holds("Resting heart rate", "52"); // Daily wellness fills the missing profile value.
+  // Daily wellness fills the missing value. No screen asks for it, because nothing uses it yet.
+  assert.equal(await w.evaluate(async () => (await window.aero.readProfile()).profile.restingHr), 52);
   await settings("Connections");
   await icu.getByRole("button", { name: "Disconnect" }).click();
   await w.getByText("Fitness and sleep updated").waitFor({ state: "hidden" });

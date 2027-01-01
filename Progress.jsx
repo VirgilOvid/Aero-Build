@@ -3,7 +3,7 @@ import React, { useMemo, useState } from "react";
 import { Chart, Columns, Curve, shortDate } from "./Chart.jsx";
 import { Head, Tabs } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
-import { addDaysStr } from "./planner.mjs";
+import { addDaysStr, daysBetween } from "./planner.mjs";
 import {
   bestsSince,
   firstDay,
@@ -11,6 +11,7 @@ import {
   formName,
   ftpSteps,
   levelChanges,
+  moved,
   periods,
   PULSE_TOPS,
   pulseTrend,
@@ -21,6 +22,9 @@ import {
 } from "./progress.mjs";
 import "./progress.css";
 import { findWorkout } from "./training.mjs";
+import { runText } from "./PlanFields.jsx";
+import { raceTimes, SPORTS } from "./sports.mjs";
+import { kindOf, unitOf } from "./totals.mjs";
 import { useDigests } from "./useDigests.js";
 import { useFitness } from "./useFitness.js";
 
@@ -89,6 +93,7 @@ function Zones({ rows }) {
 export default function Progress({ desk, logs, library, profile, levels, lost, today, elsewhere, intervalsKey }) {
   const [span, setSpan] = useState("season");
   const [signal, setSignal] = useState("power");
+  const [sport, setSport] = useState("run");
   const { digests, left } = useDigests(logs);
   const rides = useMemo(
     () =>
@@ -127,11 +132,30 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
           levels: levelChanges(rides, profile, levels, lost, from),
           pulse: pulseTrend(rides, profile.ftp, from, today),
           zones: zonesSince(rides, from),
-          beats: pulseZonesSince(rides, from, profile.maxHr),
+          beats: profile.maxHr ? pulseZonesSince(rides, from, profile.maxHr) : [],
           bars: periods(from, today, first).map(({ day, end }) => ({ day, end, parts: split(zonesSince(rides, day, end)).map((s) => s / 3600) })),
         }),
       },
     [rides, profile, levels, lost, from, today, left],
+  );
+  // What runs and swims there are, each with its weeks.
+  const distances = useMemo(
+    () =>
+      Object.keys(SPORTS).flatMap((sport) => {
+        const list = elsewhere.filter((a) => kindOf(a) === sport);
+        const all = moved(list, sport, loadFrom, today);
+        if (!all.meters) return [];
+        const before = moved(list, sport, loadFrom, addDaysStr(today, -7)).meters;
+        const weeks = daysBetween(loadFrom, today) / 7 - 1;
+        return {
+          sport,
+          longest: all.longest,
+          week: moved(list, sport, addDaysStr(today, -6), today).meters,
+          usual: weeks >= 2 && before / weeks,
+          bars: periods(loadFrom, today, began).map(({ day, end }) => ({ day, end, parts: [moved(list, sport, day, end).meters] })),
+        };
+      }),
+    [elsewhere, loadFrom, began, today],
   );
   const date = (day) => shortDate(day, today);
   // "in 3 months", unless the rider started later.
@@ -148,6 +172,8 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
     if (short) return month.getMonth() ? month.toLocaleDateString(undefined, { month: "short" }) : bar.day.slice(0, 4);
     return month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   };
+  // For a cyclist only with runs, and a race that they typed in.
+  const races = profile.runPace > 0 && (["run", "tri"].includes(profile.sport) || (!!profile.runRace && distances.some(({ sport }) => sport === "run")));
   const named = (bars) => bars.map((bar) => ({ ...bar, name: called(bar, true) }));
 
   /** Fitness and form of the days. */
@@ -183,6 +209,56 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
       </Pair>
     );
   }
+
+  function distancePart() {
+    const { longest, week, usual, bars, sport: shown } = distances.find((d) => d.sport === sport) ?? distances[0];
+    const [unit, length] = unitOf(shown, profile.imperial);
+    const far = (meters) => {
+      const n = meters / length;
+      return (n < 100 && shown !== "swim" ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString();
+    };
+    return (
+      <Part
+        title={shown === "run" ? "Running" : "Swimming"}
+        value={far(week)}
+        unit={unit}
+        note={"7 days" + (usual ? `, ${far(usual)} on average` : "")}
+        extra={distances.length > 1 && <Tabs label="Sport" value={shown} options={distances.map(({ sport }) => [sport, SPORTS[sport]])} onChange={setSport} />}
+      >
+        {bars.length > 1 && (
+          <Columns
+            key={span + shown}
+            label={SPORTS[shown] + " distance"}
+            bars={named(bars.map((bar) => ({ ...bar, parts: [bar.parts[0] / length] })))}
+            text={(bar) => [`${far(bar.parts[0] * length)} ${unit}`, called(bar)]}
+          />
+        )}
+        <p className="progress-soft">
+          Longest {far(longest)} {unit}
+        </p>
+      </Part>
+    );
+  }
+
+  const racesPart = () => (
+    <Part title="Race times" note={"From " + runText(profile)}>
+      <ul>
+        {raceTimes(profile).map(([name, time, pace]) => (
+          <li key={name}>
+            <span>{name}</span>
+            <small className="progress-best">{pace}</small>
+            <b>{time}</b>
+          </li>
+        ))}
+      </ul>
+    </Part>
+  );
+  const runs = (distances.length > 0 || races) && (
+    <Pair>
+      {distances.length > 0 && distancePart()}
+      {races && racesPart()}
+    </Pair>
+  );
 
   function loadPart() {
     const { week, usual, bars } = load;
@@ -364,6 +440,7 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
             total(zones) > 0 && intensityPart()
           )}
         </Pair>
+        {profile.sport !== "run" && runs}
         {!left && (
           <>
             {bests.length > 0 && curvePart()}
@@ -382,8 +459,17 @@ export default function Progress({ desk, logs, library, profile, levels, lost, t
   }
   const page = (
     <>
+      {profile.sport === "run" && runs}
       {load && formParts()}
-      {found ? parts() : load ? loadPart() : <p className="progress-soft">Nothing yet</p>}
+      {found ? (
+        parts()
+      ) : (
+        <>
+          {load && loadPart()}
+          {profile.sport !== "run" && runs}
+          {!load && !runs && <p className="progress-soft">Nothing yet</p>}
+        </>
+      )}
     </>
   );
   return desk ? (

@@ -77,10 +77,10 @@ test("runs have one exact pace when it counts, and a range when it's easy", () =
   assert.equal(text("run.easy.40", {}, { runPace: 285 }), "- 40m 76-84% pace");
   assert.equal(
     text("run.threshold.50.4x5", {}, { runPace: 285 }),
-    "Warmup\n- 15m 74-82% pace\n\nMain 4x\n- 5m 4:45/km pace\n- 1m30s 66-74% pace\n\nCooldown\n- 9m 74-82% pace",
+    "Warmup\n- 15m 76-84% pace\n\nMain 4x\n- 5m 4:45/km pace\n- 1m30s 66-74% pace\n\nCooldown\n- 9m 76-84% pace",
   );
   // Somebody who has a slower threshold there runs the same easy pace at more percent of it.
-  assert.match(text("run.threshold.50.4x5", {}, { runPace: 300 }), /- 15m 78-86% pace/);
+  assert.match(text("run.threshold.50.4x5", {}, { runPace: 300 }), /- 15m 80-89% pace/);
   assert.match(text("run.threshold.50.4x5", { imperial: true }, {}), /- 5m 7:39\/mi pace/);
   // Strides and hills have no pace, and neither has anybody without a race time.
   assert.match(text("run.strides.40.6", {}, { runPace: 285 }), /Main 6x\n- Quick and relaxed 20s\n- 1m 66-74% pace/);

@@ -3,6 +3,7 @@
 // that small summary on the device.
 import { PULSE_TOPS, ZONE_TOPS } from "./power.mjs";
 import { riddenLevel } from "./levels.mjs";
+import { kindOf } from "./totals.mjs";
 import { aAtl, aCtl, addDaysStr, daysBetween, defaultProgressionLevels, FORM_AFTER, hardWeek, isLowForm, KINDS, loadByDay, recountLevels, riderLevels } from "./planner.mjs";
 
 /** Another number here reads every ride again. */
@@ -189,6 +190,12 @@ export function periods(from, today, first) {
 /** The seconds in the zones, easy, moderate and hard: up to 75% of FTP, up to 105%, above. */
 export const split = (zones) => [zones[0] + zones[1], zones[2] + zones[3], zones[4] + zones[5] + zones[6]];
 const add = (rows, size) => Array.from({ length: size }, (_, i) => rows.reduce((sum, row) => sum + row[i], 0));
+/** How far and how long the athlete ran or swam in some days: { meters, seconds, longest }. */
+export function moved(activities, sport, from, to) {
+  const list = activities.filter((a) => a.day >= from && a.day <= to && kindOf(a) === sport);
+  const sum = (key) => list.reduce((n, a) => n + (a[key] || 0), 0);
+  return { meters: sum("meters"), seconds: sum("seconds"), longest: Math.max(0, ...list.map((a) => a.meters || 0)) };
+}
 /** The seconds in each power zone since `from`. */
 export const zonesSince = (rides, from, to = "9999") =>
   add(rides.filter(({ log, digest }) => digest?.zones && log.dateLabel >= from && log.dateLabel <= to).map(({ digest }) => digest.zones), 7);
