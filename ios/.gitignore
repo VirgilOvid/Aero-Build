@@ -1,0 +1,10 @@
+App/build
+App/App/public
+DerivedData
+xcuserdata
+
+# Capacitor makes these again with every sync.
+capacitor-cordova-ios-plugins
+App/App/capacitor.config.json
+App/App/config.xml
+App/CapApp-SPM/symlinks

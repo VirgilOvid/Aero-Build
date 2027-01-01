@@ -42,7 +42,7 @@ export function PhonePanel() {
     <section>
       <Group title="Phone sync">
         <Switch
-          label="Sync with Aero on Android"
+          label="Sync with Aero on a phone"
           note="Both need the same Wi-Fi"
           checked={state?.on}
           disabled={!state || busy}

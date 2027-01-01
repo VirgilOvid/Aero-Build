@@ -4,6 +4,11 @@
   "webDir": "dist-mobile",
   "loggingBehavior": "none",
   "appendUserAgent": "AeroIndoor",
+  "ios": {
+    "backgroundColor": "#000000",
+    "allowsLinkPreview": false,
+    "includePlugins": ["@capacitor-community/bluetooth-le", "@capacitor/app"]
+  },
   "plugins": {
     "CapacitorHttp": {
       "enabled": true

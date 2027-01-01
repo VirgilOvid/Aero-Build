@@ -1,8 +1,9 @@
-// Entry for the Android build (vite --mode mobile). Replaces the desktop's local
+// Entry for the phone apps (vite --mode mobile). Replaces the desktop's local
 // HTTP service with the in-app service before the UI starts.
 import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { createAccountService, phoneName } from "./account.ts";
+import { appleHttp } from "./apple-http.ts";
 import { UsbAntRadio } from "./ant.ts";
 import { usbPort, type AntUsb } from "./ant-usb.ts";
 import { BleClient, BluetoothLe } from "@capacitor-community/bluetooth-le";
@@ -14,9 +15,9 @@ import { createCoach, type LocalNetwork } from "./coach.ts";
 import { fileBridge, type Files } from "./files.ts";
 import { Finder } from "./finder.ts";
 import { watchGamepads } from "./gamepads.ts";
-import { createIntervals } from "./intervals.ts";
+import { createIntervals, type Http } from "./intervals.ts";
 import { createPads } from "./pads.ts";
-import { createPairing } from "./pairing.ts";
+import { createIphonePairing, createPairing } from "./pairing.ts";
 import { createRecords, migrateRecords } from "./records.ts";
 import { createService } from "./service.ts";
 import { openStore } from "./store.ts";
@@ -24,7 +25,11 @@ import { createSync, type Lan, type Vault } from "./sync.ts";
 import { Trainer } from "./trainer.ts";
 
 const android = Capacitor.getPlatform() === "android";
-const device = android ? registerPlugin<Device>("AeroDevice") : null;
+const iphone = Capacitor.getPlatform() === "ios";
+const phone = android || iphone;
+const device = phone ? registerPlugin<Device>("AeroDevice") : null;
+const request: Http = (options) => CapacitorHttp.request(options);
+const http = iphone ? appleHttp(request) : request;
 const radio = new CapacitorRadio();
 const trainer = new Trainer(radio);
 if (device)
@@ -36,20 +41,30 @@ if (device)
       }),
     letGo: () => void device.letGo(),
   };
+// iOS restarts the page when the memory runs low, also during a ride. RideGuard.swift then
+// releases the trainer, and here the screen may go off again.
+if (iphone) void device?.ride({ active: false });
 const visible = () => !document.hidden;
 const pads = createPads(localStorage, visible);
 trainer.pads.report = pads.update;
 watchGamepads(trainer.pads, visible);
-const pairing = createPairing({
-  isEnabled: () => BleClient.isEnabled(),
-  requestEnable: () => BleClient.requestEnable(),
-  isLocationEnabled: () => BleClient.isLocationEnabled(),
-  openLocationSettings: () => BleClient.openLocationSettings(),
-  openAppSettings: () => BleClient.openAppSettings(),
-  // Every Capacitor plugin has this method. This one leaves it out of its types.
-  permissions: () => (BluetoothLe as any).checkPermissions(),
-  init: () => radio.init(),
-});
+const pairing = iphone
+  ? createIphonePairing({
+      permission: async () => (await device!.bluetooth()).state,
+      isEnabled: () => BleClient.isEnabled(),
+      openAppSettings: () => BleClient.openAppSettings(),
+      init: () => radio.init(),
+    })
+  : createPairing({
+      isEnabled: () => BleClient.isEnabled(),
+      requestEnable: () => BleClient.requestEnable(),
+      isLocationEnabled: () => BleClient.isLocationEnabled(),
+      openLocationSettings: () => BleClient.openLocationSettings(),
+      openAppSettings: () => BleClient.openAppSettings(),
+      // Every Capacitor plugin has this method. This one leaves it out of its types.
+      permissions: () => (BluetoothLe as any).checkPermissions(),
+      init: () => radio.init(),
+    });
 const finder = new Finder(trainer, {
   storage: localStorage,
   ready: async () => (await pairing()).blocker === "",
@@ -66,6 +81,8 @@ await migrateRecords(store, localStorage).catch((e) =>
 void store.write([{ table: "library", key: "Domestique" }]).catch(() => {});
 const network = registerPlugin<LocalNetwork>("LocalNetwork", {
   web: { allow: async () => ({ granted: true }) },
+  // iOS asks by itself at the first request.
+  ios: { allow: async () => ({ granted: true }) },
 });
 await settleRestore(store, localStorage).catch((e) =>
   console.error("Could not finish a restore", e),
@@ -73,11 +90,11 @@ await settleRestore(store, localStorage).catch((e) =>
 const vault = registerPlugin<Vault>("KeyVault");
 const service = createService(trainer, {
   record: createRecords(store),
-  intervals: createIntervals((request) => CapacitorHttp.request(request)),
+  intervals: createIntervals(http),
   catalog: createCatalog(store),
-  coach: createCoach((request) => CapacitorHttp.request(request), network),
+  coach: createCoach(http, network),
   account: createAccountService({
-    http: (request) => CapacitorHttp.request(request),
+    http,
     vault,
     store,
     name: phoneName(navigator.userAgent),
@@ -110,10 +127,10 @@ if (android) trainer.ant = new UsbAntRadio(usbPort(registerPlugin<AntUsb>("AntUs
 window.addEventListener("aero:mini", (event) =>
   document.documentElement.toggleAttribute("data-mini", (event as Event & { on: boolean }).on),
 );
-installBridge(scope, android ? registerPlugin<KeyVault>("KeyVault") : null, device, pads);
+installBridge(scope, phone ? registerPlugin<KeyVault>("KeyVault") : null, device, pads);
 Object.assign(
   scope.aero as object,
-  fileBridge(android ? registerPlugin<Files>("AeroFiles") : null, store),
+  fileBridge(phone ? registerPlugin<Files>("AeroFiles") : null, store),
   {
     sync: createSync({
       lan: registerPlugin<Lan>("Lan"),
@@ -131,3 +148,6 @@ void App.addListener("backButton", () => {
     void App.minimizeApp();
 });
 document.documentElement.dataset.android = "";
+// Without it, an iPhone zooms in on every text field.
+if (iphone)
+  document.querySelector<HTMLMetaElement>("meta[name=viewport]")!.content += ",maximum-scale=1";

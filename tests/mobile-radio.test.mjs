@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { CapacitorRadio } from "../mobile/capacitor-radio.ts";
 import { PhoneBusy } from "../mobile/errors.ts";
-import { createPairing } from "../mobile/pairing.ts";
+import { createIphonePairing, createPairing } from "../mobile/pairing.ts";
 import { settle } from "./fake-phone.mjs";
 
 /** The parts of BleClient that Aero uses. Each connect takes the next answer. */
@@ -26,6 +26,10 @@ class Plugin {
     assert.equal(allowDuplicates, true, "to notice a sensor that leaves or returns");
     this.log.push("scan " + scanMode);
     this.found = found;
+  }
+  async getConnectedDevices(services) {
+    // As on an iPhone, which finds only devices with one of these services.
+    return services.includes("00001826-0000-1000-8000-00805f9b34fb") ? [{ deviceId: "a" }] : [];
   }
   async stopLEScan() {
     this.log.push("stop");
@@ -138,6 +142,10 @@ describe("connecting", () => {
     assert.equal(ble.log.at(-1), "write c");
     stop.abort();
   });
+});
+
+test("finds a trainer that the phone already holds", async () => {
+  assert.deepEqual(await new CapacitorRadio(new Plugin()).connected(), ["a"]);
 });
 
 describe("listening", () => {
@@ -319,5 +327,35 @@ describe("before a first scan", () => {
     assert.deepEqual(old.log, ["location settings"]);
     assert.equal((await phone(NEW, { location: false }).pairing()).blocker, "", "Android 12+");
     assert.equal((await phone(NEW, { ble: false }).pairing()).blocker, "unsupported");
+  });
+
+  test("an iPhone asks once, and only its rider can turn Bluetooth on", async () => {
+    /** `answer` is what the rider answers to the prompt. */
+    function iphone(state, { answer = state, enabled = true, ble = true } = {}) {
+      const log = [];
+      const pairing = createIphonePairing({
+        permission: async () => state,
+        async init() {
+          if (state === "prompt") log.push("prompt");
+          if (state === "prompt") state = answer;
+          if (!ble || state !== "granted") throw Error("no");
+        },
+        isEnabled: async () => enabled,
+        openAppSettings: async () => void log.push("app settings"),
+      });
+      return { log, pairing };
+    }
+    const fresh = iphone("prompt", { answer: "granted" });
+    assert.deepEqual(await fresh.pairing(), { blocker: "ask", legacy: false });
+    assert.deepEqual(fresh.log, [], "looking never shows a prompt");
+    assert.equal((await fresh.pairing("ask")).blocker, "");
+    assert.deepEqual(fresh.log, ["prompt"]);
+    const refused = iphone("prompt", { answer: "denied" });
+    assert.equal((await refused.pairing("ask")).blocker, "blocked");
+    assert.deepEqual(refused.log, ["prompt"], "no jump to the settings after an answer");
+    assert.equal((await refused.pairing("blocked")).blocker, "blocked");
+    assert.deepEqual(refused.log, ["prompt", "app settings"]);
+    assert.equal((await iphone("granted", { enabled: false }).pairing()).blocker, "off");
+    assert.equal((await iphone("granted", { ble: false }).pairing()).blocker, "unsupported");
   });
 });

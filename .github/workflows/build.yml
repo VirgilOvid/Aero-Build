@@ -20,7 +20,7 @@ permissions:
 jobs:
   # `tag` is the release this run makes, if any. Merging the notes of a new version into main
   # releases it. `name` is what its packages are called inside. A check before the merge has it too.
-  # `linux` and `android` are "passed" when the tests there passed before the merge.
+  # `linux`, `android` and `iphone` are "passed" when the tests there passed before the merge.
   version:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -32,6 +32,7 @@ jobs:
       name: ${{ steps.release.outputs.name }}
       linux: ${{ steps.before.outputs.linux }}
       android: ${{ steps.before.outputs.android }}
+      iphone: ${{ steps.before.outputs.iphone }}
     steps:
       - uses: actions/checkout@v4
       - id: release
@@ -69,7 +70,7 @@ jobs:
           }
           head=$(gh api "$commits/$GITHUB_SHA" --jq '.parents[1].sha // empty') || head=
           [ -n "$head" ] && new=$(code "$GITHUB_SHA") && [ "$new" = "$(code "$head")" ] || { echo "This may not be exactly the code of a merged branch. All tests run."; exit 0; }
-          for one in 'linux=test-and-package (ubuntu-22.04)' android=device-tests; do
+          for one in 'linux=test-and-package (ubuntu-22.04)' android=device-tests iphone=iphone-tests; do
             if passed "${one#*=}"; then echo "${one%%=*}=passed" | tee -a "$GITHUB_OUTPUT"; else echo "${one#*=} runs again."; fi
           done
 
@@ -194,10 +195,19 @@ jobs:
       tested: ${{ needs.version.outputs.android }}
     secrets: inherit
 
+  # Without a signature, so every repository can make it.
+  iphone:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    uses: ./.github/workflows/ios.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      tested: ${{ needs.version.outputs.iphone }}
+
   # A merge publishes the release. A tag makes a draft of it, for someone to publish.
   release:
     if: needs.version.outputs.tag != '' && !cancelled()
-    needs: [version, test-and-package, apple-chip, android]
+    needs: [version, test-and-package, apple-chip, android, iphone]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -251,18 +261,30 @@ jobs:
           restore-keys: release-${{ github.run_id }}-Aero-android.
           path: built/Aero-android
           enableCrossOsArchive: true
+      - uses: actions/cache/restore@v4
+        with:
+          key: release-${{ github.run_id }}-Aero-iphone.${{ github.run_attempt }}
+          restore-keys: release-${{ github.run_id }}-Aero-iphone.
+          path: built/Aero-iphone
+          enableCrossOsArchive: true
       # The app's device tests can fail after it was packaged.
       - if: needs.android.result != 'success'
         run: rm -rf built/Aero-android
+      - if: needs.iphone.result != 'success'
+        run: rm -rf built/Aero-iphone
       # Files that were made and tested on an Apple chip come first.
       - run: "! ls built/Aero-macos-26/Aero-Mac-arm64.* || rm -rf built/Aero-apple-chip"
       # GitHub doesn't always have a Mac free. "Re-run failed jobs" adds those files later,
-      # and the Android app's.
+      # and the phone apps'.
       - name: Linux and Windows passed
         run: ls built/Aero-ubuntu-22.04 built/Aero-windows-latest
       - run: |
           mkdir files
           find built -name 'Aero-*' -type f -exec cp {} files/ \;
+          # SideStore and AltStore look here for a new version.
+          if [ -e files/Aero-iPhone.ipa ]; then
+            python3 packaging/iphone_source.py files/Aero-iPhone.ipa "$TAG" "$GH_REPO" > files/Aero-iPhone.json
+          fi
           cd files && sha256sum Aero-* > SHA256SUMS && cat SHA256SUMS
       - name: Draft
         if: github.ref_type == 'tag'
@@ -272,7 +294,7 @@ jobs:
       - name: Publish
         if: github.ref_type != 'tag'
         run: |
-          (cd files && ls Aero-Android.apk Aero-Linux-x64.{deb,tar.gz} Aero-Mac-{arm64,x64}.{dmg,zip} Aero-Setup-x64.exe Aero-Windows-x64.zip Aero-source.zip)
+          (cd files && ls Aero-Android.apk Aero-iPhone.{ipa,json} Aero-Linux-x64.{deb,tar.gz} Aero-Mac-{arm64,x64}.{dmg,zip} Aero-Setup-x64.exe Aero-Windows-x64.zip Aero-source.zip)
           # The run of another merge can be faster.
           tags=$(git ls-remote --tags origin "refs/tags/$TAG")
           [ -z "$tags" ] || { echo "::notice::$TAG is out already."; exit 0; }

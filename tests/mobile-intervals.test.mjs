@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { appleHttp } from "../mobile/apple-http.ts";
 import { installBridge } from "../mobile/bridge.ts";
 import { athleteProfile, createIntervals } from "../mobile/intervals.ts";
 import { createService } from "../mobile/service.ts";
@@ -156,6 +157,21 @@ test("failures explain themselves and never repeat the key", async () => {
   assert.match(await say(native("UnknownHostException")), /^Athlete • Could not reach Intervals\.icu/);
   assert.match(await say(native("SocketTimeoutException")), /^Timed out/);
   assert.doesNotMatch(await say(native("SSLException")), /sample/);
+});
+
+test("an iPhone waits for the answer, not only for the connection", async (t) => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const sent = [];
+  const answer = { status: 200, data: "late" };
+  const slow = appleHttp(async (request) => (sent.push(request), (now += 20000), answer));
+  const request = { url: "https://example.com", method: "GET", headers: {}, connectTimeout: 8000, readTimeout: 25000 };
+  assert.equal(await slow(request), answer);
+  // iOS uses the first one for both.
+  assert.deepEqual(sent, [{ ...request, connectTimeout: 25000 }]);
+  const failing = (ms) => appleHttp(async () => Promise.reject(((now += ms), { code: "NSURLErrorDomain" })));
+  await assert.rejects(failing(25000)(request), { code: "SocketTimeoutException" });
+  await assert.rejects(failing(300)(request), { code: "NSURLErrorDomain" });
 });
 
 test("saved keys go through the vault", async () => {

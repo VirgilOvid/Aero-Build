@@ -22,6 +22,31 @@ export type Blocker =
 
 const PERMISSION: Blocker[] = ["ask", "refused", "blocked"];
 
+/** An iPhone asks once, has no step for the location, and only its rider can turn Bluetooth on. */
+export function createIphonePairing(
+  phone: Pick<Phone, "isEnabled" | "openAppSettings" | "init"> & {
+    /** "prompt", "granted" or "denied" (DevicePlugin.swift). */
+    permission(): Promise<string>;
+  },
+) {
+  async function check(): Promise<{ blocker: Blocker; legacy: boolean }> {
+    const state = await phone.permission();
+    let blocker: Blocker = state === "prompt" ? "ask" : state === "denied" ? "blocked" : "";
+    if (!blocker)
+      blocker = await phone.init().then(
+        async () => ((await phone.isEnabled()) ? "" : "off"),
+        () => "unsupported",
+      );
+    return { blocker, legacy: false };
+  }
+
+  return async (blocker: Blocker = "") => {
+    if (blocker === "ask") await phone.init().catch(() => {});
+    if (blocker === "blocked") await phone.openAppSettings();
+    return check();
+  };
+}
+
 export function createPairing(phone: Phone) {
   /** `legacy` is Android 11 and older, where a scan needs location access. */
   async function check(): Promise<{ blocker: Blocker; legacy: boolean }> {

@@ -14,8 +14,11 @@ const NAME = "account";
 type Saved = { server: string; key: string; email: string; account: string };
 type Body = Record<string, any>;
 
-/** The phone's model, from "… Android 16; Pixel 9 Build/…". Newer ones may say "K". */
+/** The phone's model, from "… Android 16; Pixel 9 Build/…". Newer ones may say "K".
+ * An iPad says that it is a Mac. */
 export function phoneName(agent: string) {
+  if (agent.includes("(iPhone")) return "iPhone";
+  if (/\((iPad|Macintosh)/.test(agent)) return "iPad";
   const model = /Android [^;)]*; ([^;)]+?)(?: Build\/[^;)]*)?[;)]/.exec(agent)?.[1]?.trim();
   return model && model.length > 1 ? model.slice(0, 60) : "Phone";
 }
@@ -89,6 +92,7 @@ export function createAccountService({
 
   async function signIn({ server, email, password, code, keep }: Body, path: string) {
     check(server);
+    // An iPhone says the same: the server knows "android" and "desktop" only.
     const device = { name, platform: "android" };
     const { key, account } = await ask({ server }, "POST", path, {
       data: { email, password, code, device },

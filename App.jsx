@@ -542,8 +542,10 @@ function AeroTrainerApp({ notice, onRestore }) {
   useEffect(() => account.pause(!!activeWorkoutSession || !!rpeSummary), [activeWorkoutSession, rpeSummary]);
 
   const [asking, setAsking] = useState(null); // The session that waits for the rider's answer.
+  const early = useRef(null); // The ride that was chosen before the saved rides had loaded.
   function launch(session) {
     if (!archiveReady) {
+      early.current = session;
       showToast("Rides are still loading");
       return;
     }
@@ -571,6 +573,10 @@ function AeroTrainerApp({ notice, onRestore }) {
     setToast(null);
     setActiveWorkoutSession(session);
   }
+  useEffect(() => {
+    if (archiveReady && early.current) launch(early.current);
+    early.current = null;
+  }, [archiveReady]);
   const [reading, setReading] = useState(false); // The game's guide, once more.
   const [banked, setBanked] = useState(null); // What the ride that just ended paid.
   useBack(!!banked, () => setBanked(null));

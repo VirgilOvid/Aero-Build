@@ -1,6 +1,7 @@
-// What keeps the Android app from finding sensors, and the button that fixes
+// What keeps the phone from finding sensors, and the button that fixes
 // it. mobile/pairing.ts asks the phone.
 import React, { useEffect, useRef, useState } from "react";
+import { iphone } from "./platform.mjs";
 import { api } from "./services.mjs";
 
 /** Title, detail and button. */
@@ -17,6 +18,12 @@ const LEGACY = {
   ask: ["Find sensors", "Needs location access", "Allow"],
   refused: ["Location access needed", "Needed to scan", "Ask again"],
   blocked: ["Location access needed", "Permissions → Location → Allow", "Open settings"],
+};
+
+/** An app can't turn Bluetooth on there. */
+const IPHONE = {
+  blocked: ["Bluetooth access needed", "Bluetooth → On", "Open settings"],
+  off: ["Bluetooth is off", "Turn on in Settings"],
 };
 
 /** Watches the phone while the sensor list is open. Scans as soon as the
@@ -67,7 +74,7 @@ export function usePairing(scan) {
 
 export function PairingHelp({ pairing, busy }) {
   const { blocker, legacy, asking, fix } = pairing;
-  const [title, text, label] = (legacy && LEGACY[blocker]) || HELP[blocker];
+  const [title, text, label] = (iphone && IPHONE[blocker]) || (legacy && LEGACY[blocker]) || HELP[blocker];
   return (
     <div className="menu-alert" role="status">
       <span className="menu-text">

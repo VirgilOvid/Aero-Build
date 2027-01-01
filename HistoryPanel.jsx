@@ -7,6 +7,7 @@ import { Dialog, Tabs } from "./Desk.jsx";
 import { importFiles } from "./historyImport.mjs";
 import { Choice, DateRow, Group, Picks, Row, Status, Switch } from "./Menu.jsx";
 import { sameRide } from "./outside.mjs";
+import { iphone } from "./platform.mjs";
 import { analyze, emptyData, validate } from "./riderData.mjs";
 import { change } from "./riderStore.mjs";
 import { api } from "./services.mjs";
@@ -292,6 +293,7 @@ export default function HistoryPanel({ data, groups, ability, logs, close, ftp, 
   };
   const powers = Object.entries(ability.curve);
   const Frame = android ? Sheet : Dialog;
+  const health = android && !iphone;
 
   return (
     <Frame label="Rider data" wide onClose={() => busy || close()}>
@@ -300,14 +302,14 @@ export default function HistoryPanel({ data, groups, ability, logs, close, ftp, 
 
         <Group title="Import rides">
           <Row label="Files" note={last("Files") ?? "FIT, TCX, CSV or ZIP"} disabled={busy} onClick={() => files.current.click()} />
-          {(icu || android || groups.length > 0) && (
+          {(icu || health || groups.length > 0) && (
             <>
               <DateRow label="From" value={from} max={day} onChange={setFrom} />
               <DateRow label="To" value={day} max={dayKey()} onChange={setDay} />
             </>
           )}
           {icu && <Row label="Intervals.icu" note={last("Intervals.icu")} disabled={busy || wrongDates} onClick={() => run("Intervals.icu")} />}
-          {android && <Row label="Health Connect" note={last("Health Connect")} disabled={busy || wrongDates} onClick={() => run("Health Connect")} />}
+          {health && <Row label="Health Connect" note={last("Health Connect")} disabled={busy || wrongDates} onClick={() => run("Health Connect")} />}
           {!android && partners.map((name) => <Partner key={name} name={name} note={last(name)} busy={busy || wrongDates} sync={run} />)}
           {busy && <Row label="Cancel import" onClick={() => job.current?.abort()} />}
           <input
