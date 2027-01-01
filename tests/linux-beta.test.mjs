@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, readFileSync, statSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, statSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newerBuild } from "../shell/desktop/updates.js";
@@ -152,6 +152,21 @@ test("Classic trainers without a meter record cadence or speed without inventing
   assert.doesNotMatch(xml, /Watts/);
   assert.match(xml, /<Cadence>89<\/Cadence>/);
   assert.match(xml, /<Speed>5<\/Speed>/);
+});
+
+test("The rider file takes every setting that the screens save", () => {
+  const root = mkdtempSync(join(tmpdir(), "aero-rider-"));
+  try {
+    const store = riderStore(root);
+    const files = [".", "space"].flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)));
+    const names = files
+      .filter((name) => /\.(jsx|mjs|js)$/.test(name))
+      .flatMap((name) => [...readFileSync(name, "utf8").matchAll(/\buseSaved\("(\w+)"\)/g)].map(([, key]) => key));
+    assert.ok(names.includes("profile"));
+    for (const name of new Set([...names, "account"])) assert.doesNotThrow(() => store.save(name, null), name);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("A damaged rider file is set aside, and the app starts", () => {

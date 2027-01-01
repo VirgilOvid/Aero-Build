@@ -60,6 +60,11 @@ try {
     console.error(err);
     errors.push(err.message);
   });
+  // Without this, Playwright closes them, and nobody hears of them.
+  w.on("dialog", (alert) => {
+    errors.push("Alert: " + alert.message());
+    void alert.accept().catch(() => {});
+  });
   w.on("console", (msg) => {
     if (
       msg.type() !== "error" ||
