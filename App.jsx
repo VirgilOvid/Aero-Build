@@ -96,6 +96,8 @@ import { FileSheet } from "./Files.jsx";
 import { pressBack, useBack } from "./back.mjs";
 import { account } from "./account.mjs";
 import { AccountSheet } from "./Account.jsx";
+import { faults } from "./faults.mjs";
+import { useFaultReports, useFaults } from "./useFaults.js";
 import { familyOf, newId, replaceIn, versions } from "./custom.mjs";
 import WorkoutPage, { PAGE_TITLE } from "./WorkoutPage.jsx";
 import { newRider, noteRides, noteWorkouts, reload, useSaved } from "./saved.mjs";
@@ -142,6 +144,8 @@ class ErrorBoundary extends React.Component {
   }
   componentDidCatch(error, info) {
     console.error("AERO Runtime Error:", error, info);
+    faults.note(error, info.componentStack);
+    if (faults.get().may) void faults.settle();
   }
   render() {
     if (this.state.hasError) {
@@ -160,12 +164,23 @@ class ErrorBoundary extends React.Component {
             >
               Try again
             </button>
+            <SendReport />
           </div>
         </div>
       );
     }
     return this.props.children;
   }
+}
+
+/** Under an error that stopped the screen, until the rider has answered. */
+function SendReport() {
+  const { may, waiting } = useFaults();
+  return may === undefined && waiting.length ? (
+    <button className="block mx-auto text-sm text-slate-300 underline" onClick={() => void faults.allow(true)}>
+      Send report
+    </button>
+  ) : null;
 }
 
 // ============================================================================
@@ -553,6 +568,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   }, [hardware.synced, loadSynced]);
   // Nothing changes during a ride, and until it is saved.
   useEffect(() => account.pause(!!activeWorkoutSession || !!rpeSummary), [activeWorkoutSession, rpeSummary]);
+  useFaultReports(!!activeWorkoutSession || !!rpeSummary);
 
   const [asking, setAsking] = useState(null); // The session that waits for the rider's answer.
   function launch(session) {

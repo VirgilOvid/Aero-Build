@@ -20,6 +20,8 @@ On Android, Aero can read workouts, sleep, resting heart rate and heart rate var
 
 Aero also writes a log of events such as “trainer connected”, to find errors. It has no readings, notes or names in it. It stays on your device unless you send it to someone.
 
+When something in Aero fails for the first time, it asks whether to send **error reports.** Only if you say yes, it sends the version of Aero, the system, such as “Android 16”, and where in the program it failed. There is no name, account, workout or internet address in a report. It is deleted 90 days after the error last came up. You can change your answer in the settings, under About.
+
 With **Phone sync**, your phone and computer exchange rides and workouts directly over your home network.
 
 On Android 11 and older, the system asks for your location before an app may use Bluetooth. Aero doesn’t look at your location.

@@ -150,6 +150,12 @@ class Account:
             if status != 200:
                 raise self.refusal(answer)
             return {}
+        if action == "report":
+            # Without the key: nobody has to know whose error it was.
+            status, answer = await self.ask(self.check(body["server"]), "POST", "/v1/faults", body=body["fault"])
+            if status != 200:
+                raise self.refusal(answer)
+            return {}
         if action == "overview":
             return json.loads(await self.request("GET", "/v1/account"))
         if action == "remove":

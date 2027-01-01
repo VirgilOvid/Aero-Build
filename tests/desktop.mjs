@@ -33,6 +33,7 @@ await app.context().route("**/api/account", (route) => {
   account.asked.push(action);
   account.sent = sent;
   if (action === "login") account.logins?.push({ action, ...sent });
+  if (action === "report") account.report = sent.fault;
   if (action === "sign-in" || action === "recover") Object.assign(account, { email, server });
   if (action === "sign-out") account.email = null;
   const answers = {
@@ -235,6 +236,33 @@ try {
     "https://platform.claude.com/settings/keys",
     "https://accounts-production-4ac6ff4e.up.railway.app/privacy",
   ]);
+  // An error asks once whether to send reports. One of the desktop's own part comes along.
+  {
+    const theirs = w.waitForEvent("pageerror");
+    await app.evaluate(({ dialog }) => {
+      globalThis.shown = [];
+      dialog.showErrorBox = (title, text) => void globalThis.shown.push(text);
+      setTimeout(() => { throw new RangeError("Anna’s ride"); });
+    });
+    await w.evaluate("void setTimeout(() => { null.steps; })\n//# sourceURL=trial.js");
+    assert.match((await theirs).message, /reading 'steps'/);
+    errors.pop();
+    const question = w.getByRole("dialog", { name: "Send error reports?" });
+    await question.waitFor();
+    await shot("error-report");
+    await question.getByRole("button", { name: "Send", exact: true }).click();
+    await question.waitFor({ state: "detached" });
+    while (!account.asked.includes("report")) await w.waitForTimeout(50);
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
+    const { place, ...fault } = account.report;
+    const system = { win32: "Windows", darwin: "Mac" }[process.platform] ?? "Linux";
+    assert.deepEqual(fault, { version, app: "desktop", system, kind: "TypeError", text: "Cannot read properties of null (reading 'steps')" });
+    assert.match(place[0], /^(eval )?trial\.js:1:\d+$/);
+    assert.ok(await w.getByRole("switch", { name: /^Send error reports/ }).isChecked());
+    const inMain = await w.evaluate(() => window.aero.faults());
+    assert.deepEqual([inMain.length, inMain[0].kind, inMain[0].text, inMain[0].version], [1, "RangeError", "", version]);
+    assert.match((await app.evaluate(() => globalThis.shown)).join(), /RangeError/);
+  }
   await settings("Connections");
   // OpenStreetMap gets the name of the app, and nothing that is only for Aero's service.
   // The request stops here.

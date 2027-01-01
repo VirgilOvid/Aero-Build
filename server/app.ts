@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { changePassword, close, known, overview, recover, sendCode, signIn, signOut, signUp } from "./accounts.ts";
 import type { Database } from "./database.ts";
 import { createLimiter } from "./limiter.ts";
+import { keepFault, readFault } from "./faults.ts";
 import { SERVICE, shareLogin, type Seal } from "./logins.ts";
 import { type Mail, mails, type Send } from "./mail.ts";
 import { Refused } from "./refused.ts";
@@ -23,7 +24,7 @@ export type Options = {
 };
 
 /** Without the details of a database error, which can have the rider's data in them. */
-const logError = (message: string, error: unknown) =>
+export const logError = (message: string, error: unknown) =>
   console.error(message, error instanceof Error ? error.stack : error);
 
 const MAX_JSON = 8_000_000;
@@ -95,6 +96,13 @@ export function createApp(
       const answer = await recover(db, body, now);
       tellChanged(address);
       return answer;
+    }
+
+    // Without an account, and without a word about who sent it (faults.ts).
+    if (route === "POST /v1/faults") {
+      count("faults from " + from, 20);
+      count("faults", 300);
+      return keepFault(db, readFault(await json(req)), now());
     }
 
     const key = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? "")?.[1];

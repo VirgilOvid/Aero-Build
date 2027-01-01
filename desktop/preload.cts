@@ -4,6 +4,7 @@ const call = (name: string, ...args: unknown[]) =>
 contextBridge.exposeInMainWorld("aero", {
   diagnostics: (action: string) => call("diagnostics", action),
   uiError: (line: number, column: number) => call("ui-error", line, column),
+  faults: () => call("faults"),
   displays: () => call("displays"),
   close: () => call("close"),
   minimize: () => call("minimize"),

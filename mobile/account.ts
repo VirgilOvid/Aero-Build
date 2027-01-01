@@ -187,6 +187,11 @@ export function createAccountService({
           data: { email: body.email, for: body.for },
         });
         return {};
+      case "report":
+        check(body.server);
+        // Without the key: nobody has to know whose error it was.
+        await ask({ server: body.server }, "POST", "/v1/faults", { data: body.fault });
+        return {};
       case "overview":
         return request("GET", "/v1/account");
       case "remove":

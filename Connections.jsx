@@ -4,8 +4,10 @@ import React from "react";
 import { ExternalLink } from "lucide-react";
 import { Choice, Row, Switch, TextField } from "./Menu.jsx";
 import { usePast } from "./pastStore.mjs";
+import { faults } from "./faults.mjs";
 import { coaches } from "./Providers";
 import { keyPages } from "./shared/keys.ts";
+import { useFaults } from "./useFaults.js";
 
 export function KeyPage({ name, label, note }) {
   return (
@@ -13,6 +15,12 @@ export function KeyPage({ name, label, note }) {
       <ExternalLink size={18} className="menu-more" />
     </Row>
   );
+}
+
+/** For this device. Off until the rider says yes. */
+export function FaultSwitch() {
+  const { may } = useFaults();
+  return <Switch label="Send error reports" note="Where Aero failed. No name, no workouts" checked={may === true} onChange={faults.allow} />;
 }
 
 /** In the settings, under About. */

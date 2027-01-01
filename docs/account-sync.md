@@ -120,11 +120,12 @@ knowing them.
 
 ## API
 
-All but the first four need `Authorization: Bearer <key>`. Errors are `{"error": "…"}` with
+All but the first five need `Authorization: Bearer <key>`. Errors are `{"error": "…"}` with
 a text for the rider.
 
 | Request | |
 | --- | --- |
+| `POST /v1/faults` | An error report, without a key: see [Error reports](error-reports.md) |
 | `POST /v1/codes` | Email a code: `email`, and `for` an `account` or a `password` |
 | `POST /v1/accounts` | Create an account: `email`, `password`, `code`, `device`, `agreed` → `key`, `account` |
 | `POST /v1/password` | Replace a forgotten password: the same → `key`, `account`. Signs out all devices |
@@ -168,6 +169,7 @@ The apps use the address in `shared/keys.ts`. For a server of your own, build th
 | `MAIL_FROM` | The sender, such as `Aero <aero@example.com>`. Its domain has to be verified at Resend |
 | `LOGIN_SECRET` | Encrypts the logins to Intervals.icu. 32 random characters or more, such as from `openssl rand -hex 32`. With another one, the devices fill them in again |
 | `OWNER_NAME`, `OWNER_CONTACT` | Who runs the server, and an email address or a page to reach them. Both are in the privacy policy and the terms. Without them, those name the project on GitHub |
+| `FAULTS_TO` | The email address that hears about new errors, once an hour at most. Without it, they are only in the database |
 | `QUOTA_MB` | Space for each account. 100 if not set, which is thousands of hours of rides |
 
 ```sh

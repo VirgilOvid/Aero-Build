@@ -17,6 +17,7 @@ import {
 } from "./updates";
 import { Updater } from "./updater";
 import { position, restoreFullscreen } from "./display";
+import { Faults } from "./faults";
 import { Diagnostics, diagnosticsFilename } from "./diagnostics";
 import { checkPicture } from "./picture";
 import {
@@ -48,6 +49,7 @@ import {
   Layout,
 } from "../shared/controls";
 import { resolveDisplays, uniqueSize } from "../shared/displays";
+import { describe, describePython } from "../shared/faults";
 import { keyPages } from "../shared/keys";
 import { HTPC, playerPath, serviceCommand } from "./htpc";
 import { serviceTrustStore } from "./certificates";
@@ -97,6 +99,9 @@ try {
 Object.assign(config, loadControls(config));
 config.miniOpacity = opacityPercent(config.miniOpacity);
 const diagnostic = new Diagnostics(store, () => config.diagnostics !== false);
+const faults = new Faults(store, app.getVersion());
+// Only looks on. Electron still shows the error.
+process.on("uncaughtExceptionMonitor", (error) => faults.keep(describe(error)));
 let main: BrowserWindow;
 let mini: BrowserWindow | null = null;
 let player: BrowserWindow | null = null;
@@ -757,6 +762,7 @@ function handlers() {
   ipc("ui-error", (line, column) =>
     diagnostic.log("ui-error", { line: Number(line), column: Number(column) }),
   );
+  ipc("faults", () => faults.take());
   ipc("open", openPlayer);
   ipc("closeMedia", closeMedia);
   ipc("editing", (active) => {
@@ -911,13 +917,15 @@ async function backend() {
       30000,
     );
     proc.stderr!.on("data", (b) => {
-      errors = (errors + b).slice(-1300);
+      errors = (errors + b).slice(-6000);
     });
     proc.on("error", reject);
     proc.on("exit", (code, signal) => {
       diagnostic.log("service-exit", { code, signal });
       clearTimeout(timer);
-      if (!ready) reject(Error(errors || "Local service stopped"));
+      // Ending Aero stops it too.
+      if (code && !quitting) faults.keep(describePython(errors) ?? { kind: "ServiceExit", text: String(code), place: [] });
+      if (!ready) reject(Error(errors.slice(-1300) || "Local service stopped"));
       else if (!quitting) {
         dialog.showErrorBox(
           "Aero",
@@ -1021,6 +1029,7 @@ app
         reason: details.reason,
         code: details.exitCode,
       });
+      if (details.reason !== "clean-exit") faults.keep({ kind: "WindowGone", text: details.reason, place: [] });
       riding = false;
       app.quit();
     });

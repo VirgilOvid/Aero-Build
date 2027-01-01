@@ -112,6 +112,8 @@ const commands = {
   signOut: () => account.signOut(),
   close: ({ password }) => account.close(password),
   overview: () => account.overview(),
+  // As in useFaults.js.
+  report: ({ fault }) => api("account", { action: "report", server: kind === "phone" ? "https://aero.test" : server, fault }),
   remove: ({ id }) => account.remove(id),
   password: ({ current, password }) => account.changePassword(current, password),
   sync: () => account.sync(),
