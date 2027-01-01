@@ -2,7 +2,7 @@
 
 ## Errors in the apps
 
-When something fails that Aero didn't expect, it notes the error, and asks once: **Send error reports?** The answer is for that device. **Send error reports** in **About** changes it. After a no, Aero keeps nothing. It never asks or sends during a ride.
+When something fails that Aero didn't expect, it notes the error, and asks once: **Send error reports?** The answer is for that device. **Send error reports** in **About** changes it. After a no, Aero keeps nothing. It never asks or sends during a ride, and nothing waits for the answer.
 
 A report has only this:
 

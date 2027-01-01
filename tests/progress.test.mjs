@@ -56,6 +56,10 @@ test("a sensor's mistake, a trainer test and a ride without power are no best", 
   assert.equal(digest({ log: {} }).best, undefined);
 });
 
+test("a recording in an unknown form has no summary, and doesn't stop the others", () => {
+  assert.deepEqual(digest({ log: { ftp: 200 }, samples: [{ t: 0, note: "x" }] }), digest({ log: {}, samples: [] }));
+});
+
 test("the heart rate counts only in steady riding with nothing harder before", () => {
   const steady = digest(ride([[600, 100, 110], [1800, 150, 130]])).pulse;
   // The first four minutes at a new power are for the heart to follow.
