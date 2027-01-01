@@ -223,3 +223,9 @@ html[data-android] .facts {
 .desk .session-recordings .item > small {
   flex: none;
 }
+.sport-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}

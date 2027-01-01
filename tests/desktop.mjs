@@ -510,6 +510,55 @@ try {
   await ride.getByText("Estimated peak VO₂", { exact: false }).waitFor();
   await shot("prescription");
   await click("Close");
+  // Runs and swims are there too. They need no plan, and get a day like a ride.
+  const shelf = w.getByRole("group", { name: "Sport" });
+  await shelf.getByRole("button", { name: "Swim" }).click();
+  await w.locator(".card", { hasText: "Easy swim" }).waitFor();
+  await shelf.getByRole("button", { name: "Run" }).click();
+  assert.equal(await w.locator(".card").count(), 12);
+  await shot("library-run");
+  await w.locator(".card", { hasText: "Threshold" }).click();
+  await length.getByRole("button", { name: "Longer" }).click();
+  assert.equal(await length.innerText(), "50 min");
+  await ride.getByText("Warm-up").waitFor();
+  await shot("library-run-open");
+  await click("Schedule");
+  await w.locator(".week-picks button").nth(3).click();
+  await w.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
+  const chosenRuns = () =>
+    w.evaluate(() => Object.values(JSON.parse(localStorage.getItem("aero:sessions")) ?? {}).filter((s) => s.own && !s.gone).map((s) => s.workout.replace(/\.\dx\d+$/, "") + (s.done ? " done" : "")));
+  assert.deepEqual(await chosenRuns(), ["run.threshold.50"]);
+  await click("Undo");
+  assert.deepEqual(await chosenRuns(), []);
+  // A runner has one on Today, and some to pick from.
+  const sportIs = async (sport) => {
+    await w.evaluate(async (sport) => {
+      const { profile } = await window.aero.readProfile();
+      await window.aero.savePreference("profile", { ...profile, sport });
+    }, sport);
+    await w.reload();
+    await open("today");
+  };
+  await sportIs("run");
+  await w.getByRole("heading", { name: "Easy run" }).waitFor();
+  await w.locator(".others button", { hasText: "Fast" }).click();
+  await w.getByRole("heading", { name: /^Fast/ }).waitFor();
+  await shot("today-run");
+  await click("Mark as done");
+  await w.getByRole("button", { name: "Not done" }).waitFor();
+  assert.deepEqual(await chosenRuns(), ["run.fast.45 done"]);
+  await click("Not done");
+  await click("Change workout");
+  await click("Choose from Library");
+  await w.locator(".card", { hasText: "Short hills" }).click();
+  await w.getByRole("dialog").getByRole("button", { name: /^Add to/ }).click();
+  await w.getByRole("heading", { name: /^Short hills/ }).waitFor();
+  assert.deepEqual(await chosenRuns(), ["run.hills.45.6"]);
+  await click("Change workout");
+  await click("Skip today");
+  assert.deepEqual(await chosenRuns(), []);
+  await sportIs("ride");
+  await open("library");
   await w.getByLabel("Search workouts").fill("Sagitta");
   await rideCards.first().click();
   await click("Rename");

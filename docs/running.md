@@ -143,6 +143,16 @@ Half marathon, regular, week 8, with runs on Saturday and Sunday. 3 h 45 of runn
 | --- | --- | --- | --- | --- | --- | --- |
 | Free | 40 min with 4 × 5 min threshold | 25 min easy, strides | 25 min easy, short hills | Bike, 60 min easy | 90 min easy | 45 min easy, the medium-long run |
 
+## Runs without a plan
+
+A plan isn't needed for a run. `offers.mjs` has the list: 12 kinds of runs and four of swims, from easy to hard.
+
+- **Today** suggests an easy run: 60% of the longest one of the last weeks, from 30 to 60 minutes, or 45 minutes if nothing is known. The runner can pick another length or kind. After a run from Intervals.icu there is no suggestion for that day.
+- **Library → Run** has every kind. A hard run has more sets with more running in the last weeks, as in a plan, and never fewer than two.
+- A run from the Library goes on today or on any other day, and replaces one that was chosen for that day before. It is checked off like a planned one.
+- A new plan keeps the chosen runs on days where it has none of its own.
+- With running as the sport, the phone has Progress in the menu. Devices opens from the pill at the top of the Library, and of Today when there is a ride.
+
 ## What it means for multisport
 
 1. **One budget.** The week has one number of hours for all sports. It starts from the last four weeks and grows by at most 10% a week, more slowly than a running plan. Runs and swims take their time from the rides.

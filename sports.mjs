@@ -213,7 +213,7 @@ const five = (minutes) => Math.floor(minutes / 5) * 5;
 
 /** A hard run in a week of `all` minutes, or "" if there is no room for two sets. `part` goes
  * from 0 to 1 in its phase, and `size` makes it smaller. */
-function hardRun(kind, minutes, all, part, size = 1) {
+export function hardRun(kind, minutes, all, part, size = 1) {
   const { rep, rest, most, cap } = RUNS[kind];
   const room = Math.max(0, minutes - 15); // Easy running before and after
   const wanted = Math.min(most, all * cap) * (0.7 + 0.3 * part) * size;
@@ -221,7 +221,8 @@ function hardRun(kind, minutes, all, part, size = 1) {
   return reps > 1 ? `run.${kind}.${minutes}.${reps}x${rep}` : "";
 }
 
-function swim(kind, minutes, { swimPace }, long) {
+/** A swim of these minutes, with as many sets as fit */
+export function swim(kind, minutes, { swimPace }, long) {
   const { meters, rest, pace, most = 40 } = SWIMS[kind];
   const size = kind === "endurance" && long ? 400 : meters;
   const one = ((size / 100) * (swimPace || USUAL.swim)) / pace + rest;
@@ -439,9 +440,11 @@ export function planSports(plan, { longest = 0, paces = {} } = {}) {
 // Changes to the plan
 
 /** A new plan takes the place of the one before. What is over or done stays, and nobody runs
- * a second time today because the plan changed. */
+ * a second time today because the plan changed. One that the athlete chose stays too, unless
+ * the plan has one for that day. */
 export function replaceSessions(sessions, fresh, from) {
-  const kept = Object.entries(sessions).filter(([, s]) => s.day < from || s.done || s.by);
+  const taken = new Set(Object.values(fresh).map((s) => sportOf(s) + s.day));
+  const kept = Object.entries(sessions).filter(([, s]) => s.day < from || s.done || s.by || (s.own && !s.gone && !taken.has(sportOf(s) + s.day)));
   const had = new Set(kept.filter(([, s]) => s.done || s.by).map(([, s]) => sportOf(s) + (s.on ?? s.day)));
   return Object.fromEntries([...kept, ...Object.entries(fresh).filter(([, s]) => !had.has(sportOf(s) + s.day))]);
 }

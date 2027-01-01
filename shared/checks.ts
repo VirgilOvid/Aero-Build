@@ -273,6 +273,7 @@ export function readItem(key: string, value: any): unknown {
       return map(plain)(meta) && number(0, 1e15)(plan) ? { workout, meta, plan } : undefined;
     }
     case "session":
+    case "own":
       return (readers.sessions({ [id]: value }) as Record<string, unknown>)[id];
     case "workout":
       return mine(readWorkout(value));

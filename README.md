@@ -53,6 +53,7 @@ Bluetooth devices remain selectable after repeated scans. Manual connections tak
 - **Similar**, in the details of a workout, searches all sources for a similar training focus. Compare easier, harder, shorter or longer rides and return to your filters with **Back to results**.
 - The suggestion on **Today** considers progression and readiness. When it is an easy ride because of your recent load, **Ride hard anyway** overrides it. Library searches work independently unless you select **More → Suggested today**.
 - On a computer, **Today** also has up to two alternates for a planned ride: the same kind of training, as long and about as hard. The planned ride stays one click away. On a day without a plan, **Train now** has an endurance, a steady and a punchy ride near your levels. They change every day.
+- With running as your sport, **Today** has an easy run on a day without a plan, and others to pick from. **Library → Run** has all of them, and **Library → Swim** has swims. Each can be longer or shorter, and go on any day of the calendar. [Runs without a plan](docs/running.md#runs-without-a-plan)
 
 ## Linux beta 0.4.3
 

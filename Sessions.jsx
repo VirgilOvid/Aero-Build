@@ -15,14 +15,14 @@ import "./sessions.css";
 const from = (share) => share * 100 + "%";
 
 /** The bars of a workout with the pace of its main parts on the left. */
-function PaceChart({ workout, profile, height = 130 }) {
+export function PaceChart({ workout, profile, height = 130 }) {
   const { sport, steps, intervals } = workout;
   const own = sport === "run" ? profile.runPace : profile.swimPace;
   const top = Math.max(118, ...intervals.map((b) => b.pctFtp + 6));
   const minutes = steps.reduce((n, s) => n + s.sec, 0) / 60;
   const [seconds] = shownPace(sport, own || 0, profile.imperial);
   // The first step and the sets, if both labels have room.
-  const marks = [steps[0], steps.find((s) => s.set)].filter((s, i, all) => s && s.pace <= 1.1 && !s.feel && (!i || s.effort - all[0].effort > 12));
+  const marks = [steps[0], steps.find((s) => s.set)].filter((s, i, all) => s && s.pace <= 1.1 && !s.feel && (!i || ((s.effort - all[0].effort) / top) * (height - 20) > 11));
   return (
     <div className="power-chart pace-chart" style={{ height }}>
       <div className="power-watts">
@@ -216,7 +216,7 @@ export function SessionDialog({ s, today, profile, sessions, onMove, onPick, onC
   );
 }
 
-/** The run of today, on a day without a ride. Both builds have it where the ride would be. */
+/** The run of today, where the ride would be. Both builds have it. */
 export function TodayRun({ desk, s, today, profile, sessions, children }) {
   return (
     <>
@@ -226,7 +226,13 @@ export function TodayRun({ desk, s, today, profile, sessions, children }) {
       {(!s.by || children) && (
         <div className={desk ? "line" : "today-actions"}>
           {!s.by && (
-            <button type="button" className={desk ? (s.done ? "btn big" : "btn go big") : "today-start" + (s.done ? " quiet" : "")} data-pad-first onClick={() => sessions.check(s.id, !s.done)}>
+            <button
+              type="button"
+              className={desk ? (s.done ? "btn big" : "btn go big") : "today-start" + (s.done ? " quiet" : "")}
+              data-pad-first
+              // A suggestion is only on the calendar once it's done.
+              onClick={() => (s.offered ? sessions.add(s.day, s.workout.id, true) : sessions.check(s.id, !s.done))}
+            >
               {!s.done && <Check size={20} strokeWidth={3} />} {s.done ? "Not done" : "Mark as done"}
             </button>
           )}
@@ -380,7 +386,7 @@ export function SessionRows({ list, today, profile, sessions, onMove, onPick }) 
 export const SessionLine = ({ s, show }) => (
   <small className="session-mini" data-state={s.state || undefined}>
     <SportIcon sport={s.sport} size={14} />
-    <span>{[show !== "time" && s.workout.name, show && span(s.workout.durationMin)].filter(Boolean).join(" · ")}</span>
+    <span>{[show !== "time" && s.workout.name, show !== "name" && span(s.workout.durationMin)].filter(Boolean).join(" · ")}</span>
     {isChecked(s) && <Check size={13} strokeWidth={3} />}
   </small>
 );

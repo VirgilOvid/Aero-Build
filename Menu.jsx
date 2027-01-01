@@ -267,28 +267,33 @@ export function CatalogField({ profile, setProfile }) {
 /** The length of a ride, in quarters of an hour. Nothing for a workout that has only one. */
 export function Length({ workout, onChange }) {
   if (!workout.least) return null;
-  const step = (way, name, Icon) => {
+  const to = (way) => {
     const next = stepLength(workout, way);
-    return (
-      <button
-        type="button"
-        className="menu-step"
-        aria-label={name}
-        disabled={!next}
-        onClick={() => {
-          haptic();
-          onChange(next);
-        }}
-      >
-        <Icon size={18} />
-      </button>
-    );
+    return next && (() => onChange(next));
   };
+  return <LengthSteps text={span(workout.durationMin)} less={to(-1)} more={to(1)} />;
+}
+/** A length with a button on each side. Without `less` or `more` it's the last one. */
+export function LengthSteps({ text, less, more }) {
+  const step = (run, name, Icon) => (
+    <button
+      type="button"
+      className="menu-step"
+      aria-label={name}
+      disabled={!run}
+      onClick={() => {
+        haptic();
+        run();
+      }}
+    >
+      <Icon size={18} />
+    </button>
+  );
   return (
     <span className="length" role="group" aria-label="Length">
-      {step(-1, "Shorter", Minus)}
-      <b role="status">{span(workout.durationMin)}</b>
-      {step(1, "Longer", Plus)}
+      {step(less, "Shorter", Minus)}
+      <b role="status">{text}</b>
+      {step(more, "Longer", Plus)}
     </span>
   );
 }

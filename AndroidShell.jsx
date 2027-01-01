@@ -4,20 +4,23 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Bluetooth, Settings2, X } from "lucide-react";
 import { useBack } from "./back.mjs";
 import { haptic } from "./platform.mjs";
-import { CalendarIcon, LibraryIcon, PlanIcon, ShipIcon, TodayIcon } from "./space/look.jsx";
-import { useSpaceOn } from "./space/on.jsx";
+import { CalendarIcon, LibraryIcon, PlanIcon, ProgressIcon, ShipIcon, TodayIcon } from "./space/look.jsx";
 
 const destinations = [
   { id: "today", label: "Today", icon: TodayIcon },
   { id: "library", label: "Library", icon: LibraryIcon },
   { id: "calendar", label: "Calendar", icon: CalendarIcon },
   { id: "planner", label: "Plan", icon: PlanIcon },
-  { id: "devices", label: "Devices", icon: Bluetooth },
 ];
-/** The space game has a tab, in place of Devices, which then opens from the pill at the top. */
-const spaceTabs = [...destinations.slice(0, -1), { id: "ship", label: "Ship", icon: ShipIcon }];
-const inner = { profile: "Athlete profile", settings: "Settings", progress: "Progress" };
-const spaceInner = { ...inner, devices: "Devices" };
+const LAST = {
+  devices: { id: "devices", label: "Devices", icon: Bluetooth },
+  progress: { id: "progress", label: "Progress", icon: ProgressIcon },
+  ship: { id: "ship", label: "Ship", icon: ShipIcon },
+};
+/** The last tab is Devices, until the space game needs one. A runner has Progress there. Then
+ * Devices opens from the pill at the top. */
+export const lastTab = (sport, space) => (space ? "ship" : sport === "run" ? "progress" : "devices");
+const inner = { profile: "Athlete profile", settings: "Settings", progress: "Progress", devices: "Devices" };
 
 /** The on-screen keyboard takes a large part of the height, and no width. */
 function useKeyboard() {
@@ -39,12 +42,11 @@ function useKeyboard() {
 }
 
 /** A bottom bar in portrait. In landscape the same buttons form a side rail. */
-export function NavBar({ active, onSelect, connected }) {
+export function NavBar({ active, last, onSelect, connected }) {
   const keyboard = useKeyboard();
-  const space = useSpaceOn();
   return (
     <nav className={"nav-bar" + (keyboard ? " nav-bar-covered" : "")} aria-label="Main">
-      {(space ? spaceTabs : destinations).map(({ id, label, icon: Icon }) => (
+      {[...destinations, LAST[last]].map(({ id, label, icon: Icon }) => (
         <button
           key={id}
           data-pad-page={id}
@@ -70,9 +72,8 @@ export function NavBar({ active, onSelect, connected }) {
 }
 
 /** `inside` is the name of a page within a tab, such as the editor of the plan. */
-export function AppBar({ active, inside, profile, status, ready, onSelect, onUp }) {
-  const page = (useSpaceOn() ? spaceInner : inner)[active];
-  const title = inside || page;
+export function AppBar({ active, last, inside, profile, status, ready, onSelect, onUp }) {
+  const title = inside || (active !== last && inner[active]);
   return (
     <header className="app-bar">
       {title && (
@@ -81,9 +82,9 @@ export function AppBar({ active, inside, profile, status, ready, onSelect, onUp 
         </button>
       )}
       <h1 className="flex-1 truncate">
-        {title ?? destinations.find((d) => d.id === active).label}
+        {title || [...destinations, LAST[last]].find((d) => d.id === active).label}
       </h1>
-      {active !== "devices" && !title && (
+      {active !== "devices" && !title && status && (
         <button className="status-pill" onClick={() => onSelect("devices")}>
           <span
             className={
