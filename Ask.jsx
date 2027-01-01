@@ -1,6 +1,8 @@
 // A yes-or-no question. The desktop asks it in the page, where a controller can answer it too.
-// The phone has its own box for it.
+// The phone has its own box for it. That one stops the page until the answer, so it is only for
+// a question right after a tap.
 import React, { useSyncExternalStore } from "react";
+import { Sheet } from "./AndroidShell.jsx";
 import { Dialog } from "./Desk.jsx";
 import { android } from "./platform.mjs";
 
@@ -17,8 +19,10 @@ function subscribe(heard) {
 
 /** Whether the rider says yes. `yes` is the button for it. An empty line ends the question,
  * and what follows is about it. */
-export async function ask(question, yes) {
-  if (android) return confirm(question);
+export const ask = async (question, yes) => (android ? confirm(question) : askInPage(question, yes));
+
+/** The same while everything behind it goes on, also on the phone. */
+export function askInPage(question, yes) {
   asked?.answer(false);
   return new Promise((answer) => show({ question, yes, answer }));
 }
@@ -35,13 +39,25 @@ export function Question() {
     show(null);
     now.answer(yes);
   }
+  const lines = more.map((text) => (
+    <p key={text} className="sub">
+      {text}
+    </p>
+  ));
+  if (android)
+    return (
+      <Sheet
+        key={now.question}
+        label={question}
+        onClose={() => answer(false)}
+        footer={<button onClick={() => answer(true)}>{now.yes}</button>}
+      >
+        {lines}
+      </Sheet>
+    );
   return (
     <Dialog key={now.question} label={question} onClose={() => answer(false)}>
-      {more.map((text) => (
-        <p key={text} className="sub">
-          {text}
-        </p>
-      ))}
+      {lines}
       <div className="line answers">
         <button type="button" className="btn" data-pad-first onClick={() => answer(false)}>
           Cancel

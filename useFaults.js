@@ -1,13 +1,14 @@
 // Asks whether to send reports of errors, and sends them (faults.mjs).
 import { useEffect, useSyncExternalStore } from "react";
 import { SERVER } from "./account.mjs";
-import { ask } from "./Ask.jsx";
+import { askInPage } from "./Ask.jsx";
 import { faults } from "./faults.mjs";
 import { api } from "./services.mjs";
 
 faults.setup({
   call: (fault) => api("account", { action: "report", server: SERVER, fault }),
-  question: () => ask("Send error reports?\n\nThey say where in Aero something failed. No name, no workouts.", "Send"),
+  // Nobody tapped anything for this one, so nothing may wait for the answer.
+  question: () => askInPage("Send error reports?\n\nThey say where in Aero something failed. No name, no workouts.", "Send"),
 });
 
 export const useFaults = () => useSyncExternalStore(faults.subscribe, faults.get);

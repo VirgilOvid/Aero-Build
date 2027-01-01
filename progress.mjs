@@ -113,7 +113,7 @@ function pulseSeconds(samples) {
 
 /** Everything that this page needs from the seconds of a ride. */
 export function digest({ log, workout, samples }) {
-  if (workout?.isTrainerTest || !samples?.length) return { v: DIGEST };
+  if (workout?.isTrainerTest || !samples?.length || !samples.every(Array.isArray)) return { v: DIGEST };
   const beats = pulseSeconds(samples);
   if (!samples.every((row) => Number.isFinite(row[1]))) return { v: DIGEST, beats };
   const pieces = parts(samples.map((row) => (row[1] >= 0 && row[1] <= MOST_WATTS ? row : [row[0], 0, row[2]])));
