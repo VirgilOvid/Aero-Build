@@ -1540,9 +1540,9 @@ function AeroTrainerApp({ notice, onRestore }) {
           ? "Done today"
         : rest && !main
           ? offToday ? "Paused" : ""
-          : meta && planMeta.config.startDate <= today
+          : meta && planMeta?.config.startDate <= today
             ? `${meta.weekRole === "Deload" ? "Easy week" : meta.phase}, week ${meta.week} of ${planMeta.config.totalWeeks}`
-            : planned
+            : planned || main
               ? "Planned"
               : own
                 ? "Chosen"

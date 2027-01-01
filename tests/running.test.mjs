@@ -7,7 +7,7 @@ import { calendarOf, nextSession, onlyHere, withSports } from "../sessions.mjs";
 import { partsOf, pausedCount, pauseSessions, planSports, sportWorkout } from "../sports.mjs";
 import { comeBack, daysAway, takeTimeOff, withoutTimeOff } from "../timeoff.mjs";
 import { workout } from "../training.mjs";
-import { isRunning, runLevel, runWarning, sportOfGoal, usualWeeks } from "../volume.mjs";
+import { isRunning, longerRides, runLevel, runWarning, sportOfGoal, usualWeeks } from "../volume.mjs";
 
 const library = BUILTIN.map(workout);
 const START = "2027-01-04"; // A Monday
@@ -37,12 +37,12 @@ const DAYS = [
   [[2, 3, 4, 6, 0], { 5: 60 }],
   [[1, 2, 3, 4, 5, 6, 0], {}],
   [[1, 3, 5, 6], { 2: 90, 4: 45, 0: 120 }],
-  [[1, 2, 4, 6], { 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 6: 60, 0: 60 }],
+  [[1, 2, 4, 6], { 1: 60, 2: 45, 3: 60, 4: 30, 5: 60, 6: 60, 0: 90 }],
   [[5, 6, 0], { 1: 60 }],
 ];
 
 test("The rules hold for every race, set of days and starting point", () => {
-  const seen = { hard: 0, rides: 0, mediumLong: 0 };
+  const seen = { hard: 0, rides: 0, doubles: 0, mediumLong: 0 };
   for (const disciplineId of GOALS)
     for (const [runDays, dayMinutes] of DAYS)
       for (const [minutes, longest] of STARTS)
@@ -55,10 +55,16 @@ test("The rules hold for every race, set of days and starting point", () => {
             const biggest = { run: 0, long: 0 };
             weeks.forEach((week, i) => {
               const at = `${name} week ${week.week}`;
-              assert.ok(week.days.some((d) => !d.ride && !d.run), at + " has no free day");
-              // The bike is easy, and has its own days.
+              // One day has no run, and is free if the runner doesn't ride on all of the others.
+              assert.ok(week.runs.length < 7, at);
+              if (new Set([...runDays, ...Object.keys(dayMinutes).map(Number)]).size < 7 || !Object.keys(dayMinutes).length)
+                assert.ok(week.days.some((d) => !d.ride && !d.run), at + " has no free day");
+              // The bike is easy, and on the runner's days, also those with a run.
               for (const d of week.days) {
-                assert.ok(!(d.ride && d.run), `${at}: a run and a ride on ${d.date}`);
+                if (weeks[i + 1]) assert.equal(!!d.ride, !!dayMinutes[d.dow], `${at}: ${d.date}`);
+                if (d.ride && week.weekRole === "Build") assert.equal(d.ride.durationMin, Math.min(90, dayMinutes[d.dow]), `${at}: ${d.date}`);
+                assert.ok(!(d.ride?.durationMin > 90), `${at}: ${d.date}`);
+                seen.doubles += !!(d.ride && d.run);
                 assert.ok(!d.ride?.isKeyStress && !d.ride?.isRampTest && !(d.ride?.zone > 2), `${at}: ${d.ride?.id}`);
                 seen.rides += !!d.ride;
               }
@@ -110,7 +116,7 @@ test("The rules hold for every race, set of days and starting point", () => {
             assert.ok(sessions.filter((s) => daysBetween(s.day, ends) <= 3).every((s) => !sportWorkout(s.workout).isHard), name);
             assert.ok(sessions.length > totalWeeks, name);
           }
-  assert.ok(seen.hard > 5000 && seen.rides > 5000 && seen.mediumLong > 1000, JSON.stringify(seen));
+  assert.ok(seen.hard > 5000 && seen.rides > 5000 && seen.doubles > 5000 && seen.mediumLong > 1000, JSON.stringify(seen));
 });
 
 test("Hard running starts with speed, goes on with threshold and ends with the pace of the race", () => {
@@ -155,6 +161,43 @@ test("A plan needs no bike, and the bike gets the time of the shorter long run",
   assert.ok(Math.min(...ride("Deload")) > Math.max(...ride("Build")), JSON.stringify([ride("Deload"), ride("Build")]));
   // The runs are the same.
   assert.deepEqual(without.sessions.map((s) => [s.day, s.workout]), make().sessions.map((s) => [s.day, s.workout]));
+});
+
+test("A runner can have up to 10 hours a week, and the bike on every day", () => {
+  const every = { 0: 45, 1: 45, 2: 45, 3: 45, 4: 45, 5: 45, 6: 45 };
+  const most = ({ weeks }) => Math.max(...weeks.map((w) => w.run));
+  for (const disciplineId of GOALS)
+    for (const mastersMode of [false, true])
+      for (const runHours of [8, 10]) {
+        const made = make({ disciplineId, mastersMode, runHours, minutes: 300, longest: 100, totalWeeks: 20, runDays: [1, 2, 3, 4, 6, 0], dayMinutes: every });
+        const name = `${disciplineId} ${runHours} ${mastersMode}`;
+        assert.ok(Math.abs(most(made) - runHours * 60) <= 15, `${name}: ${most(made)}`);
+        for (const [i, week] of made.weeks.entries()) {
+          assert.equal(week.days.filter((d) => d.ride).length, 7, name);
+          assert.ok(week.runs.length === 6 && week.runs.every((r) => r.minutes <= 160), name);
+          // No easy run gets very long.
+          assert.ok(week.runs.every((r) => r.minutes <= 95 || r.mediumLong || r.dow === made.plan.sports.longRun), `${name}: ${week.runs.map((r) => r.id)}`);
+          assert.ok(week.runs.filter((r) => r.hard).reduce((n, r) => n + r.reps * r.size, 0) <= week.run * 0.21 + 1, name);
+          if (i && week.weekRole === "Build") assert.ok(week.run <= Math.max(...made.weeks.slice(0, i).map((w) => w.run)) + 55, `${name} week ${week.week}: ${week.run}`);
+        }
+      }
+  // The days say how much there's room for, and what the wish needs.
+  const few = make({ disciplineId: "run_10k", runHours: 10, minutes: 300, longest: 100, totalWeeks: 20, runDays: [2, 4, 6, 0] });
+  assert.equal(few.plan.sports.needs, 6);
+  assert.ok(most(few) > 390 && most(few) <= 420, most(few));
+  assert.equal(make().plan.sports.needs, 0);
+  // Not more than 10 hours, but somebody who runs more keeps it.
+  const of = (runHours, minutes) => most(make({ disciplineId: "run_marathon", runHours, minutes, longest: 150, totalWeeks: 20, runDays: [1, 2, 3, 4, 6, 0] }));
+  assert.ok(of(20, 300) <= 600 && of(undefined, 540) >= 520, `${of(20, 300)} ${of(undefined, 540)}`);
+  // Next to a goal on the bike, there is less.
+  assert.ok(most(make({ disciplineId: "gran_fondo", runHours: 10, dayMinutes: { 5: 60, 6: 120 } })) <= 240);
+});
+
+test("The bike gets longer in easy weeks, first on days without a run", () => {
+  assert.deepEqual(longerRides({ 1: 60, 2: 45, 5: 60 }, 200, [2]), { 1: 75, 2: 45, 5: 75 });
+  assert.deepEqual(longerRides({ 2: 45, 5: 90 }, 170, [2]), { 2: 75, 5: 90 });
+  assert.deepEqual(longerRides({ 2: 90 }, 200, [2]), { 2: 90 });
+  assert.deepEqual(longerRides({}, 30, []), {});
 });
 
 test("The long run is on the runner's day", () => {

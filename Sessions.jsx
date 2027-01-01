@@ -76,8 +76,7 @@ export const Plan = ({ workout, profile }) => (
 
 /** "45 min • 4:40–4:50 /km": the length and the pace of the main part */
 export function inBrief({ workout }, profile) {
-  const main = workout.steps.find((s) => s.set) ?? workout.steps[0];
-  return [span(workout.durationMin), aimOf(workout.sport, main, profile)].join(" • ");
+  return [span(workout.durationMin), aimOf(workout.sport, workout.main, profile)].join(" • ");
 }
 /** What was done of it, as "38 of 45 min" */
 export const doneText = (s) =>

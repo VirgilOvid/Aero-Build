@@ -4,7 +4,7 @@ import { maxMinutes } from "./focused.mjs";
 import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, steadyAt, tooMuchFor } from "./levels.mjs";
 import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
-import { fitRides, isRunning, runDaysFor, runLevel, sportDays, sportWeeks, taperWeeks } from "./volume.mjs";
+import { CROSS, fitRides, isRunning, longerRides, runDaysFor, runLevel, sportDays, sportWeeks, taperWeeks } from "./volume.mjs";
 
 // ============================================================================
 // 1. DISCIPLINE & PHASE CATALOG (Aligned with Training Plans.docx)
@@ -888,7 +888,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   const runner = isRunning(discipline.id) ? (config.runLevel ?? runLevel(now.run, discipline.id)) : null;
   const [includeRampTest, retest] = [firstTest, testAgain].map((test) => test && runner === null);
   const cycleLen = mastersMode || (runner === null ? isMastersOrBeginner : runner < 2) ? 3 : 4; // 2:1 vs 3:1
-  const given = Object.fromEntries(Object.entries(available).map(([d, t]) => [d, t > 0 ? dayLimit(t) : 0]));
+  const given = Object.fromEntries(Object.entries(available).map(([d, t]) => [d, t > 0 ? Math.min(runner === null ? Infinity : CROSS.most, dayLimit(t)) : 0]));
   const chosenDays = rideDays
     ? [0, 1, 2, 3, 4, 5, 6].filter((d) => rideDays.includes(d))
     : Object.keys(given).map(Number).filter((d) => given[d] > 0);
@@ -901,7 +901,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   // With runs or swims, all sports share the days, the time and the hard workouts of a week.
   const sports =
     runDays.length || swimDays.length
-      ? sportDays({ rideDays: chosenDays, long, runDays, swimDays, disciplineId: discipline.id, experience, mastersMode, now, level: runner ?? undefined, longOn: longRunDay })
+      ? sportDays({ rideDays: chosenDays, long, runDays, swimDays, disciplineId: discipline.id, experience, mastersMode, now, level: runner ?? undefined, longOn: longRunDay, runHours: config.runHours })
       : null;
   const days = sports?.ride ?? chosenDays;
   const weekMinutes = rideDays
@@ -1027,7 +1027,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
       config: { ...config, disciplineId: discipline.id, experience },
     });
   shared?.forEach(({ ride }, wk) => {
-    lengths[wk] = outline[wk].weekRole === "Taper" && wk ? lengths[wk - 1] : fitRides(lengths[wk], ride, long);
+    lengths[wk] =
+      outline[wk].weekRole === "Taper" && wk ? lengths[wk - 1] : runner === null ? fitRides(lengths[wk], ride, long) : longerRides(lengths[wk], ride, sports.run);
   });
   const [firstWeek, fullWeek] = [lengths[Math.min(current, totalWeeks - 1)], lengths.at(-1)];
   const most = (minutes, some = days) => Math.max(0, ...some.map((d) => minutes[d]));

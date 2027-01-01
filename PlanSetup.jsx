@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useBack } from "./back.mjs";
 import { Group } from "./Menu.jsx";
 import {
-  CrossFields, DayFields, dayNames, FitnessFields, GoalFields, Phases, ReplaceField, RunFields, shortDate, span, SportFields, weekTime,
+  CrossFields, DayFields, dayNames, FitnessFields, GoalFields, Phases, ReplaceField, RunFields, runWeek, shortDate, span, SportFields, weekTime,
 } from "./PlanFields.jsx";
 import { PlanWeeks } from "./PlanPage.jsx";
 import Setup from "./Setup.jsx";
@@ -20,10 +20,21 @@ function sportText({ sports }, runDays) {
   ];
 }
 
+/** What a runner's wish needs, if the plan doesn't get to it. */
+function needText({ runHours, preview: { sports } }) {
+  if (!sports.needs || Math.max(...sports.weeks.map((w) => w.run)) > runHours * 60 - 15) return "";
+  return `${span(runHours * 60)} needs ${sports.run.length < sports.needs ? sports.needs + " days to run" : "more weeks"}`;
+}
+
 /** What the chosen days make of a week. */
-function weekText({ sport, days, daysError, preview, runDays }) {
+function weekText(plan) {
+  const { sport, days, daysError, preview, runDays } = plan;
   if (daysError) return daysError;
-  if (sport === "run") return [weekTime(preview), ...sportText(preview, runDays)].filter(Boolean).join(" • ");
+  if (sport === "run") {
+    const { run, ride, swim } = preview.sports;
+    const full = new Set([...run, ...ride, ...swim]).size === 7;
+    return [needText(plan), runWeek(preview), ...sportText(preview, runDays), full && "No rest day"].filter(Boolean).join(" • ");
+  }
   const { long, hard } = preview.shape;
   const [from, to] = preview.growth.long;
   const parts = [
