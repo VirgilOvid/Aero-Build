@@ -2,7 +2,7 @@
 // its day, and how hard it was. A road isn't a trainer, so this looks for the planned
 // intervals anywhere in the ride instead of comparing it second by second.
 import {match} from "./riderData.mjs";
-import { kindOf, levelFrom, PROGRESS, riddenLevel, shortfall, workRuns } from "./levels.mjs";
+import { kindOf, levelFrom, PROGRESS, riddenLevel, workRuns } from "./levels.mjs";
 import { addDaysStr } from "./planner.mjs";
 import { rideSummary } from "./training.mjs";
 
@@ -217,12 +217,12 @@ export function candidates({ activities, logs, plans, find, today, from, compare
 /** Whether the planned ride of a day is done already. */
 export const isDone = (workout, day, logs) => !!workout && logs.some((log) => log.dateLabel === day && log.workoutId === workout.id);
 /** What a day stands for: its planned ride, or what was ridden instead once the day is over.
- * A walk doesn't take the place of a ride.
- * A ride that was cut short isn't done. */
+ * A walk doesn't take the place of a ride. One that was cut short counts too: its time is
+ * beside it. */
 export function dayShows({ key, plan, rides, external }, today) {
   const ridden = rides[0] ?? external.find(onBike) ?? (plan ? undefined : external[0]);
   const tried = plan ? rides.filter((log) => isDone(plan, key, [log])) : [];
   if (plan && (tried.length || !ridden || key >= today))
-    return { plan, done: tried.some((log) => shortfall(log, plan) !== "early") };
+    return { plan, done: tried.length > 0 };
   return { ridden, done: !!ridden };
 }

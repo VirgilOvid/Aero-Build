@@ -39,7 +39,7 @@ import PlanChange, { planQuestion } from "./PlanChange.jsx";
 import TimeOff from "./TimeOff.jsx";
 import { adaptPlan, applyChanges, countOn } from "./adapt.mjs";
 import { doubtTest, ftpAdvice, ftpReason, learnRatio, rampRatio } from "./ftp.mjs";
-import { byLevel, kindOf, lowestFirst, levelsLost, shortfall, USUAL_EFFORT } from "./levels.mjs";
+import { brokenOff, byLevel, cutShort, kindOf, lowestFirst, levelsLost, USUAL_EFFORT } from "./levels.mjs";
 import { moveHard, recoverySigns, undoMove, USUAL_DAYS } from "./recovery.mjs";
 import { daysRidden, dayShows, isDone, longestRide, nameOf, recentMinutes, sameRide } from "./outside.mjs";
 import { daysAway, keepGoing, replacePlan, takeTimeOff, withoutTimeOff } from "./timeoff.mjs";
@@ -55,10 +55,10 @@ import { useSessions } from "./useSessions.js";
 import { offerId } from "./offers.mjs";
 import { Recordings } from "./Sessions.jsx";
 import { SportLibrary, SportTabs } from "./SportLibrary.jsx";
-import { kindOf as sportKind } from "./totals.mjs";
+import { kindOf as sportKind, timeOf } from "./totals.mjs";
 import { sportOfGoal } from "./volume.mjs";
 import { useLevels } from "./useLevels.js";
-import { notIn } from "./past.mjs";
+import { FIRST, notIn } from "./past.mjs";
 import { past as pastStore, usePast } from "./pastStore.mjs";
 import { useIcuPlan } from "./useIcuPlan.js";
 import { useOutside } from "./useOutside.js";
@@ -172,6 +172,11 @@ class ErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+/** Somebody may still come back to the cool-down. */
+const COME_BACK = 30 * 60e3;
+/** Whether a ride has all of its work. A ramp test has its own question, about the FTP. */
+const rodeAll = (ride) => !!ride && !ride.workout.isRampTest && !cutShort({ ...ride, seconds: ride.elapsedSec }, ride.workout, ride.samples);
 
 /** Under an error that stopped the screen, until the rider has answered. */
 function SendReport() {
@@ -1219,6 +1224,16 @@ function AeroTrainerApp({ notice, onRestore }) {
   const pendingUnfinished =
     pending?.elapsedSec <
     (pending?.intervals ?? pending?.workout.intervals)?.reduce((n, b) => n + b.durationSec, 0);
+  /** A ride as the questions need it. */
+  const toSave = (ride) => rideSummary({ ...ride, ftp: ride.ftp ?? profile.ftp });
+  const waits = useMemo(() => (pending?.samples?.length ? toSave(pending) : null), [pending, profile.ftp]);
+  const pendingCut = useMemo(() => !!waits && !rodeAll(waits), [waits]);
+  /** For the calendar, which also shows a ride that waits. */
+  const unsavedRide = useMemo(() => {
+    if (!waits) return null;
+    const { workout, start, elapsedSec: seconds, tss, avgWatts } = waits;
+    return { id: "pending", unsaved: true, workoutId: workout.id, name: workout.name, dateLabel: dayKey(0, start), start, seconds, tss, avgWatts };
+  }, [waits]);
   const resumePending = () =>
     launch({ workout: pending.workout, scale: pending.intensityPct, resume: pending });
   /** What a ramp test found. */
@@ -1240,11 +1255,18 @@ function AeroTrainerApp({ notice, onRestore }) {
     setApplyRampFtp(!!test?.sufficientData && !test.doubt);
     setRpeSummary(summary);
   }
-  const savePending = () =>
-    finishRide(rideSummary({ ...pending, ftp: pending.ftp ?? profile.ftp }));
-  /** Closed without an answer: the ride waits on Today. */
+  const savePending = () => finishRide(toSave(pending));
+  // Aero was closed during a ride, or before the questions were answered. What can still go
+  // on waits on Today for the rest of its day.
+  useEffect(() => {
+    if (!archiveReady || !waits || rpeSummary || activeWorkoutSession) return;
+    const over = rodeAll(waits) && (!pendingUnfinished || Date.now() - waits.samples.at(-1)[0] > COME_BACK);
+    if (over || dayKey(0, waits.start) < dayKey()) finishRide(waits);
+  }, [archiveReady]);
+  /** Every ride counts, however short. Closed without the button, it is saved with the
+   * answers that are there. Only the FTP of a ramp test needs the button. */
   async function closeRide() {
-    if (saving) return;
+    if (saving || (await handleSaveRpe(false))) return;
     try {
       setPending(await recordings("get", "pending"));
       setRpeSummary(null);
@@ -1269,7 +1291,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       })
       .catch((e) => showToast(e.message));
   }
-  async function handleSaveRpe() {
+  async function handleSaveRpe(useFtp = applyRampFtp) {
     if (!rpeSummary || saving) return;
     setSaving(true);
     try {
@@ -1330,7 +1352,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       const added = spaceOn && space.bank(savedLog, workout, samples);
       const kept = savedLog;
       setLogs((prev) => [kept, ...prev]);
-      if (rampResult?.sufficientData && applyRampFtp) {
+      if (rampResult?.sufficientData && useFtp) {
         changeFtp(rampResult.calculatedFtp, { ridden: riddenToday || (log.dateLabel === today && log.workoutId === plans[today]) });
       } else if (rampResult?.sufficientData && rampResult.doubt === "rides") {
         setProfile((prev) => ({ ...prev, ftpToMapRatio: learnRatio(prev, prev.ftp, rampResult.mapWatts) }));
@@ -1375,7 +1397,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       setApplyRampFtp(false);
       const fitNote = android ? "" : savedLog.fitFilename ? "" : " • FIT file not saved. Save it from Calendar.";
       const note =
-        (rampResult?.sufficientData && applyRampFtp
+        (rampResult?.sufficientData && useFtp
           ? `New FTP: ${rampResult.calculatedFtp} W`
           : adaptation?.summary || "Ride saved") +
           syncNote +
@@ -1383,6 +1405,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       // The screen that shows what the ride paid has the note.
       if (spaceOn) setBanked((shown) => shown && { ...shown, note: note.replace(/^Ride saved( • )?/, "") });
       else showToast(note);
+      return true;
     } catch (e) {
       showToast("Save failed • " + e.message);
     } finally {
@@ -1558,7 +1581,8 @@ function AeroTrainerApp({ notice, onRestore }) {
     const own = !planned && chosen?.day === today && find(chosen.id);
     // Another ride on the same day doesn't undo the planned one.
     const rides = recentLogs.filter((l) => l.dateLabel === today);
-    const ridden = rides.find((l) => l.workoutId === (planned || own || {}).id) ?? rides[0];
+    const longest = (list) => list.reduce((most, l) => (!most || l.seconds > most.seconds ? l : most), undefined);
+    const ridden = longest(rides.filter((l) => l.workoutId === (planned || own || {}).id)) ?? longest(rides);
     const coming = Object.keys(plans)
       .filter((key) => key > today && planMeta?.dayMeta?.[key] && find(plans[key]))
       .sort()[0];
@@ -1568,7 +1592,7 @@ function AeroTrainerApp({ notice, onRestore }) {
     const fixed = planned || own || (ridden && find(ridden.workoutId));
     const workout = rest ? null : fixed || primaryWorkout;
     const done = !!workout && ridden?.workoutId === workout.id;
-    const short = done && shortfall(ridden, workout) === "early";
+    const short = done && brokenOff(ridden, workout);
     const others = sessions.days[today] ?? [];
     const ran = sport === "run" && history.some((a) => a.day === today && sportKind(a) === "run");
     // A runner without a plan gets a run, as a cyclist gets a ride, until there was one.
@@ -1636,7 +1660,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       ran,
       sport,
       kicker: short
-        ? `${Math.round(ridden.seconds / 60)} of ${workout.durationMin} min done`
+        ? `${ridden.seconds < 60 ? timeOf(ridden.seconds).join(" ") : Math.round(ridden.seconds / 60)} of ${workout.durationMin} min done`
         : done
           ? "Done today"
         : rest
@@ -1693,7 +1717,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           key,
           workout: plan,
           name: ridden && title({ ...ridden, name: nameOf(ridden) }),
-          minutes: plan ? plan.durationMin : ridden?.seconds > 0 ? ridden.seconds / 60 : null,
+          seconds: (plan && done ? day.rides.reduce((n, l) => n + (isDone(plan, key, [l]) ? l.seconds : 0), 0) : 0) || (plan ? plan.durationMin * 60 : ridden?.seconds > 0 ? ridden.seconds : null),
           done,
           off: !!timeOff && key >= timeOff.from && key <= timeOff.to,
           update: needsUpdate(CALENDAR_LIBRARY, plans[key]),
@@ -1721,13 +1745,13 @@ function AeroTrainerApp({ notice, onRestore }) {
             <Notice
               actions={
                 <>
-                  {pendingUnfinished && action("Resume paused", resumePending, true)}
-                  {action("Save ride", savePending, !pendingUnfinished)}
+                  {pendingUnfinished && action("Resume paused", resumePending, pendingCut)}
+                  {action("Save ride", savePending, !pendingUnfinished || !pendingCut)}
                   {action("Discard", discardPending)}
                 </>
               }
             >
-              <b>{pendingUnfinished ? "Unfinished ride" : "Unsaved ride"}</b> · {title(pending.workout)}, {formatTime(pending.samples.length)}
+              <b>{pendingUnfinished && pendingCut ? "Unfinished ride" : "Unsaved ride"}</b> · {title(pending.workout)}, {formatTime(pending.samples.length)}
             </Notice>
           )}
           {!profile.saved && !planned?.isRampTest && (sport !== "run" || planned) && (
@@ -2100,8 +2124,10 @@ function AeroTrainerApp({ notice, onRestore }) {
               plans={plans}
               planMeta={planMeta}
               logs={logs}
+              unsaved={unsavedRide}
+              onSave={savePending}
               activities={history}
-              since={past.since}
+              since={past.since || (intervalsApiKey ? "" : FIRST)}
               outside={outside}
               library={CALENDAR_LIBRARY}
               fitness={fitness}
@@ -2187,7 +2213,7 @@ function AeroTrainerApp({ notice, onRestore }) {
             setCause={setFailureCause}
             saving={saving}
             uploads={canUpload && profile.autoUploadIntervals !== false}
-            onSave={handleSaveRpe}
+            onSave={() => handleSaveRpe()}
             onDiscard={discardRide}
             onClose={closeRide}
           />
@@ -2245,7 +2271,8 @@ function AeroTrainerApp({ notice, onRestore }) {
           {pending && (
             <InterruptedRide
               ride={pending}
-              unfinished={pendingUnfinished}
+              resumes={pendingUnfinished}
+              cut={pendingCut}
               onResume={resumePending}
               onSave={savePending}
               onDiscard={discardPending}
@@ -2366,8 +2393,10 @@ function AeroTrainerApp({ notice, onRestore }) {
               onPlan={() => openTab("planner")}
               onOpen={setOpenRide}
               logs={logs}
+              unsaved={unsavedRide}
+              onSave={savePending}
               activities={history}
-              since={past.since}
+              since={past.since || (intervalsApiKey ? "" : FIRST)}
               outside={outside}
               library={CALENDAR_LIBRARY}
               ftp={profile.ftp}
@@ -2482,7 +2511,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           setCause={setFailureCause}
           saving={saving}
           uploads={!!intervalsApiKey && profile.autoUploadIntervals !== false}
-          onSave={handleSaveRpe}
+          onSave={() => handleSaveRpe()}
           onDiscard={discardRide}
           onClose={closeRide}
         />

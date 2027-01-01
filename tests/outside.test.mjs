@@ -169,8 +169,9 @@ test("a day shows its plan, or what was ridden instead", () => {
   assert.deepEqual(day(today, { plan: LONG, rides: [{ ...ride, dateLabel: today }] }), { plan: LONG, done: false }); // Still to come
   assert.deepEqual(day("2026-12-20", { external: [{ id: "o" }] }), { ridden: { id: "o" }, done: true });
   assert.deepEqual(day("2026-12-20"), { ridden: undefined, done: false });
-  // Cut short: tried, but not done.
-  assert.deepEqual(day("2026-12-20", { plan: EASY, rides: [{ ...ride, seconds: 600 }] }), { plan: EASY, done: false });
+  // Cut short, but ridden. Its time is beside it.
+  assert.deepEqual(day("2026-12-20", { plan: EASY, rides: [{ ...ride, seconds: 600 }] }), { plan: EASY, done: true });
+  assert.deepEqual(day(today, { plan: EASY, rides: [{ ...ride, dateLabel: today, seconds: 600 }] }), { plan: EASY, done: true });
   assert.equal(isDone(undefined, "2026-12-20", [ride]), false);
   // A run or a walk isn't the planned ride, and a ride outside goes before a walk.
   const walk = activity({ id: "w", type: "Walk" });

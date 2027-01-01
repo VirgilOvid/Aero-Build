@@ -1,7 +1,7 @@
 // What the rider did in a month, a week or a day, by its kind. On both calendars.
 import React, { useMemo } from "react";
 import { Activity, Bike, Dumbbell, Footprints, Snowflake, Waves } from "lucide-react";
-import { span } from "./PlanFields.jsx";
+import { timeSpan } from "./PlanFields.jsx";
 import { deeds, distance, KINDS, totals } from "./totals.mjs";
 
 /** Lucide has nobody who runs. */
@@ -20,7 +20,7 @@ export function SportIcon({ sport, size }) {
 
 /** ["1 h 05", "22.4 mi"], or what is known of it */
 export const amounts = ({ kind, seconds, meters }, imperial) =>
-  [seconds > 0 && span(Math.round(seconds / 60)), distance(meters, imperial, kind)?.join(" ")].filter(Boolean);
+  [seconds > 0 && timeSpan(seconds), distance(meters, imperial, kind)?.join(" ")].filter(Boolean);
 
 /** The time and the distance of what was done on a day. `most` is how many lines there are. */
 export function Done({ list, imperial, most = 2 }) {
@@ -46,7 +46,8 @@ export function Done({ list, imperial, most = 2 }) {
   );
 }
 
-/** Nothing until Aero knows all activities since `from`. `since` is the first day it knows. */
+/** Nothing until Aero knows all activities since `from`. `since` is the first day it knows:
+ * every day, if nothing comes from Intervals.icu. */
 export function ActivityTotals({ logs, activities, since, from, to, imperial }) {
   const known = !!since && since <= from;
   const rows = useMemo(() => (known ? totals(deeds({ logs, activities, from, to })) : []), [known, logs, activities, from, to]);

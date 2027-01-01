@@ -65,6 +65,9 @@ export function totals(list) {
   return Object.keys(KINDS).flatMap((kind) => rows[kind] ?? []);
 }
 
+/** The time of a ride or a run as [45, "min"]. Every second counts. */
+export const timeOf = (seconds) => (seconds > 0 && seconds < 60 ? [Math.round(seconds), "s"] : [Math.round(seconds / 60), "min"]);
+
 /** ["mi", its meters]. Swimmers count shorter ones. */
 export const unitOf = (kind, imperial) => (kind === "swim" ? (imperial ? ["yd", 0.9144] : ["m", 1]) : imperial ? ["mi", 1609.344] : ["km", 1000]);
 /** Meters as [18.2, "mi"], or null */

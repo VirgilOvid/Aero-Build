@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deeds, distance, hasRoute, kindOf, totals } from "../totals.mjs";
+import { deeds, distance, hasRoute, kindOf, timeOf, totals } from "../totals.mjs";
 
 const at = (day, time = "08:00") => day + `T${time}:00Z`;
 const activity = (id, day, type, more) => ({ id, day, start: at(day), seconds: 3600, type, ...more });
@@ -89,4 +89,10 @@ test("only an activity outdoors can have a map", () => {
   assert.equal(hasRoute({ ...known, type: "Run" }), true);
   for (const change of [{ map: false }, { trainer: true }, { type: "VirtualRide" }, { type: "VirtualRun" }, { type: null }])
     assert.equal(hasRoute({ ...known, ...change }), false, JSON.stringify(change));
+});
+
+test("a ride of a second counts", () => {
+  const rows = december([ride("a", "2026-12-02", { seconds: 1 }), ride("b", "2026-12-02", { seconds: 90 })], []);
+  assert.deepEqual(rows, [{ kind: "indoor", count: 2, seconds: 91, meters: 0 }]);
+  assert.deepEqual([0, 1, 59, 60, 3320].map(timeOf), [[0, "min"], [1, "s"], [59, "s"], [1, "min"], [55, "min"]]);
 });

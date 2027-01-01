@@ -12,16 +12,16 @@ import { addDaysStr } from "./planner.mjs";
 import { causeText } from "./causes.mjs";
 import { RouteMap } from "./RouteMap.jsx";
 import { DeskSession, sessionLabel, SessionLine } from "./Sessions.jsx";
-import { effortText } from "./levels.mjs";
+import { brokenOff, effortText } from "./levels.mjs";
+import { timeSpan } from "./PlanFields.jsx";
 import { feltText } from "./StartSurvey.jsx";
 import { notShown } from "./sessions.mjs";
-import { deeds, distance, hasRoute, KINDS } from "./totals.mjs";
+import { deeds, distance, hasRoute, KINDS, timeOf } from "./totals.mjs";
 import { findWorkout, needsUpdate, rideKcal, UPDATE_HINT, workoutKcal } from "./training.mjs";
 
 const weekday = (key) => (new Date(key + "T12:00:00").getDay() + 6) % 7; // From Monday
 export const monday = (key) => addDaysStr(key, -weekday(key));
 export const weekOf = (key) => Array.from({ length: 7 }, (_, i) => addDaysStr(monday(key), i));
-const minutes = (seconds) => span(seconds / 60);
 const sum = (list, value) => list.reduce((n, item) => n + (value(item) || 0), 0);
 
 function RideMenu({ ride, busy, uploads, onExport, onDelete, onForget }) {
@@ -87,15 +87,15 @@ function RideMenu({ ride, busy, uploads, onExport, onDelete, onForget }) {
 }
 
 const rideFacts = (r, far) => [
-  [Math.round(r.seconds / 60), "min"],
+  timeOf(r.seconds),
   ...(far ? [far] : []),
   [r.tss, "TSS"],
   [rideKcal(r.avgWatts, r.seconds), "kcal"],
 ];
 const activityFacts = (a, far) =>
-  [a.seconds && [Math.round(a.seconds / 60), "min"], far, a.tss != null && [a.tss, "TSS"], a.kcal && [a.kcal, "kcal"]].filter(Boolean);
+  [a.seconds && timeOf(a.seconds), far, a.tss != null && [a.tss, "TSS"], a.kcal && [a.kcal, "kcal"]].filter(Boolean);
 
-function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, ftp, menu, outside, onOpen, onStart, onChoose, onMove, onRemove }) {
+function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, ftp, menu, outside, onOpen, onSave, onStart, onChoose, onMove, onRemove }) {
   const { key, plan, update, meta, did, rides, external, sessions } = day;
   const phase = (plan && meta) || sessions.find((s) => s.phase);
   // What is a run of the plan is there once, with its plan.
@@ -116,13 +116,14 @@ function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, f
             <h2 className="grow">
               <Check size={18} strokeWidth={3} aria-label="Done:" /> {title(r)}
             </h2>
-            {menu(r)}
+            {!r.unsaved && menu(r)}
           </div>
+          {r.unsaved && <small>Not saved yet</small>}
           {r.outside && <small>Intervals.icu · {r.outside}</small>}
           {map(deed)}
           <Numbers rows={rideFacts(r, far(deed))} />
-          <button type="button" className="btn" onClick={() => onOpen(r.id)}>
-            Details
+          <button type="button" className={r.unsaved ? "btn go" : "btn"} onClick={() => (r.unsaved ? onSave() : onOpen(r.id))}>
+            {r.unsaved ? "Save ride" : "Details"}
           </button>
         </div>
       ))}
@@ -140,7 +141,7 @@ function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, f
           )}
         </div>
       ))}
-      {plan && !(rides.length && past) && (
+      {plan && !(rides.length && past) && !rides.some((r) => isDone(plan, key, [r]) && !brokenOff(r, plan)) && (
         <>
           <h2>{title(plan)}</h2>
           {plan.brief && <small>{plan.brief}</small>}
@@ -192,6 +193,8 @@ export default function DeskCalendar({
   hasPlan,
   timeOff,
   logs,
+  unsaved, // A ride that waits for the questions
+  onSave,
   activities,
   since,
   library,
@@ -218,8 +221,9 @@ export default function DeskCalendar({
     () => new Map(Object.entries(plans).map(([key, id]) => [key, findWorkout(library, id)])),
     [library, plans],
   );
+  const all = useMemo(() => (unsaved ? [unsaved, ...logs] : logs), [unsaved, logs]);
   const day = (key) => {
-    const did = deeds({ logs, activities, from: key, to: key });
+    const did = deeds({ logs: all, activities, from: key, to: key });
     return {
       key,
       plan: planned.get(key),
@@ -318,7 +322,7 @@ export default function DeskCalendar({
         />
       </Head>
       {view === "years" ? (
-        <Years logs={logs} activities={activities} today={today} onOpen={(month) => {
+        <Years logs={all} activities={activities} today={today} onOpen={(month) => {
           select(today.startsWith(month) ? today : month + "-01");
           setView("month");
         }} />
@@ -326,7 +330,7 @@ export default function DeskCalendar({
         <>
           <div className="line">
             <p className="sub grow">
-              Last 7 days: {week.length} {week.length === 1 ? "ride" : "rides"} · {minutes(sum(week, (l) => l.seconds))} ·{" "}
+              Last 7 days: {week.length} {week.length === 1 ? "ride" : "rides"} · {timeSpan(sum(week, (l) => l.seconds))} ·{" "}
               {sum(week, (l) => l.tss)} TSS
               {fitness && <><br />{fitness}</>}
             </p>
@@ -460,7 +464,7 @@ export default function DeskCalendar({
             <p className="sub totals">
               {load} TSS planned · {done} done
             </p>
-            <ActivityTotals imperial={imperial} logs={logs} activities={[...activities, ...sports.hand]} since={since} from={days[0].key} to={days.at(-1).key} />
+            <ActivityTotals imperial={imperial} logs={all} activities={[...activities, ...sports.hand]} since={since} from={days[0].key} to={days.at(-1).key} />
           </div>
           <DayPanel
             key={selected}
@@ -476,6 +480,7 @@ export default function DeskCalendar({
             menu={menu}
             outside={outside}
             onOpen={setOpenRide}
+            onSave={onSave}
             onStart={onStart}
             onChoose={onChoose}
             onMove={onMove}

@@ -239,13 +239,15 @@ function coolDown({ intervals = [] }) {
   if (last < 0) last = intervals.findLastIndex((b) => !cool(b)); // A recovery ride
   return last < 0 ? 0 : intervals.slice(last + 1).reduce((sum, b) => sum + b.durationSec, 0);
 }
+const plannedSeconds = (workout) => workout.durationSec || workout.durationMin * 60 || 1;
+/** Whether work is missing for sure, without a look at the seconds of the ride. */
+export const brokenOff = (ride, workout) => ride.seconds < plannedSeconds(workout) * 0.9 - coolDown(workout);
 /** Whether a ride ended before its workout was done. The cool-down doesn't count, and with
  * all of the work neither does a tenth that was skipped elsewhere, such as in the warm-up. */
-function cutShort(ride, workout, samples) {
-  const planned = workout.durationSec || workout.durationMin * 60 || 1;
-  const needed = planned - coolDown(workout);
-  if (ride.seconds >= Math.min(planned * 0.9, needed)) return false;
-  if (ride.seconds < needed - planned * 0.1 || !hasTargets(ride, samples)) return true;
+export function cutShort(ride, workout, samples) {
+  const planned = plannedSeconds(workout);
+  if (ride.seconds >= Math.min(planned * 0.9, planned - coolDown(workout))) return false;
+  if (brokenOff(ride, workout) || !hasTargets(ride, samples)) return true;
   const isWork = workOf(workout);
   const work = workout.intervals.reduce((sum, b) => sum + (isWork(b.pctFtp) ? b.durationSec : 0), 0);
   return samples.filter((row) => isWork(plannedPct(ride, row))).length < work * 0.95;

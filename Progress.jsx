@@ -24,7 +24,7 @@ import "./progress.css";
 import { findWorkout } from "./training.mjs";
 import { runText } from "./PlanFields.jsx";
 import { raceTimes, SPORTS } from "./sports.mjs";
-import { kindOf, unitOf } from "./totals.mjs";
+import { kindOf, timeOf, unitOf } from "./totals.mjs";
 import { useDigests } from "./useDigests.js";
 import { useFitness } from "./useFitness.js";
 
@@ -33,7 +33,7 @@ const signed = (n, digits = 0) => (n > 0 ? "+" : n < 0 ? "−" : "±") + Math.ab
 const HARDNESS = ["Easy", "Moderate", "Hard"];
 const POWER_ZONES = ["Recovery", "Endurance", "Tempo and sweet spot", "Threshold", "VO₂ max", "Anaerobic", "Sprint"];
 const total = (list) => list.reduce((a, b) => a + b, 0);
-const hours = (seconds) => (seconds < 3570 ? Math.round(seconds / 60) + " min" : (seconds / 3600).toFixed(1) + " h");
+const hours = (seconds) => (seconds < 3570 ? timeOf(seconds).join(" ") : (seconds / 3600).toFixed(1) + " h");
 
 function Part({ title, value, unit, note, extra, children }) {
   return (

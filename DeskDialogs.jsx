@@ -8,6 +8,7 @@ import { causeQuestion, causeText } from "./causes.mjs";
 import { RideReview, useRecording } from "./RideReview.jsx";
 import { feltText } from "./StartSurvey.jsx";
 import { EFFORTS, effortText } from "./levels.mjs";
+import { timeOf } from "./totals.mjs";
 import { daysToPick, freeDay } from "./planner.mjs";
 import { findWorkout, rideKcal } from "./training.mjs";
 
@@ -127,7 +128,7 @@ export function RideDialog({ log, ftp, onClose }) {
       <Numbers
         large
         rows={[
-          [Math.round(log.seconds / 60), "min"],
+          timeOf(log.seconds),
           [log.avgWatts, "W"],
           [log.tss, "TSS"],
           [rideKcal(log.avgWatts, log.seconds), "kcal"],

@@ -1,5 +1,5 @@
 // The Calendar screen of the Android app: the next seven days, or a month.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Flag, Plus } from "lucide-react";
 import { ActivityTotals, amounts } from "./ActivityTotals.jsx";
 import { Years } from "./Years.jsx";
@@ -8,6 +8,7 @@ import { inShort, Shape, title } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Row } from "./Menu.jsx";
+import { brokenOff } from "./levels.mjs";
 import { dayShows, isDone, isSecret, nameOf, onBike, SECRET } from "./outside.mjs";
 import { addDaysStr } from "./planner.mjs";
 import { RouteMap } from "./RouteMap.jsx";
@@ -35,6 +36,8 @@ export default function MobileCalendar({
   hasPlan,
   onPlan,
   logs,
+  unsaved, // A ride that waits for the questions
+  onSave,
   activities,
   since,
   outside,
@@ -51,8 +54,9 @@ export default function MobileCalendar({
   const [open, setOpen] = useState("");
   const [yearly, setYearly] = useState(false);
   const find = (id) => findWorkout(library, id);
+  const all = useMemo(() => (unsaved ? [unsaved, ...logs] : logs), [unsaved, logs]);
   const day = (key) => {
-    const did = deeds({ logs, activities, from: key, to: key });
+    const did = deeds({ logs: all, activities, from: key, to: key });
     return {
       key,
       plan: find(plans[key]),
@@ -109,7 +113,7 @@ export default function MobileCalendar({
     <>
       {d.did.filter((deed) => deed.log).map(({ log: ride, ...deed }) => (
         <React.Fragment key={ride.id}>
-          <Row icon={Check} onClick={() => onOpen(ride.id)} label={title(ride)} note={[ride.outside, ...amounts(deed, imperial), `${ride.tss ?? "—"} TSS`].filter(Boolean).join(" • ")} />
+          <Row icon={Check} onClick={() => (ride.unsaved ? onSave() : onOpen(ride.id))} label={title(ride)} note={[ride.unsaved && "Not saved yet", ride.outside, ...amounts(deed, imperial), `${ride.tss ?? "—"} TSS`].filter(Boolean).join(" • ")} />
           {map(deed)}
         </React.Fragment>
       ))}
@@ -130,7 +134,7 @@ export default function MobileCalendar({
         </React.Fragment>
       ))}
       {d.key === event && <Row icon={Flag} label="Event" />}
-      {!isDone(d.plan, d.key, d.rides) && planRow(d)}
+      {!d.rides.some((ride) => isDone(d.plan, d.key, [ride]) && (d.key < today || !brokenOff(ride, d.plan))) && planRow(d)}
       {d.sessions.length > 0 && <SessionRows list={d.sessions} {...sports} />}
       {d.update && <Row label={UPDATE_HINT} />}
       {d.off && !d.plan && !d.update && <Row label="Paused" />}
@@ -169,7 +173,7 @@ export default function MobileCalendar({
           </div>
         )}
         {yearly ? (
-          <Years logs={logs} activities={activities} today={today} onOpen={(month) => {
+          <Years logs={all} activities={activities} today={today} onOpen={(month) => {
             chosen.current = today.startsWith(month) ? today : month + "-01";
             select(chosen.current);
             setMonthly(true);
@@ -214,7 +218,7 @@ export default function MobileCalendar({
                 </button>
               ))}
             </div>
-            <ActivityTotals imperial={imperial} logs={logs} activities={[...activities, ...sports.hand]} since={since} from={first} to={month.at(-1).key} />
+            <ActivityTotals imperial={imperial} logs={all} activities={[...activities, ...sports.hand]} since={since} from={first} to={month.at(-1).key} />
           </div>
         ) : (
           <p className="menu-status">
