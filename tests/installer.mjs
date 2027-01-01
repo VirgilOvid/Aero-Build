@@ -11,6 +11,7 @@ import { basename, delimiter, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Data, NtExecutable, NtExecutableResource, Resource } from "resedit";
 import { skipSetup } from "./first-start.mjs";
+import { explain } from "./stuck.mjs";
 
 assert.ok(process.env.CI || process.env.AERO_DISPOSABLE, "This installs and removes Aero");
 const windows = process.platform === "win32";
@@ -218,6 +219,10 @@ try {
   assert.equal(fs.statSync(exe).ctimeMs > old, windows || mac);
   assert.ok(!running(), "Aero stays closed");
   console.log(windows || mac ? "Updated while it closed" : "Waits for the button");
+} catch (error) {
+  console.error(error);
+  await explain(app, profile).catch(console.error);
+  throw error;
 } finally {
   await app.close().catch(() => {});
   stop();
