@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generate, objectives, signature, selections } from "../compose.mjs";
-import { findWorkout, workout } from "../training.mjs";
+import { fillUp, findWorkout, workout } from "../training.mjs";
 import { kindOf, intervalEffort } from "../levels.mjs";
 import { suitsRider, withinLoad } from "../dose.mjs";
 import { pickWorkout } from "../planner.mjs";
@@ -57,6 +57,21 @@ test("preferences alter construction, including time distribution, before rankin
     const power = main(w).map((e) => e[1]);
     assert.ok(Math.max(...power) > Math.max(power[0], power.at(-1)));
   }
+});
+test("a composed ride that a plan made longer is found again, also on another device", () => {
+  const rider = { ftp: 220, weightKg: 75, experience: "intermediate" };
+  const levels = { endurance: 3.5, tempo: 3, sweet: 3, threshold: 2.6, vo2: 2.4, anaerobic: 2.2, sprint: 2.4 };
+  let longer = 0;
+  for (const ride of selections(workout, rider, levels, 20820))
+    for (const minutes of [75, 120, 180]) {
+      const fitted = fillUp(ride, minutes);
+      if (fitted.id === ride.id) continue;
+      longer++;
+      const found = findWorkout([], fitted.id);
+      assert.deepEqual([found?.id, found?.intervals], [fitted.id, fitted.intervals], fitted.id);
+    }
+  assert.ok(longer > 50);
+  assert.equal(findWorkout([], "gen1-sweet-60-1-9999-600-0-90~f1@120"), undefined);
 });
 test("planner considers a later preferred effort with the same work and intensity", () => {
   const a = findWorkout([], "gen1-sweet-60-1-3-600-0-91");
