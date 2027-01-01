@@ -38,7 +38,7 @@ test("requests carry the key as basic auth and never follow redirects", async ()
     sent[0].headers.Authorization,
     "Basic " + Buffer.from("API_KEY:sample").toString("base64"),
   );
-  await assert.rejects(call("athlete", { key: "  " }), /Enter the Intervals\.icu API key/);
+  await assert.rejects(call("athlete", { key: "  " }), /Connect Intervals\.icu first/);
   assert.equal(sent.length, 1);
 });
 

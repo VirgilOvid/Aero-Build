@@ -163,15 +163,17 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
               disabled={syncing}
               onChange={(value) => p.keep({ ...data, includeProfile: value })}
             />
-            <Row
-              label={syncing ? "Importing…" : p.saved && key ? "Import now" : "Connect"}
-              note={fitness}
-              disabled={!key || syncing}
-              onClick={async () => {
-                await p.keep();
-                sync(includeProfile);
-              }}
-            />
+            {(key || !p.icu.on) && (
+              <Row
+                label={syncing ? "Importing…" : (p.saved && key) || p.icu.signed ? "Import now" : "Connect"}
+                note={fitness}
+                disabled={!key || syncing}
+                onClick={async () => {
+                  await p.keep();
+                  sync(includeProfile);
+                }}
+              />
+            )}
             {key && <PastRow />}
             {key && (
               <Row

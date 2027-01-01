@@ -1,6 +1,7 @@
 // Intervals.icu client, ported from aero.py (athlete, wellness, activities and
 // upload). Requests go through Capacitor's native HTTP client, because the
 // WebView would apply browser cross-origin rules.
+import { signedIn, tokenOf } from "../shared/icu.ts";
 import { Refusal } from "./trainer.ts";
 
 const ICU = "https://intervals.icu/api/v1/athlete/0";
@@ -28,7 +29,7 @@ export interface HttpRequest {
 }
 export type Http = (
   request: HttpRequest,
-) => Promise<{ status: number; data: any }>;
+) => Promise<{ status: number; data: any; headers?: Record<string, string> }>;
 
 const base64 = (text: string) => {
   const bytes = new TextEncoder().encode(text);
@@ -102,8 +103,36 @@ function calendarEvent(workout: Record<string, any>) {
   };
 }
 
-export function createIntervals(http: Http) {
+const MINUTE = 60_000;
+/** For a request: what came from a sign-in, or the rider's own API key. */
+export const authorization = (key: string) => (signedIn(key) ? "Bearer " + tokenOf(key) : "Basic " + base64("API_KEY:" + key));
+
+export function createIntervals(http: Http, now = Date.now) {
+  const pauses = new Map<string, number>(); // Until when it wants no requests of a rider
+
+  /** Whoever goes on asking is blocked for longer. */
+  function checkPause(key: string) {
+    const left = (pauses.get(key) ?? 0) - now();
+    if (left > 0) throw new Refusal(`Intervals.icu asks for a pause. Again in ${Math.ceil(left / MINUTE)} min.`);
+  }
   async function request(key: string, options: Partial<HttpRequest> & { url: string }) {
+    checkPause(key);
+    const answer = await send(key, options);
+    if (answer.status === 429) {
+      const [, wait] = Object.entries(answer.headers ?? {}).find(([name]) => name.toLowerCase() === "retry-after") ?? [];
+      const ms = /^\d{1,6}$/.test(String(wait)) ? +String(wait) * 1000 : 15 * MINUTE;
+      pauses.set(key, now() + Math.min(ms, 360 * MINUTE));
+      checkPause(key);
+    }
+    if (answer.status === 401 || answer.status === 403)
+      throw new Refusal(
+        signedIn(key)
+          ? `Intervals.icu ended the connection (HTTP ${answer.status}). Connect it again.`
+          : `Intervals.icu refused the API key (HTTP ${answer.status}). Check the key and try again.`,
+      );
+    return answer;
+  }
+  async function send(key: string, options: Partial<HttpRequest> & { url: string }) {
     try {
       return await http({
         method: "GET",
@@ -113,7 +142,7 @@ export function createIntervals(http: Http) {
         disableRedirects: true,
         ...options,
         headers: {
-          Authorization: "Basic " + base64("API_KEY:" + key),
+          Authorization: authorization(key),
           ...options.headers,
         },
       });
@@ -132,10 +161,6 @@ export function createIntervals(http: Http) {
 
   async function read(key: string, url: string, more?: Partial<HttpRequest>) {
     const { status, data } = await request(key, { url, ...more });
-    if (status === 401 || status === 403)
-      throw new Refusal(
-        `Intervals.icu refused the API key (HTTP ${status}). Check the key and try again.`,
-      );
     if (!(status >= 200 && status < 300))
       throw new Refusal(
         `Provider returned HTTP ${status}. Check access and try again.`,
@@ -177,7 +202,7 @@ export function createIntervals(http: Http) {
 
   return async function call(op: string, body: Record<string, any>) {
     const key = String(body.key ?? "").trim();
-    if (!key) throw new Refusal("Enter the Intervals.icu API key");
+    if (!key) throw new Refusal("Connect Intervals.icu first");
     if (op === "athlete") return athleteProfile(await read(key, ICU));
     if (op === "calendar") return sendPlan(key, body);
     if (op === "activities") {

@@ -7,6 +7,7 @@ import { createLimiter } from "./limiter.ts";
 import { keepFault, readFault } from "./faults.ts";
 import { SERVICE, shareLogin, type Seal } from "./logins.ts";
 import { type Mail, mails, type Send } from "./mail.ts";
+import { icuPage } from "./pages.ts";
 import { Refused } from "./refused.ts";
 import { loadRecording, RIDE, saveRecording, sync } from "./sync.ts";
 
@@ -133,12 +134,14 @@ export function createApp(
   }
 
   const server = createServer(async (req, res) => {
-    const page = /^(GET|HEAD)$/.test(req.method!) && pages?.get(req.url!.split("?")[0]!);
+    const [path, query = ""] = req.url!.split("?");
+    const back = path === "/intervals";
+    const page = /^(GET|HEAD)$/.test(req.method!) && (back ? icuPage(query) : pages?.get(path!));
     if (page) {
       res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Length": Buffer.byteLength(page),
-        "Cache-Control": "max-age=3600",
+        "Cache-Control": back ? "no-store" : "max-age=3600",
         // Only its own text and look.
         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff",

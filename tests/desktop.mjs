@@ -5,7 +5,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 
 const dir = mkdtempSync(join(tmpdir(), "aero-test-"));
-const env = { ...process.env, AERO_TEST: dir, AERO_MEDIA_FIXTURE: "1" };
+const env = { ...process.env, AERO_TEST: dir, AERO_MEDIA_FIXTURE: "1", AERO_ICU_APP: "" };
 const exe = process.env.AERO_EXECUTABLE;
 const args = [
   ...(exe ? [] : ["."]),
@@ -1120,6 +1120,48 @@ try {
   await w.waitForFunction(
     async () => !/fixture-key|fixture-icu/.test(JSON.stringify(await window.aero.secrets())),
   );
+  // With Aero's own number at Intervals.icu, riders sign in there, and paste nothing.
+  {
+    const number = async (id) => {
+      await app.evaluate((_, id) => void (process.env.AERO_ICU_APP = id), id);
+      await w.reload();
+      await settings("Connections");
+    };
+    await number("77");
+    assert.equal(await icu.getByLabel("API key").count(), 0);
+    const connect = icu.getByRole("button", { name: /^Connect Opens the browser/ });
+    await connect.click();
+    await icu.getByText("Waiting for the browser…").waitFor();
+    const latest = () => app.evaluate(() => globalThis.pages.at(-1));
+    while (!(await latest()).includes("intervals")) await w.waitForTimeout(50);
+    const asked = new URL(await latest());
+    assert.deepEqual([asked.origin + asked.pathname, asked.searchParams.get("client_id")], ["https://intervals.icu/oauth/authorize", "77"]);
+    await w.evaluate(() => window.aero.openIcuLogin("https://intervals.icu.example.com/oauth/authorize?"));
+    assert.equal(await latest(), asked.href);
+    // The rider says no there.
+    const said = await fetch(`${asked.searchParams.get("redirect_uri")}?error=access_denied&state=${asked.searchParams.get("state")}`);
+    assert.match(await said.text(), /Back to Aero/);
+    await connect.waitFor();
+    // And then yes.
+    const sent = [];
+    await w.route("**/api/icu-login", (r) => {
+      const body = r.request().postDataJSON();
+      sent.push(body);
+      return r.fulfill({ json: { start: { url: asked.href }, wait: { key: "oauth:fixture" } }[body.action] ?? {} });
+    });
+    const first = w.waitForRequest((r) => r.url().endsWith("/api/wellness") && r.postDataJSON().key === "oauth:fixture");
+    await connect.click();
+    await first;
+    await waitText("Fitness and sleep updated");
+    await icu.getByText("Connected", { exact: true }).waitFor();
+    await icu.getByRole("button", { name: /^Import now/ }).waitFor();
+    await shot("connections-signed");
+    await icu.getByRole("button", { name: /^Disconnect/ }).click();
+    await connect.waitFor();
+    assert.deepEqual(sent.at(-1), { action: "disconnect", key: "oauth:fixture" });
+    await w.unroute("**/api/icu-login");
+    await number("");
+  }
   // A slow refresh may still be pending when the rider launches a workout.
   const lateProfile = Promise.withResolvers();
   await w.route("**/api/athlete", async (r) => {

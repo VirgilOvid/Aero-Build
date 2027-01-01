@@ -45,17 +45,31 @@ strong { color: #fff; }
 a { color: #6ea2f7; }
 `;
 
-const page = (html: string) => `<!doctype html>
+const page = (html: string, head = "") => `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${/<h1>(.+?)<\/h1>/.exec(html)![1]} · Aero</title>
-<style>${STYLE}</style>
+${head}<style>${STYLE}</style>
 <main>
 ${html}
 </main>
 </html>
 `;
+
+const PART = /^[\w.~+/=-]{1,1000}$/;
+/** The way back from the sign-in of Intervals.icu to the Android app (mobile/icuLogin.ts). The
+ * code in the address is for the app alone: without what the app kept, it opens nothing. */
+export function icuPage(query: string) {
+  const back = new URLSearchParams(query);
+  const parts = new URLSearchParams();
+  for (const name of ["code", "state", "error"]) {
+    const value = back.get(name);
+    if (value !== null && PART.test(value)) parts.set(name, value);
+  }
+  const url = safe("app.aero.trainer://intervals?" + parts);
+  return page(`<h1>Intervals.icu</h1>\n<p><a href="${url}">Back to Aero</a></p>`, `<meta http-equiv="refresh" content="0;url=${url}">\n`);
+}
 
 /** All pages, by their path. */
 export async function loadPages({ name, contact }: Owner = {}) {

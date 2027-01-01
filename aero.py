@@ -10,9 +10,10 @@ import threading
 import time
 from contextlib import suppress
 from datetime import date
+from math import ceil
 from pathlib import Path
 
-from aiohttp import ClientError, ClientSession, ClientTimeout, FormData, encode_basic_auth, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, FormData, web
 
 from partners import partner
 from account import Account
@@ -20,6 +21,7 @@ from ant import TransferError
 from catalog import local_files
 from coaching import coach
 from diagnostics import elapsed, report
+from icu_login import authorization, command as icu_login
 from storage import BASE, fit_bytes, fit_dir, fit_filename, record, rider_dir, save_fit_file, use_rider
 from sync import PhoneSync
 from trainer import Trainer
@@ -106,8 +108,36 @@ async def index(req):
     return web.FileResponse(ROOT / "index.html")
 
 
-async def fetch(session, method, url, **kw):
-    async with session.request(method, url, allow_redirects=False, **kw) as response:
+pauses = {}  # Until when Intervals.icu wants no requests of a rider
+
+
+def check_pause(headers):
+    """Intervals.icu can ask for a pause. Whoever goes on asking is blocked for longer."""
+    left = pauses.get(headers["Authorization"], 0) - time.monotonic()
+    if left > 0:
+        raise ValueError(f"Intervals.icu asks for a pause. Again in {ceil(left / 60)} min.")
+
+
+def note_answer(headers, response):
+    """A pause that it asks for, and a login that it doesn't take any more."""
+    if response.status == 429:
+        wait = response.headers.get("Retry-After", "")
+        seconds = int(wait) if re.fullmatch(r"\d{1,6}", wait, re.ASCII) else 15 * 60
+        pauses[headers["Authorization"]] = time.monotonic() + min(seconds, 6 * 3600)
+        check_pause(headers)
+    if response.status in (401, 403):
+        signed = headers["Authorization"].startswith("Bearer ")
+        raise ValueError(
+            f"Intervals.icu ended the connection (HTTP {response.status}). Connect it again."
+            if signed
+            else f"Intervals.icu refused the API key (HTTP {response.status}). Check the key and try again."
+        )
+
+
+async def fetch(session, method, url, *, headers, **kw):
+    check_pause(headers)
+    async with session.request(method, url, headers=headers, allow_redirects=False, **kw) as response:
+        note_answer(headers, response)
         if not 200 <= response.status < 300:
             raise ValueError(
                 f"Provider returned HTTP {response.status}. Check access and try again."
@@ -253,6 +283,7 @@ async def api(req):
         "streams",
         "track",
         "calendar",
+        "icu-login",
         "import-files",
         "sync",
         "account",
@@ -265,6 +296,8 @@ async def api(req):
         body = await req.json()
         if op == "partner":
             return web.json_response(await partner(body, rider))
+        if op == "icu-login":
+            return web.json_response(await icu_login(body))
         if op == "sync":
             return web.json_response(await phones.command(body))
         if op == "account":
@@ -364,9 +397,9 @@ async def api(req):
         elif op in ("athlete", "wellness", "upload", "activities", "streams", "track", "calendar"):
             key = body["key"].strip()
             if not key:
-                raise ValueError("Enter the Intervals.icu API key")
+                raise ValueError("Connect Intervals.icu first")
             async with ClientSession(timeout=ClientTimeout(total=30)) as session:
-                headers = {"Authorization": encode_basic_auth("API_KEY", key)}
+                headers = {"Authorization": authorization(key)}
                 if op == "athlete":
                     data = await fetch(session, "GET", ICU, headers=headers)
                     return web.json_response(athlete_profile(data))
@@ -502,6 +535,7 @@ async def api(req):
                     filename="aero.tcx",
                     content_type="application/xml",
                 )
+                check_pause(headers)
                 async with session.post(
                     ICU + "/activities",
                     headers=headers,
@@ -513,6 +547,7 @@ async def api(req):
                         "description": f"Indoor ride • RPE {body['rpe']}/10",
                     },
                 ) as response:
+                    note_answer(headers, response)
                     if response.status not in (200, 201):
                         raise ValueError(
                             f"Not uploaded (HTTP {response.status}). The ride stays on this device."

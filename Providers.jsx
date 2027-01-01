@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { account } from "./account.mjs";
 import { past } from "./pastStore.mjs";
 import { api } from "./services.mjs";
+import { ICU_APP, ICU_AUTHORIZE, ICU_SCOPE, signedIn } from "./shared/icu.ts";
 
 /** "Local" means that no provider is set up. */
 const initial = { provider: "Local", providers: {}, intervals: "" };
@@ -15,11 +16,14 @@ export const coaches = {
 const sign = (provider, s = {}) => JSON.stringify([provider, s.model, s.key, s.endpoint]);
 /** A light model is enough to read a sentence, and it answers fast. */
 const light = /(^|[^a-z])(haiku|mini|nano|flash|small|lite)([^a-z]|$)/i;
+/** Aero's number at Intervals.icu, or empty. Then riders paste a key. */
+const icuApp = globalThis.window?.aero?.icuApp ?? ICU_APP;
 const filled = (s, ...names) => names.every((name) => s[name]?.trim());
 export function useProviders(notify) {
   const [data, update] = useState(initial);
   const [saved, setSaved] = useState(null);
   const [restored, setRestored] = useState(false);
+  const [opened, setOpened] = useState(false); // The vault, also an empty one
   const edited = useRef(false);
   /** The last test, or the last list of models, and the settings it belongs to. */
   const [outcome, setOutcome] = useState({});
@@ -30,6 +34,9 @@ export function useProviders(notify) {
   const intervals = useRef(undefined);
   /** The same if it came from the rider's account, where another device connected it. */
   const [shared, setShared] = useState("");
+  /** Counts the sign-ins, and whether one is in the browser now. */
+  const [joined, setJoined] = useState(0);
+  const [joining, setJoining] = useState(false);
   const latest = useRef({});
   latest.current = { data, saved };
   useEffect(
@@ -69,9 +76,32 @@ export function useProviders(notify) {
           setSaved(d);
           setRestored(true);
         }
+        setOpened(true);
       })
       .catch(() => notify("Could not open the saved keys"));
   }, [notify]);
+  /** Waits for the browser. Android can close Aero meanwhile, and then the new start gets it. */
+  async function join() {
+    const { key } = await api("icu-login", { action: "wait" });
+    if (!key) return;
+    await latest.current.keep({ ...latest.current.data, intervals: key });
+    setJoined((n) => n + 1);
+  }
+  async function signIn() {
+    setJoining(true);
+    try {
+      const { url } = await api("icu-login", { action: "start", app: icuApp, scope: ICU_SCOPE, authorize: ICU_AUTHORIZE });
+      await window.aero.openIcuLogin(url);
+      await join();
+    } catch (e) {
+      notify(e.message.replace(/^Icu-Login • /, ""));
+    } finally {
+      setJoining(false);
+    }
+  }
+  useEffect(() => {
+    if (icuApp && opened) join().catch((e) => notify(e.message.replace(/^Icu-Login • /, "")));
+  }, [opened]);
   const provider = data.provider;
   const settings = data.providers[provider] || {};
   const ready = {
@@ -155,12 +185,14 @@ export function useProviders(notify) {
     if (next === saved || next === initial) return;
     if (next !== data) set(next);
     const key = next.intervals.trim();
-    const changed = key !== (intervals.current ?? "");
+    const before = intervals.current ?? "";
+    const changed = key !== before;
     intervals.current = key;
     if (changed) {
       setShared("");
       account.loginChanged(!key);
       void (key ? past.again() : past.clear());
+      if (!key && signedIn(before)) api("icu-login", { action: "disconnect", key: before }).catch(() => {});
     }
     try {
       if (await window.aero.save(next)) setSaved(next);
@@ -170,8 +202,19 @@ export function useProviders(notify) {
       notify("Could not save the keys");
     }
   }
+  latest.current.keep = keep;
+  const icu = {
+    /** Whether riders sign in, and don't paste a key. */
+    on: !!icuApp,
+    signed: signedIn(data.intervals),
+    joined,
+    joining,
+    signIn,
+    cancel: () => void api("icu-login", { action: "cancel" }).catch(() => {}),
+  };
   return {
     data,
+    icu,
     keep,
     restored,
     saved: data === saved,

@@ -51,6 +51,15 @@ export function PlanSwitch({ label = "Send plan", out }) {
 export const without = (own) => "Also removes its activities" + (own.on ? ", on every device" : "");
 
 export function IntervalsFields({ p }) {
+  const { icu } = p;
+  if (icu.joining) return <Row label="Waiting for the browser…" value="Cancel" onClick={icu.cancel} />;
+  if (icu.signed) return <Row label="Account" value="Connected" />;
+  if (icu.on)
+    return p.data.intervals ? (
+      <Row label="Sign in" note="Replaces the API key" onClick={icu.signIn} />
+    ) : (
+      <Row label="Connect" note="Opens the browser" onClick={icu.signIn} />
+    );
   return (
     <>
       <KeyPage name="Intervals" label="Get the API key" note="Under Developer settings" />

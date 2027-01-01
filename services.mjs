@@ -17,7 +17,7 @@ export async function api(op, body = {}, cancel) {
     signal: AbortSignal.any([
       ...(cancel ? [cancel] : []),
       AbortSignal.timeout(
-        op === "import"
+        op === "import" || op === "icu-login"
           ? 1210000
           : op === "status"
             ? 3000

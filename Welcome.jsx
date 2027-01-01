@@ -41,6 +41,10 @@ export default function Welcome({ p, profile, newRider, setProfile, connect, syn
     if (p.restored) setLinked(key || "");
   }, [p.restored]);
 
+  useEffect(() => {
+    if (p.icu.joined) void link();
+  }, [p.icu.joined]);
+
   const steps = met ? ["end"] : ["sport", "rider", !account.on && "account", "end"].filter(Boolean);
   const step = steps.indexOf(at);
   /** `data` replaces the settings that are saved. */
@@ -185,9 +189,11 @@ export default function Welcome({ p, profile, newRider, setProfile, connect, syn
                   <Row label="Intervals.icu" value="Connected" />
                 ) : (
                   <Row
-                    label="Connect Intervals.icu"
-                    note={rider.sport === "run" ? "Runs from Garmin and other watches" : "Past workouts, and the numbers below"}
-                    onClick={() => setOpen("intervals")}
+                    label={p.icu.joining ? "Waiting for the browser…" : syncing ? "Connecting…" : "Connect Intervals.icu"}
+                    note={(p.icu.on && problem) || (rider.sport === "run" ? "Runs from Garmin and other watches" : "Past workouts, and the numbers below")}
+                    value={p.icu.joining ? "Cancel" : undefined}
+                    disabled={syncing}
+                    onClick={p.icu.joining ? p.icu.cancel : p.icu.on ? p.icu.signIn : () => setOpen("intervals")}
                   />
                 )}
                 <UnitsField imperial={rider.imperial} onChange={type("imperial")} />

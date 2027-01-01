@@ -26,7 +26,7 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
         onClose();
       }}
       footer={
-        on && (
+        on && (key || !p.icu.on) && (
           <button
             disabled={!key || syncing}
             onClick={async () => {
@@ -34,7 +34,7 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
               sync(includeProfile);
             }}
           >
-            {syncing ? "Importing…" : key && p.saved ? "Import now" : "Connect"}
+            {syncing ? "Importing…" : (key && p.saved) || p.icu.signed ? "Import now" : "Connect"}
           </button>
         )
       }

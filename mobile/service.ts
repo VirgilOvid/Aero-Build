@@ -17,6 +17,7 @@ export function createService(
     catalog,
     coach,
     account,
+    icuLogin,
     pairing,
     finder,
   }: {
@@ -25,6 +26,7 @@ export function createService(
     catalog: (body: Record<string, any>) => Promise<unknown>;
     coach: (body: Record<string, any>) => Promise<unknown>;
     account: (body: Record<string, any>) => Promise<unknown>;
+    icuLogin?: (body: Record<string, any>) => Promise<unknown>;
     pairing: (fix?: Blocker) => Promise<{ blocker: Blocker }>;
     finder?: Finder;
   },
@@ -98,6 +100,8 @@ export function createService(
         return coach(body);
       case "account":
         return account(body);
+      case "icu-login":
+        return icuLogin?.(body) ?? {};
       default:
         throw new Refusal("Unknown operation");
     }

@@ -925,6 +925,10 @@ function AeroTrainerApp({ notice, onRestore }) {
     if (provider.restored && intervalsApiKey && !activeWorkoutSession)
       void sync(false);
   }, [provider.restored]);
+  // Signed in. During the setup, Welcome.jsx does it.
+  useEffect(() => {
+    if (provider.icu.joined && profile.welcomed && intervalsApiKey && !activeWorkoutSession) void sync(provider.data.includeProfile !== false);
+  }, [provider.icu.joined]);
   // Connected on another device.
   useEffect(() => {
     if (provider.shared && intervalsApiKey && !activeWorkoutSession) void sync(false);

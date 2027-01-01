@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.net.Uri;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.util.concurrent.atomic.AtomicReference;
@@ -68,6 +69,21 @@ public class WelcomeTest {
             app.finishSetup();
         } finally {
             device.removeMonitor(browser);
+        }
+    }
+
+    /** The browser comes back to the app after the sign-in at Intervals.icu. Here the rider said no. */
+    @Test
+    public void comesBackFromIntervals() throws Exception {
+        String kept = "localStorage.getItem('aero-icu-login')";
+        try (AppScreen app = new AppScreen()) {
+            app.run("localStorage.setItem('aero-icu-login', JSON.stringify({ app: '1', state: 'trial', verifier: 'x', at: Date.now() }))");
+            app.waitFor(kept + " !== null", "true");
+            InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(
+                new Intent(Intent.ACTION_VIEW, Uri.parse("app.aero.trainer://intervals?error=access_denied&state=trial"))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            app.waitFor(kept + " === null", "true");
         }
     }
 
