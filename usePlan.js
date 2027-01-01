@@ -15,10 +15,12 @@ import { calendarOf, withSports } from "./sessions.mjs";
 import { planSports, replaceSessions } from "./sports.mjs";
 import { replacePlan, spanOf } from "./timeoff.mjs";
 import { dayKey, findWorkout } from "./training.mjs";
-import { mostFor, runWarning, sportOfGoal, usualWeeks } from "./volume.mjs";
+import { ASKED, mostFor, runWarning, sportOfGoal, usualWeeks } from "./volume.mjs";
 
 /** The fewest days to run in a plan for a race */
 const FEWEST_RUNS = 3;
+/** The day for the bike in such a plan until the runner chooses, if it has no run */
+const BIKE_DAY = 3;
 
 /** What the rider chose for a plan, and the plan it makes. */
 export function usePlan({
@@ -66,15 +68,14 @@ export function usePlan({
     const usual = runs ? Object.keys(defaultDayMinutes()).map(Number) : days;
     return {
       ride: { disciplineId: "gran_fondo", days: usual, runDays: [], swimDays: [] },
-      run: { disciplineId: "run_10k", days: [3], runDays: [2, 4, 6, 0], swimDays: [] },
+      run: { disciplineId: "run_10k", runDays: [2, 4, 6, 0], swimDays: [] },
       tri: { disciplineId: "tri_olympic", days: usual, runDays: [], swimDays: [] },
       ...(own && { [sport]: own }),
     };
   });
   const { disciplineId, days: rideDays, runDays, swimDays } = bySport[sport];
-  // In a plan for a race, the bike has the days without a run.
-  const days = useMemo(() => (sport === "run" ? rideDays.filter((day) => !runDays.includes(day)) : rideDays), [sport, rideDays, runDays]);
-  const change = (key, next) => setBySport((old) => ({ ...old, [sport]: { ...old[sport], [key]: next(old[sport][key]) } }));
+  const days = useMemo(() => rideDays ?? [BIKE_DAY].filter((day) => !runDays.includes(day)), [rideDays, runDays]);
+  const change = (key, next) => setBySport((old) => ({ ...old, [sport]: { ...old[sport], [key]: next(old[sport][key] ?? days) } }));
   const toggle = (key) => (day) => change(key, (old) => (old.includes(day) ? old.filter((d) => d !== day) : [...old, day]));
   const [baseStyle, setBaseStyle] = useState(
     saved?.baseStyle || "general",
@@ -127,10 +128,12 @@ export function usePlan({
   // An edited plan for a race goes on as it began, unless the runner says otherwise.
   const runLevel = began && saved.disciplineId === disciplineId && runNow === (saved.runNow ?? 0) ? saved.runLevel : undefined;
   const mostHours = (sport) => mostFor(sport, { disciplineId, experience, runLevel }, now[sport]) / 60;
-  const between = (hours, days, most) => Math.max(0.5, days.length / 3, Math.min(most, hours ?? most));
-  const [mostRun, mostSwim] = [mostHours("run"), mostHours("swim")];
-  const runHours = between(runTime, runDays, mostRun);
-  const swimHours = between(swimTime, swimDays, mostSwim);
+  const between = (hours, days, most) => Math.max(0.5, days.length / 3, Math.min(most, hours));
+  const [usualRun, mostSwim] = [mostHours("run"), mostHours("swim")];
+  // A runner can have more than is usual.
+  const mostRun = sport === "run" ? Math.max(ASKED.most / 60, usualRun) : usualRun;
+  const runHours = between(runTime ?? usualRun, runDays, mostRun);
+  const swimHours = between(swimTime ?? mostSwim, swimDays, mostSwim);
   // The ones from Intervals.icu can come while this is open.
   const [typedRun, setRunPace] = useState(null);
   const [typedSwim, setSwimPace] = useState(null);

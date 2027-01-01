@@ -38,15 +38,15 @@ What they share:
 
 **1. Start from what is there.** Week 1 is the average of the last four weeks, and the long run starts at the longest one of the last 30 days. The least to start with is 30 minutes for each run. Without Intervals.icu, **Runs now** asks for it.
 
-**2. Grow evenly, to one peak.** The time goes up by the same step in each training week, at most 30 minutes a week and 10 for the long run. The biggest week is the last one before the taper.
+**2. Grow evenly, to one peak.** The time goes up by the same step in each training week, at most 30 minutes a week and 10 for the long run. With [more time than usual](#more-time) it's 45 minutes a week, but not for new runners. The biggest week is the last one before the taper.
 
-**3. Then go easier, not less.** Every third week has no hard run, and every fourth for experienced runners. The training time stays. The long run is a quarter shorter and the bike takes that time.
+**3. Then go easier, not less.** Every third week has no hard run, and every fourth for experienced runners. The training time stays. The long run is a quarter shorter and the bike takes that time, up to 90 minutes a ride.
 
-**4. A week with a shape.** One free day, always the same. The long run is on the day chosen in the setup, or at the weekend. The hard runs keep a day away from it if they can.
+**4. A week with a shape.** Runs are on six days at most, always the same. The other day is free, unless the runner rides on it. The long run is on the day chosen in the setup, or at the weekend. The hard runs keep a day away from it if they can.
 
 **5. Two long days together, if the days allow it.** The day after the long run, or the day before, can have a medium-long run: easy, and mostly 60 to 70% of the long run, or half of it when there is less room. It needs four runs a week or more, a goal from the 10K up, and room for at least 45 minutes. The week gets no longer for it. The other easy runs get shorter, down to 25 minutes, and the hard ones keep their pieces. New runners have it later in the plan, at about half. It isn't in the taper, and not on the day before a long run at race pace. Without room for it, the runs beside the long one are the short ones.
 
-**6. The bike instead of a run, not on top.** One or two days a week are on the bike, up to 90 minutes and always easy. They are days without a run. A plan without the bike works too.
+**6. The bike on any day.** A plan starts with one day on the bike, without a run. The runner can ride on every day, also after or before a run. Rides are as long as chosen, up to 90 minutes, and always easy, so the runs stay the hard part. A plan without the bike works too.
 
 **7. A little speed for everyone, all year.** Strides of 20 seconds or short hills of 30, at the end of an easy run. Twice a week, or once next to a second hard run and for new runners. They are on the day after the long run only in a week with no other day for them and nothing else that is fast.
 
@@ -54,7 +54,7 @@ What they share:
 
 **9. Few hard runs.** One a week for new and most regular runners, and two for experienced ones and at the marathon. Two need at least four runs a week. With **Extra recovery** it's one. Never two days in a row. For the half and the marathon, every second long run near the race has a part at race pace, and it counts as a hard run. About 80% of the week is easy.
 
-**10. One longest run.** At most half of the week with three or four runs, 40% with five and 35% with six. No run is longer than 2 h 40.
+**10. One longest run.** At most half of the week with three or four runs, 40% with five and 35% with six. No run is longer than 2 h 40. The easy ones take up to 75 minutes.
 
 **11. By feel first.** Easy means able to talk. Threshold is what somebody could hold for about an hour. A pace is only a guide, and hills, heat and a bad night change it.
 
@@ -76,6 +76,16 @@ Running time a week makes the level, not ambition and not the experience on the 
 | Marathon | 3:10 | 4:00 |
 
 A plan keeps the level that it began with. Three, four or five runs a week go with the levels, and one more for some of the longer races. An experienced runner with 5 h 30 a week or more can have six.
+
+### More time
+
+**Run time** starts at what is usual for the level and goes up to 10 hours a week for everyone. With more than usual:
+
+- There are more runs, on up to six of the chosen days, for about 75 minutes each.
+- Easy runs take up to 90 minutes, and the long run a quarter of the week, up to 2 h 30. At the marathon it's 2 h 40 as before.
+- The hard runs keep their number and their share of the week.
+
+Four days have room for about 7 hours and five for 8 h 30. The plan still starts from what is there. The setup says when the time needs more days or more weeks.
 
 ### Kinds of runs
 
@@ -116,7 +126,7 @@ Half marathon, regular, week 8, with runs on Saturday and Sunday. 3 h 45 of runn
 
 | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
 | --- | --- | --- | --- | --- | --- | --- |
-| Free | 40 min with 4 × 5 min threshold | 25 min easy, strides | 25 min easy, short hills | Bike, 45 min easy | 90 min easy | 45 min easy, the medium-long run |
+| Free | 40 min with 4 × 5 min threshold | 25 min easy, strides | 25 min easy, short hills | Bike, 60 min easy | 90 min easy | 45 min easy, the medium-long run |
 
 ## What it means for multisport
 
@@ -140,7 +150,7 @@ Half marathon, regular, week 8, with runs on Saturday and Sunday. 3 h 45 of runn
 Search extracts of these pages were read, not the full pages, books or papers. Weekly miles are partly added up from the extracts. Times assume 10 minutes a mile for new runners, 9 for regular and 8 for experienced ones. Nobody has trained with this method, and no coach has reviewed it.
 
 - **The long run.** In [a study of 5,205 runners](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110), injuries went up after a run more than 10% longer than the longest of the 30 days before. Many popular plans jump further, and so does Aero while the long run is short.
-- **The shape.** Free days, strides all year, the bike instead of a run, speed before threshold and easier weeks owe a lot to the coaching of David and Megan Roche (SWAP): [strides](https://www.trailrunnermag.com/training/workouts-training/running-strides-how-to), [cross-training](https://www.patreon.com/swap/posts/cross-training-108800158) and [the order in a plan](https://andrewskurka.com/complete-training-cycle-running-summary/). The workouts here aren't theirs.
+- **The shape.** Free days, strides all year, easy days on the bike, speed before threshold and easier weeks owe a lot to the coaching of David and Megan Roche (SWAP): [strides](https://www.trailrunnermag.com/training/workouts-training/running-strides-how-to), [cross-training](https://www.patreon.com/swap/posts/cross-training-108800158) and [the order in a plan](https://andrewskurka.com/complete-training-cycle-running-summary/). The workouts here aren't theirs.
 - **Two long days together.** Coaches differ. [One guide](https://runnersconnect.net/long-runs-training/) has a shorter long run on Saturday and half of that on Sunday, and builds it up over weeks. The 60 to 70% here is a coaching choice.
 - **The bike.** In [a review of seven trials](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2026.1843803/full), running and cycling groups didn't differ clearly in VO₂ max or running performance. The trials were small and short, and the bike doesn't prepare bones and tendons for running.
 - **Easier weeks.** Coaches differ. [Many cut the time](https://www.trailrunnermag.com/training/injuries-and-treatment-training/down-weeks-running/), by 15 to 75%. Aero keeps it, as in its cycling plans, and takes out the intensity and some of the impact.

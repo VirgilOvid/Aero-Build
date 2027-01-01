@@ -11,7 +11,7 @@ import { SportIcon } from "./ActivityTotals.jsx";
 import { inBrief } from "./Sessions.jsx";
 import { paceText, shownPace } from "./sports.mjs";
 import { withSports } from "./sessions.mjs";
-import { dayNames, PHASES, ReplaceField, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
+import { dayNames, PHASES, ReplaceField, runWeek, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
 import PlanSetup, { STEPS } from "./PlanSetup.jsx";
 import { addDaysStr, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
 import { spanOf } from "./timeoff.mjs";
@@ -191,7 +191,7 @@ function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, 
     ].filter(Boolean).join(" • "),
     [
       ...(runner
-        ? [`Run ${dayNames(plan.runDays)}`, weekTime(preview), plan.days.length > 0 && "Ride " + dayNames(plan.days)]
+        ? [`Run ${dayNames(plan.runDays)}`, plan.daysError ? "" : runWeek(preview), plan.days.length > 0 && "Ride " + dayNames(plan.days)]
         : [plan.days.length > 0 && `${dayNames(plan.days)} • ${weekTime(preview)}`, plan.runDays.length > 0 && "Run " + dayNames(plan.runDays)]),
       plan.swimDays.length > 0 && "Swim " + dayNames(plan.swimDays),
     ].filter(Boolean).join(" • "),
