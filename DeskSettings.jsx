@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useAccount } from "./account.mjs";
 import { AccountPanel } from "./Account.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields, PastRow, PlanSwitch, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
@@ -269,6 +269,7 @@ function About({ hw, version, update, onCheck, onUpdate, locked }) {
           />
         )}
         <Row label="All versions" note="On GitHub" onClick={() => window.aero.openReleases()} />
+        <LegalRows />
       </div>
       <Diagnostics hw={hw} />
     </div>

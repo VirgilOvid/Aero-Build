@@ -91,7 +91,7 @@ class Account:
 
     async def sign_in(self, body, path):
         server = self.check(body["server"])
-        sent = {k: body.get(k) for k in ("email", "password", "code")}
+        sent = {k: body.get(k) for k in ("email", "password", "code", "agreed")}
         sent["device"] = {"name": socket.gethostname()[:60], "platform": "desktop"}
         status, answer = await self.ask(server, "POST", path, body=sent)
         if status != 200:

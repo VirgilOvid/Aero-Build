@@ -47,7 +47,7 @@ settings, whether Intervals.icu and the AI coach are on, the unfinished ride, an
 
 ## Tables
 
-- `accounts`: email, password hash and the newest version number
+- `accounts`: email, password hash, the newest version number, and when the rider agreed to the terms
 - `devices`: every phone or computer that is signed in, each with a key of its own
 - `items`: everything in the table above, with a version and the time of the change
 - `recordings`: the seconds of each ride, compressed
@@ -126,7 +126,7 @@ a text for the rider.
 | Request | |
 | --- | --- |
 | `POST /v1/codes` | Email a code: `email`, and `for` an `account` or a `password` |
-| `POST /v1/accounts` | Create an account: `email`, `password`, `code`, `device` → `key`, `account` |
+| `POST /v1/accounts` | Create an account: `email`, `password`, `code`, `device`, `agreed` → `key`, `account` |
 | `POST /v1/password` | Replace a forgotten password: the same → `key`, `account`. Signs out all devices |
 | `POST /v1/devices` | Sign in: `email`, `password`, `device` → `key`, `account` |
 | `GET /v1/account` | Email, devices and space used |
@@ -143,9 +143,22 @@ sign-in stops for 15 minutes. Web pages can't use the API.
 A code has 8 digits, works once and for 15 minutes, and stops after five wrong tries. The
 app never says whether an address has an account. The email does.
 
+## Privacy policy and terms
+
+The server shows `pages/privacy.md` at `/privacy` and `pages/terms.md` at `/terms`. The apps open
+them from **About** and when someone creates an account, and the page that Health Connect shows
+(`public/privacypolicy.html`) links to the privacy policy. Change the text when Aero starts to
+keep or send something else, with the date at the top.
+
+The switch under a new account is off until the rider turns it on, because heart rate and how
+someone feels are health data. `agreed_at` in `accounts` has the time, and the history of the
+files on GitHub has the text of that day. It is empty for accounts from before version 0.5.8.
+
+The apps open the pages of the address in `shared/keys.ts`, also with another `VITE_ACCOUNT_SERVER`.
+
 ## Running it
 
-The apps use the address in `account.mjs`. For a server of your own, build them with
+The apps use the address in `shared/keys.ts`. For a server of your own, build them with
 `VITE_ACCOUNT_SERVER=https://…`.
 
 | Variable | |
@@ -154,6 +167,7 @@ The apps use the address in `account.mjs`. For a server of your own, build them 
 | `RESEND_API_KEY` | For the emails, from [Resend](https://resend.com). Without it, nobody can create an account |
 | `MAIL_FROM` | The sender, such as `Aero <aero@example.com>`. Its domain has to be verified at Resend |
 | `LOGIN_SECRET` | Encrypts the logins to Intervals.icu. 32 random characters or more, such as from `openssl rand -hex 32`. With another one, the devices fill them in again |
+| `OWNER_NAME`, `OWNER_CONTACT` | Who runs the server, and an email address or a page to reach them. Both are in the privacy policy and the terms. Without them, those name the project on GitHub |
 | `QUOTA_MB` | Space for each account. 100 if not set, which is thousands of hours of rides |
 
 ```sh
@@ -175,4 +189,4 @@ and fills an empty account again.
 - **Another email address** for an account that exists.
 - **More than one server.** The limit on sign-in tries is in the memory of one.
 - **Encryption that hides the data from the owner of the server.** Whoever runs it can
-  read the database. Anyone can create an account, so it needs a privacy policy.
+  read the database.

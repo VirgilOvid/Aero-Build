@@ -1,12 +1,14 @@
 // The apps' side of the account, without a server. server/tests has the sync itself,
 // and both apps against the real server.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { beforeEach, describe, test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { createAccountService, phoneName } from "../mobile/account.ts";
 import { restoreBackup, checkBackup, createBackup } from "../mobile/backup.ts";
 import { noteItems, readAccount, saveSettings } from "../shared/account.ts";
 import { readItem } from "../shared/checks.ts";
+import { keyPages } from "../shared/keys.ts";
 import { generateTrainingPlan, mergeSchedule } from "../planner.mjs";
 import { BUILTIN } from "../builtin.mjs";
 import { planSports } from "../sports.mjs";
@@ -334,6 +336,21 @@ function device(handlers = {}) {
   return { account, calls, state };
 }
 const form = { way: "in", email: "Rider@Example.com ", password: "correct horse" };
+
+test("only a new account hears that the rider agreed to the terms", async () => {
+  const sent = [];
+  const { account } = device({
+    create: (body) => (sent.push(body), { account: "A" }),
+    "sign-in": (body) => (sent.push(body), { account: "A" }),
+  });
+  await account.signIn({ ...form, way: "new", code: "1234 5678", agreed: true });
+  await account.signIn({ ...form, agreed: false });
+  assert.deepEqual(sent.map((body) => body.agreed), [true, undefined]);
+});
+test("the page for Health Connect leads to the same privacy policy as the app", async () => {
+  const text = await readFile(new URL("../public/privacypolicy.html", import.meta.url), "utf8");
+  assert.equal(/href="([^"]+)"/.exec(text)?.[1], keyPages.Privacy);
+});
 
 describe("When the account syncs", () => {
   test("not without an account, and one sync at a time", async () => {

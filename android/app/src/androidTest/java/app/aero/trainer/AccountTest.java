@@ -65,6 +65,8 @@ public class AccountTest {
             app.run("[...document.querySelectorAll('.sheet .segments button')].find((b) => b.textContent === 'New').click()");
             app.run(type("Email", email));
             app.run(type("Password", "correct horse battery"));
+            app.waitFor(button("Continue") + "?.disabled", "true");
+            app.run("document.querySelector('.sheet [role=switch]').click()");
             app.waitFor(button("Continue") + "?.disabled", "false");
             app.picture("Account new");
 

@@ -7,13 +7,21 @@ import { usePast } from "./pastStore.mjs";
 import { coaches } from "./Providers";
 import { keyPages } from "./shared/keys.ts";
 
-function KeyPage({ name, label, note }) {
+export function KeyPage({ name, label, note }) {
   return (
     <Row label={label} note={note} onClick={() => window.aero.openKeyPage(name).catch(() => {})}>
       <ExternalLink size={18} className="menu-more" />
     </Row>
   );
 }
+
+/** In the settings, under About. */
+export const LegalRows = () => (
+  <>
+    <KeyPage name="Privacy" label="Privacy policy" />
+    <KeyPage name="Terms" label="Terms" note="Aero isn’t a medical device" />
+  </>
+);
 
 /** How much of the rider's history is here. */
 export function PastRow() {

@@ -45,5 +45,5 @@ The app isn't ready for the Play Store. It would need:
 - **An app bundle.** CI builds an APK, and new apps in the Play Store need an `.aab`.
 - **A Play Console account,** and closed testing if it's a new personal account.
 - **Declarations:** the `connectedDevice` foreground service (rides continue behind other apps), health data (heart rate), and the data safety form.
-- **A privacy policy** at a public address.
+- **A page to delete an account** without the app. The [privacy policy](../server/pages/privacy.md) is there, at `/privacy` of the account server.
 - **Rides on real hardware.** Start with the test plan in [mobile/README.md](../mobile/README.md).

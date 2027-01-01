@@ -14,6 +14,8 @@ export type Options = {
   send?: Send | undefined;
   /** Without it, logins to other services stay on each device. */
   seal?: Seal | undefined;
+  /** For a browser, by path: the privacy policy and the terms (pages.ts). */
+  pages?: Map<string, string>;
   /** Bytes for each account. */
   quota?: number;
   log?: (message: string, error: unknown) => void;
@@ -50,7 +52,7 @@ async function json(req: IncomingMessage, most = 4096) {
 
 export function createApp(
   db: Database,
-  { send, seal, quota = 100_000_000, log = logError, now = Date.now }: Options = {},
+  { send, seal, pages, quota = 100_000_000, log = logError, now = Date.now }: Options = {},
 ) {
   const count = createLimiter(now);
 
@@ -123,6 +125,19 @@ export function createApp(
   }
 
   const server = createServer(async (req, res) => {
+    const page = /^(GET|HEAD)$/.test(req.method!) && pages?.get(req.url!.split("?")[0]!);
+    if (page) {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": Buffer.byteLength(page),
+        "Cache-Control": "max-age=3600",
+        // Only its own text and look.
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      });
+      return void res.end(page);
+    }
     let status = 200;
     let reply: unknown;
     try {

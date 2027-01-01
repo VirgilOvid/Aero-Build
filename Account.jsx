@@ -25,7 +25,35 @@ export function when(last) {
 }
 
 const LONG_ENOUGH = 10; // As on the server.
-const EMPTY = { way: "in", password: "", code: "" };
+const EMPTY = { way: "in", password: "", code: "", agreed: false };
+
+const Page = ({ name, children }) => (
+  <button type="button" className="text-link" onClick={() => window.aero.openKeyPage(name).catch(() => {})}>
+    {children}
+  </button>
+);
+
+/** Without this, there is no account: it has heart rates and how the rider felt. */
+function Agree({ checked, onChange }) {
+  return (
+    <div className="menu-row">
+      <span className="menu-text">
+        <span className="menu-label">
+          Agree to <Page name="Terms">terms</Page> and <Page name="Privacy">privacy policy</Page>
+        </span>
+        <span className="menu-note">Workouts and heart rate are kept on Aero’s server. Age 16 or older</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        aria-label="Agree to terms and privacy policy"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </div>
+  );
+}
 
 /** Signing in, a new account or a new password: the page to show, and its button. New
  * accounts and passwords need a code that Aero emails. */
@@ -39,7 +67,7 @@ export function useSignIn() {
   useEffect(() => {
     if (email) setForm((old) => ({ ...old, email: old.email || email }));
   }, [email]);
-  const { way, password, code } = form;
+  const { way, password, code, agreed } = form;
   const address = form.email.trim();
   function set(values) {
     setProblem("");
@@ -84,7 +112,7 @@ export function useSignIn() {
       if (way !== "in") weak();
       const other = account.other(address);
       if (other && !(await ask(`Add rides to this account?\n\nThis ${here} has rides from ${other}.`, "Add"))) return;
-      await account.signIn({ way, email: address, password, code });
+      await account.signIn({ way, email: address, password, code, agreed });
       setSent(false);
       setForm((old) => ({ ...old, ...EMPTY }));
     });
@@ -124,6 +152,7 @@ export function useSignIn() {
         onEnter={way === "in" ? signIn : undefined}
       />
     ),
+    agree: <Agree key="agree" checked={agreed} onChange={(agreed) => set({ agreed })} />,
     forgot: <Row key="forgot" label="Forgot password?" onClick={() => open("forgot")} />,
     code: (
       <TextField
@@ -148,12 +177,12 @@ export function useSignIn() {
       : !sent
         ? {
             title: way === "new" ? "Aero account" : "Forgot password?",
-            show: way === "new" ? ["way", "email", "password"] : ["email"],
+            show: way === "new" ? ["way", "email", "password", "agree"] : ["email"],
             hint: "Code by email",
             main: {
               label: busy ? "Sending…" : way === "new" ? "Continue" : "Send code",
               run: sendCode,
-              disabled: !address || (way === "new" && !password),
+              disabled: !address || (way === "new" && (!password || !agreed)),
             },
             back: way === "forgot" ? () => open("in") : null,
           }

@@ -228,9 +228,14 @@ try {
   });
   await w.getByRole("button", { name: /^Get a key/ }).click();
   await w.evaluate(() => window.aero.openKeyPage("https://example.com"));
+  await settings("About");
+  await shot("settings-about");
+  await w.getByRole("button", { name: "Privacy policy" }).click();
   assert.deepEqual(await app.evaluate(() => globalThis.pages), [
     "https://platform.claude.com/settings/keys",
+    "https://accounts-production-4ac6ff4e.up.railway.app/privacy",
   ]);
+  await settings("Connections");
   // OpenStreetMap gets the name of the app, and nothing that is only for Aero's service.
   // The request stops here.
   const mapRequest = await app.evaluate(async ({ BrowserWindow, session }) => {
@@ -660,6 +665,13 @@ try {
   assert.ok(account.asked.includes("recover"));
   await panel.getByRole("button", { name: /^Sign out Rides/ }).click();
   await panel.getByRole("button", { name: "New", exact: true }).click();
+  // No account without the terms.
+  await panel.getByLabel("Email").fill("rider@example.com");
+  await panel.getByLabel(/^Password/).fill("correct horse battery");
+  const create = panel.getByRole("button", { name: "Continue", exact: true });
+  assert.ok(await create.isDisabled());
+  await panel.getByRole("switch", { name: /^Agree/ }).click();
+  assert.ok(await create.isEnabled());
   await shot("account-new");
   await panel.getByRole("button", { name: "I have one" }).click();
   await shot("settings");

@@ -4,7 +4,7 @@ import { useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
 import { UpdateSection } from "./MobileUpdates.jsx";
 import { BackupSection } from "./Files.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields, PastRow, PlanSwitch, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { CatalogField, Group, Row, Status, Switch } from "./Menu.jsx";
 import { ComputerSheet } from "./PhoneSync.jsx";
 import { coaches } from "./Providers";
@@ -173,7 +173,11 @@ export default function MobileSettings({
         />
       </Group>
       <BackupSection notify={notify} onRestore={onRestore} elsewhere={own.on && !!own.last} />
-      {updates ? <UpdateSection updates={updates} version={version} /> : <Group title="About"><Row label="Version" value={version} /></Group>}
+      <UpdateSection updates={updates} version={version} />
+      <Group title="About">
+        {!updates && <Row label="Version" value={version} />}
+        <LegalRows />
+      </Group>
       {syncOpen && <ComputerSheet onSynced={onSynced} onClose={() => setSyncOpen(false)} />}
     </div>
   );

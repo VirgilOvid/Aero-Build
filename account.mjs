@@ -7,10 +7,10 @@ import { newRider, onEdit, put, setting } from "./saved.mjs";
 import { api } from "./services.mjs";
 import { newState, same, syncAccount } from "./shared/account.ts";
 import { readItem } from "./shared/checks.ts";
+import { HOME } from "./shared/keys.ts";
 
 /** The server of this build. Another one: VITE_ACCOUNT_SERVER=https://… npm run build */
-export const SERVER =
-  import.meta.env?.VITE_ACCOUNT_SERVER || "https://accounts-production-4ac6ff4e.up.railway.app";
+export const SERVER = import.meta.env?.VITE_ACCOUNT_SERVER || HOME;
 
 const SOON = 5000; // After the last change.
 const OFTEN = 5 * 60000; // For news from the other devices.
@@ -241,7 +241,7 @@ export function createAccount({ call, now = Date.now, past = nowhere }) {
 
   const name = (email) => email.trim().toLowerCase();
   /** `way` is "in", "new", or "forgot" for a new password. */
-  async function signIn({ way, email, password, code }) {
+  async function signIn({ way, email, password, code, agreed }) {
     const kept = setting("account");
     // The same account goes on where it stopped. An address can get a new account.
     const keep = kept?.on ? kept.id : null;
@@ -251,6 +251,7 @@ export function createAccount({ call, now = Date.now, past = nowhere }) {
       password,
       code,
       keep,
+      ...(way === "new" && { agreed }),
     });
     session++;
     unreadable.clear();

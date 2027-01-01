@@ -173,6 +173,7 @@ export default function Welcome({ p, profile, newRider, setProfile, connect, syn
                 ))}
               </div>
             ),
+            status: "Aero isn’t a medical device. With a health problem, ask a doctor first.",
             main: { label: "Continue", run: on },
             other: !account.on && { label: "I have an account", run: () => signIn("in") },
           },

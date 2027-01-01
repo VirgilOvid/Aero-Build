@@ -87,11 +87,11 @@ export function createAccountService({
     if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(server)) throw new Refusal("Unknown server");
   }
 
-  async function signIn({ server, email, password, code, keep }: Body, path: string) {
+  async function signIn({ server, email, password, code, keep, agreed }: Body, path: string) {
     check(server);
     const device = { name, platform: "android" };
     const { key, account } = await ask({ server }, "POST", path, {
-      data: { email, password, code, device },
+      data: { email, password, code, device, agreed },
     });
     // What another account had is of no use for this one.
     if (account !== keep) await store.write([{ table: "library", key: NAME }]);

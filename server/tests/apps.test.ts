@@ -64,7 +64,9 @@ const mailed = (to: string) => {
 };
 async function create(one: { run: (op: string, body?: object) => Promise<any> }, email: string) {
   await one.run("sendCode", { way: "new", email });
-  await one.run("signIn", { ...signIn(email), way: "new", code: mailed(email) });
+  await one.run("signIn", { ...signIn(email), way: "new", code: mailed(email), agreed: true });
+  const { rows } = await aero.db.query("SELECT agreed_at FROM accounts WHERE email = lower($1)", [email]);
+  assert.ok(rows[0].agreed_at, "The app passes on that the rider agreed");
 }
 const START = 1782000000000;
 const ride = (id: string, seconds = 600) => ({

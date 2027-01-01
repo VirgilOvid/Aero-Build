@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
+import { forgetCodes } from "../accounts.ts";
 import { migrate } from "../database.ts";
 import { createSend } from "../mail.ts";
 import { pack, PASSWORD, start, TIME, type Aero } from "./aero.ts";
@@ -20,6 +21,28 @@ test("a rider creates an account and signs in on another device", async () => {
   assert.deepEqual(devices.map((d: any) => [d.platform, d.here]), [["desktop", true], ["android", false]]);
   assert.equal(used, 0);
   assert.notEqual(phone.key, computer);
+});
+
+test("the account knows when the rider agreed to the terms", async () => {
+  const agreed = async (email: string, said: unknown) => {
+    await ask(email, "account", "10.9.3.1");
+    const body = { email, password: PASSWORD, device, code: mailed(email), agreed: said };
+    await aero.good("POST", "/v1/accounts", body, undefined, "10.9.3.1");
+    return (await aero.db.query("SELECT agreed_at FROM accounts WHERE email = $1", [email])).rows[0].agreed_at;
+  };
+  assert.equal(+(await agreed("agreed@example.com", true)), TIME.now);
+  // An app from before the terms doesn't say.
+  assert.equal(await agreed("older@example.com", undefined), null);
+});
+
+test("the address of someone who never used a code goes away", async () => {
+  await ask("first@example.com", "account", "10.9.3.2");
+  const waiting = async () =>
+    (await aero.db.query("SELECT FROM codes WHERE email = 'first@example.com'")).rowCount;
+  await forgetCodes(aero.db, TIME.now + 14 * 60_000);
+  assert.equal(await waiting(), 1);
+  await forgetCodes(aero.db, TIME.now + 16 * 60_000);
+  assert.equal(await waiting(), 0);
 });
 
 const ask = (email: string, why: string, ip: string, server = aero) =>
