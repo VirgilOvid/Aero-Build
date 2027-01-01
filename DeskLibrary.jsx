@@ -266,6 +266,7 @@ function Kept({ onAccount }) {
 }
 
 export default function DeskLibrary({
+  tabs, // To the runs and the swims
   ownOnly,
   setOwnOnly,
   openAt,
@@ -315,6 +316,7 @@ export default function DeskLibrary({
   return (
     <>
       <Head title="Library">
+        {tabs}
         <Tabs
           label="Workouts"
           value={alternatives || batch ? "" : ownOnly ? "own" : "all"}

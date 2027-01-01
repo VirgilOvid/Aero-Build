@@ -1,13 +1,13 @@
 # The space game
 
-Training pays for a spaceship and flies it to Alpha Centauri. Rides, runs and swims all count, in Aero or from another app. It's off until the rider turns it on: at the first start, or later with the switch **Space game**. In the desktop app that's under Profile and settings › Ride, and on the phone in Settings under Riding.
+Training pays for a spaceship and flies it to Alpha Centauri. Rides, runs and swims all count, in Aero or from another app. It's off until the rider turns it on: on Today, which offers it after the first workout, or with the switch **Space game**. In the desktop app that's under Profile and settings › Ride, and on the phone in Settings under Riding.
 
 ## The switch
 
 - It's `useSpace` in the profile, and in the account, as the log book is. So the game is on or off for the rider, on every device. A backup has it too.
 - Until 0.5.5 each device had its own switch. If the game is on at one of them, it's on at all of them after the update. Off at one says nothing until the rider turns it off there.
 - **Off, Aero is as if the game weren't there.** No ride is paid, no page is added, and the look of Aero is the same either way. New code outside `space/` asks `useSpaceOn()` first.
-- The first start asks about it after the AI coach, unless the rider signed in and the account knows. After "Turn it on", "Turn off" is right there.
+- The setup doesn't ask about it. Today offers it once there is a finished ride, run or swim, and only until the rider answers. The answer is part of the account, so another device doesn't ask again.
 - `space/Guide.jsx` then explains the game in four pages: the ship, what rides pay, the week, and what's on board. It opens by itself once per rider, not per device: having seen it is an entry in the log book. The first start, a ride and Devices go before it. **How it works** in Stores opens it again, and the amounts on the Ship page open Stores.
 - On, Aero has the Ship pages, a counter during a ride, and a screen after it. A page appears with the first thing on it: Outposts at the Moon, Colonies at Alpha Centauri. A red mark shows that it's new. On the phone, Ship takes the place of Devices, which opens from the pill at the top.
 - Nothing is lost by turning it off. The ship and its parts stay, and rides from the time in between are paid when it's on again.

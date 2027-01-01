@@ -183,7 +183,7 @@ jobs:
             nohup python ../tests/virtual_trainer.py > "$RUNNER_TEMP/trainer.log" 2>&1 &
             PYTHONPATH=.. nohup python ../tests/sync_server.py > "$RUNNER_TEMP/sync.log" 2>&1 &
             DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres nohup node ../tests/account-server.mjs 8443 > "$RUNNER_TEMP/account.log" 2>&1 &
-            ./gradlew --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.trainer=virtual -Pandroid.testInstrumentationRunnerArguments.computer=10.0.2.2 -Pandroid.testInstrumentationRunnerArguments.account=local
+            ./gradlew --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.trainer=virtual -Pandroid.testInstrumentationRunnerArguments.computer=10.0.2.2 -Pandroid.testInstrumentationRunnerArguments.account=local || { adb logcat -d -t 400 '*:W'; exit 1; }
       - name: Virtual trainer, computer and account server logs
         if: always()
         run: tail -n 60 "$RUNNER_TEMP/trainer.log" "$RUNNER_TEMP/sync.log" "$RUNNER_TEMP/account.log"

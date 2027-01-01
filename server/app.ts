@@ -4,8 +4,10 @@ import { createServer, type IncomingMessage } from "node:http";
 import { changePassword, close, known, overview, recover, sendCode, signIn, signOut, signUp } from "./accounts.ts";
 import type { Database } from "./database.ts";
 import { createLimiter } from "./limiter.ts";
+import { keepFault, readFault } from "./faults.ts";
 import { SERVICE, shareLogin, type Seal } from "./logins.ts";
 import { type Mail, mails, type Send } from "./mail.ts";
+import { icuPage } from "./pages.ts";
 import { Refused } from "./refused.ts";
 import { loadRecording, RIDE, saveRecording, sync } from "./sync.ts";
 
@@ -14,6 +16,8 @@ export type Options = {
   send?: Send | undefined;
   /** Without it, logins to other services stay on each device. */
   seal?: Seal | undefined;
+  /** For a browser, by path: the privacy policy and the terms (pages.ts). */
+  pages?: Map<string, string>;
   /** Bytes for each account. */
   quota?: number;
   log?: (message: string, error: unknown) => void;
@@ -21,7 +25,7 @@ export type Options = {
 };
 
 /** Without the details of a database error, which can have the rider's data in them. */
-const logError = (message: string, error: unknown) =>
+export const logError = (message: string, error: unknown) =>
   console.error(message, error instanceof Error ? error.stack : error);
 
 const MAX_JSON = 8_000_000;
@@ -50,7 +54,7 @@ async function json(req: IncomingMessage, most = 4096) {
 
 export function createApp(
   db: Database,
-  { send, seal, quota = 100_000_000, log = logError, now = Date.now }: Options = {},
+  { send, seal, pages, quota = 100_000_000, log = logError, now = Date.now }: Options = {},
 ) {
   const count = createLimiter(now);
 
@@ -95,6 +99,13 @@ export function createApp(
       return answer;
     }
 
+    // Without an account, and without a word about who sent it (faults.ts).
+    if (route === "POST /v1/faults") {
+      count("faults from " + from, 20);
+      count("faults", 300);
+      return keepFault(db, readFault(await json(req)), now());
+    }
+
     const key = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? "")?.[1];
     if (!key) throw new Refused(401, "Sign in again");
     const who = await known(db, key);
@@ -123,6 +134,21 @@ export function createApp(
   }
 
   const server = createServer(async (req, res) => {
+    const [path, query = ""] = req.url!.split("?");
+    const back = path === "/intervals";
+    const page = /^(GET|HEAD)$/.test(req.method!) && (back ? icuPage(query) : pages?.get(path!));
+    if (page) {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": Buffer.byteLength(page),
+        "Cache-Control": back ? "no-store" : "max-age=3600",
+        // Only its own text and look.
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      });
+      return void res.end(page);
+    }
     let status = 200;
     let reply: unknown;
     try {

@@ -1,6 +1,7 @@
 // Intervals.icu client, ported from aero.py (athlete, wellness, activities and
 // upload). Requests go through Capacitor's native HTTP client, because the
 // WebView would apply browser cross-origin rules.
+import { signedIn, tokenOf } from "../shared/icu.ts";
 import { Refusal } from "./trainer.ts";
 
 const ICU = "https://intervals.icu/api/v1/athlete/0";
@@ -28,7 +29,7 @@ export interface HttpRequest {
 }
 export type Http = (
   request: HttpRequest,
-) => Promise<{ status: number; data: any }>;
+) => Promise<{ status: number; data: any; headers?: Record<string, string> }>;
 
 const base64 = (text: string) => {
   const bytes = new TextEncoder().encode(text);
@@ -86,8 +87,52 @@ export function athleteProfile(data: any): Record<string, string | number> {
   return profile;
 }
 
-export function createIntervals(http: Http) {
+/** The workouts that Aero puts in the calendar there */
+const EVENT_ID = /^aero-\d{4}-\d\d-\d\d\.[a-z]{1,10}-[\w-]{1,20}$/;
+function calendarEvent(workout: Record<string, any>) {
+  if (!EVENT_ID.test(String(workout.id)) || !["Ride", "Run", "Swim"].includes(workout.type)) throw new Refusal("Unknown workout");
+  return {
+    category: "WORKOUT",
+    external_id: String(workout.id),
+    start_date_local: isoDay(workout.day) + "T00:00:00",
+    type: String(workout.type),
+    name: String(workout.name).slice(0, 200),
+    description: String(workout.text).slice(0, 20000),
+    moving_time: Math.trunc(workout.sec),
+    target: String(workout.target),
+  };
+}
+
+const MINUTE = 60_000;
+/** For a request: what came from a sign-in, or the rider's own API key. */
+export const authorization = (key: string) => (signedIn(key) ? "Bearer " + tokenOf(key) : "Basic " + base64("API_KEY:" + key));
+
+export function createIntervals(http: Http, now = Date.now) {
+  const pauses = new Map<string, number>(); // Until when it wants no requests of a rider
+
+  /** Whoever goes on asking is blocked for longer. */
+  function checkPause(key: string) {
+    const left = (pauses.get(key) ?? 0) - now();
+    if (left > 0) throw new Refusal(`Intervals.icu asks for a pause. Again in ${Math.ceil(left / MINUTE)} min.`);
+  }
   async function request(key: string, options: Partial<HttpRequest> & { url: string }) {
+    checkPause(key);
+    const answer = await send(key, options);
+    if (answer.status === 429) {
+      const [, wait] = Object.entries(answer.headers ?? {}).find(([name]) => name.toLowerCase() === "retry-after") ?? [];
+      const ms = /^\d{1,6}$/.test(String(wait)) ? +String(wait) * 1000 : 15 * MINUTE;
+      pauses.set(key, now() + Math.min(ms, 360 * MINUTE));
+      checkPause(key);
+    }
+    if (answer.status === 401 || answer.status === 403)
+      throw new Refusal(
+        signedIn(key)
+          ? `Intervals.icu ended the connection (HTTP ${answer.status}). Connect it again.`
+          : `Intervals.icu refused the API key (HTTP ${answer.status}). Check the key and try again.`,
+      );
+    return answer;
+  }
+  async function send(key: string, options: Partial<HttpRequest> & { url: string }) {
     try {
       return await http({
         method: "GET",
@@ -97,7 +142,7 @@ export function createIntervals(http: Http) {
         disableRedirects: true,
         ...options,
         headers: {
-          Authorization: "Basic " + base64("API_KEY:" + key),
+          Authorization: authorization(key),
           ...options.headers,
         },
       });
@@ -114,12 +159,8 @@ export function createIntervals(http: Http) {
     }
   }
 
-  async function read(key: string, url: string) {
-    const { status, data } = await request(key, { url });
-    if (status === 401 || status === 403)
-      throw new Refusal(
-        `Intervals.icu refused the API key (HTTP ${status}). Check the key and try again.`,
-      );
+  async function read(key: string, url: string, more?: Partial<HttpRequest>) {
+    const { status, data } = await request(key, { url, ...more });
     if (!(status >= 200 && status < 300))
       throw new Refusal(
         `Provider returned HTTP ${status}. Check access and try again.`,
@@ -132,10 +173,38 @@ export function createIntervals(http: Http) {
     }
   }
 
+  /** Makes the workouts of Aero in the calendar those of the plan. The id of a workout says
+   * what is in it (icuPlan.mjs), so what is there with the same id stays. Everything that
+   * isn't from Aero stays too, and so does what starts like `keep`. */
+  async function sendPlan(key: string, body: Record<string, any>) {
+    const plan = (body.events as Record<string, any>[]).map(calendarEvent);
+    const wanted = new Set(plan.map((event) => event.external_id));
+    const keep = (body.keep as unknown[]).map(String);
+    const range = new URLSearchParams({ oldest: isoDay(body.day), newest: isoDay(body.until), category: "WORKOUT" });
+    const there = await read(key, `${ICU}/events?${range}`);
+    if (!Array.isArray(there)) throw new Refusal("Unexpected answer from Intervals.icu");
+    const seen = new Set<string>();
+    const old: { id: number }[] = [];
+    for (const { id, external_id: name } of there) {
+      if (typeof name !== "string" || !EVENT_ID.test(name)) continue;
+      if (seen.has(name) || !(wanted.has(name) || keep.some((start) => name.startsWith(start)))) old.push({ id });
+      seen.add(name);
+    }
+    const fresh = plan.filter((event) => !seen.has(event.external_id));
+    const headers = { "Content-Type": "application/json" };
+    // The new ones first: should the connection end, nothing is missing there.
+    for (let at = 0; at < fresh.length; at += 50)
+      await read(key, ICU + "/events/bulk?upsert=true&upsertOnUid=false&updatePlanApplied=false", { method: "POST", headers, data: fresh.slice(at, at + 50) });
+    for (let at = 0; at < old.length; at += 50)
+      await read(key, ICU + "/events/bulk-delete", { method: "PUT", headers, data: old.slice(at, at + 50) });
+    return { added: fresh.length, removed: old.length };
+  }
+
   return async function call(op: string, body: Record<string, any>) {
     const key = String(body.key ?? "").trim();
-    if (!key) throw new Refusal("Enter the Intervals.icu API key");
+    if (!key) throw new Refusal("Connect Intervals.icu first");
     if (op === "athlete") return athleteProfile(await read(key, ICU));
+    if (op === "calendar") return sendPlan(key, body);
     if (op === "activities") {
       const range = new URLSearchParams({
         oldest: isoDay(body.from),

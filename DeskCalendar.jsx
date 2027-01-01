@@ -97,7 +97,7 @@ const activityFacts = (a, far) =>
 
 function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, ftp, menu, outside, onOpen, onStart, onChoose, onMove, onRemove }) {
   const { key, plan, update, meta, did, rides, external, sessions } = day;
-  const phase = (plan && meta) || sessions[0];
+  const phase = (plan && meta) || sessions.find((s) => s.phase);
   // What is a run of the plan is there once, with its plan.
   const planned = (activity) => sports.sessions.byActivity.get(String(activity.id));
   const past = key < today;
@@ -174,7 +174,7 @@ function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, f
       {!plan && !rides.length && !external.length && !sessions.length && key !== event && <p className="sub">{update ? UPDATE_HINT : off ? "Paused" : past || !hasPlan ? (sports.profile.sport === "run" ? "No workout" : "No ride") : "Rest day"}</p>}
       {!plan && !past && (
         <button type="button" className="btn" onClick={() => onChoose(key)}>
-          Add a ride
+          {sessions.length ? "Add a ride" : "Add a workout"}
         </button>
       )}
     </aside>
@@ -255,7 +255,7 @@ export default function DeskCalendar({
     );
   const waiting = logs.filter((l) => !l.uploaded).length;
   const load = sum(days, (d) => (d.plan?.tss ?? 0) + sum(d.sessions, (s) => s.workout.tss));
-  const done = sum(days, (d) => sum(d.rides, (r) => r.tss) + sum(d.sessions, (s) => (s.by ? s.tss : s.done && s.workout.tss)));
+  const done = sum(days, (d) => sum(d.rides, (r) => r.tss) + sum(d.sessions, (s) => ((s.by || s.done) && s.tss)));
   const heading =
     view === "rides"
       ? "Rides"
@@ -404,7 +404,7 @@ export default function DeskCalendar({
                       {d.lines.length > 0 && (
                         <small className="session-row">
                           {d.lines.map((s) => (
-                            <SessionLine key={s.id} s={s} show="time" />
+                            <SessionLine key={s.id} s={s} show={name || d.lines.length > 1 ? "time" : "name"} />
                           ))}
                         </small>
                       )}
@@ -460,7 +460,7 @@ export default function DeskCalendar({
             <p className="sub totals">
               {load} TSS planned · {done} done
             </p>
-            <ActivityTotals imperial={imperial} logs={logs} activities={activities} since={since} from={days[0].key} to={days.at(-1).key} />
+            <ActivityTotals imperial={imperial} logs={logs} activities={[...activities, ...sports.hand]} since={since} from={days[0].key} to={days.at(-1).key} />
           </div>
           <DayPanel
             key={selected}

@@ -306,6 +306,31 @@ test("runs and swims go along with their plan", async () => {
   assert.deepEqual(Object.keys(phone!.local.sessions!).sort(), ["2026-12-03.run.1", "2026-12-30.run.2"]);
 });
 
+test("a run that the athlete chose needs no plan, and another plan leaves it", async () => {
+  const { list: [phone, computer], wait } = await devices(aero, 2);
+  const own = { day: "2026-12-30", workout: "run.threshold.45.3x5", plan: 7, week: 0, own: true };
+  phone!.edit((l) => void (l.sessions = { "own.a": own }));
+  await phone!.sync();
+  await computer!.sync();
+  assert.deepEqual(computer!.local.sessions, { "own.a": own });
+  // An Aero that doesn't know this kind mustn't take it for a part of an old plan.
+  const { rows } = await aero.db.query("SELECT kind FROM items WHERE id = 'own.a'");
+  assert.deepEqual(rows, [{ kind: "own" }]);
+  wait(1000);
+  computer!.edit((l) => void Object.assign(l, plan(2, "2026-12-22", { "2026-12-31": "b" })));
+  for (const d of [computer!, phone!]) await d.sync();
+  assert.deepEqual(phone!.local.sessions, { "own.a": own });
+  // It's done on the phone, and then taken away on the computer.
+  wait(1000);
+  phone!.edit((l) => void (l.sessions!["own.a"] = { ...own, done: true }));
+  for (const d of [phone!, computer!]) await d.sync();
+  assert.deepEqual(computer!.local.sessions, { "own.a": { ...own, done: true } });
+  wait(1000);
+  computer!.edit((l) => void (l.sessions = {}));
+  for (const d of [computer!, phone!]) await d.sync();
+  assert.deepEqual(phone!.local.sessions, {});
+});
+
 test("a ride shows up only together with its recording", async () => {
   const { list: [phone], key } = await devices(aero, 1);
   const change = { kind: "ride", id: "r1", value: { id: "r1" }, base: 0, age: 0 };

@@ -28,6 +28,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- The way back from the sign-in of Intervals.icu (mobile/icuLogin.ts) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="app.aero.trainer" android:host="intervals" />
+            </intent-filter>
+
             <!-- Android can offer Aero when an ANT+ stick is plugged in. singleTask keeps a running ride. -->
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />

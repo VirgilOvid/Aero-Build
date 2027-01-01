@@ -1,11 +1,12 @@
 // The Plan page of both builds. Without a plan it is the setup, step by step. With one it
 // shows the weeks, and has three ways on: a pause, an edit, or another plan.
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Pencil, Repeat } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, Pause, Pencil, Repeat } from "lucide-react";
 import { leaveUnsaved, unsaved } from "./Ask.jsx";
 import { useBack } from "./back.mjs";
 import { android } from "./platform.mjs";
 import { Head, inShort, Shape, shortDay, title } from "./Desk.jsx";
+import { PlanSwitch } from "./Connections.jsx";
 import { Group, Row } from "./Menu.jsx";
 import { SportIcon } from "./ActivityTotals.jsx";
 import { inBrief } from "./Sessions.jsx";
@@ -13,7 +14,7 @@ import { paceText, shownPace } from "./sports.mjs";
 import { withSports } from "./sessions.mjs";
 import { dayNames, PHASES, ReplaceField, runText, runWeek, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
 import PlanSetup, { STEPS } from "./PlanSetup.jsx";
-import { addDaysStr, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
+import { addDaysStr, daysBetween, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
 import { spanOf } from "./timeoff.mjs";
 import { COLORS } from "./space/colors.js";
 import { usePlan } from "./usePlan.js";
@@ -32,12 +33,15 @@ const timeOf = ({ totalMin, minutes = {} }) =>
     : totalMin > 0 && [span(totalMin)];
 const colorOf = (week) => (isEasy(week) ? COLORS.easy : PHASES.find(([name]) => name === week.phase)?.[2] || COLORS.easy);
 
-/** Every week as a bar, as high as its training load, and the rides of one of them. */
-export function PlanWeeks({ weeks, current, ftp, paces, openDay }) {
+/** Every week as a bar, as high as its training load, and the rides of one of them. The last
+ * one ends with the event of the plan's `config`. */
+export function PlanWeeks({ weeks, config, current, ftp, paces, openDay }) {
   const [first, last] = [weeks[0].week, weeks.at(-1).week]; // An edited plan starts with the week of today.
   const [week, setWeek] = useState(Math.min(last, Math.max(first, current || 1)));
   const top = Math.max(1, ...weeks.map((w) => w.totalTss));
   const shown = weeks.find((w) => w.week === week) ?? weeks[0];
+  const event = shown.week === last && config.eventDate;
+  const restWeeks = event && shown.after && Math.ceil(daysBetween(event, shown.after.at(-1).day) / 7);
   const kinds = [
     ...PHASES.filter(([name]) => weeks.some((w) => w.phase === name && !isEasy(w))),
     ...(weeks.some(isEasy) ? [["Easy", "easy", COLORS.easy]] : []),
@@ -74,7 +78,7 @@ export function PlanWeeks({ weeks, current, ftp, paces, openDay }) {
           <h2>
             Week {shown.week}
             <small>
-              {[weekLabel(shown), ...(timeOf(shown) || []), `${shown.totalTss} TSS`].filter(Boolean).join(" • ")}
+              {(event && !shown.totalTss ? ["Event"] : [weekLabel(shown), ...(timeOf(shown) || []), `${shown.totalTss} TSS`]).filter(Boolean).join(" • ")}
             </small>
           </h2>
           <button type="button" aria-label="Previous week" disabled={shown.week === first} onClick={() => setWeek(shown.week - 1)}>
@@ -107,13 +111,37 @@ export function PlanWeeks({ weeks, current, ftp, paces, openDay }) {
                 </li>
               );
             })}
+          {event && (
+            <li>
+              <div>
+                <small>{shortDay(event)}</small>
+                <Flag className="plan-flag" size={20} aria-hidden="true" />
+                <span>
+                  <span className="session-head">{config.disciplineName?.replace(/ \(.*\)/, "") ?? "Event"}</span>
+                  <small>Event</small>
+                </span>
+              </div>
+            </li>
+          )}
+          {restWeeks > 0 && (
+            <li>
+              <div>
+                <small>{shortDay(shown.after[0].day)}</small>
+                <span className="plan-flag" aria-hidden="true"><SportIcon sport="run" size={20} /></span>
+                <span>
+                  <span className="session-head">After the race</span>
+                  <small>{restWeeks === 1 ? "1 easy week" : restWeeks + " easy weeks"}</small>
+                </span>
+              </div>
+            </li>
+          )}
         </ul>
       </section>
     </div>
   );
 }
 
-function Current({ sessionDays, desk, activePlanMeta: meta, plans, calendar, profile, today, rode, timeOff, onTimeOff, setEditing, openDay }) {
+function Current({ sessionDays, desk, planOut, onConnect, activePlanMeta: meta, plans, calendar, profile, today, rode, timeOff, onTimeOff, setEditing, openDay }) {
   const { config } = meta;
   const weeks = useMemo(() => withSports(planWeeks(meta, plans, calendar), config.startDate, sessionDays), [meta, plans, calendar, sessionDays]);
   const week = weekAt(config, today);
@@ -156,7 +184,16 @@ function Current({ sessionDays, desk, activePlanMeta: meta, plans, calendar, pro
         </div>
       )}
       {desk && <p className="sub under-head">{line}</p>}
-      <PlanWeeks weeks={weeks} current={week} ftp={profile.ftp} paces={profile} openDay={openDay} />
+      {!over && (planOut || config.runDays) && (
+        <Group>
+          {planOut ? (
+            <PlanSwitch label="Send to Intervals.icu" out={planOut} />
+          ) : (
+            <Row label="Send to a watch" note="With Intervals.icu" onClick={onConnect} />
+          )}
+        </Group>
+      )}
+      <PlanWeeks weeks={weeks} config={config} current={week} ftp={profile.ftp} paces={profile} openDay={openDay} />
     </div>
   );
 }
@@ -239,7 +276,7 @@ function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, 
           {plan.error}
         </p>
       )}
-      <PlanWeeks weeks={changed ? plan.weeks : old} current={weekAt(changed ? preview.config : meta.config, today)} ftp={plan.ftp} paces={plan.paces} />
+      <PlanWeeks weeks={changed ? plan.weeks : old} config={(changed ? preview : meta).config} current={weekAt(changed ? preview.config : meta.config, today)} ftp={plan.ftp} paces={plan.paces} />
       {!desk && <div className="menu-foot">{save}</div>}
     </div>
   );

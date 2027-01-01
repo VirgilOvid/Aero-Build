@@ -129,14 +129,12 @@ try {
   const server = (route) => route.fulfill({ json: answers[route.request().postDataJSON().action] ?? {} });
   await app.context().route("**/api/account", server);
   const next = (name) => setup.getByRole("button", { name, exact: true }).click();
-  await next("Sign in or create");
+  await next("I have an account");
   await setup.getByLabel("Email").fill("cem@example.com");
   await setup.getByLabel("Password").fill("correct horse battery");
   await next("Sign in");
   await setup.getByRole("heading", { name: "Signed in" }).waitFor();
   await next("Continue");
-  await next("No thanks"); // Intervals.icu
-  await next("No thanks"); // The AI coach
   assert.match(await setup.innerText(), /Space game\s+On/);
   await shot("riders-known");
   await next("Let’s go");

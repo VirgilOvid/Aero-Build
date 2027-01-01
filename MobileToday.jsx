@@ -11,6 +11,7 @@ import { canChange, CHOOSE, doneText, SessionRows, TodayRun } from "./Sessions.j
 import { isChecked } from "./sessions.mjs";
 import { PowerChart } from "./PowerChart.jsx";
 import { Group, Picks, Row } from "./Menu.jsx";
+import { leastOf, MINUTES_TODAY, RUNS_TODAY } from "./offers.mjs";
 import { COLORS } from "./space/colors.js";
 import { UPDATE_HINT, workoutKcal } from "./training.mjs";
 
@@ -98,7 +99,7 @@ function Run({ ride, sports }) {
     <section className="today-hero" style={{ borderColor: color + "45", "--zone": color }}>
       <p style={{ color }}>
         {isChecked(main) && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-        {[ride.kicker, doneText(main)].filter(Boolean).join(" • ")}
+        {[ride.mainKicker, doneText(main)].filter(Boolean).join(" • ")}
       </p>
       <h2 className="session-head">
         <SportIcon sport={main.sport} size={26} /> {main.workout.name}
@@ -107,19 +108,25 @@ function Run({ ride, sports }) {
         <button type="button" className="round-button" aria-label="Change workout" onClick={() => setOpen(true)}>
           <Shuffle size={20} />
         </button>
+        {main.offered && (
+          <button type="button" className="round-button" aria-label="Schedule" onClick={() => sports.onSchedule(main.workout)}>
+            <CalendarPlus size={20} />
+          </button>
+        )}
       </TodayRun>
       {open && (
         <Sheet label="Change workout" onClose={() => setOpen(false)}>
           <div className="menu-rows">
-            {canChange(main, sports.today) && (
+            {(main.offered || canChange(main, sports.today)) && <Row label="Choose from Library" onClick={pick(() => ride.onSports(main.sport, main))} />}
+            {!main.offered && canChange(main, sports.today) && (
               <>
                 <Row label="Move to another day" onClick={pick(() => sports.onMove(main))} />
                 <Row label="Skip today" tone="danger" onClick={pick(() => sports.sessions.remove(main.id))} />
               </>
             )}
-            {sports.sessions.recordings(main).length > 0 && <Row label={CHOOSE} onClick={pick(() => sports.onPick(main))} />}
+            {!main.offered && sports.sessions.recordings(main).length > 0 && <Row label={CHOOSE} onClick={pick(() => sports.onPick(main))} />}
             {main.by && <Row label="Don’t count" onClick={pick(() => sports.sessions.notThis(main))} />}
-            <Row label="Add a ride" onClick={pick(ride.onLibrary)} />
+            {!ride.workout && <Row label="Add a ride" onClick={pick(ride.onLibrary)} />}
           </div>
         </Sheet>
       )}
@@ -127,11 +134,11 @@ function Run({ ride, sports }) {
   );
 }
 
-function RestDay({ kicker, event, update, next, onPlan }) {
+function RestDay({ kicker, event, ran, update, next, onPlan }) {
   return (
     <section className="today-hero today-rest">
       {kicker && <p>{kicker}</p>}
-      <h2>{update ? UPDATE_HINT : event ? "Event day" : onPlan ? "No plan" : "Rest day"}</h2>
+      <h2>{update ? UPDATE_HINT : event ? "Event day" : onPlan ? (ran ? "Done today" : "No plan") : "Rest day"}</h2>
       {next && (
         <>
           <p className="menu-note">
@@ -220,6 +227,8 @@ export default function MobileToday({
   newFtp,
   onNewFtp,
   onKeepOldFtp,
+  offerGame,
+  onGame,
 }) {
   const ready = readiness[light.state];
   const color = COLORS.ready[light.state];
@@ -236,6 +245,8 @@ export default function MobileToday({
   const runner = ride.sport === "run";
   const also = sports.list.filter((s) => s !== main);
   const [changing, setChanging] = useState(false);
+  // A new kind has its own length, until the runner picks one. A short time has no long run.
+  const pickRun = (next) => ride.onRunPick(({ kind, minutes }) => (next.kind ? { kind: next.kind } : { kind: next.minutes < leastOf(kind) ? "easy" : kind, minutes: next.minutes ?? minutes }));
 
   return (
     <div className="menus menus-wide">
@@ -301,6 +312,7 @@ export default function MobileToday({
             </div>
           </div>
         )}
+        {main && <Run ride={ride} sports={sports} />}
         {workout ? (
           <Workout
             ride={ride}
@@ -310,10 +322,8 @@ export default function MobileToday({
             onSwap={onSwap}
             onChange={() => setChanging(true)}
           />
-        ) : main ? (
-          <Run ride={ride} sports={sports} />
-        ) : rest ? (
-          <RestDay kicker={ride.kicker} event={ride.event} update={ride.update} next={ride.next} onPlan={ride.noPlan && onPlan} />
+        ) : main ? null : rest ? (
+          <RestDay kicker={ride.kicker} event={ride.event} ran={ride.ran} update={ride.update} next={ride.next} onPlan={ride.noPlan && onPlan} />
         ) : (
           <p className="menu-status">No workout fits</p>
         )}
@@ -327,14 +337,34 @@ export default function MobileToday({
             <Row label={hint.label} note={hint.text} onClick={hint.run} />
           </div>
         )}
+        {offerGame && (
+          <div className="menu-rows">
+            <Row label="Space game" note="Every workout builds and flies a ship" />
+            <div className="menu-row">
+              <button type="button" className="menu-action" onClick={() => onGame(true)}>
+                Turn on
+              </button>
+              <button type="button" className="menu-action" onClick={() => onGame(false)}>
+                No thanks
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       {changing && workout && (
         <ChangeSheet ride={ride} ftp={profile.ftp} onAlternatives={onAlternatives} onClose={() => setChanging(false)} />
       )}
 
       <div className="menus">
-        {runner ? !main && (
+        {runner ? (!main || main.offered) && (
           <Group>
+            {main && (
+              <>
+                <Picks label="Minutes" columns={5} options={MINUTES_TODAY.map((n) => [n, n])} on={(n) => n === ride.runPick.minutes} onPick={(minutes) => pickRun({ minutes })} />
+                <Picks label="Run" options={RUNS_TODAY} on={(kind) => kind === ride.runPick.kind} onPick={(kind) => pickRun({ kind })} />
+              </>
+            )}
+            {!main && <Row label="Add a run" onClick={() => ride.onSports("run")} />}
             <Row label="Add a ride" onClick={ride.onLibrary} />
           </Group>
         ) : (
@@ -355,6 +385,7 @@ export default function MobileToday({
             onClick={onMatches}
           />
           {suggested && <Row label="Similar workouts" onClick={() => onAlternatives(workout)} />}
+          {ride.sport === "tri" && <Row label="Add a run or a swim" onClick={() => ride.onSports("run")} />}
           {coach.reason && (
             <Row
               label={coach.recovery ? "Easier ride suggested" : "Suggestion ignored"}

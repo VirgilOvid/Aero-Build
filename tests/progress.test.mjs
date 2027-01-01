@@ -9,6 +9,7 @@ import {
   formName,
   ftpSteps,
   levelChanges,
+  moved,
   periods,
   pulseTrend,
   pulseZonesSince,
@@ -53,6 +54,10 @@ test("a sensor's mistake, a trainer test and a ride without power are no best", 
   assert.equal(digest(ride([[600, null, 120]])).best, undefined);
   assert.equal(digest({ log: {}, samples: [] }).best, undefined);
   assert.equal(digest({ log: {} }).best, undefined);
+});
+
+test("a recording in an unknown form has no summary, and doesn't stop the others", () => {
+  assert.deepEqual(digest({ log: { ftp: 200 }, samples: [{ t: 0, note: "x" }] }), digest({ log: {}, samples: [] }));
 });
 
 test("the heart rate counts only in steady riding with nothing harder before", () => {
@@ -171,6 +176,14 @@ test("the zones add up over a time", () => {
   assert.deepEqual(zonesSince([], ""), [0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(pulseZonesSince(rides, "", 190), [1800, 0, 0, 900, 0], "114, 133, 152 and 171 bpm");
   assert.deepEqual(pulseZonesSince(rides, "", 170), [0, 1800, 0, 0, 900], "with another highest heart rate");
+});
+
+test("the distance of runs and swims adds up by sport", () => {
+  const run = (ago, meters, type = "Run") => ({ day: day(ago), type, meters, seconds: meters / 3 });
+  const list = [run(0, 5000), run(3, 12000, "TrailRun"), run(7, 8000), run(1, 1500, "Swim"), run(2, 40000, "Ride"), { day: day(1), type: "Run", seconds: 1800 }];
+  assert.deepEqual(moved(list, "run", day(6), TODAY), { meters: 17000, seconds: 17000 / 3 + 1800, longest: 12000 });
+  assert.equal(moved(list, "swim", day(6), TODAY).meters, 1500);
+  assert.deepEqual(moved([], "run", day(6), TODAY), { meters: 0, seconds: 0, longest: 0 });
 });
 
 test("fitness follows the load, and form needs six weeks", () => {

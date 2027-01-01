@@ -45,6 +45,8 @@ export const newState = (): State => ({ version: 0, known: {}, edited: {} });
 const PROFILE = [
   ["name"],
   ["riderType"],
+  ["sport"],
+  ["sendPlan"],
   ["ftp", "saved"],
   ["ftpKept"],
   ["ftpToMapRatio"],
@@ -101,7 +103,9 @@ export function toItems({ profile, favorites, plans, planMeta, workouts, rides, 
   for (const [id, workout] of Object.entries(workouts)) items["workout/" + id] = workout;
   for (const [id, log] of Object.entries(rides)) items["ride/" + id] = omit(log, HERE);
   for (const [id, entry] of Object.entries(space ?? {})) items["space/" + id] = entry;
-  for (const [id, session] of Object.entries(sessions ?? {})) items["session/" + id] = session;
+  // A run that the athlete chose has a kind of its own. An Aero that doesn't know it would
+  // take it for a part of an old plan, and delete it everywhere.
+  for (const [id, session] of Object.entries(sessions ?? {})) items[(session.own ? "own/" : "session/") + id] = session;
   for (const [month, rows] of Object.entries(past ?? {})) items["past/" + month] = { rows };
   return items;
 }
@@ -152,9 +156,10 @@ export function fromItems(items: Items, local: Local): Local {
     ...(local.space && { space: Object.fromEntries(of("space")) }),
     // As with the days of a plan that another one replaced.
     ...(local.sessions && {
-      sessions: Object.fromEntries(
-        of("session").filter(([, s]) => s.done || s.by || (plan && (s.plan === plan.createdAt || s.day < (plan.config?.startDate ?? "")))),
-      ),
+      sessions: Object.fromEntries([
+        ...of("session").filter(([, s]) => s.done || s.by || (plan && (s.plan === plan.createdAt || s.day < (plan.config?.startDate ?? "")))),
+        ...of("own"),
+      ]),
     }),
     ...(local.past && { past: Object.fromEntries(of("past").map(([month, { rows }]) => [month, rows])) }),
   };

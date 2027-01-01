@@ -2,18 +2,34 @@
 // start, and in the sheets of the Android app's Settings.
 import React from "react";
 import { ExternalLink } from "lucide-react";
-import { Choice, Row, TextField } from "./Menu.jsx";
+import { Choice, Row, Switch, TextField } from "./Menu.jsx";
 import { usePast } from "./pastStore.mjs";
+import { faults } from "./faults.mjs";
 import { coaches } from "./Providers";
 import { keyPages } from "./shared/keys.ts";
+import { useFaults } from "./useFaults.js";
 
-function KeyPage({ name, label, note }) {
+export function KeyPage({ name, label, note }) {
   return (
     <Row label={label} note={note} onClick={() => window.aero.openKeyPage(name).catch(() => {})}>
       <ExternalLink size={18} className="menu-more" />
     </Row>
   );
 }
+
+/** For this device. Off until the rider says yes. */
+export function FaultSwitch() {
+  const { may } = useFaults();
+  return <Switch label="Send error reports" note="Where Aero failed. No name, no workouts" checked={may === true} onChange={faults.allow} />;
+}
+
+/** In the settings, under About. */
+export const LegalRows = () => (
+  <>
+    <KeyPage name="Privacy" label="Privacy policy" />
+    <KeyPage name="Terms" label="Terms" note="Aero isn’t a medical device" />
+  </>
+);
 
 /** How much of the rider's history is here. */
 export function PastRow() {
@@ -22,10 +38,28 @@ export function PastRow() {
   if (!list.length && !loading) return null;
   return <Row label="Activities" value={loading ? `Loading ${loading}…` : `${list.length.toLocaleString()} since ${first}`} />;
 }
+/** The plan in the calendar there (useIcuPlan.js) */
+export function PlanSwitch({ label = "Send plan", out }) {
+  const note = out.problem
+    ? "Not sent: " + out.problem
+    : out.without.length
+      ? `No pace on a watch until Intervals.icu has a threshold pace for ${out.without.map((sport) => sport + "s").join(" and ")}`
+      : "To its calendar, and on to a watch";
+  return <Switch label={label} note={note} checked={out.on} onChange={out.turn} />;
+}
 /** Below "Disconnect" */
 export const without = (own) => "Also removes its activities" + (own.on ? ", on every device" : "");
 
 export function IntervalsFields({ p }) {
+  const { icu } = p;
+  if (icu.joining) return <Row label="Waiting for the browser…" value="Cancel" onClick={icu.cancel} />;
+  if (icu.signed) return <Row label="Account" value="Connected" />;
+  if (icu.on)
+    return p.data.intervals ? (
+      <Row label="Sign in" note="Replaces the API key" onClick={icu.signIn} />
+    ) : (
+      <Row label="Connect" note="Opens the browser" onClick={icu.signIn} />
+    );
   return (
     <>
       <KeyPage name="Intervals" label="Get the API key" note="Under Developer settings" />

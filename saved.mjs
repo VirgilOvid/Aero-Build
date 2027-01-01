@@ -11,15 +11,23 @@ export const newRider = {
   riderType: "Indoor cycling",
   ftp: 200,
   weightKg: 75.5,
-  maxHr: 184,
-  restingHr: 47,
   audioCues: true,
 };
 
 /** Until something is saved. */
 const first = { profile: newRider, favorites: [], plans: {}, space: {}, sessions: {} };
 
-const values = new Map();
+/** Aero once gave everybody the same two heart rates. They say nothing about the rider. */
+const clean = (key, value) => {
+  if (key !== "profile" || value?.maxHr !== 184 || value.restingHr !== 47) return value;
+  const { maxHr, restingHr, ...profile } = value;
+  return profile;
+};
+const values = new (class extends Map {
+  set(key, value) {
+    return super.set(key, clean(key, value));
+  }
+})();
 const screens = new Set();
 const edits = new Set();
 

@@ -5,6 +5,7 @@ import {
   defaultDayMinutes,
   dayLimit,
   generateTrainingPlan,
+  goodLong,
   longWarning,
   planWeeks,
   riderLevels,
@@ -12,15 +13,16 @@ import {
   weekAt,
 } from "./planner.mjs";
 import { calendarOf, withSports } from "./sessions.mjs";
-import { planSports, replaceSessions } from "./sports.mjs";
+import { easyAfter, planSports, replaceSessions } from "./sports.mjs";
 import { replacePlan, spanOf } from "./timeoff.mjs";
 import { dayKey, findWorkout } from "./training.mjs";
-import { ASKED, mostFor, runWarning, sportOfGoal, usualWeeks } from "./volume.mjs";
+import { ASKED, levelFor, mostFor, runLevel as levelNow, runWarning, sportOfGoal, usualRuns, usualWeeks } from "./volume.mjs";
 
 /** The fewest days to run in a plan for a race */
 const FEWEST_RUNS = 3;
-/** The day for the bike in such a plan until the runner chooses, if it has no run */
-const BIKE_DAY = 3;
+/** Its days until the runner chooses. The first runs of a beginner have a free day between. */
+const RUN_DAYS = [2, 4, 6, 0];
+const FIRST_RUN_DAYS = [2, 4, 0];
 
 /** What the rider chose for a plan, and the plan it makes. */
 export function usePlan({
@@ -47,6 +49,10 @@ export function usePlan({
   const [began] = useState(() => (fresh ? null : spanOf(activePlanMeta, soon)));
   const pause = activePlanMeta?.timeOff;
   const [paused] = useState(!!pause && !pause.kept && pause.from <= soon && pause.to >= soon);
+  // The next plan for a race begins after the easy weeks of the last one, or goes on with them.
+  // Until the last four weeks are without them, they don't make the runner a beginner.
+  const last = activePlanMeta?.config;
+  const [rested] = useState(() => (last?.eventDate < soon ? easyAfter(last) : ""));
   // During a pause, the rides since its first day still wait for its end (replacePlan).
   const [from] = useState(paused && began ? pause.from : soon);
   const [powerSource, setPowerSource] = useState(profile.saved ? "manual" : "ramp");
@@ -67,15 +73,21 @@ export function usePlan({
     const runs = saved && sport === "run";
     const usual = runs ? Object.keys(defaultDayMinutes()).map(Number) : days;
     return {
-      ride: { disciplineId: "gran_fondo", days: usual, runDays: [], swimDays: [] },
-      run: { disciplineId: "run_10k", runDays: [2, 4, 6, 0], swimDays: [] },
-      tri: { disciplineId: "tri_olympic", days: usual, runDays: [], swimDays: [] },
+      ride: { disciplineId: "general_fitness", days: usual, runDays: [], swimDays: [] },
+      run: { disciplineId: "run_10k", days: [], swimDays: [] },
+      tri: { disciplineId: "tri_olympic", days: saved ? usual : [2, 4, 6], runDays: [3, 0], swimDays: [2, 5] },
       ...(own && { [sport]: own }),
     };
   });
-  const { disciplineId, days: rideDays, runDays, swimDays } = bySport[sport];
-  const days = useMemo(() => rideDays ?? [BIKE_DAY].filter((day) => !runDays.includes(day)), [rideDays, runDays]);
-  const change = (key, next) => setBySport((old) => ({ ...old, [sport]: { ...old[sport], [key]: next(old[sport][key] ?? days) } }));
+  const { disciplineId, days, runDays: chosenRuns, swimDays } = bySport[sport];
+  // What the athlete does now. Without Intervals.icu only they know. A plan for a race starts
+  // from it, so a new one has to ask: null.
+  const [runNow, setRunNow] = useState(saved?.runNow ?? (saved && sport === "run" ? 0 : null));
+  const [swimNow, setSwimNow] = useState(saved?.swimNow ?? 0);
+  const held = sportOfGoal(disciplineId) === "run" && rested && soon <= addDaysStr(rested, 28) ? levelFor(last.runLevel, last.disciplineId, disciplineId) : 0;
+  const runs = Math.max(held, levelNow(sports.run ?? { minutes: runNow * 60 }, disciplineId));
+  const runDays = chosenRuns ?? (usualRuns(disciplineId, runs) < RUN_DAYS.length ? FIRST_RUN_DAYS : RUN_DAYS);
+  const change = (key, next) => setBySport((old) => ({ ...old, [sport]: { ...old[sport], [key]: next(old[sport][key] ?? runDays) } }));
   const toggle = (key) => (day) => change(key, (old) => (old.includes(day) ? old.filter((d) => d !== day) : [...old, day]));
   const [baseStyle, setBaseStyle] = useState(
     saved?.baseStyle || "general",
@@ -89,9 +101,17 @@ export function usePlan({
       (began?.totalWeeks ?? Math.min(28, saved?.totalWeeks || 12))); // Time off can have made it longer.
   const [eventDate, setEventDate] = useState(coming);
 
-  const [startDate, setStartDate] = useState(began?.startDate ?? (paused ? addDaysStr(pause.to, 1) : soon));
+  const [chosenStart, setStartDate] = useState(null);
+  const startDate = chosenStart ?? began?.startDate ?? (paused ? addDaysStr(pause.to, 1) : sport === "run" && rested >= soon ? addDaysStr(rested, 1) : soon);
   // A day that is off keeps its limit for when it is on again.
-  const [limits, setLimits] = useState({ 0: 90, 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 6: 90, ...Object.fromEntries(Object.entries(first).map(([d, t]) => [d, dayLimit(t)])) });
+  const [own, setLimits] = useState({});
+  const limits = useMemo(() => {
+    const before = { 0: 90, 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 6: 90, ...Object.fromEntries(Object.entries(first).map(([d, t]) => [d, dayLimit(t)])) };
+    // A new goal has a good length for the longest day, until the rider sets another one.
+    const longDay = [6, 0, 5, 4, 3, 2, 1].filter((d) => days.includes(d)).reduce((best, d) => (before[d] > (before[best] ?? 0) ? d : best), null);
+    if (longDay !== null && saved?.disciplineId !== disciplineId && sport !== "run") before[longDay] = Math.max(before[longDay], goodLong(disciplineId));
+    return { ...before, ...own };
+  }, [first, days, own, disciplineId, sport]);
   const dayMinutes = useMemo(
     () => Object.fromEntries(days.map((day) => [day, limits[day]])),
     [days, limits],
@@ -118,15 +138,12 @@ export function usePlan({
   const [runTime, setRunHours] = useState(saved?.runHours);
   const [swimTime, setSwimHours] = useState(saved?.swimHours);
   const [asked, askSports] = useState(false);
-  // What the athlete does now. Without Intervals.icu only they know.
-  const [runNow, setRunNow] = useState(saved?.runNow ?? 0);
-  const [swimNow, setSwimNow] = useState(saved?.swimNow ?? 0);
   const now = useMemo(() => {
     const told = (hours, most = 60) => ({ minutes: hours * 60, longest: Math.min(most, hours * 24) });
     return { ride: recent, run: sports.run ?? told(runNow, sport === "run" ? 90 : 60), swim: sports.swim ?? told(swimNow) };
   }, [recent, sports.run, sports.swim, runNow, swimNow, sport]);
   // An edited plan for a race goes on as it began, unless the runner says otherwise.
-  const runLevel = began && saved.disciplineId === disciplineId && runNow === (saved.runNow ?? 0) ? saved.runLevel : undefined;
+  const runLevel = began && saved.disciplineId === disciplineId && runNow === (saved.runNow ?? 0) ? saved.runLevel : held ? runs : undefined;
   const mostHours = (sport) => mostFor(sport, { disciplineId, experience, runLevel }, now[sport]) / 60;
   const between = (hours, days, most) => Math.max(0.5, days.length / 3, Math.min(most, hours));
   const [usualRun, mostSwim] = [mostHours("run"), mostHours("swim")];
@@ -156,6 +173,7 @@ export function usePlan({
   const start = startDate && minWeeks <= 28 ? startDate : soon;
   const weeks = Math.max(totalWeeks, minWeeks > 28 ? 4 : minWeeks);
   const event = byEvent && !dateError ? eventDate : "";
+  const easyUntil = rested >= start ? rested : began ? saved.easyUntil : "";
 
   const before = addDaysStr(from, -1);
   const hardBefore = !!(activePlanMeta?.dayMeta?.[before]?.isRampTest || findWorkout(library, plans[before] ?? "")?.isKeyStress);
@@ -178,8 +196,8 @@ export function usePlan({
         retest,
         ftp,
         weightKg,
-        ...(sport === "run" && { runLevel, ...(runDays.includes(longRunDay) && { longRunDay }) }),
-        ...(runDays.length > 0 && { runDays, ...(runTime && { runHours }), ...(!sports.run && { runNow }) }),
+        ...(sport === "run" && { runLevel, ...(easyUntil && { easyUntil }), ...(runDays.includes(longRunDay) && { longRunDay }) }),
+        ...(runDays.length > 0 && { runDays, ...(runTime && { runHours }), ...(!sports.run && { runNow: runNow ?? 0 }) }),
         ...(swimDays.length > 0 && { swimDays, ...(swimTime && { swimHours }), ...(!sports.swim && { swimNow }) }),
       },
       library,
@@ -208,6 +226,8 @@ export function usePlan({
     weightKg,
     runDays,
     runHours,
+    runLevel,
+    easyUntil,
     longRunDay,
     swimDays,
     swimHours,
@@ -223,7 +243,9 @@ export function usePlan({
   const validFtp = Number.isInteger(ftp) && ftp >= 50 && ftp <= 600;
   const daysError =
     sport === "run"
-      ? runDays.length < FEWEST_RUNS ? `Choose at least ${FEWEST_RUNS} days to run.` : ""
+      ? !sports.run && runNow == null
+        ? "Choose how much the runs are now."
+        : runDays.length < FEWEST_RUNS ? `Choose at least ${FEWEST_RUNS} days to run.` : ""
       : days.length ? "" : "Choose at least one day.";
   const error = dateError || daysError;
   // The plan for a race starts with the running of the last weeks.
@@ -249,7 +271,7 @@ export function usePlan({
     const parts = { plans, planMeta: activePlanMeta, library: calendar, experience, soon };
     const { kept } = replacePlan(parts, preview, false);
     const after = replacePlan(parts, preview, replaceFuture);
-    const days = calendarOf(replaceSessions(sessions, planned, preview.from), paces, today);
+    const days = calendarOf(replaceSessions(sessions, planned, preview.from, preview.config.startDate), paces, today);
     return { kept, weeks: withSports(planWeeks(after.planMeta, after.plans, calendar), preview.config.startDate, days) };
   }, [plans, preview, planned, activePlanMeta, calendar, experience, replaceFuture]);
   function handleApply() {
@@ -258,7 +280,7 @@ export function usePlan({
       ...profile,
       sport,
       ftp: Math.max(50, Math.min(600, Number(ftp) || profile.ftp)),
-      experience,
+      ...(sport !== "run" && { experience }), // A plan for a race doesn't ask for it.
       mastersMode,
       progressionLevels: riderLevels(profile, { ftp, weightKg, experience, lost }),
       levelsFtp: ftp,
@@ -297,7 +319,7 @@ export function usePlan({
     setLongRunDay,
     runHours,
     mostRun,
-    runNow: sports.run ? null : runNow,
+    runNow: sports.run ? null : runNow ?? (sport === "run" ? "" : 0), // "" until the runner says it
     swimDays,
     swimHours,
     mostSwim,

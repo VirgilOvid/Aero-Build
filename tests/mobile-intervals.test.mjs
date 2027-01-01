@@ -38,7 +38,7 @@ test("requests carry the key as basic auth and never follow redirects", async ()
     sent[0].headers.Authorization,
     "Basic " + Buffer.from("API_KEY:sample").toString("base64"),
   );
-  await assert.rejects(call("athlete", { key: "  " }), /Enter the Intervals\.icu API key/);
+  await assert.rejects(call("athlete", { key: "  " }), /Connect Intervals\.icu first/);
   assert.equal(sent.length, 1);
 });
 
@@ -122,6 +122,36 @@ test("the places of an activity", async () => {
   assert.equal(sent[0].url, "https://intervals.icu/api/v1/activity/i123/map");
   await assert.rejects(call("track", { key: "k", id: "../athlete" }), /Unknown ride/);
   for (const none of [null, {}, { latlngs: null }]) assert.deepEqual(await client(none).call("track", { key: "k", id: "7" }), []);
+});
+
+test("the plan goes to the calendar, and nothing else there changes", async () => {
+  const { there, body, created, removed } = JSON.parse(readFileSync(new URL("./vectors/calendar.json", import.meta.url)));
+  const sent = [];
+  const call = createIntervals(async (request) => (sent.push(request), { status: 200, data: request.method === "GET" ? there : [] }));
+  assert.deepEqual(await call("calendar", { key: "k", ...body }), { added: 2, removed: 3 });
+  assert.deepEqual(sent.map(({ method, url, data }) => [method, url.replace(ICU, ""), data]), [
+    ["GET", "/events?oldest=2027-01-04&newest=2028-05-18&category=WORKOUT", undefined],
+    ["POST", "/events/bulk?upsert=true&upsertOnUid=false&updatePlanApplied=false", created],
+    ["PUT", "/events/bulk-delete", removed],
+  ]);
+  assert.ok(sent.every((r) => r.disableRedirects && r.headers.Authorization));
+  assert.equal(sent[1].headers["Content-Type"], "application/json");
+  // Nothing to do, nothing to send.
+  const same = client([{ id: 1, external_id: body.events[0].id }]);
+  assert.deepEqual(await same.call("calendar", { key: "k", ...body, events: [body.events[0]] }), { added: 0, removed: 0 });
+  assert.equal(same.sent.length, 1);
+  // Many of them go in parts.
+  const many = Array.from({ length: 120 }, (_, i) => ({ ...body.events[0], id: `aero-2027-02-01.run-${i}` }));
+  const big = client([]);
+  assert.equal((await big.call("calendar", { key: "k", ...body, events: many })).added, 120);
+  assert.deepEqual(big.sent.slice(1).map((r) => r.data.length), [50, 50, 20]);
+  for (const wrong of [{ id: "mine" }, { day: "../x" }, { type: "Note" }]) {
+    const none = client([]);
+    await assert.rejects(none.call("calendar", { key: "k", ...body, events: [{ ...body.events[0], ...wrong }] }), /Unknown workout|Invalid date/);
+    assert.equal(none.sent.length, 0);
+  }
+  await assert.rejects(client({ error: "x" }).call("calendar", { key: "k", ...body }), /Unexpected answer/);
+  await assert.rejects(client(403).call("calendar", { key: "k", ...body }), /refused the API key/);
 });
 
 test("upload sends the ride as a TCX file", async () => {

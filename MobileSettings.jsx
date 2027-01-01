@@ -4,7 +4,7 @@ import { useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
 import { UpdateSection } from "./MobileUpdates.jsx";
 import { BackupSection } from "./Files.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields, PastRow, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, FaultSwitch, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { CatalogField, Group, Row, Status, Switch } from "./Menu.jsx";
 import { ComputerSheet } from "./PhoneSync.jsx";
 import { coaches } from "./Providers";
@@ -26,7 +26,7 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
         onClose();
       }}
       footer={
-        on && (
+        on && (key || !p.icu.on) && (
           <button
             disabled={!key || syncing}
             onClick={async () => {
@@ -34,7 +34,7 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
               sync(includeProfile);
             }}
           >
-            {syncing ? "Importing…" : key && p.saved ? "Import now" : "Connect"}
+            {syncing ? "Importing…" : (key && p.saved) || p.icu.signed ? "Import now" : "Connect"}
           </button>
         )
       }
@@ -121,6 +121,7 @@ export default function MobileSettings({
   route,
   provider,
   intervalsOn,
+  planOut,
   aiOn,
   onAccount,
   version,
@@ -159,6 +160,7 @@ export default function MobileSettings({
             onChange={(on) => setProfile((prev) => ({ ...prev, autoUploadIntervals: on }))}
           />
         )}
+        {connected && <PlanSwitch out={planOut} />}
         <Row
           label="AI coach"
           value={!aiOn ? "Off" : provider.ready ? coaches[provider.provider] : "Set up"}
@@ -171,7 +173,12 @@ export default function MobileSettings({
         />
       </Group>
       <BackupSection notify={notify} onRestore={onRestore} elsewhere={own.on && !!own.last} />
-      {updates ? <UpdateSection updates={updates} version={version} /> : <Group title="About"><Row label="Version" value={version} /></Group>}
+      <UpdateSection updates={updates} version={version} />
+      <Group title="About">
+        {!updates && <Row label="Version" value={version} />}
+        <LegalRows />
+        <FaultSwitch />
+      </Group>
       {syncOpen && <ComputerSheet onSynced={onSynced} onClose={() => setSyncOpen(false)} />}
     </div>
   );

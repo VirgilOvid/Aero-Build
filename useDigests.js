@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DIGEST, digest } from "./progress.mjs";
+import { faults } from "./faults.mjs";
 import { own } from "./own.mjs";
 import { recordings } from "./services.mjs";
 
@@ -34,7 +35,12 @@ export function useDigests(logs) {
       for (const [i, { id }] of todo.entries()) {
         const ride = await recordings("get", id).catch(() => null);
         // Without its seconds, a ride still has its FTP.
-        kept[id] = ride?.log ? digest(ride) : { v: ride ? DIGEST : 0 };
+        kept[id] = { v: ride ? DIGEST : 0 };
+        try {
+          if (ride?.log) kept[id] = digest(ride);
+        } catch (e) {
+          faults.note(e); // The other rides still have theirs.
+        }
         if (i % 50 === 49) keep(logs);
         if (!current) break;
         if (i % 10 === 9) setLeft(todo.length - i - 1);

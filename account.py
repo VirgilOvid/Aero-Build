@@ -91,7 +91,7 @@ class Account:
 
     async def sign_in(self, body, path):
         server = self.check(body["server"])
-        sent = {k: body.get(k) for k in ("email", "password", "code")}
+        sent = {k: body.get(k) for k in ("email", "password", "code", "agreed")}
         sent["device"] = {"name": socket.gethostname()[:60], "platform": "desktop"}
         status, answer = await self.ask(server, "POST", path, body=sent)
         if status != 200:
@@ -147,6 +147,12 @@ class Account:
             server = self.check(body["server"])
             sent = {"email": body["email"], "for": body["for"]}
             status, answer = await self.ask(server, "POST", "/v1/codes", body=sent)
+            if status != 200:
+                raise self.refusal(answer)
+            return {}
+        if action == "report":
+            # Without the key: nobody has to know whose error it was.
+            status, answer = await self.ask(self.check(body["server"]), "POST", "/v1/faults", body=body["fault"])
             if status != 200:
                 raise self.refusal(answer)
             return {}

@@ -7,7 +7,7 @@ import { transaction } from "./database.ts";
 import { Refused } from "./refused.ts";
 
 export const SERVICE = /^[a-z]{1,20}$/;
-const LOGIN = /^[\x21-\x7e]{1,200}$/;
+const LOGIN = /^[\x21-\x7e]{1,2000}$/;
 const NONCE = 12;
 const TAG = 16;
 

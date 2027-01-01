@@ -17,7 +17,7 @@ import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
 import { RACES, raceTime, readRace, timeText } from "./paces.mjs";
 import { paceText, runPaces, shownPace } from "./sports.mjs";
 import { dayKey } from "./training.mjs";
-import { ASKED, CROSS, sportOfGoal } from "./volume.mjs";
+import { CROSS, sportOfGoal } from "./volume.mjs";
 
 /** With what the weeks are for, on the bike and in a plan for a run */
 export const PHASES = [
@@ -136,21 +136,21 @@ const SportTime = ({ label, hours, days, most, onChange }) =>
       onChange={onChange}
     />
   );
-/** Without Intervals.icu, the athlete says how much it is now. */
-const SportNow = ({ label, hours, days, most = 8, onChange }) =>
-  days.length > 0 && hours !== null && (
-    <Slide label={label} text={hours ? span(hours * 60) + " a week" : "None"} value={hours} min={0} max={most} step={0.5} onChange={onChange} />
-  );
+/** Without Intervals.icu, the athlete says how much it is now. "" is no answer yet. */
+const SportNow = ({ label, hours, onChange }) => {
+  if (hours === null) return null;
+  const all = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
+  const options = [...new Set([...all, +hours])].sort((a, b) => a - b).map((n) => [n, n ? span(n * 60) + " a week" : "None"]);
+  return <Choice label={label} value={hours} options={hours === "" ? [["", "Choose"], ...options] : options} onChange={(n) => n !== "" && onChange(+n)} />;
+};
+const RunNow = ({ plan }) => <SportNow label="Runs now" hours={plan.runNow} onChange={plan.setRunNow} />;
 const RunTime = ({ plan }) => (
-  <>
-    <SportNow label="Runs now" hours={plan.runNow} days={plan.runDays} most={ASKED.most / 60} onChange={plan.setRunNow} />
-    <SportTime label="Run time" hours={plan.runHours} days={plan.runDays} most={plan.mostRun} onChange={plan.setRunHours} />
-  </>
+  <SportTime label="Run time" hours={plan.runHours} days={plan.runDays} most={plan.mostRun} onChange={plan.setRunHours} />
 );
 const SwimFields = ({ plan }) => (
   <>
     <Days label="Swim on" names={DAY_NAMES} value={plan.swimDays} onToggle={plan.toggleSwim} />
-    <SportNow label="Swims now" hours={plan.swimNow} days={plan.swimDays} onChange={plan.setSwimNow} />
+    {plan.swimDays.length > 0 && <SportNow label="Swims now" hours={plan.swimNow} onChange={plan.setSwimNow} />}
     <SportTime label="Swim time" hours={plan.swimHours} days={plan.swimDays} most={plan.mostSwim} onChange={plan.setSwimHours} />
   </>
 );
@@ -167,6 +167,7 @@ export function SportFields({ plan }) {
   return (
     <>
       <Days label="Run on" names={DAY_NAMES} value={plan.runDays} onToggle={plan.toggleRun} />
+      {plan.runDays.length > 0 && <RunNow plan={plan} />}
       <RunTime plan={plan} />
       <SwimFields plan={plan} />
     </>
@@ -178,6 +179,7 @@ export function RunFields({ plan }) {
   const long = plan.preview.sports?.longRun;
   return (
     <>
+      <RunNow plan={plan} />
       <Days label="Run on" names={DAY_NAMES} value={plan.runDays} onToggle={plan.toggleRun} />
       {long != null && !plan.daysError && (
         <Choice
@@ -285,6 +287,13 @@ export function RaceFields({ runPace, runRace, imperial, note, onChange }) {
     </>
   );
 }
+/** In the profile, for who runs or swims */
+export const PaceFields = ({ profile: { sport, runPace, runRace, swimPace, imperial }, onChange }) => (
+  <>
+    {(sport === "run" || sport === "tri" || runRace) && <RaceFields runPace={runPace} runRace={runRace} imperial={imperial} onChange={onChange} />}
+    {sport === "tri" && <SwimField value={swimPace} imperial={imperial} onChange={(swimPace) => onChange({ swimPace })} />}
+  </>
+);
 /** As a runner says it: the race if there is one, or the pace at threshold */
 export const runText = ({ runPace, runRace, imperial }) => {
   const [seconds, unit] = shownPace("run", runPace, imperial);

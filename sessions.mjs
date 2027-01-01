@@ -2,7 +2,7 @@
 // second (outside.mjs). Here the day, the sport and the length decide, because a watch does
 // the rest. The rules are in docs/multisport.md.
 import { addDaysStr, daysBetween } from "./planner.mjs";
-import { byDay, partsOf, SPORTS, sportOf, sportWorkout } from "./sports.mjs";
+import { AFTERWARDS, byDay, partsOf, SPORTS, sportOf, sportWorkout } from "./sports.mjs";
 import { kindOf } from "./totals.mjs";
 
 /** The part of the plan that has to be there for a run on its own day. */
@@ -138,9 +138,17 @@ export function recordingsFor(s, activities, today) {
     .sort((a, b) => away(a) - away(b) || (a.start < b.start ? 1 : -1));
 }
 
+/** What was done of one that the athlete checked off: as planned, or the `took` seconds and the
+ * `went` meters that they entered. */
+function handOf({ took, went }, { sport, durationMin, far, tss }, imperial) {
+  const part = took ? took / (durationMin * 60) : 1;
+  const meters = went ?? (far ? far * part * (sport === "swim" && imperial ? 0.9144 : 1) : 0);
+  return { seconds: took ?? durationMin * 60, ...(meters > 0 && { meters: Math.round(meters) }), tss: Math.round(tss * part), part: Math.round(part * 100) };
+}
+
 /** What to say about a session: "done", "short", "missed" or "". */
 export const stateOf = ({ by, part, done, day }, today) =>
-  by ? (part < ENOUGH * 100 ? "short" : "done") : done ? "done" : day < today ? "missed" : "";
+  by || done ? (part < ENOUGH * 100 ? "short" : "done") : day < today ? "missed" : "";
 
 /** What the calendar shows of each day: the sessions with their workout and state. */
 export function calendarOf(sessions, profile, today) {
@@ -151,7 +159,8 @@ export function calendarOf(sessions, profile, today) {
       if (!workout) return [];
       // Not after an illness, when it's a short one, and strides have a name of their own.
       if (s.mediumLong && workout.kind === "easy" && !s.wasId) workout.name = "Medium-long run";
-      return [{ ...s, sport: workout.sport, workout, state: stateOf(s, today) }];
+      const row = { ...s, ...(s.done && !s.by && handOf(s, workout, profile.imperial)), sport: workout.sport, workout };
+      return [{ ...row, state: stateOf(row, today) }];
     });
     if (rows.length) days[day] = rows;
   }
@@ -163,11 +172,14 @@ export const notShown = (list, did) => list.filter((s) => !s.by || !did.some(({ 
 export const isChecked = (s) => (!!s.by || !!s.done) && s.state !== "short";
 
 /** The weeks of a plan (planWeeks) with its runs and swims. They also know the phase of a week
- * without a ride. */
+ * without a ride. The last one has the runs `after` the race. */
 export function withSports(weeks, startDate, days) {
   const next = weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, sports: [] })), minutes: { ride: w.totalMin } }));
-  for (const [date, list] of Object.entries(days)) {
-    const week = date >= startDate && next.find((w) => w.week === Math.floor(daysBetween(startDate, date) / 7) + 1);
+  for (const [date, all] of Object.entries(days)) {
+    const after = all.filter((s) => s.phase === AFTERWARDS && date >= startDate);
+    if (after.length && next.length) next.at(-1).after = [...(next.at(-1).after ?? []), ...after];
+    const list = all.filter((s) => !after.includes(s));
+    const week = list.length > 0 && date >= startDate && next.find((w) => w.week === Math.floor(daysBetween(startDate, date) / 7) + 1);
     if (!week) continue;
     let day = week.days.find((d) => d.date === date);
     if (!day) week.days.push((day = { date, workout: null }));
@@ -196,10 +208,12 @@ export function onlyHere(sessions, profile, activities) {
   return [...byHand(sessions, profile), ...found.map((s) => ({ day: s.on ?? s.day, type: SPORTS[sportOf(s)], seconds: s.seconds }))];
 }
 
-/** Sessions that the athlete checked off, and that no other app has. Their planned load
- * counts for the fitness until the real one is there. */
+/** Sessions that the athlete checked off, and that no other app has. They count as they were
+ * planned or entered, until the real one is there. */
 export const byHand = (sessions, profile) =>
   Object.entries(sessions).flatMap(([id, s]) => {
     const workout = s.done && !s.by && sportWorkout(s.workout, profile);
-    return workout ? [{ id, day: s.day, type: SPORTS[workout.sport], tss: workout.tss, seconds: workout.durationMin * 60 }] : [];
+    if (!workout) return [];
+    const { part, ...did } = handOf(s, workout, profile.imperial);
+    return [{ id, day: s.day, name: workout.name, type: SPORTS[workout.sport], ...did }];
   });

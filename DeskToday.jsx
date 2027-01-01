@@ -38,8 +38,10 @@ const Others = ({ label, rows, now, onUse }) => (
 export default function DeskToday({
   today,
   workout,
-  main, // A run or a swim in place of the ride
+  main, // A run or a swim in place of the ride, or before it
+  mainKicker,
   noPlan,
+  ran, // Without a plan
   rest,
   event,
   update,
@@ -51,6 +53,8 @@ export default function DeskToday({
   alternates,
   trainNow,
   onTrainNow,
+  runNow,
+  onRunNow,
   hint,
   next,
   ftp,
@@ -64,6 +68,7 @@ export default function DeskToday({
   onStart,
   onUse,
   onLibrary,
+  onSports,
   onMove,
   onSkip,
   onSchedule,
@@ -90,9 +95,11 @@ export default function DeskToday({
                 <hr />
               </>
             )}
-            {sports.sessions.recordings(main).length > 0 && <Item label={CHOOSE} onClick={pick(() => sports.onPick(main))} />}
+            {(main.offered || canChange(main, today)) && <Item label="Choose from Library" onClick={pick(() => onSports(main.sport, main))} />}
+            {main.offered && <Item label="Add to calendar" onClick={pick(() => sports.onSchedule(main.workout))} />}
+            {!main.offered && sports.sessions.recordings(main).length > 0 && <Item label={CHOOSE} onClick={pick(() => sports.onPick(main))} />}
             {main.by && <Item label="Don’t count" onClick={pick(() => sports.sessions.notThis(main))} />}
-            <Item label="Add a ride" onClick={pick(onLibrary)} />
+            {!workout && <Item label="Add a ride" onClick={pick(onLibrary)} />}
           </>
         );
       }}
@@ -135,19 +142,21 @@ export default function DeskToday({
       <div className="line today-top">
         <div className="grow">
           <p className="sub">
-            {[onDay(today, { weekday: "long" }), kicker, main ? doneText(main) : workout?.brief].filter(Boolean).join(" · ")}
+            {[onDay(today, { weekday: "long" }), main ? mainKicker : kicker, main ? doneText(main) : workout?.brief].filter(Boolean).join(" · ")}
           </p>
           <h2 className={"hero-name" + (main ? " session-head" : "")}>
             {main ? (
               <>
                 <SportIcon sport={main.sport} size={30} /> {main.workout.name} {isChecked(main) && <Check size={26} strokeWidth={3} aria-label="done" />}
               </>
-            ) : workout ? title(workout) : update ? UPDATE_HINT : rest ? (event ? "Event day" : noPlan ? "No plan" : "Rest day") : "Choose a ride"}
+            ) : workout ? title(workout) : update ? UPDATE_HINT : rest ? (event ? "Event day" : ran ? "Done today" : noPlan ? "No plan" : "Rest day") : "Choose a ride"}
           </h2>
         </div>
         {!noPlan && change}
       </div>
-      {workout ? (
+      {main ? (
+        <TodayRun desk s={main} {...sports} />
+      ) : workout ? (
         <>
           <Facts workout={workout} ftp={ftp} large />
           <div className="today-chart">
@@ -168,8 +177,6 @@ export default function DeskToday({
             )}
           </div>
         </>
-      ) : main ? (
-        <TodayRun desk s={main} {...sports} />
       ) : (
         <div className="line">
           {noPlan && (
@@ -190,7 +197,9 @@ export default function DeskToday({
         </div>
       )}
       {also.length > 0 && <TodaySessions label={workout || main ? "Also today" : "Today"} {...sports} list={also} />}
-      {alternates.length > 0 && <Others label="Alternates" rows={alternates} onUse={onUse} />}
+      {main && workout && <Others label={done ? "Done today" : "Ride today"} rows={[[workout.brief ?? "Ride", workout]]} onUse={onStart} />}
+      {runNow.length > 0 && <Others label="Train now" rows={runNow} now={main.workout} onUse={onRunNow} />}
+      {alternates.length > 0 && !main && <Others label="Alternates" rows={alternates} onUse={onUse} />}
       {trainNow.length > 0 && <Others label="Train now" rows={trainNow} now={workout} onUse={onTrainNow} />}
       <section className="this-week">
         <div className="line">

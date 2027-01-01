@@ -253,6 +253,10 @@ export function fitWorkout(w, minutes, fixed = false) {
   return rebuild(w, minutes, fixed);
 }
 
+/** The same intervals with endurance riding up to `minutes`, also past the longest length that the
+ * ride is offered in. */
+export const fillUp = (w, minutes) => rebuild(w, minutes, true);
+
 // Replay old calendar IDs even if this length is no longer offered.
 function rebuild(w, minutes, fixed) {
   if (w.isTrainerTest || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return w;
@@ -401,14 +405,14 @@ function byId(library) {
 export function findWorkout(library, id) {
   if (!id) return undefined;
   const known = byId(library);
-  if (typeof id === "string" && id.startsWith("gen1-") && !known.has(id)) {
-    const generated = replay(workout, id);
-    if (generated) known.set(id, generated);
-    return generated;
+  const first = known.has(id) ? id : libraryId(id);
+  // A ride that Aero composed has its steps in its id, also when a plan made it longer.
+  if (String(first).startsWith("gen1-") && !known.has(first)) {
+    const generated = replay(workout, first);
+    if (!generated) return undefined;
+    known.set(first, generated);
   }
-  const exact = known.get(id);
-  const first = exact ? id : libraryId(id);
-  if (first === id) return exact;
+  if (first === id) return known.get(id);
   const short = known.get(first);
   const minutes = Number(id.slice(id.lastIndexOf("@") + 1));
   if (!short || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return undefined;

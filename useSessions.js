@@ -2,6 +2,7 @@
 // activities from Intervals.icu are put to them here (sessions.mjs).
 import { useEffect, useMemo } from "react";
 import { useSaved } from "./saved.mjs";
+import { addOwn } from "./offers.mjs";
 import { calendarOf, matchSessions, recordingsFor } from "./sessions.mjs";
 
 /** `since` is the first day that `activities` has all of, or empty. */
@@ -30,7 +31,25 @@ export function useSessions({ activities, since, today, profile }) {
     days,
     byActivity,
     save: setSessions,
-    check: (id, done) => change(id, { done: done || undefined }),
+    /** Puts a workout on a day. Returns what undoes it. */
+    add(day, workout, done) {
+      const before = sessions;
+      const next = addOwn(before, day, workout);
+      setSessions(done ? { ...next.sessions, [next.id]: { ...next.sessions[next.id], done } } : next.sessions);
+      return () => setSessions((old) => {
+        const { [next.id]: _, ...rest } = old;
+        return { ...Object.fromEntries(Object.entries(before).filter(([id]) => !(id in next.sessions))), ...rest };
+      });
+    },
+    /** Another workout in the place of this one. Returns what undoes it. */
+    swap(id, workout) {
+      const { workout: was, wasId, mediumLong } = sessions[id];
+      change(id, { workout, wasId: undefined, mediumLong: undefined });
+      return () => change(id, { workout: was, wasId, mediumLong });
+    },
+    check: (id, done) => change(id, done ? { done } : { done: undefined, took: undefined, went: undefined }),
+    /** How long it `took` in seconds, or how far it `went` in meters */
+    enter: (id, did) => change(id, did),
     move: (id, day) => change(id, { day }),
     remove: (id, gone = true) => change(id, { gone: gone || undefined }),
     /** These activities aren't the planned one. */

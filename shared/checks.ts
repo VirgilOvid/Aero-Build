@@ -72,7 +72,7 @@ const session: Check = (v) =>
   map(plain)(v) && day(v.day) && text(60)(v.workout) && /^(run|swim)\./.test(v.workout) && moment(v.plan) &&
   number(0, 200)(v.week) && [v.on, v.was].every((d) => d === undefined || day(d)) &&
   [v.by, v.not, v.pick, v.wasId, v.phase, v.weekRole].every((t) => t === undefined || text()(t)) &&
-  [v.part, v.seconds, v.meters, v.tss].every((n) => n === undefined || number(0)(n));
+  [v.part, v.seconds, v.meters, v.tss, v.took, v.went].every((n) => n === undefined || number(0)(n));
 
 /** An entry in the log book of the space game (space/rules.mjs). */
 const entry: Check = (v) => {
@@ -120,6 +120,7 @@ const readers: Record<string, (value: any) => unknown> = {
       autoStart: flag,
       autoResume: flag,
       autoUploadIntervals: flag,
+      sendPlan: flag, // To the calendar of Intervals.icu (useIcuPlan.js)
       mastersMode: flag,
       useSpace: flag,
       fullCatalog: flag,
@@ -273,6 +274,7 @@ export function readItem(key: string, value: any): unknown {
       return map(plain)(meta) && number(0, 1e15)(plan) ? { workout, meta, plan } : undefined;
     }
     case "session":
+    case "own":
       return (readers.sessions({ [id]: value }) as Record<string, unknown>)[id];
     case "workout":
       return mine(readWorkout(value));

@@ -214,7 +214,7 @@ export default function MobileCalendar({
                 </button>
               ))}
             </div>
-            <ActivityTotals imperial={imperial} logs={logs} activities={activities} since={since} from={first} to={month.at(-1).key} />
+            <ActivityTotals imperial={imperial} logs={logs} activities={[...activities, ...sports.hand]} since={since} from={first} to={month.at(-1).key} />
           </div>
         ) : (
           <p className="menu-status">

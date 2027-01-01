@@ -223,3 +223,17 @@ html[data-android] .facts {
 .desk .session-recordings .item > small {
   flex: none;
 }
+.sport-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+/* The time and the distance of a run without a recording */
+.today-hero .session-did {
+  width: 100%;
+  margin-top: 12px;
+}
+.desk .session-did {
+  max-width: 340px;
+}

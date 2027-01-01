@@ -4,6 +4,7 @@ const call = (name: string, ...args: unknown[]) =>
 contextBridge.exposeInMainWorld("aero", {
   diagnostics: (action: string) => call("diagnostics", action),
   uiError: (line: number, column: number) => call("ui-error", line, column),
+  faults: () => call("faults"),
   displays: () => call("displays"),
   close: () => call("close"),
   minimize: () => call("minimize"),
@@ -30,6 +31,8 @@ contextBridge.exposeInMainWorld("aero", {
   installUpdate: () => call("installUpdate"),
   openReleases: () => call("openReleases"),
   openKeyPage: (name: string) => call("openKeyPage", name),
+  openIcuLogin: (url: string) => call("openIcuLogin", url),
+  icuApp: process.env.AERO_ICU_APP,
   secrets: () => call("secrets"),
   save: (data: unknown) => call("save", data),
   openRidesFolder: () => call("openRidesFolder"),

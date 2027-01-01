@@ -5,7 +5,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 
 const dir = mkdtempSync(join(tmpdir(), "aero-test-"));
-const env = { ...process.env, AERO_TEST: dir, AERO_MEDIA_FIXTURE: "1" };
+const env = { ...process.env, AERO_TEST: dir, AERO_MEDIA_FIXTURE: "1", AERO_ICU_APP: "" };
 const exe = process.env.AERO_EXECUTABLE;
 const args = [
   ...(exe ? [] : ["."]),
@@ -33,6 +33,7 @@ await app.context().route("**/api/account", (route) => {
   account.asked.push(action);
   account.sent = sent;
   if (action === "login") account.logins?.push({ action, ...sent });
+  if (action === "report") account.report = sent.fault;
   if (action === "sign-in" || action === "recover") Object.assign(account, { email, server });
   if (action === "sign-out") account.email = null;
   const answers = {
@@ -139,77 +140,130 @@ try {
         ]),
       ),
     );
-  // The first start asks which connections to use.
+  // The first start asks for the sport, and goes on to a plan.
   const setup = w.getByRole("dialog", { name: "Set up Aero" });
   const next = (name) => setup.getByRole("button", { name, exact: true }).click();
   await setup.waitFor();
   await shot("setup");
-  await next("Sign in or create");
+  await next("I have an account");
   assert.ok(await setup.getByRole("button", { name: "Sign in", exact: true }).isDisabled());
   await shot("setup-account");
   await next("Later");
-  await next("Connect it");
-  assert.ok(await setup.getByRole("button", { name: "Connect", exact: true }).isDisabled());
-  await next("Back");
-  await next("No thanks");
-  // The sport. A runner has no FTP and no ramp test.
-  await setup.getByRole("heading", { name: "Which sport?" }).waitFor();
+  // A runner has no FTP and no weight to fill in.
   await next("Running");
-  await shot("setup-sport");
   await next("Continue");
   await setup.getByRole("heading", { name: "Runner" }).waitFor();
+  assert.equal(await setup.getByLabel("Weight").count() + await setup.getByLabel("FTP").count(), 0);
   // One race gives the paces. Its time can be typed in short.
   await next("Half");
   await setup.getByLabel("Race time").fill("145");
   await setup.getByLabel("Race time").press("Enter");
   await setup.getByText("Threshold", { exact: true }).waitFor();
   assert.equal(await setup.getByLabel("Race time").inputValue(), "1:45:00");
-  assert.match(await setup.innerText(), /Step 4 of 7/);
+  assert.match(await setup.innerText(), /Step 2 of 4/);
+  await shot("setup-runner");
   await next("Back");
   await next("Cycling");
   await next("Continue");
-  assert.match(await setup.innerText(), /Step 4 of 8/);
-  // The rider profile. Nothing looks filled in before the rider did it.
+  // Intervals.icu is one of the rows.
+  await setup.getByRole("button", { name: /^Connect Intervals.icu/ }).click();
+  assert.ok(await setup.getByRole("button", { name: "Connect", exact: true }).isDisabled());
+  await next("Back");
+  // The rider's numbers. Nothing looks filled in before the rider did it.
   const go = setup.getByRole("button", { name: "Continue", exact: true });
   const weight = setup.getByLabel("Weight");
   assert.equal(await weight.inputValue(), "");
   assert.ok(await go.isDisabled());
   await next("Metric");
-  await setup.getByLabel("Name").fill("Ada");
   await weight.fill("68,5");
-  await shot("setup-rider");
-  await next("Continue");
   assert.ok(await go.isDisabled());
-  // Whoever doesn't know the number learns what Aero does without it.
-  await setup.getByText(/Aero starts with \d+ W, and a ramp test measures it/).waitFor();
-  await setup.getByRole("button", { name: "I don’t know it" }).waitFor();
-  await shot("setup-ftp-unknown");
+  // Without an FTP, the experience gives an estimate.
+  await setup.getByLabel("Experience").selectOption("beginner");
+  await setup.getByText("FTP until a ramp test: 125 W").waitFor();
+  assert.ok(await go.isEnabled());
+  await shot("setup-rider");
   await setup.getByLabel("FTP").fill("245");
-  await shot("setup-ftp");
   await next("Continue");
   const rider = await savedRider();
   assert.deepEqual(
-    [rider.name, rider.weightKg, rider.ftp, rider.saved, rider.imperial, rider.maxHr],
-    ["Ada", 68.5, 245, true, false, 184],
+    [rider.sport, rider.weightKg, rider.ftp, rider.saved, rider.imperial, rider.experience],
+    ["ride", 68.5, 245, true, false, "beginner"],
   );
   await next("Back");
   assert.equal(await setup.getByLabel("FTP").inputValue(), "245");
   await setup.getByLabel("FTP").fill("200");
   await next("Continue");
-  await next("Set it up");
-  await setup.getByLabel("Service").selectOption("Anthropic");
-  await setup.getByLabel("API key").fill("fixture-key");
-  await shot("setup-coach");
+  await next("No thanks"); // The account
+  await setup.getByRole("heading", { name: "Make a plan?" }).waitFor();
+  await shot("setup-plan");
+  await next("Make a plan");
+  await setup.waitFor({ state: "detached" });
+  // A plan for a race starts from the running now, so it asks. A ride is only there if wanted.
+  const firstPlan = w.getByRole("region", { name: "Make a plan" });
+  const onward = firstPlan.getByRole("button", { name: "Continue" });
+  const chosen = (days) => firstPlan.getByRole("group", { name: days }).locator("[aria-pressed=true]").allInnerTexts();
+  await firstPlan.getByRole("button", { name: "Running", exact: true }).click();
+  await onward.click();
+  await firstPlan.getByText("Choose how much the runs are now.").waitFor();
+  assert.ok(await onward.isDisabled());
+  await firstPlan.getByLabel("Runs now").selectOption("0");
+  await firstPlan.getByText(/Long run Sun/).waitFor();
+  assert.ok(await onward.isEnabled());
+  assert.deepEqual([await chosen("Run on"), await chosen("Ride on")], [["T", "T", "S"], []]);
+  await firstPlan.getByLabel("Runs now").selectOption("3");
+  assert.equal((await chosen("Run on")).length, 4);
+  await shot("plan-run-days");
+  await open("today");
+  await w.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard" }).click();
+  await firstPlan.waitFor({ state: "detached" });
+  const shipPage = w.locator('[data-pad-page="ship"]');
+  await settings("Connections");
+  await w.getByLabel("Use Intervals.icu").uncheck();
+  await w.getByLabel("Service").selectOption("Anthropic");
+  await w.getByLabel("API key").fill("fixture-key");
+  await shot("settings-coach");
   // The browser opens the provider's own page, and no other address.
   await app.evaluate(({ shell }) => {
     globalThis.pages = [];
     shell.openExternal = async (url) => void globalThis.pages.push(url);
   });
-  await setup.getByRole("button", { name: /^Get a key/ }).click();
+  await w.getByRole("button", { name: /^Get a key/ }).click();
   await w.evaluate(() => window.aero.openKeyPage("https://example.com"));
+  await settings("About");
+  await shot("settings-about");
+  await w.getByRole("button", { name: "Privacy policy" }).click();
   assert.deepEqual(await app.evaluate(() => globalThis.pages), [
     "https://platform.claude.com/settings/keys",
+    "https://accounts-production-4ac6ff4e.up.railway.app/privacy",
   ]);
+  // An error asks once whether to send reports. One of the desktop's own part comes along.
+  {
+    const theirs = w.waitForEvent("pageerror");
+    await app.evaluate(({ dialog }) => {
+      globalThis.shown = [];
+      dialog.showErrorBox = (title, text) => void globalThis.shown.push(text);
+      setTimeout(() => { throw new RangeError("Anna’s ride"); });
+    });
+    await w.evaluate("void setTimeout(() => { null.steps; })\n//# sourceURL=trial.js");
+    assert.match((await theirs).message, /reading 'steps'/);
+    errors.pop();
+    const question = w.getByRole("dialog", { name: "Send error reports?" });
+    await question.waitFor();
+    await shot("error-report");
+    await question.getByRole("button", { name: "Send", exact: true }).click();
+    await question.waitFor({ state: "detached" });
+    while (!account.asked.includes("report")) await w.waitForTimeout(50);
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
+    const { place, ...fault } = account.report;
+    const system = { win32: "Windows", darwin: "Mac" }[process.platform] ?? "Linux";
+    assert.deepEqual(fault, { version, app: "desktop", system, kind: "TypeError", text: "Cannot read properties of null (reading 'steps')" });
+    assert.match(place[0], /^(eval )?trial\.js:1:\d+$/);
+    assert.ok(await w.getByRole("switch", { name: /^Send error reports/ }).isChecked());
+    const inMain = await w.evaluate(() => window.aero.faults());
+    assert.deepEqual([inMain.length, inMain[0].kind, inMain[0].text, inMain[0].version], [1, "RangeError", "", version]);
+    assert.match((await app.evaluate(() => globalThis.shown)).join(), /RangeError/);
+  }
+  await settings("Connections");
   // OpenStreetMap gets the name of the app, and nothing that is only for Aero's service.
   // The request stops here.
   const mapRequest = await app.evaluate(async ({ BrowserWindow, session }) => {
@@ -229,21 +283,9 @@ try {
   });
   assert.match(mapRequest["User-Agent"] ?? "", /^AeroIndoor\/\d+\.\d+\.\d+$/);
   assert.ok(!Object.keys(mapRequest).some((name) => /referer|x-aero/i.test(name)), Object.keys(mapRequest).join());
-  await setup.getByLabel("API key").fill("");
-  await setup.getByLabel("Service").selectOption("Gemini");
-  await next("Later");
-  // The space game. Aero looks the same with and without it.
-  const shipPage = w.locator('[data-pad-page="ship"]');
-  await setup.getByRole("heading", { name: "Space game?" }).waitFor();
-  await shot("setup-space");
-  await next("Turn it on");
-  await setup.getByRole("heading", { name: "The game is on" }).waitFor();
-  await shot("setup-space-on");
-  await next("Turn off");
-  assert.match(await setup.innerText(), /Space game\s+Off/);
-  assert.match(await setup.innerText(), /Intervals\.icu\s+Off\s+AI coach\s+Not set up/);
-  await next("Let’s go");
-  await setup.waitFor({ state: "detached" });
+  await click("Remove key");
+  await b("Remove key").waitFor({ state: "detached" });
+  await open("today");
   const seen = async () => await w.locator("main").innerText();
   assert.doesNotMatch(await seen(), /HRV|Sleep/);
   // The space game waits for its switch.
@@ -501,6 +543,67 @@ try {
   await ride.getByText("Estimated peak VO₂", { exact: false }).waitFor();
   await shot("prescription");
   await click("Close");
+  // Runs and swims are there too. They need no plan, and get a day like a ride.
+  const shelf = w.getByRole("group", { name: "Sport" });
+  await shelf.getByRole("button", { name: "Swim" }).click();
+  await w.locator(".card", { hasText: "Easy swim" }).waitFor();
+  await shelf.getByRole("button", { name: "Run" }).click();
+  assert.equal(await w.locator(".card").count(), 15);
+  await shot("library-run");
+  await w.locator(".card", { hasText: "Threshold" }).click();
+  await length.getByRole("button", { name: "Longer" }).click();
+  assert.equal(await length.innerText(), "50 min");
+  await ride.getByText("Warm-up").waitFor();
+  await shot("library-run-open");
+  await click("Schedule");
+  await w.locator(".week-picks button").nth(3).click();
+  await w.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
+  const chosenRuns = () =>
+    w.evaluate(() => Object.values(JSON.parse(localStorage.getItem("aero:sessions")) ?? {}).filter((s) => s.own && !s.gone).map((s) => s.workout.replace(/\.\dx\d+$/, "") + (s.done ? " done" : "")));
+  assert.deepEqual(await chosenRuns(), ["run.threshold.50"]);
+  await click("Undo");
+  assert.deepEqual(await chosenRuns(), []);
+  // A runner has one on Today, and some to pick from.
+  const sportIs = async (sport) => {
+    await w.evaluate(async (sport) => {
+      const { profile } = await window.aero.readProfile();
+      await window.aero.savePreference("profile", { ...profile, sport });
+    }, sport);
+    await w.reload();
+    await open("today");
+  };
+  await sportIs("run");
+  await w.getByRole("heading", { name: "Easy run" }).waitFor();
+  await w.locator(".others button", { hasText: "Fast" }).click();
+  await w.getByRole("heading", { name: /^Fast/ }).waitFor();
+  await shot("today-run");
+  await click("Mark as done");
+  await w.locator(".session-did").waitFor();
+  assert.deepEqual(await chosenRuns(), ["run.fast.45 done"]);
+  // It was longer than planned, and Progress has it.
+  await w.getByLabel("Distance").fill("9.5");
+  await w.getByLabel("Time").fill("52");
+  await w.getByLabel("Time").blur();
+  await waitText("52 of 45 min");
+  await shot("today-run-done");
+  await open("progress");
+  await w.getByRole("heading", { name: "Running" }).waitFor();
+  await waitText("9.5 km");
+  await shot("progress-run");
+  await open("today");
+  await click("Undo");
+  assert.equal(await w.locator(".session-did").count(), 0);
+  await click("Change workout");
+  await click("Choose from Library");
+  await w.locator(".card", { hasText: "Short hills" }).click();
+  await w.getByRole("dialog").getByRole("button", { name: /^Add to/ }).click();
+  await w.getByRole("heading", { name: /^Short hills/ }).waitFor();
+  assert.deepEqual(await chosenRuns(), ["run.hills.45.6"]);
+  await click("Change workout");
+  await click("Skip today");
+  assert.deepEqual(await chosenRuns(), []);
+  await sportIs("ride");
+  await open("library");
   await w.getByLabel("Search workouts").fill("Sagitta");
   await rideCards.first().click();
   await click("Rename");
@@ -590,6 +693,13 @@ try {
   assert.ok(account.asked.includes("recover"));
   await panel.getByRole("button", { name: /^Sign out Rides/ }).click();
   await panel.getByRole("button", { name: "New", exact: true }).click();
+  // No account without the terms.
+  await panel.getByLabel("Email").fill("rider@example.com");
+  await panel.getByLabel(/^Password/).fill("correct horse battery");
+  const create = panel.getByRole("button", { name: "Continue", exact: true });
+  assert.ok(await create.isDisabled());
+  await panel.getByRole("switch", { name: /^Agree/ }).click();
+  assert.ok(await create.isEnabled());
   await shot("account-new");
   await panel.getByRole("button", { name: "I have one" }).click();
   await shot("settings");
@@ -859,6 +969,20 @@ try {
   assert.ok(await planSetup.getByRole("button", { name: "Continue" }).isDisabled());
   await planSetup.getByLabel("Start", { exact: true }).fill("2027-01-04");
   await shot("plan-goal");
+  // A triathlon has all three sports, also for whoever only goes on.
+  const planSport = (name) => planSetup.getByRole("button", { name, exact: true }).click();
+  await planSport("Triathlon");
+  await nextStep();
+  await planSetup.getByText(/Long ride Sat .* Long run Sun/).waitFor();
+  await shot("plan-tri-days");
+  await planSetup.getByRole("button", { name: "Back" }).click();
+  // Intervals.icu has the runs, so a plan for a race doesn't ask for them.
+  await planSport("Running");
+  await nextStep();
+  await planSetup.getByText(/Long run S/).waitFor();
+  assert.equal(await planSetup.getByLabel("Runs now").count(), 0);
+  await planSetup.getByRole("button", { name: "Back" }).click();
+  await planSport("Cycling");
   await nextStep();
   const planDay = (name) => planSetup.getByRole("button", { name, exact: true }).click();
   await planDay("Sun");
@@ -901,6 +1025,26 @@ try {
   await b("Pause plan").waitFor();
   await b("Replace plan").waitFor();
   await shot("plan");
+  // The plan goes to the calendar of Intervals.icu, and leaves it again.
+  const sent = [];
+  await w.route("**/api/calendar", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: { added: sent.at(-1).events.length, removed: 0 } });
+  });
+  const sendPlan = w.getByRole("switch", { name: /^Send to Intervals\.icu/ });
+  for (const on of [true, false]) {
+    const request = w.waitForRequest("**/api/calendar");
+    await sendPlan.setChecked(on);
+    await (await request).response();
+  }
+  assert.ok(sent[0].events.length > 5);
+  for (const { id, day, type, name, text } of sent[0].events) {
+    assert.match(id, /^aero-\d{4}-\d\d-\d\d\.ride-\w+$/);
+    assert.ok(id.includes(day) && type === "Ride" && name);
+    assert.match(text, name === "Aero Ramp Test" ? /^$/ : /^(?:Warmup|Main|- )[^]*- \S+ .*\d+w/);
+  }
+  assert.deepEqual([sent[1].key, sent[1].events, sent.length], [sent[0].key, [], 2]);
+  await w.unroute("**/api/calendar");
   await click("Edit plan");
   assert.ok(await b("Save").isDisabled()); // Nothing changed yet
   await b(/^Days/).click();
@@ -956,7 +1100,8 @@ try {
   await holds("FTP", "235");
   await holds("Weight", "176.4");
   await holds("Max heart rate", "190");
-  await holds("Resting heart rate", "52"); // Daily wellness fills the missing profile value.
+  // Daily wellness fills the missing value. No screen asks for it, because nothing uses it yet.
+  assert.equal(await w.evaluate(async () => (await window.aero.readProfile()).profile.restingHr), 52);
   await settings("Connections");
   await icu.getByRole("button", { name: "Disconnect" }).click();
   await w.getByText("Fitness and sleep updated").waitFor({ state: "hidden" });
@@ -975,6 +1120,48 @@ try {
   await w.waitForFunction(
     async () => !/fixture-key|fixture-icu/.test(JSON.stringify(await window.aero.secrets())),
   );
+  // With Aero's own number at Intervals.icu, riders sign in there, and paste nothing.
+  {
+    const number = async (id) => {
+      await app.evaluate((_, id) => void (process.env.AERO_ICU_APP = id), id);
+      await w.reload();
+      await settings("Connections");
+    };
+    await number("77");
+    assert.equal(await icu.getByLabel("API key").count(), 0);
+    const connect = icu.getByRole("button", { name: /^Connect Opens the browser/ });
+    await connect.click();
+    await icu.getByText("Waiting for the browser…").waitFor();
+    const latest = () => app.evaluate(() => globalThis.pages.at(-1));
+    while (!(await latest()).includes("intervals")) await w.waitForTimeout(50);
+    const asked = new URL(await latest());
+    assert.deepEqual([asked.origin + asked.pathname, asked.searchParams.get("client_id")], ["https://intervals.icu/oauth/authorize", "77"]);
+    await w.evaluate(() => window.aero.openIcuLogin("https://intervals.icu.example.com/oauth/authorize?"));
+    assert.equal(await latest(), asked.href);
+    // The rider says no there.
+    const said = await fetch(`${asked.searchParams.get("redirect_uri")}?error=access_denied&state=${asked.searchParams.get("state")}`);
+    assert.match(await said.text(), /Back to Aero/);
+    await connect.waitFor();
+    // And then yes.
+    const sent = [];
+    await w.route("**/api/icu-login", (r) => {
+      const body = r.request().postDataJSON();
+      sent.push(body);
+      return r.fulfill({ json: { start: { url: asked.href }, wait: { key: "oauth:fixture" } }[body.action] ?? {} });
+    });
+    const first = w.waitForRequest((r) => r.url().endsWith("/api/wellness") && r.postDataJSON().key === "oauth:fixture");
+    await connect.click();
+    await first;
+    await waitText("Fitness and sleep updated");
+    await icu.getByText("Connected", { exact: true }).waitFor();
+    await icu.getByRole("button", { name: /^Import now/ }).waitFor();
+    await shot("connections-signed");
+    await icu.getByRole("button", { name: /^Disconnect/ }).click();
+    await connect.waitFor();
+    assert.deepEqual(sent.at(-1), { action: "disconnect", key: "oauth:fixture" });
+    await w.unroute("**/api/icu-login");
+    await number("");
+  }
   // A slow refresh may still be pending when the rider launches a workout.
   const lateProfile = Promise.withResolvers();
   await w.route("**/api/athlete", async (r) => {
@@ -1947,6 +2134,20 @@ try {
   await w.getByText("Upload failed").waitFor({ state: "detached" });
   assert.equal(attempts, 2);
   assert.equal(await b(/^Upload \d/).count(), 0);
+  // A rider who wasn't asked yet: Today offers the game once there is a ride.
+  await w.evaluate(async () => {
+    const { useSpace, ...rider } = (await window.aero.readProfile()).profile;
+    await window.aero.savePreference("profile", rider);
+  });
+  await w.reload();
+  await open("today");
+  await waitText("Every workout builds and flies a ship");
+  await shot("space-offer");
+  await click("No thanks");
+  await w.getByText("Every workout builds and flies a ship").waitFor({ state: "detached" });
+  assert.equal((await savedRider()).useSpace, false);
+  await open("calendar");
+  await click("Rides");
   // A saved ride can be deleted, after a question.
   await click(/^Export or delete /);
   await shot("delete-ride");

@@ -5,6 +5,7 @@ import struct
 import time
 import unittest
 import zipfile
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aero import HOST, URL, api, athlete_profile, local_only
@@ -383,6 +384,48 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         body["id"] = "../athlete"
         for op in ("streams", "track"):
             req.match_info["op"] = op
+            with patch("aero.fetch", AsyncMock()) as call:
+                res = await api(req)
+            self.assertNotEqual(res.status, 200)
+            call.assert_not_called()
+
+    async def test_calendar(self):
+        """The same requests as on the phone (tests/mobile-intervals.test.mjs)."""
+        vectors = json.loads((Path(__file__).parent / "vectors/calendar.json").read_text("utf-8"))
+        body = {"key": "sample", **vectors["body"]}
+        req = MagicMock(match_info={"op": "calendar"}, json=AsyncMock(return_value=body))
+        with patch("aero.fetch", AsyncMock(side_effect=[vectors["there"], [], {}])) as call:
+            res = await api(req)
+        self.assertEqual(json.loads(res.text), {"added": 2, "removed": 3})
+        events = "https://intervals.icu/api/v1/athlete/0/events"
+        self.assertEqual(
+            [c.args[1:] for c in call.call_args_list],
+            [("GET", events), ("POST", events + "/bulk"), ("PUT", events + "/bulk-delete")],
+        )
+        look, add, remove = [c.kwargs for c in call.call_args_list]
+        self.assertEqual(
+            look["params"],
+            {"oldest": "2027-01-04", "newest": "2028-05-18", "category": "WORKOUT"},
+        )
+        self.assertEqual(add["json"], vectors["created"])
+        self.assertEqual(
+            add["params"],
+            {"upsert": "true", "upsertOnUid": "false", "updatePlanApplied": "false"},
+        )
+        self.assertEqual(remove["json"], vectors["removed"])
+        # Nothing to do, nothing to send.
+        first = body["events"][0]
+        body["events"] = [first]
+        with patch("aero.fetch", AsyncMock(return_value=[{"id": 1, "external_id": first["id"]}])) as call:
+            res = await api(req)
+        self.assertEqual(json.loads(res.text), {"added": 0, "removed": 0})
+        self.assertEqual(call.await_count, 1)
+        body["events"] = [{**first, "id": f"aero-2027-02-01.run-{i}"} for i in range(120)]
+        with patch("aero.fetch", AsyncMock(return_value=[])) as call:
+            await api(req)
+        self.assertEqual([len(c.kwargs["json"]) for c in call.call_args_list[1:]], [50, 50, 20])
+        for wrong in ({"id": "mine"}, {"day": "../x"}, {"type": "Note"}):
+            body["events"] = [{**first, **wrong}]
             with patch("aero.fetch", AsyncMock()) as call:
                 res = await api(req)
             self.assertNotEqual(res.status, 200)

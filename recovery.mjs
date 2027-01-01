@@ -2,7 +2,7 @@
 // the hard ride. It moves to a better day of the same week, and an easy ride takes its
 // place. Every day keeps its length.
 import { intervalEffort, kindOf, PROGRESS } from "./levels.mjs";
-import { addDaysStr, daysBetween, MOST_WORK, pickWorkout } from "./planner.mjs";
+import { addDaysStr, cutOf, daysBetween, MOST_WORK, pickWorkout } from "./planner.mjs";
 import { libraryId } from "./search.mjs";
 import { easyRide, untouched } from "./timeoff.mjs";
 import { findWorkout, fitWorkout, shortest } from "./training.mjs";
@@ -63,6 +63,7 @@ function fitTo(hard, limit, library, experience, profile) {
     category: kind,
     limit,
     aim: () => ({ ...intervalEffort(hard, kind), most, level: hard.level }),
+    cut: cutOf(hard),
     recent: {},
     last: {},
     experience: rider,

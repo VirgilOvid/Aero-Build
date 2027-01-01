@@ -325,6 +325,40 @@ test("What the athlete says goes first", () => {
   assert.deepEqual(match(both, []), hand);
 });
 
+test("A run without a recording counts as it was planned, or as the athlete entered it", () => {
+  const today = "2027-01-10";
+  const one = (more, profile = paces, id = "run.easy.40") => {
+    const sessions = { a: session("2027-01-05", id, { done: true, ...more }) };
+    const [[row], [hand]] = [calendarOf(sessions, profile, today)["2027-01-05"], byHand(sessions, profile)];
+    for (const key of ["seconds", "meters", "tss"]) assert.equal(row[key], hand[key], key);
+    return row;
+  };
+  const { workout: planned, ...did } = one();
+  assert.deepEqual([did.seconds, did.meters, did.tss, did.state], [2400, planned.far, planned.tss, "done"]);
+  // With another time, the distance and the load follow. A distance stays as it was entered.
+  const longer = one({ took: 3000 });
+  assert.deepEqual([longer.seconds, longer.meters, longer.tss], [3000, Math.round(planned.far * 1.25), Math.round(planned.tss * 1.25)]);
+  assert.equal(one({ took: 3000, went: 9000 }).meters, 9000);
+  assert.equal(one({ took: 900 }).state, "short");
+  // Nobody knows how far it was without a pace. In a pool of yards, the plan is in yards.
+  assert.equal(one({}, {}).meters, undefined);
+  const yards = one({}, { ...paces, imperial: true }, "swim.easy.30.8x100");
+  assert.equal(yards.meters, Math.round(yards.workout.far * 0.9144));
+  // What was entered stays when activities arrive, and the real run takes its place.
+  const plan = { a: session("2027-01-05", "run.easy.40", { done: true, took: 3000, went: 9000 }) };
+  assert.equal(match(plan, []), plan);
+  const real = match(plan, [run("i1", "2027-01-05", 41)]);
+  assert.equal(calendarOf(real, paces, today)["2027-01-05"][0].seconds, 41 * 60);
+  const saved = { ...plan.a, plan: 1798800689729 };
+  assert.deepEqual(readItem("session/a", saved), saved);
+});
+
+test("Easy is the same pace in every run", () => {
+  const easy = sportWorkout("run.easy.40", paces).steps[0].pace;
+  for (const id of ["run.threshold.50.4x5", "run.strides.40.6", "run.long.80"])
+    for (const step of sportWorkout(id, paces).steps.filter((s) => ["Easy", "Warm-up", "Cool-down", "Long run"].includes(s.name) && s.sec > 180)) assert.equal(step.pace, easy, id);
+});
+
 test("The recording that the athlete chose counts, whatever its day and length", () => {
   const plan = { a: session("2027-01-05", "run.easy.40", { pick: "i3" }), b: session("2027-01-08", "run.long.60") };
   const runs = [run("i1", "2027-01-05", 40), run("i3", "2027-01-08", 58)];
@@ -391,4 +425,11 @@ test("Another plan takes the place of what is left", () => {
   assert.deepEqual(Object.keys(replaceSessions(old, fresh, "2027-01-10")), ["past", "early", "swim", "later"]);
   const moved = { early: session("2027-01-11", "run.easy.40", { by: "i1", on: "2027-01-12" }) };
   assert.deepEqual(Object.keys(replaceSessions(moved, fresh, "2027-01-10")), ["early", "swim", "later"]);
+});
+
+test("Hills go by feel, and not by a pace", () => {
+  const known = { runPace: 285, imperial: true };
+  const aim = (id) => linesOf(sportWorkout(id, known), known).map((l) => l.aim);
+  assert.equal(aim("run.hills.45.6")[1], "Hard, uphill");
+  assert.match(aim("run.threshold.45.3x5")[1], /^\d:\d\d–\d:\d\d \/mi$/);
 });

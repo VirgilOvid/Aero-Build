@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.net.Uri;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,18 +42,21 @@ public class WelcomeTest {
         try (AppScreen app = new AppScreen()) {
             app.restart("const p = JSON.parse(localStorage.getItem('aero:profile')); delete p.welcomed;" +
                 " localStorage.setItem('aero:profile', JSON.stringify(p))");
-            app.waitFor(TITLE, "\"Aero account?\"");
-            app.tap("document.querySelector('.welcome .big-button')");
-            app.waitFor(TITLE, "\"Aero account\"");
-            app.picture("Setup account");
-            app.tap("document.querySelector('.welcome .quiet-button')");
-            app.waitFor(TITLE, "\"Intervals.icu?\"");
+            app.waitFor(TITLE, "\"Which sport?\"");
             for (boolean landscape : new boolean[] { true, false }) {
                 app.turn(landscape);
-                app.picture("Setup" + (landscape ? " landscape" : " portrait"));
+                app.picture("Setup sport" + (landscape ? " landscape" : " portrait"));
                 assertEquals("\"\"", app.run(CUT_OFF));
             }
+            // A rider with an account signs in first.
+            app.tap("document.querySelector('.welcome .quiet-button')");
+            app.waitFor(TITLE, "\"Aero account\"");
+            app.picture("Setup account");
+            app.back();
+            app.waitFor(TITLE, "\"Which sport?\"");
             app.tap("document.querySelector('.welcome .big-button')");
+            app.waitFor(TITLE, "\"Rider\"");
+            app.tap("document.querySelector('.welcome button.menu-row')");
             app.waitFor(TITLE, "\"Connect Intervals.icu\"");
             app.picture("Setup Intervals");
             app.tap("document.querySelector('.welcome button.menu-row')");
@@ -61,12 +65,25 @@ public class WelcomeTest {
             // The app is still where the rider left it.
             app.waitFor(TITLE, "\"Connect Intervals.icu\"");
             app.back();
-            app.waitFor(TITLE, "\"Intervals.icu?\"");
+            app.waitFor(TITLE, "\"Rider\"");
             app.finishSetup();
-            assertEquals("\"false false\"", app.run(
-                "(() => { const p = JSON.parse(localStorage.getItem('aero:profile')); return p.useIntervals + ' ' + p.useAi; })()"));
         } finally {
             device.removeMonitor(browser);
+        }
+    }
+
+    /** The browser comes back to the app after the sign-in at Intervals.icu. Here the rider said no. */
+    @Test
+    public void comesBackFromIntervals() throws Exception {
+        String kept = "localStorage.getItem('aero-icu-login')";
+        try (AppScreen app = new AppScreen()) {
+            app.run("localStorage.setItem('aero-icu-login', JSON.stringify({ app: '1', state: 'trial', verifier: 'x', at: Date.now() }))");
+            app.waitFor(kept + " !== null", "true");
+            InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(
+                new Intent(Intent.ACTION_VIEW, Uri.parse("app.aero.trainer://intervals?error=access_denied&state=trial"))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            app.waitFor(kept + " === null", "true");
         }
     }
 
@@ -78,45 +95,47 @@ public class WelcomeTest {
         try (AppScreen app = new AppScreen()) {
             app.turn(false);
             app.restart("localStorage.removeItem('aero:profile')");
-            app.waitFor(TITLE, "\"Aero account?\"");
-            app.tap(other);
-            app.waitFor(TITLE, "\"Intervals.icu?\"");
-            app.tap(other);
             app.waitFor(TITLE, "\"Which sport?\"");
-            app.picture("Setup sport");
             app.tap(next);
             app.waitFor(TITLE, "\"Rider\"");
             app.picture("Setup rider");
             assertEquals("\"true \"", app.run(next + ".disabled + ' ' + " + field("Weight") + ".value"));
             app.run("[...document.querySelectorAll('.welcome .segments button')].find((b) => b.textContent === 'Metric').click()");
             app.run(type("Weight", "70"));
-            app.waitFor(next + ".disabled", "false");
-            app.tap(next);
-            app.waitFor(TITLE, "\"FTP\"");
-            assertEquals("true", app.run(next + ".disabled"));
             app.run(type("FTP", "240"));
             app.waitFor(next + ".disabled", "false");
-            app.picture("Setup FTP");
-            // A rider who doesn't know it after all.
+            // A rider who doesn't know it after all. The experience gives an estimate.
             app.run(type("FTP", ""));
+            app.waitFor(next + ".disabled", "true");
+            app.run("(() => { const e = [...document.querySelectorAll('.welcome label')].find((l) => l.textContent.startsWith('Experience')).querySelector('select');" +
+                " e.value = 'intermediate'; e.dispatchEvent(new Event('change', { bubbles: true })); })()");
+            app.waitFor(next + ".disabled", "false");
+            app.picture("Setup estimate");
+            app.tap(next);
+            app.waitFor(TITLE, "\"Aero account?\"");
             app.tap(other);
-            app.waitFor(TITLE, "\"AI coach?\"");
-            app.tap(other);
-            app.waitFor(TITLE, "\"Space game?\"");
-            app.tap(other);
-            app.waitFor(TITLE, "\"Ramp test\"");
+            app.waitFor(TITLE, "\"Make a plan?\"");
             for (boolean landscape : new boolean[] { true, false }) {
                 app.turn(landscape);
-                app.picture("Setup ramp test" + (landscape ? " landscape" : " portrait"));
+                app.picture("Setup plan" + (landscape ? " landscape" : " portrait"));
                 assertEquals("\"\"", app.run(CUT_OFF));
             }
             app.tap(next);
-            app.waitFor("document.querySelector('h1')?.textContent", "\"Devices\"");
-            assertEquals("\"70 175 false\"", app.run("(({ weightKg, ftp, saved }) => [weightKg, ftp, saved].join(' '))(" + profile + ")"));
-            // Today asks again until there is an FTP.
-            app.run("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent.includes('Today')).click()");
+            app.waitFor(TITLE, "\"Goal\"");
+            assertEquals("\"70 175 false\"", app.run("(({ weightKg, ftp, saved }) => [weightKg, ftp, !!saved].join(' '))(" + profile + ")"));
+            app.tap("document.querySelector('.welcome [aria-label=Close]')");
+            // That leads to Today, which asks again until there is an FTP.
+            app.waitFor("document.querySelector('h1')?.textContent", "\"Today\"");
             app.waitFor("document.querySelector('main').textContent.includes('175 W, estimated')", "true");
             app.picture("Ramp test");
+            // The test starts like every other ride, and there's no trainer here.
+            app.run("[...document.querySelectorAll('main .menu-action')].find((b) => b.textContent === 'Ramp test').click()");
+            String sheet = "document.querySelector('.sheet')?.textContent";
+            app.waitFor(sheet + ".startsWith('Feeling today?') && " + sheet + ".includes('Ramp Test')", "true");
+            app.answer("Great");
+            app.waitFor("document.querySelector('.ride')?.textContent.includes('Ramp Test')", "true");
+            app.back();
+            app.waitFor("document.querySelectorAll('.sheet, .ride').length", "0");
             app.run("[...document.querySelectorAll('main .menu-action')].find((b) => b.textContent === 'Keep 175 W').click()");
             app.waitFor(profile + ".saved", "true");
         }
@@ -136,27 +155,20 @@ public class WelcomeTest {
     @Test
     public void theSpaceGameExplainsItself() throws Exception {
         String next = "document.querySelector('.welcome .big-button')";
-        String other = "document.querySelector('.welcome .quiet-button')";
         String ship = "Boolean(document.querySelector('.nav-bar [data-pad-page=ship]'))";
+        String offer = "[...document.querySelectorAll('main .menu-action')].find((b) => b.textContent === 'Turn on')";
         try (AppScreen app = new AppScreen()) {
+            // A run that is done, as the first workout. Then Today offers the game.
             app.restart("localStorage.removeItem('aero:space'); const p = JSON.parse(localStorage.getItem('aero:profile'));" +
-                " delete p.welcomed; delete p.useSpace; p.saved = true; localStorage.setItem('aero:profile', JSON.stringify(p))");
-            app.waitFor(TITLE, "\"Aero account?\"");
-            // The rider is known, so those pages only go on.
-            String known = "['Which sport?', 'Rider', 'FTP'].includes(" + TITLE + ")";
-            for (int i = 0; i < 7 && !"\"Space game?\"".equals(app.run(TITLE)); i++) {
-                app.run("(" + known + " ? " + next + " : " + other + ").click()");
-                Thread.sleep(300);
-            }
+                " delete p.useSpace; p.welcomed = true; localStorage.setItem('aero:profile', JSON.stringify(p));" +
+                " localStorage.setItem('aero:sessions', JSON.stringify({ 'run-1':" +
+                " { day: new Date().toLocaleDateString('en-CA'), workout: 'run.easy.30', plan: Date.now(), week: 0, done: true } }))");
             try {
-                fits(app, "Space game?");
+                app.waitFor("Boolean(" + offer + ")", "true");
+                app.picture("Space offer");
                 assertEquals("false", app.run(ship));
-                app.tap(next);
-                app.waitFor(TITLE, "\"The game is on\"");
-                assertEquals("true", app.run(ship));
-                app.tap(next);
-                app.waitFor(TITLE, "\"All set\"");
-                app.tap(next);
+                app.tap(offer);
+                app.waitFor(ship, "true");
                 for (String title : new String[] { "The ship", "An hour of training", "Full weeks" }) {
                     fits(app, title);
                     app.tap(next);
@@ -178,7 +190,7 @@ public class WelcomeTest {
                 assertEquals("0", app.run("document.querySelectorAll('.welcome').length"));
             } finally {
                 app.space(false);
-                app.run("localStorage.removeItem('aero:space')");
+                app.run("['space', 'sessions'].forEach((k) => localStorage.removeItem('aero:' + k))");
             }
         }
     }

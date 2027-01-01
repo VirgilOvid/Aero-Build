@@ -65,9 +65,11 @@ export function totals(list) {
   return Object.keys(KINDS).flatMap((kind) => rows[kind] ?? []);
 }
 
-/** Meters as [18.2, "mi"], or null. Swimmers count shorter ones. */
+/** ["mi", its meters]. Swimmers count shorter ones. */
+export const unitOf = (kind, imperial) => (kind === "swim" ? (imperial ? ["yd", 0.9144] : ["m", 1]) : imperial ? ["mi", 1609.344] : ["km", 1000]);
+/** Meters as [18.2, "mi"], or null */
 export function distance(meters, imperial, kind) {
-  const [unit, length] = kind === "swim" ? (imperial ? ["yd", 0.9144] : ["m", 1]) : imperial ? ["mi", 1609.344] : ["km", 1000];
+  const [unit, length] = unitOf(kind, imperial);
   const far = (meters || 0) / length;
   const shown = far < 99.95 && kind !== "swim" ? Math.round(far * 10) / 10 : Math.round(far);
   return shown ? [shown.toLocaleString(), unit] : null;

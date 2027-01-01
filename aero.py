@@ -10,9 +10,10 @@ import threading
 import time
 from contextlib import suppress
 from datetime import date
+from math import ceil
 from pathlib import Path
 
-from aiohttp import ClientError, ClientSession, ClientTimeout, FormData, encode_basic_auth, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, FormData, web
 
 from partners import partner
 from account import Account
@@ -20,6 +21,7 @@ from ant import TransferError
 from catalog import local_files
 from coaching import coach
 from diagnostics import elapsed, report
+from icu_login import authorization, command as icu_login
 from storage import BASE, fit_bytes, fit_dir, fit_filename, record, rider_dir, save_fit_file, use_rider
 from sync import PhoneSync
 from trainer import Trainer
@@ -30,6 +32,8 @@ PORT = int(os.environ.get("AERO_PORT", "18732"))
 HOST = f"127.0.0.1:{PORT}"
 URL = "http://" + HOST
 ICU = "https://intervals.icu/api/v1/athlete/0"
+# The workouts that Aero puts in the calendar there
+EVENT_ID = re.compile(r"aero-\d{4}-\d\d-\d\d\.[a-z]{1,10}-[\w-]{1,20}\Z", re.ASCII)
 # What Aero reads of an activity.
 ICU_FIELDS = (
     "id,start_date_local,start_date,name,type,source,trainer,moving_time,distance,icu_distance,"
@@ -104,13 +108,99 @@ async def index(req):
     return web.FileResponse(ROOT / "index.html")
 
 
-async def fetch(session, method, url, **kw):
-    async with session.request(method, url, allow_redirects=False, **kw) as response:
+pauses = {}  # Until when Intervals.icu wants no requests of a rider
+
+
+def check_pause(headers):
+    """Intervals.icu can ask for a pause. Whoever goes on asking is blocked for longer."""
+    left = pauses.get(headers["Authorization"], 0) - time.monotonic()
+    if left > 0:
+        raise ValueError(f"Intervals.icu asks for a pause. Again in {ceil(left / 60)} min.")
+
+
+def note_answer(headers, response):
+    """A pause that it asks for, and a login that it doesn't take any more."""
+    if response.status == 429:
+        wait = response.headers.get("Retry-After", "")
+        seconds = int(wait) if re.fullmatch(r"\d{1,6}", wait, re.ASCII) else 15 * 60
+        pauses[headers["Authorization"]] = time.monotonic() + min(seconds, 6 * 3600)
+        check_pause(headers)
+    if response.status in (401, 403):
+        signed = headers["Authorization"].startswith("Bearer ")
+        raise ValueError(
+            f"Intervals.icu ended the connection (HTTP {response.status}). Connect it again."
+            if signed
+            else f"Intervals.icu refused the API key (HTTP {response.status}). Check the key and try again."
+        )
+
+
+async def fetch(session, method, url, *, headers, **kw):
+    check_pause(headers)
+    async with session.request(method, url, headers=headers, allow_redirects=False, **kw) as response:
+        note_answer(headers, response)
         if not 200 <= response.status < 300:
             raise ValueError(
                 f"Provider returned HTTP {response.status}. Check access and try again."
             )
         return await response.json(content_type=None)
+
+
+async def send_plan(session, headers, body):
+    """Make the workouts of Aero in the calendar those of the plan.
+
+    The id of a workout says what is in it (icuPlan.mjs), so what is there with the same id
+    stays. Everything that isn't from Aero stays too, and so does what starts like `keep`.
+    """
+    first = date.fromisoformat(body["day"])
+    plan = [calendar_event(workout) for workout in body["events"]]
+    wanted = {event["external_id"] for event in plan}
+    keep = tuple(str(start) for start in body["keep"])
+    url = ICU + "/events"
+    params = {
+        "oldest": str(first),
+        "newest": str(date.fromisoformat(body["until"])),
+        "category": "WORKOUT",
+    }
+    there = await fetch(session, "GET", url, headers=headers, params=params)
+    if not isinstance(there, list):
+        raise ValueError("Unexpected answer from Intervals.icu")
+    seen, old = set(), []
+    for row in there:
+        name = row.get("external_id")
+        if not isinstance(name, str) or not EVENT_ID.match(name):
+            continue
+        if name in seen or not (name in wanted or name.startswith(keep)):
+            old.append({"id": row["id"]})
+        seen.add(name)
+    new = [event for event in plan if event["external_id"] not in seen]
+    # The new ones first: should the connection end, nothing is missing there.
+    for at in range(0, len(new), 50):
+        await fetch(
+            session,
+            "POST",
+            url + "/bulk",
+            headers=headers,
+            params={"upsert": "true", "upsertOnUid": "false", "updatePlanApplied": "false"},
+            json=new[at : at + 50],
+        )
+    for at in range(0, len(old), 50):
+        await fetch(session, "PUT", url + "/bulk-delete", headers=headers, json=old[at : at + 50])
+    return {"added": len(new), "removed": len(old)}
+
+
+def calendar_event(workout):
+    if not EVENT_ID.match(workout["id"]) or workout["type"] not in ("Ride", "Run", "Swim"):
+        raise ValueError("Unknown workout")
+    return {
+        "category": "WORKOUT",
+        "external_id": workout["id"],
+        "start_date_local": f"{date.fromisoformat(workout['day'])}T00:00:00",
+        "type": workout["type"],
+        "name": str(workout["name"])[:200],
+        "description": str(workout["text"])[:20000],
+        "moving_time": int(workout["sec"]),
+        "target": str(workout["target"]),
+    }
 
 
 def athlete_profile(data):
@@ -192,6 +282,8 @@ async def api(req):
         "activities",
         "streams",
         "track",
+        "calendar",
+        "icu-login",
         "import-files",
         "sync",
         "account",
@@ -204,6 +296,8 @@ async def api(req):
         body = await req.json()
         if op == "partner":
             return web.json_response(await partner(body, rider))
+        if op == "icu-login":
+            return web.json_response(await icu_login(body))
         if op == "sync":
             return web.json_response(await phones.command(body))
         if op == "account":
@@ -300,12 +394,12 @@ async def api(req):
                 body["owner"], body["watts"], start=body.get("start") is True, motion=body.get("motion")
             )
             return web.json_response({**state(), "powerFrame": frame})
-        elif op in ("athlete", "wellness", "upload", "activities", "streams", "track"):
+        elif op in ("athlete", "wellness", "upload", "activities", "streams", "track", "calendar"):
             key = body["key"].strip()
             if not key:
-                raise ValueError("Enter the Intervals.icu API key")
+                raise ValueError("Connect Intervals.icu first")
             async with ClientSession(timeout=ClientTimeout(total=30)) as session:
-                headers = {"Authorization": encode_basic_auth("API_KEY", key)}
+                headers = {"Authorization": authorization(key)}
                 if op == "athlete":
                     data = await fetch(session, "GET", ICU, headers=headers)
                     return web.json_response(athlete_profile(data))
@@ -432,6 +526,8 @@ async def api(req):
                             if row.get("id") and row["id"] != str(day)
                         ]
                     return web.json_response(today)
+                if op == "calendar":
+                    return web.json_response(await send_plan(session, headers, body))
                 form = FormData()
                 form.add_field(
                     "file",
@@ -439,6 +535,7 @@ async def api(req):
                     filename="aero.tcx",
                     content_type="application/xml",
                 )
+                check_pause(headers)
                 async with session.post(
                     ICU + "/activities",
                     headers=headers,
@@ -450,6 +547,7 @@ async def api(req):
                         "description": f"Indoor ride • RPE {body['rpe']}/10",
                     },
                 ) as response:
+                    note_answer(headers, response)
                     if response.status not in (200, 201):
                         raise ValueError(
                             f"Not uploaded (HTTP {response.status}). The ride stays on this device."

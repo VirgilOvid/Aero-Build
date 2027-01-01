@@ -68,6 +68,9 @@ const CODE_TRIES = 5;
 
 const taken = () => new Refused(409, "This email has an account. Sign in instead.");
 
+export const forgetCodes = (db: Database, now = Date.now()) =>
+  db.query("DELETE FROM codes WHERE expires_at < $1", [new Date(now)]);
+
 /** Emails a code for a new account or a new password. An address with an account can't have
  * a new one, and hears that right away. `limit` counts what goes out by email. */
 export async function sendCode(db: Database, body: any, send: Send, now: () => number, limit: () => void) {
@@ -79,7 +82,7 @@ export async function sendCode(db: Database, body: any, send: Send, now: () => n
   limit();
   if (!forNew && !exists) return send({ to: email, ...mails.unknown() });
   const code = String(randomInt(1e8)).padStart(8, "0");
-  await db.query("DELETE FROM codes WHERE expires_at < $1", [new Date(now())]);
+  await forgetCodes(db, now());
   await db.query(
     `INSERT INTO codes (email, code_hash, expires_at) VALUES ($1, $2, $3)
      ON CONFLICT (email) DO UPDATE
@@ -116,8 +119,9 @@ export async function signUp(db: Database, body: any, now: () => number) {
   return transaction(db, async (c) => {
     await useCode(c);
     const { rows } = await c.query(
-      "INSERT INTO accounts (email, password) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id",
-      [email, password],
+      `INSERT INTO accounts (email, password, agreed_at) VALUES ($1, $2, $3)
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [email, password, body.agreed === true ? new Date(now()) : null],
     );
     if (!rows.length) throw taken();
     return addDevice(c, rows[0].id, body?.device);

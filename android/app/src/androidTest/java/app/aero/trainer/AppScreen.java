@@ -61,8 +61,10 @@ final class AppScreen implements AutoCloseable {
         String open = "Boolean(document.querySelector('.welcome'))";
         waitFor(open + " || JSON.parse(localStorage.getItem('aero:profile') || '{}').welcomed === true", "true");
         // More than the setup has pages, so that a new one doesn't stop every test.
+        // The last button skips a page, but on the first one it's for a rider with an account.
         for (int i = 0; i < 15 && "true".equals(run(open)); i++) {
-            run("[...document.querySelectorAll('.welcome-foot button')].at(-1).click()");
+            run("(document.querySelector('.welcome .sport-row') ? document.querySelector('.welcome .big-button')" +
+                " : [...document.querySelectorAll('.welcome-foot button')].at(-1)).click()");
             SystemClock.sleep(300);
         }
         waitFor(open, "false");

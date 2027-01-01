@@ -1,0 +1,25 @@
+name: Watch the account server
+# Not at full hours, when GitHub is busy and starts these late.
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency: watch-server
+jobs:
+  ask:
+    # Not in someone's copy of the repository.
+    if: github.repository == 'VirgilOvid/Aero-Build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - run: .github/watch-server.sh
+        env:
+          SERVER: https://accounts-production-4ac6ff4e.up.railway.app
+          PEOPLE: DBYoder VirgilOvid
+          GH_TOKEN: ${{ github.token }}

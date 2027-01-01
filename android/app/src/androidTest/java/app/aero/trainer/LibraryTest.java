@@ -49,6 +49,37 @@ public class LibraryTest {
         }
     }
 
+    /** A runner without a plan gets a run on Today, and the Library has others. */
+    @Test
+    public void runsNeedNoPlan() throws Exception {
+        String profile = "localStorage.setItem('aero:profile', JSON.stringify({ ...JSON.parse(localStorage.getItem('aero:profile')), sport: %s }));" +
+            " for (const kept of ['sessions', 'plans', 'planMeta']) localStorage.removeItem('aero:' + kept)";
+        String title = "document.querySelector('.today-run h2, .today-hero h2')?.textContent.trim()";
+        String runs = "Object.values(JSON.parse(localStorage.getItem('aero:sessions')) ?? {}).map((s) => s.workout + ' ' + !!s.done).join()";
+        try (AppScreen app = new AppScreen()) {
+            app.turn(false);
+            app.restart(String.format(profile, "'run'"));
+            try {
+                app.waitFor(title, "\"Easy run\"");
+                app.picture("Today run");
+                // Progress has the place of Devices, which a runner needs less.
+                app.waitFor("document.querySelector('.nav-bar > button:last-child').dataset.padPage", "\"progress\"");
+                app.tap("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent === 'Library')");
+                String card = "[...document.querySelectorAll('.workout-card')].find((c) => c.textContent.includes('Tempo'))";
+                app.waitFor("Boolean(" + card + ")", "true");
+                app.picture("Library run");
+                app.run(card + ".querySelector('[aria-label=Longer]').click()");
+                app.waitFor(card + ".querySelector('.length').textContent", "\"50 min\"");
+                app.run(card + ".querySelector('.card-actions button').click()");
+                app.waitFor(title + ".startsWith('Tempo')", "true");
+                app.run("[...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === 'Mark as done').click()");
+                app.waitFor(runs + ".replace(/\\.\\dx\\d+/, '')", "\"run.tempo.50 true\"");
+            } finally {
+                app.restart(String.format(profile, "'ride'"));
+            }
+        }
+    }
+
     /** Three long rides, together far beyond what localStorage can hold. */
     @Test
     public void ridesStayOnThePhone() throws Exception {

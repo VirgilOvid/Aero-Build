@@ -1,8 +1,11 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { faults } from "./faults.mjs";
 import { forget, own, ownBy } from "./own.mjs";
 import { WindowButtons } from "./Desk.jsx";
+import { version } from "./package.json";
 import { android } from "./platform.mjs";
+import { systemOf } from "./shared/faults.ts";
 import WhoRides from "./WhoRides.jsx";
 import "./styles.css";
 import "./desk.css";
@@ -10,12 +13,15 @@ import "./select.css";
 import "./space/space.css";
 import "./space/look.css";
 import "./space/desk.css";
-window.addEventListener("error", (event) =>
-  (window as any).aero?.uiError(event.lineno, event.colno),
-);
-window.addEventListener("unhandledrejection", () =>
-  (window as any).aero?.uiError(0, 0),
-);
+faults.setup({ about: { version, app: android ? "phone" : "desktop", system: systemOf(navigator.userAgent) } });
+window.addEventListener("error", (event) => {
+  (window as any).aero?.uiError(event.lineno, event.colno);
+  faults.note(event.error);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  (window as any).aero?.uiError(0, 0);
+  faults.note(event.reason);
+});
 async function start() {
   // Only the Android build (vite --mode mobile) includes the in-app service.
   if (import.meta.env.MODE === "mobile") await import("./mobile/install.ts");

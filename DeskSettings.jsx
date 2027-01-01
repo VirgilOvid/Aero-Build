@@ -2,13 +2,13 @@
 import React, { useEffect, useState } from "react";
 import { useAccount } from "./account.mjs";
 import { AccountPanel } from "./Account.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields, PastRow, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, FaultSwitch, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
 import { CatalogField, ExperienceField, Field, Group, Row, Status, Switch, UnitsField, WeightField } from "./Menu.jsx";
 import { PhonePanel } from "./PhoneSync.jsx";
-import { SportField } from "./PlanFields.jsx";
+import { PaceFields, SportField } from "./PlanFields.jsx";
 import { RideOptions } from "./RideOptions";
 import { RiderSettings } from "./Riders.jsx";
 import { SpaceSwitch } from "./space/on.jsx";
@@ -26,37 +26,47 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
       onChange={(value) => change({ [key]: value })}
     />
   );
+  // Who only runs has little use for it.
+  const runner = profile.sport === "run";
+  const ftp = (
+    <>
+      <div className="with-button">
+        <Field
+          label="FTP"
+          note={
+            runner
+              ? "For rides"
+              : profile.saved
+                ? (profile.ftp / profile.weightKg).toFixed(2) + " W/kg"
+                : "An estimate"
+          }
+          unit="W"
+          min={50}
+          max={600}
+          value={profile.ftp}
+          disabled={syncing}
+          onChange={(ftp) => change({ ftp, saved: true })}
+        />
+        <button type="button" className="btn" onClick={onRampTest}>
+          Ramp test
+        </button>
+      </div>
+      {importedFtp && importedFtp !== profile.ftp && (
+        <Row
+          label={`Use ${importedFtp} W`}
+          note="From Intervals.icu"
+          disabled={syncing}
+          onClick={() => change({ ftp: importedFtp, saved: true })}
+        />
+      )}
+    </>
+  );
   return (
     <>
       <div className="menu-rows">
         <Field label="Name" type="text" value={profile.name} disabled={syncing} onChange={(name) => change({ name })} />
-        <div className="with-button">
-          <Field
-            label="FTP"
-            note={
-              profile.saved
-                ? (profile.ftp / profile.weightKg).toFixed(2) + " W/kg"
-                : "An estimate"
-            }
-            unit="W"
-            min={50}
-            max={600}
-            value={profile.ftp}
-            disabled={syncing}
-            onChange={(ftp) => change({ ftp, saved: true })}
-          />
-          <button type="button" className="btn" onClick={onRampTest}>
-            Ramp test
-          </button>
-        </div>
-        {importedFtp && importedFtp !== profile.ftp && (
-          <Row
-            label={`Use ${importedFtp} W`}
-            note="From Intervals.icu"
-            disabled={syncing}
-            onClick={() => change({ ftp: importedFtp, saved: true })}
-          />
-        )}
+        {!runner && ftp}
+        <PaceFields profile={profile} onChange={change} />
         <WeightField
           value={profile.weightKg}
           imperial={profile.imperial}
@@ -64,10 +74,10 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
           onChange={(weightKg) => change({ weightKg })}
         />
         {number("maxHr", "Max heart rate", 90, 240)}
-        {number("restingHr", "Resting heart rate", 25, 160)}
         <SportField value={profile.sport} onChange={(sport) => change({ sport })} />
         <ExperienceField value={profile.experience} onChange={(experience) => change({ experience })} />
         <UnitsField imperial={profile.imperial} onChange={(imperial) => change({ imperial })} />
+        {runner && ftp}
         {intervals && (
           <Row
             label={syncing ? "Importing…" : "Import from Intervals.icu"}
@@ -78,17 +88,21 @@ function Profile({ profile, setProfile, syncing, syncMessage, importedFtp, inter
         )}
       </div>
       <Status text={syncMessage} />
-      <h2>Power zones (W)</h2>
-      <ol className="zones">
-        {Object.values(ZONES).map((z) => (
-          <li key={z.id} style={{ borderColor: z.color }} title={z.name}>
-            {z.short}
-            <small>
-              {zoneWatts(z, profile.ftp)}
-            </small>
-          </li>
-        ))}
-      </ol>
+      {!runner && (
+        <>
+          <h2>Power zones (W)</h2>
+          <ol className="zones">
+            {Object.values(ZONES).map((z) => (
+              <li key={z.id} style={{ borderColor: z.color }} title={z.name}>
+                {z.short}
+                <small>
+                  {zoneWatts(z, profile.ftp)}
+                </small>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
     </>
   );
 }
@@ -111,7 +125,7 @@ function Rides({ hw, profile, setProfile, route, fitDir, notify }) {
   );
 }
 
-function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, sync, syncing, syncMessage, fitness }) {
+function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, sync, syncing, syncMessage, fitness, planOut }) {
   const { provider, data, settings } = p;
   const own = useAccount();
   const includeProfile = data.includeProfile !== false;
@@ -141,6 +155,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
               checked={profile.autoUploadIntervals !== false}
               onChange={(autoUploadIntervals) => setProfile((prev) => ({ ...prev, autoUploadIntervals }))}
             />
+            {key && <PlanSwitch out={planOut} />}
             <Switch
               label="Update profile"
               note="Name, weight and heart rate"
@@ -148,15 +163,17 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
               disabled={syncing}
               onChange={(value) => p.keep({ ...data, includeProfile: value })}
             />
-            <Row
-              label={syncing ? "Importing…" : p.saved && key ? "Import now" : "Connect"}
-              note={fitness}
-              disabled={!key || syncing}
-              onClick={async () => {
-                await p.keep();
-                sync(includeProfile);
-              }}
-            />
+            {(key || !p.icu.on) && (
+              <Row
+                label={syncing ? "Importing…" : (p.saved && key) || p.icu.signed ? "Import now" : "Connect"}
+                note={fitness}
+                disabled={!key || syncing}
+                onClick={async () => {
+                  await p.keep();
+                  sync(includeProfile);
+                }}
+              />
+            )}
             {key && <PastRow />}
             {key && (
               <Row
@@ -254,6 +271,8 @@ function About({ hw, version, update, onCheck, onUpdate, locked }) {
           />
         )}
         <Row label="All versions" note="On GitHub" onClick={() => window.aero.openReleases()} />
+        <LegalRows />
+        <FaultSwitch />
       </div>
       <Diagnostics hw={hw} />
     </div>

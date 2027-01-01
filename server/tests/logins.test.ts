@@ -94,7 +94,7 @@ test("anything else is refused, and other riders have no access", async () => {
   await share(one.key, { since: 0, login: "mine" });
   assert.deepEqual(await share(two.key, { since: 0 }), { version: 0 });
   for (const body of [{}, null, { since: -1 }, { since: 0, login: "" }, { since: 0, login: "a b" }, { since: 0, login: 5 },
-    { since: 0, login: "x".repeat(201) }, { since: 0, login: "x", age: "1" }, { since: 0, login: "x", age: 1e300 }])
+    { since: 0, login: "x".repeat(2001) }, { since: 0, login: "x", age: "1" }, { since: 0, login: "x", age: 1e300 }])
     assert.equal((await aero.call("POST", "/v1/logins/intervals", body, one.key)).status, 400, JSON.stringify(body));
   assert.equal((await aero.call("POST", "/v1/logins/intervals", { since: 0 })).status, 401);
   assert.equal((await aero.call("POST", "/v1/logins/Not-One", { since: 0 }, one.key)).status, 404);

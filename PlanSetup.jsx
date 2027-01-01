@@ -112,7 +112,7 @@ export default function PlanSetup({ plan, profile, importedFtp, busy, only, onLe
     {
       body: (
         <>
-          <PlanWeeks weeks={plan.weeks} ftp={plan.ftp} paces={plan.paces} />
+          <PlanWeeks weeks={plan.weeks} config={plan.preview.config} ftp={plan.ftp} paces={plan.paces} />
           {plan.conflicts > 0 && (
             <Group>
               <ReplaceField plan={plan} />

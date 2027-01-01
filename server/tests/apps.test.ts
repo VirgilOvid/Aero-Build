@@ -64,8 +64,20 @@ const mailed = (to: string) => {
 };
 async function create(one: { run: (op: string, body?: object) => Promise<any> }, email: string) {
   await one.run("sendCode", { way: "new", email });
-  await one.run("signIn", { ...signIn(email), way: "new", code: mailed(email) });
+  await one.run("signIn", { ...signIn(email), way: "new", code: mailed(email), agreed: true });
+  const { rows } = await aero.db.query("SELECT agreed_at FROM accounts WHERE email = lower($1)", [email]);
+  assert.ok(rows[0].agreed_at, "The app passes on that the rider agreed");
 }
+test("both apps report an error, also without an account", async () => {
+  for (const kind of ["phone", "computer"] as const) {
+    const fault = { version: "0.5.8", app: "phone", system: "Linux", kind: "Error", text: "", place: [`${kind} a.js:1:2`] };
+    await device(kind).run("report", { fault });
+    const { rows } = await aero.db.query("SELECT times FROM faults WHERE place = $1", [fault.place]);
+    assert.equal(rows[0].times, 1);
+    await assert.rejects(device(kind).run("report", { fault: { ...fault, kind: "a b" } }), /Unreadable request$/);
+  }
+});
+
 const START = 1782000000000;
 const ride = (id: string, seconds = 600) => ({
   samples: Array.from({ length: seconds }, (_, s) => [START + s * 1000, 200, 140, 90, 30.5, null, null]),
