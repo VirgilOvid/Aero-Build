@@ -5,6 +5,7 @@ import {
   defaultDayMinutes,
   dayLimit,
   generateTrainingPlan,
+  goodLong,
   longWarning,
   planWeeks,
   riderLevels,
@@ -103,7 +104,14 @@ export function usePlan({
   const [chosenStart, setStartDate] = useState(null);
   const startDate = chosenStart ?? began?.startDate ?? (paused ? addDaysStr(pause.to, 1) : sport === "run" && rested >= soon ? addDaysStr(rested, 1) : soon);
   // A day that is off keeps its limit for when it is on again.
-  const [limits, setLimits] = useState({ 0: 90, 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 6: 90, ...Object.fromEntries(Object.entries(first).map(([d, t]) => [d, dayLimit(t)])) });
+  const [own, setLimits] = useState({});
+  const limits = useMemo(() => {
+    const before = { 0: 90, 1: 60, 2: 60, 3: 60, 4: 60, 5: 60, 6: 90, ...Object.fromEntries(Object.entries(first).map(([d, t]) => [d, dayLimit(t)])) };
+    // A new goal has a good length for the longest day, until the rider sets another one.
+    const longDay = [6, 0, 5, 4, 3, 2, 1].filter((d) => days.includes(d)).reduce((best, d) => (before[d] > (before[best] ?? 0) ? d : best), null);
+    if (longDay !== null && saved?.disciplineId !== disciplineId && sport !== "run") before[longDay] = Math.max(before[longDay], goodLong(disciplineId));
+    return { ...before, ...own };
+  }, [first, days, own, disciplineId, sport]);
   const dayMinutes = useMemo(
     () => Object.fromEntries(days.map((day) => [day, limits[day]])),
     [days, limits],

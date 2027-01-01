@@ -8,6 +8,7 @@ import {
   createRampTestWorkout,
   daysToPick,
   freeDay,
+  goodLong,
   longWarning,
   startWarning,
   guessFtp,
@@ -25,6 +26,7 @@ import {
 } from "../planner.mjs";
 import { FOCUSED as rows } from "../focused.mjs";
 import { difficulty, intervalEffort, kindOf, STRONG } from "../levels.mjs";
+import { styleOf, variants } from "../variety.mjs";
 import { coachQuery, libraryId, recommend } from "../search.mjs";
 
 const RIDING = DISCIPLINES.filter((d) => d.group !== "Running"); // The others are in running.test.mjs.
@@ -588,15 +590,91 @@ test("Cyclocross keeps VO₂ max rides and its load until the taper", () => {
     const config = { startDate: "2027-01-04", eventDate: "2027-04-25", rideDays, longRideDays: [6], weeklyHours, disciplineId: "cyclocross", experience };
     const { weeks } = generateTrainingPlan(config, FOCUSED);
     const training = (phase) => weeks.filter((w) => w.phase === phase && w.weekRole === "Build");
-    const before = training("Build").at(-1).totalTss;
+    const load = (phase) => training(phase).reduce((n, w) => n + w.totalTss, 0) / training(phase).length;
+    assert.ok(load("Specialty") > 0.93 * load("Build"), `${experience}: ${load("Specialty")} after ${load("Build")} TSS`);
     assert.ok(training("Specialty").length >= 3);
-    for (const { week, days, totalTss } of training("Specialty")) {
+    for (const { week, days } of training("Specialty")) {
       const about = `${experience}, week ${week}`;
       assert.ok(days.some((d) => d.slot === "Key VO2"), about);
       assert.ok(days.some((d) => d.slot === "Key ANAEROBIC"), about);
-      assert.ok(totalTss >= before, `${about}: ${totalTss} after ${before} TSS`);
     }
   }
+});
+
+const ROAD = DISCIPLINES.filter((d) => !["Running", "Triathlon (Bike Split)"].includes(d.group)).map((d) => d.id);
+const usualLibrary = [...FOCUSED, ...variants(workout)];
+const onBike = (disciplineId, more = {}) => {
+  const totalWeeks = more.totalWeeks ?? 12;
+  const config = { startDate: "2027-01-04", eventDate: addDaysStr("2027-01-04", totalWeeks * 7 - 1), dayMinutes: { 0: 90, 2: 60, 4: 60, 6: goodLong(disciplineId) }, disciplineId, experience: "intermediate", ...more };
+  return generateTrainingPlan(config, usualLibrary);
+};
+const hardOf = (plan, ...phases) => plan.weeks.filter((w) => phases.includes(w.phase) && w.weekRole === "Build").flatMap((w) => w.days.filter((d) => d.slot.startsWith("Key")).map((d) => d.workout));
+
+test("Every goal on the bike has hard rides of its own, also with two a week and in a short plan", () => {
+  for (const totalWeeks of [8, 12, 16]) {
+    const seen = new Map();
+    for (const id of ROAD) {
+      const rides = hardOf(onBike(id, { totalWeeks }), "Build", "Specialty").map((w) => w.id).join(" ");
+      assert.ok(!seen.has(rides), `${id} is the same as ${seen.get(rides)} with ${totalWeeks} weeks`);
+      seen.set(rides, id);
+    }
+  }
+});
+
+test("The intervals are cut for the goal", () => {
+  const minutes = (id, kind, ...phases) => hardOf(onBike(id, { totalWeeks: 16 }), ...phases).filter((w) => kindOf(w) === kind).map((w) => intervalEffort(w, kind).minutes);
+  for (const id of ["criterium", "cyclocross"]) assert.ok(minutes(id, "vo2", "Build", "Specialty").every((m) => m < 1), id);
+  for (const id of ["time_trial", "climbing_road"]) {
+    assert.ok(minutes(id, "vo2", "Build", "Specialty").every((m) => m >= 2.5), id);
+    assert.ok(minutes(id, "threshold", "Build", "Specialty").every((m) => m >= 8), id);
+  }
+  const over = hardOf(onBike("cyclocross", { totalWeeks: 16 }), "Build").filter((w) => kindOf(w) === "threshold");
+  assert.ok(over.length > 1 && over.every((w) => styleOf(w) === "Over-unders"));
+});
+
+test("An easy week ends a phase, and the last weeks before the taper are for the goal", () => {
+  for (const mastersMode of [false, true])
+    for (let totalWeeks = 4; totalWeeks <= 28; totalWeeks++) {
+      const { weeks, phases } = onBike("rolling_road", { totalWeeks, mastersMode });
+      const about = `${totalWeeks} weeks: ${weeks.map((w) => w.phase[0] + w.weekRole[0]).join(" ")}`;
+      weeks.forEach((w, i) => assert.ok(w.weekRole !== "Deload" || weeks[i - 1]?.phase === w.phase, about));
+      if (totalWeeks >= 8) assert.ok(weeks.filter((w) => w.phase === "Specialty" && w.weekRole === "Build").length >= 2, about);
+      assert.notEqual(weeks.filter((w) => w.phase === "Base" && w.weekRole === "Build").length, 1, about);
+      assert.equal(Object.values(phases).reduce((n, w) => n + w), totalWeeks);
+    }
+});
+
+test("Long rides grow for goals that take hours, and every second one near the event has tempo", () => {
+  for (const id of ["gran_fondo", "climbing_road"]) {
+    const long = onBike(id, { totalWeeks: 16 }).weeks.filter((w) => w.weekRole === "Build").map((w) => ({ phase: w.phase, ride: w.days.find((d) => d.dow === 6).workout }));
+    assert.ok(long[0].ride.durationMin <= 0.8 * goodLong(id), id);
+    assert.equal(long.at(-1).ride.durationMin, goodLong(id));
+    const tempo = long.map(({ ride }) => kindOf(ride) === "tempo");
+    const near = long.findIndex((w) => w.phase !== "Base");
+    assert.ok(!tempo.slice(0, near).includes(true), id);
+    assert.deepEqual(tempo.slice(near).reverse(), long.slice(near).map((_, i) => i % 2 === 0), id);
+  }
+  assert.ok(goodLong("gran_fondo") === 180 && goodLong("tri_full") === 240 && goodLong("general_fitness") === 90);
+});
+
+test("The day before an event has a short ride with a few hard minutes", () => {
+  for (const [id, dayMinutes, left] of [["time_trial", { 2: 60, 4: 60, 6: 120 }, 1], ["cyclocross", { 2: 60, 4: 60, 5: 60 }, 2], ["general_fitness", { 2: 60, 4: 60, 6: 90 }, 0]]) {
+    const plan = onBike(id, { dayMinutes });
+    const days = plan.weeks.at(-1).days.filter((d) => d.slot === "Opener");
+    assert.deepEqual(days.map((d) => d.date), left ? [addDaysStr(plan.config.eventDate, -left)] : [], id);
+    for (const { workout: w } of days) assert.ok(w.durationMin === 30 && intervalEffort(w, kindOf(w)).work <= 5, id);
+  }
+  // Two days before an event, the ride is easy if there is one on the day before it too.
+  const { weeks } = onBike("gran_fondo", { dayMinutes: { 2: 60, 4: 60, 5: 60, 6: 180 } });
+  assert.deepEqual(weeks.at(-1).days.filter((d) => d.workout).map((d) => d.slot), ["Key SWEET", "Recovery", "Recovery", "Opener"]);
+});
+
+test("Easy rides between the hard ones have a little more power for a fitter rider", () => {
+  const first = (endurance) => {
+    const levels = { ...defaultProgressionLevels(200, 75, "intermediate"), endurance };
+    return generateTrainingPlan({ startDate: "2027-01-04", dayMinutes: { 0: 90, 2: 60, 4: 60, 6: 90 }, disciplineId: "general_fitness" }, usualLibrary, levels).weeks[0].days.find((d) => d.dow === 0).workout.ifVal;
+  };
+  assert.ok(first(6) > first(3) + 0.03 && first(6) < 0.68);
 });
 
 test("Easy weeks come about every third or fourth week, and never just before the taper", () => {

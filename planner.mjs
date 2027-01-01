@@ -11,181 +11,146 @@ import { CROSS, fitRides, isRunning, longerRides, runDaysFor, runLevel, sportDay
 // ============================================================================
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** Each goal has the hard rides of its Build and Specialty phases: one list for the first, the
+ * second and the third hard day of a week. The kinds in a list take turns. The word after the
+ * colon is how their intervals are cut (CUTS). */
 export const DISCIPLINES = [
   {
     id: "general_fitness",
     group: "General Fitness",
     name: "General Fitness & FTP Growth",
-    build: "general_build",
-    specialty: "rolling_road",
-    keyZonesBuild: ["vo2", "threshold", "sweet"],
-    keyZonesSpec: ["threshold", "vo2", "sweet"],
+    build: [["vo2:long"], ["threshold"], ["sweet"]],
+    specialty: [["threshold"], ["vo2:long"], ["sweet"]],
   },
   // Road Racing
   {
     id: "climbing_road",
     group: "Road Racing",
     name: "Climbing Road Race",
-    build: "sustained_build",
-    specialty: "climbing_road",
-    keyZonesBuild: ["threshold", "sweet", "vo2"],
-    keyZonesSpec: ["threshold", "vo2", "sweet"],
+    build: [["threshold:long"], ["sweet:long", "vo2:long"], ["vo2:long", "sweet:long"]],
+    specialty: [["threshold:long"], ["vo2:long"], ["sweet:long"]],
   },
   {
     id: "criterium",
     group: "Road Racing",
     name: "Criterium",
-    build: "short_power_build",
-    specialty: "criterium",
-    keyZonesBuild: ["vo2", "anaerobic", "threshold"],
-    keyZonesSpec: ["anaerobic", "vo2", "sprint"],
+    build: [["vo2:short"], ["threshold:over", "anaerobic:short"], ["anaerobic:short", "threshold:over"]],
+    specialty: [["anaerobic:short", "sprint"], ["vo2:short"], ["threshold:over"]],
   },
   {
     id: "gran_fondo",
     group: "Road Racing",
     name: "Gran Fondo / Gravel",
-    build: "sustained_build",
-    specialty: "gran_fondo",
-    keyZonesBuild: ["threshold", "vo2", "sweet"],
-    keyZonesSpec: ["sweet", "threshold", "vo2"],
+    build: [["threshold"], ["sweet:long", "vo2:long"], ["vo2:long", "sweet:long"]],
+    specialty: [["sweet:long"], ["threshold:long"], ["vo2:long"]],
   },
   {
     id: "rolling_road",
     group: "Road Racing",
     name: "Rolling Road Race",
-    build: "general_build",
-    specialty: "rolling_road",
-    keyZonesBuild: ["vo2", "threshold", "sweet"],
-    keyZonesSpec: ["vo2", "anaerobic", "threshold"],
+    build: [["vo2:long"], ["threshold:over"], ["sweet"]],
+    specialty: [["vo2"], ["threshold:over", "anaerobic"], ["anaerobic", "threshold:over"]],
   },
   {
     id: "time_trial",
     group: "Road Racing",
     name: "Time Trial",
-    build: "sustained_build",
-    specialty: "time_trial",
-    keyZonesBuild: ["threshold", "vo2", "sweet"],
-    keyZonesSpec: ["threshold", "sweet", "threshold"],
+    build: [["threshold:long"], ["vo2:long"], ["sweet"]],
+    specialty: [["threshold:long"], ["sweet:long", "vo2:long"], ["vo2:long", "sweet:long"]],
   },
   // Off-Road
   {
     id: "xc_marathon",
     group: "Off-Road",
     name: "Cross Country Marathon",
-    build: "sustained_build",
-    specialty: "xc_marathon",
-    keyZonesBuild: ["sweet", "threshold", "vo2"],
-    keyZonesSpec: ["sweet", "vo2", "threshold"],
+    build: [["sweet:long"], ["vo2:long", "threshold:over"], ["threshold:over", "vo2:long"]],
+    specialty: [["sweet:long"], ["threshold:over", "vo2"], ["vo2", "threshold:over"]],
   },
   {
     id: "xc_olympic",
     group: "Off-Road",
     name: "Cross Country Olympic (XCO)",
-    build: "short_power_build",
-    specialty: "xc_olympic",
-    keyZonesBuild: ["vo2", "anaerobic", "sweet"],
-    keyZonesSpec: ["anaerobic", "vo2", "sweet"],
+    build: [["vo2:long"], ["threshold:over"], ["sweet"]],
+    specialty: [["vo2"], ["anaerobic", "threshold:over"], ["threshold:over", "anaerobic"]],
   },
   {
     id: "cyclocross",
     group: "Off-Road",
     name: "Cyclocross",
-    build: "short_power_build",
-    specialty: "cyclocross",
-    keyZonesBuild: ["vo2", "anaerobic", "threshold"],
-    keyZonesSpec: ["anaerobic", "vo2", "sprint"],
+    build: [["vo2:short"], ["threshold:over"], ["anaerobic"]],
+    specialty: [["anaerobic:short"], ["vo2:short"], ["sprint"]],
   },
   {
     id: "gravity",
     group: "Off-Road",
     name: "Gravity / Enduro",
-    build: "short_power_build",
-    specialty: "gravity",
-    keyZonesBuild: ["anaerobic", "sprint", "vo2"],
-    keyZonesSpec: ["sprint", "anaerobic", "vo2"],
+    build: [["anaerobic:long"], ["sprint", "vo2"], ["vo2", "sprint"]],
+    specialty: [["sprint"], ["anaerobic:long", "vo2"], ["vo2", "anaerobic:long"]],
   },
   {
     id: "short_track_xc",
     group: "Off-Road",
     name: "Short Track Cross-Country (XCC)",
-    build: "short_power_build",
-    specialty: "short_track_xc",
-    keyZonesBuild: ["vo2", "anaerobic", "threshold"],
-    keyZonesSpec: ["vo2", "anaerobic", "sprint"],
+    build: [["vo2"], ["anaerobic:long"], ["threshold:over"]],
+    specialty: [["vo2:short"], ["anaerobic:long"], ["threshold:over"]],
   },
   // Triathlon (Bike Split)
   {
     id: "tri_sprint",
     group: "Triathlon (Bike Split)",
     name: "Sprint Triathlon (Bike)",
-    build: "general_build",
-    specialty: "tri_sprint",
-    keyZonesBuild: ["threshold", "vo2", "sweet"],
-    keyZonesSpec: ["threshold", "vo2", "tempo"],
+    build: [["threshold"], ["vo2"], ["sweet"]],
+    specialty: [["threshold"], ["vo2"], ["tempo"]],
   },
   {
     id: "tri_olympic",
     group: "Triathlon (Bike Split)",
     name: "Olympic Triathlon (Bike)",
-    build: "sustained_build",
-    specialty: "tri_olympic",
-    keyZonesBuild: ["threshold", "vo2", "sweet"],
-    keyZonesSpec: ["threshold", "sweet", "tempo"],
+    build: [["threshold"], ["vo2"], ["sweet"]],
+    specialty: [["threshold"], ["sweet"], ["tempo"]],
   },
   {
     id: "tri_half",
     group: "Triathlon (Bike Split)",
     name: "Half Distance Triathlon (70.3 Bike)",
-    build: "sustained_build",
-    specialty: "tri_half",
-    keyZonesBuild: ["tempo", "sweet", "threshold"],
-    keyZonesSpec: ["tempo", "sweet", "endurance"],
+    build: [["tempo"], ["sweet"], ["threshold"]],
+    specialty: [["tempo"], ["sweet"], ["endurance"]],
   },
   {
     id: "tri_full",
     group: "Triathlon (Bike Split)",
     name: "Full Distance Triathlon (140.6 Bike)",
-    build: "sustained_build",
-    specialty: "tri_full",
-    keyZonesBuild: ["endurance", "tempo", "sweet"],
-    keyZonesSpec: ["tempo", "endurance", "sweet"],
+    build: [["endurance"], ["tempo"], ["sweet"]],
+    specialty: [["tempo"], ["endurance"], ["sweet"]],
   },
   // Running, with the bike in between
   {
     id: "run_5k",
     group: "Running",
     name: "5K",
-    build: "general_build",
-    specialty: "run_5k",
-    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
-    keyZonesSpec: ["endurance"],
+    build: [["endurance"]], // The bike is only for easy rides.
+    specialty: [["endurance"]],
   },
   {
     id: "run_10k",
     group: "Running",
     name: "10K",
-    build: "general_build",
-    specialty: "run_10k",
-    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
-    keyZonesSpec: ["endurance"],
+    build: [["endurance"]], // The bike is only for easy rides.
+    specialty: [["endurance"]],
   },
   {
     id: "run_half",
     group: "Running",
     name: "Half Marathon",
-    build: "general_build",
-    specialty: "run_half",
-    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
-    keyZonesSpec: ["endurance"],
+    build: [["endurance"]], // The bike is only for easy rides.
+    specialty: [["endurance"]],
   },
   {
     id: "run_marathon",
     group: "Running",
     name: "Marathon",
-    build: "general_build",
-    specialty: "run_marathon",
-    keyZonesBuild: ["endurance"], // The bike is only for easy rides.
-    keyZonesSpec: ["endurance"],
+    build: [["endurance"]], // The bike is only for easy rides.
+    specialty: [["endurance"]],
   },
 ];
 
@@ -467,8 +432,9 @@ export function evaluateReadiness(loadState, recentLogs = [], tiredFlag = false)
 // ============================================================================
 // 5. PERIODIZED TRAINING PLAN GENERATOR
 // ============================================================================
-/** `event` is the number of days before the event in the last week, or 0 without one. */
-function allocatePhases(totalWeeks, disciplineId, event) {
+/** `event` is the number of days before the event in the last week, or 0 without one. Every
+ * `cycle` weeks, one is easy. */
+function allocatePhases(totalWeeks, disciplineId, event, cycle) {
   if (isRunning(disciplineId)) {
     const taper = taperWeeks(disciplineId, totalWeeks, event);
     const rem = totalWeeks - taper;
@@ -482,15 +448,16 @@ function allocatePhases(totalWeeks, disciplineId, event) {
   }
   // The taper takes 7 to 14 days, also when the event is in the middle of a week.
   const taper = totalWeeks >= 16 || (event && event < 7) ? 2 : 1;
+  // The phases share the weeks of training. An easy week ends one, and never begins it.
   const rem = totalWeeks - taper;
-  if (totalWeeks <= 6) return { base: 0, build: rem, specialty: 0, taper };
-  if (totalWeeks <= 11) {
-    const base = Math.max(3, Math.floor(rem * 0.45));
-    return { base, build: rem - base, specialty: 0, taper };
-  }
-  const specialty = Math.min(6, Math.max(3, Math.round(rem * 0.28)));
-  const build = Math.min(8, Math.max(4, Math.round(rem * 0.35)));
-  return { base: rem - build - specialty, build, specialty, taper };
+  const easy = easyWeeks(rem, cycle, taper);
+  const hard = rem - easy.length;
+  const specialty = hard < 5 ? 0 : Math.min(6, Math.max(2, Math.round(hard * 0.3)));
+  const most = Math.min(8, Math.max(3, Math.round(hard * 0.37)));
+  const build = hard - specialty - most < 2 ? hard - specialty : most;
+  const until = (weeks) => Array.from({ length: rem }, (_, i) => i + 1).filter((week) => week - easy.filter((w) => w <= week).length <= weeks).length;
+  const [first, second] = [until(hard - specialty - build), until(hard - specialty)];
+  return { base: first, build: second - first, specialty: rem - second, taper };
 }
 
 function workoutMatchesCategory(w, cat) {
@@ -524,6 +491,11 @@ export function startWarning({ minutes, days, experience, recent, others = 0 }) 
 
 /** The longest ride that these goals need, in minutes. The events take hours. */
 const LONG_GOALS = { gran_fondo: 180, xc_marathon: 180, tri_half: 180, tri_full: 240 };
+/** A good long ride for a goal, in minutes, unless the rider says otherwise. */
+const GOOD_LONG = { climbing_road: 150, rolling_road: 150, time_trial: 120, criterium: 120, xc_olympic: 120, tri_olympic: 120, ...LONG_GOALS };
+export const goodLong = (disciplineId) => GOOD_LONG[disciplineId] ?? 90;
+/** The goals with some tempo in every second long ride, as their events have it for hours */
+const LONG_TEMPO = ["climbing_road", "rolling_road", "gran_fondo", "xc_marathon"];
 /** What the rider should know when the `longest` ride of a plan is short for its goal, or "". */
 export function longWarning({ disciplineId, longest }) {
   const needed = LONG_GOALS[disciplineId];
@@ -559,18 +531,43 @@ const aimEasy = (minutes, level, before = 1) => ({
   intensity: Math.max(0.56, Math.min(enduranceLimit(minutes), steadyAt(level, minutes), 0.95 * before)),
 });
 
+/** A short ride for the day before an event, or two days before it: five minutes at VO₂ max, or a
+ * few harder starts for events that have many of them. */
+const openerFor = ({ id, group }) =>
+  ["Triathlon (Bike Split)", "Running", "General Fitness"].includes(group) ? null
+  : ["criterium", "cyclocross", "short_track_xc", "gravity"].includes(id) ? "aero-neowise" : "aero-spindle-galaxy";
+
+/** How long the intervals of a kind are for some goals, in minutes, and the style that they have.
+ * Short ones of VO₂ max come in rows with little rest, so they have more `power` at least. */
+const CUTS = {
+  "threshold:long": { minutes: [8, 20], styles: ["Sustained"] },
+  "threshold:over": { styles: ["Over-unders"] },
+  "sweet:long": { minutes: [12, 25] },
+  "vo2:long": { minutes: [3, 5] },
+  "vo2:short": { minutes: [0.5, 0.7], power: 115 },
+  "anaerobic:long": { minutes: [0.75, 1.2] },
+  "anaerobic:short": { minutes: [0.4, 0.75] },
+};
+/** The cut of a planned ride, for another one in its place */
+export const cutOf = (w) => (styleOf(w) === "Over-unders" ? CUTS["threshold:over"] : null);
+/** What speaks against a workout that isn't cut like that */
+const notCut = (w, { minutes }, cut) =>
+  (cut.minutes ? 8 * Math.max(0, Math.log(cut.minutes[0] / minutes), Math.log(minutes / cut.minutes[1])) : 0) +
+  (cut.styles && !cut.styles.includes(styleOf(w)) ? 1.5 : 0);
+
 /** What a ride of `limit` minutes aims for. Within a block of weeks the work and its
  * intervals get longer. The next block adds power. `progress` counts both steps, and `end`
  * is the first level that is too much. */
-function aimFor(category, limit, progress, weekRole, experience) {
+function aimFor(category, limit, progress, weekRole, experience, cut) {
   const kind = PROGRESS[category];
   if (!kind) {
-    const easy = weekRole === "Build" ? 0.58 + 0.1 * progress.part : 0.52;
+    const easy = weekRole === "Build" ? progress.easy + 0.1 * progress.part : 0.52;
     return { intensity: category === "recovery" ? 0.5 : easy };
   }
   const at = ([from, to], level) => from + ((to - from) * (Math.min(10, level) - 1)) / 9;
   const most = Math.min(MOST_WORK[experience][category], kind.share * limit);
   const { start, longer, longerInAll, harder, harderInAll, end } = progress;
+  const lengths = cut?.minutes ?? kind.minutes;
   const top = 1 + (9 * (most - kind.work[0])) / (kind.work[1] - kind.work[0]);
   // A long plan takes smaller steps, so that it doesn't run out of them.
   const step = Math.max(0, Math.min(LEVELS_A_WEEK, (top - start) / Math.max(1, longerInAll)));
@@ -579,8 +576,8 @@ function aimFor(category, limit, progress, weekRole, experience) {
     return {
       most,
       work,
-      minutes: Math.min(work, at(kind.minutes, start + Math.max(step, LEVELS_A_WEEK / 2) * longer)),
-      power: Math.min(kind.power[1], at(kind.power, 1 + (start - 1) / 3) + kind.step * harder),
+      minutes: Math.min(work, at(lengths, start + Math.max(step, LEVELS_A_WEEK / 2) * longer)),
+      power: Math.min(kind.power[1], Math.max(cut?.power ?? 0, at(kind.power, 1 + (start - 1) / 3)) + kind.step * harder),
     };
   };
   let pace = 1;
@@ -603,8 +600,9 @@ function workoutsIn(library, category, limit) {
     .filter((w) => shortest(w) <= limit)
     .flatMap((base) => {
       // The intervals of a hard ride don't grow with the day without end. Endurance riding fills
-      // the rest of it, or the day would get an easier kind of ride instead.
-      if (base.longest && limit > base.longest) return HARD.includes(category) && limit > maxMinutes[category] ? [fillUp(base, limit)] : [];
+      // the rest of it, or the day would get an easier kind of ride instead. Tempo is also a part
+      // of long rides.
+      if (base.longest && limit > base.longest) return category === "tempo" || (HARD.includes(category) && limit > maxMinutes[category]) ? [fillUp(base, limit)] : [];
       const built = fitWorkout(base, limit);
       if (built.durationMin !== limit && base.durationMin < limit) return [];
       if (!PROGRESS[category] || base.durationMin >= limit) return [built];
@@ -634,11 +632,12 @@ function workoutsIn(library, category, limit) {
     .filter((entry) => entry && (!entry.effort || entry.effort.work)));
 }
 
-/** `library` has the workouts, `fits` says which are allowed, and
+/** `library` has the workouts, `fits` says which are allowed, `cut` how the intervals of this
+ * category should be (CUTS), and
  * `last` has the effort of the latest ride in each category. The intensity of the
  * whole ride stays `below` the given one, if it has intervals. `levels` are the rider's: no
  * ride is too much for them (tooMuchFor). `only` looks for nothing but this category. */
-export function pickWorkout({ library, fits, category, limit, aim, recent, last, experience, levels = {}, below = 9, only = false, rider = {} }) {
+export function pickWorkout({ library, fits, category, limit, aim, recent, last, experience, levels = {}, below = 9, only = false, rider = {}, cut = null }) {
   const fallbacks = {
     sprint: ["sprint", "anaerobic", "vo2"],
     anaerobic: ["anaerobic", "vo2", "threshold"],
@@ -656,6 +655,8 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
     const goalMinutes = Math.log(goal.minutes);
     const before = last[cat];
     const levelBefore = before && difficulty(before, cat);
+    // Only the levels compare with intervals that were cut in another way.
+    const likeBefore = (before?.cut ?? null) === (cat === category ? cut : null);
     const end = tooMuchFor(experience, levels[cat]);
     // Some workouts of a category are of another kind.
     const beyond = (w, level) =>
@@ -664,7 +665,7 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
     // A long plan can stay at a level for a week.
     const more = before ? Math.min(0.1, goalLevel - levelBefore) : 0;
     const full =
-      before &&
+      before && likeBefore &&
       (levelBefore >= end - 0.4 ||
         (Math.min(goal.work, before.work) >= goal.most * 0.88 && goal.power <= before.power + PROGRESS[cat].step / 2));
     let best = null;
@@ -678,6 +679,7 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
       // Style affinity can reduce the score, so defer pruning personalized candidates.
       if (!rider.variety && off >= least) continue;
       if (goal.minutes) {
+        if (cut && cat === category) off += notCut(w, effort, cut);
         off +=
           4 * Math.abs(logWork - goalWork) +
           1.5 * Math.abs(logMinutes - goalMinutes) +
@@ -694,6 +696,8 @@ export function pickWorkout({ library, fits, category, limit, aim, recent, last,
           if (full) {
             // No room for more: another workout that is about as hard.
             off += 6 * Math.max(0, step - 0.4, -step - 0.1);
+          } else if (!likeBefore) {
+            off += 6 * Math.max(0, step - 0.7, -0.1 - step);
           } else {
             if (effort.work < before.work * 0.95) off += 2;
             // 3x15 may follow 2x20: a little shorter, but more in all.
@@ -884,12 +888,12 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   const current = Math.floor(daysBetween(startDate, from) / 7);
   const discipline = DISCIPLINES.find((d) => d.id === disciplineId) || DISCIPLINES[0];
   const levels = progressionLevels || defaultProgressionLevels(ftp, weightKg, experience);
-  const phases = allocatePhases(totalWeeks, discipline.id, lastDays);
   const isMastersOrBeginner = mastersMode || experience === "beginner";
   // A plan for a run goes by the running. An edited one keeps the level that it began with.
   const runner = isRunning(discipline.id) ? (config.runLevel ?? runLevel(now.run, discipline.id)) : null;
   const [includeRampTest, retest] = [firstTest, testAgain].map((test) => test && runner === null);
   const cycleLen = mastersMode || (runner === null ? isMastersOrBeginner : runner < 2) ? 3 : 4; // 2:1 vs 3:1
+  const phases = allocatePhases(totalWeeks, discipline.id, lastDays, cycleLen);
   const given = Object.fromEntries(Object.entries(available).map(([d, t]) => [d, t > 0 ? Math.min(runner === null ? Infinity : CROSS.most, dayLimit(t)) : 0]));
   const chosenDays = rideDays
     ? [0, 1, 2, 3, 4, 5, 6].filter((d) => rideDays.includes(d))
@@ -922,8 +926,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
   const shape = shapeWeek(days, maxKeySessions, long, [], sports?.run.length ? costOfRuns : undefined);
   // A week by time starts from these lengths. Some goals need more of it for the long ride,
   // when the other rides aren't short already.
-  const spare = Math.max(0, Math.min(1, (weekMinutes / days.length - 45) / 45));
-  const longShare = LONG_GOALS[discipline.id] ? 1.55 + 0.65 * spare : 1.55;
+  const spare = Math.max(0, Math.min(1, (weekMinutes / days.length - 45) / 30));
+  const longShare = LONG_GOALS[discipline.id] ? 1.55 + 0.9 * spare : 1.55;
   const dayMinutes = rideDays
     ? shareTime(
         weekMinutes,
@@ -946,21 +950,25 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     else if (wk < phases.base + phases.build + phases.specialty) phase = "Specialty";
     const weekRole = phase === "Taper" ? "Taper" : easy.includes(wk + 1) ? "Deload" : "Build";
 
-    let keyFocus = [];
-    if (phase === "Base") {
-      keyFocus =
-        baseStyle === "traditional"
-          ? ["tempo", "endurance", "sweet"]
-          : isPolarized
-            ? ["vo2", "threshold", "endurance"]
-            : ["sweet", "threshold", "sweet"];
-    } else if (phase === "Build") {
-      keyFocus = isPolarized ? ["vo2", "threshold", "endurance"] : discipline.keyZonesBuild;
-    } else if (phase === "Specialty") {
-      keyFocus = discipline.keyZonesSpec;
-    }
-    return { phase, weekRole, keyFocus };
+    return { phase, weekRole };
   });
+  // The hard rides of each week. Those that take turns count back from the end of their phase.
+  const inPhase = {};
+  for (let wk = totalWeeks - 1; wk >= 0; wk--) {
+    const { phase, weekRole } = outline[wk];
+    const turn = (inPhase[phase] = (inPhase[phase] ?? -1) + (weekRole === "Build"));
+    const base = baseStyle === "traditional" ? ["tempo", "endurance", "sweet"] : ["sweet", "threshold", "sweet"];
+    const kinds =
+      phase === "Base" && !isPolarized ? base.map((kind) => [kind])
+      : isPolarized && phase !== "Specialty" ? [["vo2"], ["threshold"], ["endurance"]]
+      : phase === "Specialty" ? discipline.specialty : phase === "Taper" ? [] : discipline.build;
+    const keys = kinds.map((list) => list[Math.max(0, turn) % list.length]);
+    outline[wk].cuts = keys.map((key) => CUTS[key] ?? null);
+    outline[wk].keyFocus = keys.map((key) => key.split(":")[0]);
+    // Every second long ride near the event has some tempo, also the last one.
+    outline[wk].longTempo = LONG_TEMPO.includes(discipline.id) && !isPolarized && ["Build", "Specialty"].includes(phase) && weekRole === "Build";
+  }
+  outline.filter((week) => week.longTempo).reverse().forEach((week, i) => (week.longTempo = i % 2 === 0));
   // Hard rides keep their length, so they get harder through their intervals. Each kind of
   // ride starts at the rider's level: longer in each week of a block, then more power.
   const progressOf = (cat, wk) => {
@@ -983,19 +991,20 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
       harder,
       harderInAll: allHarder,
       end: tooMuchFor(experience, levels[cat]),
+      easy: Math.max(0.56, Math.min(0.64, 0.58 + 0.02 * ((levels.endurance ?? 3) - 3))),
       part: weeks.length > 1 ? Math.max(0, done - 1) / (weeks.length - 1) : 0,
     };
   };
   /** The ride lengths of a week with full time. By time, a hard ride gets what its intervals
    * need, and the other rides get the rest. */
-  const wholeWeek = ({ weekRole, keyFocus }, wk) => {
+  const wholeWeek = ({ weekRole, keyFocus, cuts }, wk) => {
     if (!rideDays || !days.length) return dayMinutes;
     const needed = {};
     shape.hard.forEach((d, i) => {
       const cat = keyFocus[i];
       if (!PROGRESS[cat] || long.includes(d)) return;
       const most = dayMinutes[d] * 1.1;
-      const { work, minutes } = aimFor(cat, most, progressOf(cat, wk), weekRole, experience);
+      const { work, minutes } = aimFor(cat, most, progressOf(cat, wk), weekRole, experience, cuts[i]);
       const need = 25 + work + (Math.max(1, Math.round(work / minutes)) - 1) * PROGRESS[cat].rest;
       // Give surplus weekly time to aerobic days before sacrificing the intended focus.
       needed[d] = Math.min(maxMinutes[cat], Math.max(dayMinutes[d] * 0.85, Math.min(most, need)));
@@ -1059,13 +1068,15 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
     tested = week;
   }
 
+  const opener = eventDate ? findWorkout(library, openerFor(discipline)) : null;
+  const openerDay = [1, 2].map((left) => addDaysStr(eventDate || startDate, -left)).find((day) => days.includes(new Date(day + "T12:00:00").getDay()));
   let last = {};
   let aerobic = levels.endurance ?? 3; // The endurance level after the rides so far (levelAfter)
   const usual = {}; // The latest training ride on each day of the week
 
   for (let wk = 0; wk < totalWeeks; wk++) {
     if (wk === current) last = {}; // From here on they climb.
-    const { phase, weekRole, keyFocus } = outline[wk];
+    const { phase, weekRole, keyFocus, cuts, longTempo } = outline[wk];
     let hardDays = 0;
     const weekDays = [];
     for (let offset = 0; offset < 7; offset++) {
@@ -1073,7 +1084,7 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
       const dow = new Date(dk + "T12:00:00").getDay();
       const left = eventDate ? daysBetween(dk, eventDate) : (totalWeeks - wk) * 7 - offset;
       // The taper keeps the hard rides, but not in the last three days.
-      const sharp = weekRole === "Taper" && left > 3 && PROGRESS[usual[dow]?.cat] ? usual[dow].cat : "";
+      const sharp = weekRole === "Taper" && left > 3 && shape.hard.includes(dow) && PROGRESS[usual[dow]?.cat] ? usual[dow].cat : "";
       const whole = lengths[wk][dow];
       const limit = weekRole === "Taper" && whole > 0 ? taperTime(whole, { hard: !!sharp, left, event: !!eventDate }) : whole;
       if (dk === from) {
@@ -1108,6 +1119,10 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         // Easy riding after the ramp fills the day.
         plan(fitWorkout(rampWorkout, Math.max(limit, rampWorkout.durationMin)), "Ramp Test", { weekRole: "Assessment", isRampTest: true });
       };
+      if (opener && dk === openerDay) {
+        plan(opener, "Opener");
+        continue;
+      }
       const retestDay = !prevDayWasKey && tests.has(dk);
       if (!retestDay && !prevDayWasKey && rampDue && rampWorkout.durationMin <= whole) {
         planTest();
@@ -1116,9 +1131,11 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
 
       // Easy weeks have full rides, all of them endurance.
       let cat = "endurance";
+      let cut = null;
       if (weekRole === "Build") {
-        if (role.startsWith("KEY_")) cat = keyFocus[role.at(-1) - 1];
-      } else if (weekRole === "Taper") cat = sharp || "recovery";
+        if (role.startsWith("KEY_")) [cat, cut] = [keyFocus[role.at(-1) - 1], cuts[role.at(-1) - 1]];
+        else if (longTempo && dow === long[0]) cat = "tempo";
+      } else if (weekRole === "Taper") [cat, cut] = [sharp || "recovery", sharp ? usual[dow].cut : null];
 
       // Hard cross-day spacing guardrail: never place two key-stress rides back to back
       const wantsKey = HARD.includes(cat);
@@ -1136,7 +1153,8 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         fits,
         category: cat,
         limit,
-        aim: (c) => (weekRole === "Deload" ? aimEasy(limit, aerobic, usual[dow]?.ifVal) : aimFor(c, limit, progressOf(c, wk), weekRole, experience)),
+        aim: (c) => (weekRole === "Deload" ? aimEasy(limit, aerobic, usual[dow]?.ifVal) : aimFor(c, limit, progressOf(c, wk), weekRole, experience, c === cat ? cut : null)),
+        cut,
         recent,
         experience,
         levels,
@@ -1150,9 +1168,9 @@ export function generateTrainingPlan(config, library, progressionLevels = null, 
         planTest();
       } else if (picked) {
         if (weekRole === "Build") {
-          usual[dow] = { cat: foundIn, ifVal: picked.ifVal };
+          usual[dow] = { cat: foundIn, cut: foundIn === cat ? cut : null, ifVal: picked.ifVal };
           if (PROGRESS[foundIn])
-            last[foundIn] = { ...intervalEffort(picked, foundIn), limit, ifVal: picked.ifVal };
+            last[foundIn] = { ...intervalEffort(picked, foundIn), limit, ifVal: picked.ifVal, cut: foundIn === cat ? cut : null };
         }
         if (dk >= from && kindOf(picked) === "endurance") aerobic = Math.max(aerobic, Math.min(aerobic + 1, picked.level));
         if (picked.isKeyStress) hardDays++;

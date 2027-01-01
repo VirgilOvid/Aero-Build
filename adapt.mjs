@@ -3,7 +3,7 @@
 // is no longer close to that, the coming rides of this kind get easier or harder by the
 // difference. Their day, their length and their kind stay.
 import { intervalEffort, kindOf, PROGRESS } from "./levels.mjs";
-import { addDaysStr, MOST_WORK, pickWorkout } from "./planner.mjs";
+import { addDaysStr, cutOf, MOST_WORK, pickWorkout } from "./planner.mjs";
 import { findWorkout, shortest } from "./training.mjs";
 
 /** How far apart the levels may be. A ride that is too hard is worse than one that is
@@ -83,6 +83,7 @@ export function adaptPlan({ plans, planMeta, library, levels, experience = "inte
         category: kind,
         limit,
         aim: () => goal,
+        cut: cutOf(workout),
         recent,
         last,
         levels,
