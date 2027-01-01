@@ -108,8 +108,8 @@ public class WelcomeTest {
             app.waitFor(TITLE, "\"Goal\"");
             assertEquals("\"70 175 false\"", app.run("(({ weightKg, ftp, saved }) => [weightKg, ftp, !!saved].join(' '))(" + profile + ")"));
             app.tap("document.querySelector('.welcome [aria-label=Close]')");
-            // Today asks again until there is an FTP.
-            app.run("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent.includes('Today')).click()");
+            // That leads to Today, which asks again until there is an FTP.
+            app.waitFor("document.querySelector('h1')?.textContent", "\"Today\"");
             app.waitFor("document.querySelector('main').textContent.includes('175 W, estimated')", "true");
             app.picture("Ramp test");
             // The test starts like every other ride, and there's no trainer here.
