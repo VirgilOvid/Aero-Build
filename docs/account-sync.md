@@ -166,8 +166,35 @@ TEST_DATABASE_URL=postgres://… npm test   # Creates databases of its own, and 
 packages in `requirements.txt` for it (`PYTHON=…` picks one). `tests/account-server.mjs` is a
 server for the Android emulator.
 
-The database has no backups by itself. Every device keeps a full copy of the rider's data,
-and fills an empty account again.
+### Backups
+
+The database has no backups by itself. Every device keeps a full copy of the rider's data
+and fills an empty account again, but a lost database signs everyone out and deletes the
+accounts. `backup/` is a job that runs once a day and ends. It copies the database, restores
+the copy once in a database of its own, and only then puts it in a bucket. There are 30
+copies, and each new one replaces the oldest. A database without accounts isn't copied.
+
+On Railway it's a service with the root directory `backup`, the cron schedule `20 9 * * *`
+(UTC), no restarts, and a bucket in the same project.
+
+| Variable | |
+| --- | --- |
+| `DATABASE_URL` | The database to copy |
+| `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` | The bucket. The region is `auto` if not set |
+| `TARGET_URL` | Only to restore: a new, empty database |
+
+```sh
+docker build -t aero-backup backup
+docker run --rm --env-file backup.env aero-backup              # Today's copy
+docker run --rm --env-file backup.env aero-backup restore 3    # The copy from 3 days ago
+```
+
+To recover, restore into a new database and point the server's `DATABASE_URL` at it. Keep
+`LOGIN_SECRET` somewhere else too: it isn't in the copies, and without it the devices have to
+fill in the Intervals.icu logins again.
+
+The copies hold what the database holds, and a deleted account stays in them for up to 30
+days. Anyone who can read the bucket can read them.
 
 ## Not in yet
 

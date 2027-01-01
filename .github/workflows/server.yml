@@ -2,10 +2,10 @@ name: Account server
 on:
   pull_request:
     branches: [main]
-    paths: ['server/**', 'shared/*.ts', 'account.*', 'saved.mjs', 'services.mjs', 'storage.py', 'mobile/*.ts', 'tests/account*', '.github/workflows/server.yml']
+    paths: ['server/**', 'backup/**', 'shared/*.ts', 'account.*', 'saved.mjs', 'services.mjs', 'storage.py', 'mobile/*.ts', 'tests/account*', '.github/workflows/server.yml']
   push:
     branches: [main]
-    paths: ['server/**', 'shared/*.ts', 'account.*', 'saved.mjs', 'services.mjs', 'storage.py', 'mobile/*.ts', 'tests/account*', '.github/workflows/server.yml']
+    paths: ['server/**', 'backup/**', 'shared/*.ts', 'account.*', 'saved.mjs', 'services.mjs', 'storage.py', 'mobile/*.ts', 'tests/account*', '.github/workflows/server.yml']
 permissions:
   contents: read
 jobs:
@@ -38,4 +38,7 @@ jobs:
         working-directory: .
       - run: npm ci
       - run: npm run check
+      - run: docker build -t aero-backup ../backup
       - run: npm test
+        env:
+          BACKUP: docker run --rm --network host -e DATABASE_URL -e TARGET_URL -e BUCKET -e ENDPOINT -e ACCESS_KEY_ID -e SECRET_ACCESS_KEY aero-backup
