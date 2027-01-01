@@ -1230,6 +1230,21 @@ html[data-android] button.menu-row:not(:disabled):active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* What a runner trains at, side by side */
+.run-paces {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  white-space: nowrap;
+}
+.run-paces > span {
+  display: grid;
+  gap: 2px;
+}
+.run-paces b {
+  font-size: 14px;
+  font-weight: 600;
+}
 .menu-note.menu-warn {
   color: #fcd34d;
 }

@@ -3,6 +3,7 @@
 // on which days comes from volume.mjs. The rules and where they come from are in
 // docs/running.md and docs/multisport.md.
 import { easyDays } from "./timeoff.mjs";
+import { shareOf } from "./paces.mjs";
 import { addDaysStr, daysBetween } from "./planner.mjs";
 import { zone } from "./power.mjs";
 import { EASY_MOST, FIRST, inSteps, isRunning, longerRun, SHORTEST } from "./volume.mjs";
@@ -11,24 +12,24 @@ export const SPORTS = { run: "Run", swim: "Swim" };
 /** Until the athlete's own pace is known: seconds a km for a run, and 100 m for a swim. */
 const USUAL = { run: 330, swim: 130 };
 
-/** What each workout is made of. `pace` is the share of threshold speed, `effort` the same
- * as a % of FTP for the colors of the chart, `rest` in seconds. `cap` is the most of a week's
- * running or swimming that its sets take. */
+/** What each workout is made of. `pace` is the share of threshold speed. A run can have an
+ * `aim` instead, which gives the pace for the runner (paces.mjs): a part of the greatest
+ * oxygen uptake, or a race. `effort` is a % of FTP for the colors of the chart, `rest` in
+ * seconds. `cap` is the most of a week's running or swimming that its sets take. */
 const RUNS = {
-  easy: { name: "Easy run", pace: 0.8, effort: 65 },
-  long: { name: "Long run", pace: 0.8, effort: 70 },
-  brick: { name: "Off the bike", pace: 0.82, effort: 72 },
+  easy: { name: "Easy run", aim: 0.67, effort: 65 },
+  long: { name: "Long run", aim: 0.67, effort: 70 },
+  brick: { name: "Off the bike", aim: 0.69, effort: 72 },
   strides: { name: "Strides", pace: 1.15, effort: 130, rest: 60, sec: 20 },
   hills: { name: "Short hills", pace: 1.02, effort: 125, rest: 120, sec: 30 },
-  steady: { name: "Steady", pace: 0.88, effort: 80, rep: 10, rest: 120, most: 60, cap: 0.2 },
-  tempo: { name: "Tempo", pace: 0.94, effort: 88, rep: 8, rest: 120, most: 45, cap: 0.15 },
+  steady: { name: "Steady", aim: 0.75, effort: 80, rep: 10, rest: 120, most: 60, cap: 0.2 },
+  tempo: { name: "Tempo", aim: 0.82, effort: 88, rep: 8, rest: 120, most: 45, cap: 0.15 },
   threshold: { name: "Threshold", pace: 1, effort: 100, rep: 5, rest: 90, most: 30, cap: 0.1 },
-  // The pace of a race: what most runners can hold for it, next to an hour at threshold
-  marathon: { name: "Marathon pace", pace: 0.9, effort: 83, rep: 15, rest: 120, most: 60, cap: 0.15 },
-  half: { name: "Half pace", pace: 0.96, effort: 92, rep: 8, rest: 120, most: 48, cap: 0.15 },
-  ten: { name: "10K pace", pace: 1.01, effort: 103, rep: 5, rest: 120, most: 30, cap: 0.1 },
-  five: { name: "5K pace", pace: 1.05, effort: 112, rep: 3, rest: 120, most: 18, cap: 0.08 },
-  fast: { name: "Fast", pace: 1.06, effort: 115, rep: 2, rest: 120, most: 16, cap: 0.08 },
+  marathon: { name: "Marathon pace", aim: "marathon", effort: 83, rep: 15, rest: 120, most: 60, cap: 0.15 },
+  half: { name: "Half pace", aim: "half", effort: 92, rep: 8, rest: 120, most: 48, cap: 0.15 },
+  ten: { name: "10K pace", aim: "10k", effort: 103, rep: 5, rest: 120, most: 30, cap: 0.1 },
+  five: { name: "5K pace", aim: "5k", effort: 112, rep: 3, rest: 120, most: 18, cap: 0.08 },
+  fast: { name: "Fast", aim: 0.975, effort: 115, rep: 2, rest: 120, most: 16, cap: 0.08 },
 };
 const SWIMS = {
   easy: { name: "Easy swim", pace: 0.86, effort: 65, meters: 100, rest: 15 },
@@ -56,7 +57,8 @@ export const sportOf = (session) => session.workout.slice(0, session.workout.ind
 export function sportWorkout(id, { runPace, swimPace, imperial } = {}) {
   const parts = partsOf(id);
   if (!parts) return null;
-  const { sport, kind, name, minutes, reps, size, pace, effort, rest } = parts;
+  const { sport, kind, name, minutes, reps, size, effort, rest } = parts;
+  const pace = parts.pace ?? shareOf(runPace || USUAL.run, parts.aim);
   const steps = [];
   const total = minutes * 60;
   const step = (label, sec, share, look, more) => sec > 0 && steps.push({ name: label, sec: Math.round(sec), pace: share, effort: look, ...more });
@@ -151,6 +153,14 @@ export function aimOf(sport, step, { runPace, swimPace, imperial } = {}) {
   const wide = step.pace < 0.9 ? 0.04 : 0.012;
   return `${paceText(round(step.pace + wide))}–${paceText(round(step.pace - wide))} ${unit}`;
 }
+
+/** What a runner trains at, each with its pace: [["Easy", "5:00–5:30"], …] */
+export const runPaces = ({ runPace, imperial }) =>
+  [["Easy", "easy"], ["Marathon", "marathon"], ["Threshold", "threshold"], ["Intervals", "fast"]].map(([name, kind]) => {
+    const pace = RUNS[kind].pace ?? shareOf(runPace, RUNS[kind].aim);
+    const [seconds, unit] = shownPace("run", runPace, imperial);
+    return [name, kind === "easy" ? aimOf("run", { pace }, { runPace, imperial }).replace(" " + unit, "") : paceText(seconds, pace)];
+  });
 
 /** The steps as the athlete reads them: the same ones in a row are one line. */
 export function linesOf({ sport, steps }, paces) {

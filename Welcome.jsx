@@ -8,8 +8,7 @@ import { useBack } from "./back.mjs";
 import { CoachFields, coachPrivacy, IntervalsFields } from "./Connections.jsx";
 import { ExperienceField, Field, Row, UnitsField, WeightField } from "./Menu.jsx";
 import { SportIcon } from "./ActivityTotals.jsx";
-import { CALLED, PaceField, SPORT_NAMES } from "./PlanFields.jsx";
-import { paceText, shownPace } from "./sports.mjs";
+import { CALLED, RaceFields, runText, SPORT_NAMES } from "./PlanFields.jsx";
 import { guessFtp } from "./planner.mjs";
 import { coaches } from "./Providers";
 import Setup, { Points } from "./Setup.jsx";
@@ -92,11 +91,11 @@ export default function Welcome({
     experience: profile.experience,
     sport: profile.sport ?? "ride",
     runPace: profile.runPace,
+    runRace: profile.runRace,
     ...typed,
   };
   // Who only runs has no use for an FTP. The easy rides start from an estimate.
   const runner = rider.sport === "run";
-  const [pace, paceUnit] = shownPace("run", rider.runPace || 0, rider.imperial);
   const type = (name) => (value) => setTyped((old) => ({ ...old, [name]: value }));
   function keepRider() {
     const { ftp, ...about } = rider;
@@ -227,7 +226,7 @@ export default function Welcome({
           <WeightField live imperial={rider.imperial} value={rider.weightKg} onChange={type("weightKg")} />
           {!runner && <ExperienceField value={rider.experience} onChange={type("experience")} />}
           {rider.sport !== "ride" && (
-            <PaceField sport="run" label="Run pace" note="Optional: the best for 1 hour" value={rider.runPace} imperial={rider.imperial} onChange={type("runPace")} />
+            <RaceFields {...rider} note="Optional" onChange={(race) => setTyped((old) => ({ ...old, ...race }))} />
           )}
           <Field
             label="Max heart rate"
@@ -359,7 +358,7 @@ export default function Welcome({
           body: (
             <div className="menu-rows">
               {!runner && <Row label="FTP" value={profile.ftp + " W"} />}
-              {runner && rider.runPace && <Row label="Run pace" value={`${paceText(pace)} ${paceUnit}`} />}
+              {runner && rider.runPace && <Row label="Run" value={runText(rider)} />}
               <Row
                 label="Intervals.icu"
                 value={profile.useIntervals === false ? "Off" : icu ? "Connected" : "Not connected"}

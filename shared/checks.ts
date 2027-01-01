@@ -111,6 +111,7 @@ const readers: Record<string, (value: any) => unknown> = {
       notPlanned: text(2000), // Rides that the rider took off the plan (useOutside.js)
       runPace: number(120, 900), // At threshold: seconds a km, and 100 m
       swimPace: number(40, 400),
+      runRace: (v) => /^(5k|10k|half|marathon)$/.test(v), // The race that the pace comes from (paces.mjs)
       sport: text(10), // "ride", "run" or "tri": what a new plan starts with
       look: text(200), // The paint of the ship (space/paint.mjs)
       saved: flag,

@@ -2,9 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTIN } from "../builtin.mjs";
+import { raceTime, readRace, thresholdOf, timeText } from "../paces.mjs";
 import { addDaysStr, daysBetween, generateTrainingPlan, planWeeks, riderLevels } from "../planner.mjs";
 import { calendarOf, nextSession, onlyHere, withSports } from "../sessions.mjs";
-import { partsOf, pausedCount, pauseSessions, planSports, sportWorkout } from "../sports.mjs";
+import { paceText, partsOf, pausedCount, pauseSessions, planSports, runPaces, sportWorkout } from "../sports.mjs";
 import { comeBack, daysAway, takeTimeOff, withoutTimeOff } from "../timeoff.mjs";
 import { workout } from "../training.mjs";
 import { isRunning, longerRides, runLevel, runWarning, sportOfGoal, usualWeeks } from "../volume.mjs";
@@ -291,6 +292,52 @@ test("The name of a medium-long run is only in the calendar, and older apps have
 test("Strides are on the day after the long run if there's no other day", () => {
   const { weeks } = make({ disciplineId: "run_5k", runDays: [6, 0], minutes: 60, longest: 30 });
   assert.ok(weeks.slice(0, -1).every((w) => w.runs.length === 2 && w.runs.some((r) => ["strides", "hills"].includes(r.kind))));
+});
+
+test("A race gives every pace, as in the published tables", () => {
+  const near = (found, wanted, off = 1) => assert.ok(Math.abs(found - wanted) <= off, `${found}, not ${wanted}`);
+  const of = (runPace, kind) => {
+    const [seconds, minutes] = paceText(runPace, sportWorkout(`run.${kind}`, { runPace }).main.pace).split(":").reverse();
+    return minutes * 60 + +seconds;
+  };
+  // 5K in 20:00: 4:32 for the marathon, 4:16 at threshold and 3:55 for intervals
+  const five = thresholdOf("5k", 1200);
+  near(five, 256);
+  near(of(five, "marathon.120.4x15"), 272);
+  near(of(five, "threshold.50.4x5"), 256);
+  near(of(five, "fast.35.4x2"), 235);
+  // A score of 51: 4:27, 4:11 and 3:51, for a 5K of 19:36
+  const better = thresholdOf("5k", 1176);
+  near(of(better, "marathon.120.4x15"), 267);
+  near(better, 251);
+  near(of(better, "fast.35.4x2"), 231);
+  // A score of 50: a 5K in 19:57, a 10K in 41:21 and a marathon in 3:10:49
+  const fifty = thresholdOf("5k", 1197);
+  for (const [race, time] of [["10k", 2481], ["marathon", 11449]]) near(raceTime(race, fifty) / time, 1, 0.001);
+  // Easy is wide, and slower than the rest.
+  assert.equal(runPaces({ runPace: five })[0][1], "5:05–5:35");
+  assert.deepEqual(runPaces({ runPace: five, imperial: true }).map(([name]) => name), ["Easy", "Marathon", "Threshold", "Intervals"]);
+});
+
+test("The order of the paces is the same for slow and fast runners", () => {
+  for (const runPace of [180, 240, 300, 360, 420, 500]) {
+    const shares = ["easy.40", "steady.60.3x10", "marathon.120.4x15", "half.90.3x8", "ten.50.5x5", "five.40.4x3"]
+      .map((id) => sportWorkout("run." + id, { runPace }).main.pace);
+    assert.deepEqual(shares, [...shares].sort((a, b) => a - b), runPace + ": " + shares);
+    assert.ok(shares[0] > 0.78 && shares[0] < 0.82 && sportWorkout("run.fast.35.4x2", { runPace }).main.pace < 1.1);
+  }
+});
+
+test("A race time can be typed in short, and comes back to the second", () => {
+  const read = (race, typed) => {
+    const pace = readRace(race, typed);
+    return pace && timeText(raceTime(race, pace));
+  };
+  for (const typed of ["22:15", "2215", "22.15", " 22 15 "]) assert.equal(read("5k", typed), "22:15", typed);
+  for (const typed of ["1:45:00", "1:45", "145", "14500"]) assert.equal(read("half", typed), "1:45:00", typed);
+  assert.deepEqual([read("10k", "45"), read("marathon", "4"), read("marathon", "3:30:15")], ["45:00", "4:00:00", "3:30:15"]);
+  for (const typed of ["", "0", "abc", "5:00", "20:75", "1:2:3:4", "-20", "99:99:99"]) assert.equal(read("5k", typed), null, typed);
+  for (let seconds = 3900; seconds < 20000; seconds += 7) assert.equal(Math.round(raceTime("half", thresholdOf("half", seconds) ?? 0)), seconds);
 });
 
 test("The paces of the races follow from the pace at threshold", () => {

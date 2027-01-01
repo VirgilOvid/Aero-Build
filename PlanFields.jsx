@@ -14,7 +14,8 @@ import {
 } from "./Menu.jsx";
 import { shortDate as dayOf } from "./Chart.jsx";
 import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
-import { paceText, shownPace } from "./sports.mjs";
+import { RACES, raceTime, readRace, timeText } from "./paces.mjs";
+import { paceText, runPaces, shownPace } from "./sports.mjs";
 import { dayKey } from "./training.mjs";
 import { ASKED, CROSS, sportOfGoal } from "./volume.mjs";
 
@@ -217,29 +218,78 @@ const DayTimes = ({ plan, days, max }) =>
     />
   ));
 
-/** A pace as "4:45", in the units of the rider. Saved in seconds a km or 100 m. */
-export function PaceField({ sport, label, note, value, imperial, onChange }) {
-  const [unit, by] = [shownPace(sport, 1, imperial)[1], shownPace(sport, 1, imperial)[0]];
-  const [low, high] = sport === "run" ? [120, 900] : [40, 400];
-  const [wrong, setWrong] = React.useState(0); // Shows the last good one again
+/** A time as "4:45". `read` gives what the typed text means, or null. */
+function TimeField({ read, onChange, ...rest }) {
+  const [typed, setTyped] = React.useState(0); // Then it shows the time as it is kept.
   return (
     <Field
-      key={wrong}
+      key={typed}
       type="text"
-      inputMode="numeric"
-      label={label}
-      note={note}
-      unit={unit}
-      value={value ? paceText(value * by) : ""}
       onChange={(text) => {
-        const [, min, sec] = /^(\d{1,2})[:.,](\d\d)$/.exec(text) ?? [];
-        const seconds = Math.round((min * 60 + +sec) / by);
-        if (seconds >= low && seconds <= high) onChange(seconds);
-        else setWrong(wrong + 1);
+        const found = read(text);
+        if (found) onChange(found);
+        setTyped(typed + 1);
       }}
+      {...rest}
     />
   );
 }
+
+/** The best pace for 1500 m, in the units of the athlete. Saved in seconds for 100 m. */
+function SwimField({ value, imperial, onChange }) {
+  const [by, unit] = shownPace("swim", 1, imperial);
+  return (
+    <TimeField
+      label="Swim pace"
+      note="Best for 1500 m"
+      unit={unit}
+      value={value ? paceText(value * by) : ""}
+      read={(text) => {
+        const [, min, sec] = /^(\d{1,2})[:.,](\d\d)$/.exec(text) ?? [];
+        const seconds = Math.round((min * 60 + +sec) / by);
+        return seconds >= 40 && seconds <= 400 && seconds;
+      }}
+      onChange={onChange}
+    />
+  );
+}
+
+/** A race and its time, and the paces that follow from it. For another race, or with a pace
+ * from Intervals.icu, it shows the time that fits. */
+export function RaceFields({ runPace, runRace, imperial, note, onChange }) {
+  const [race, setRace] = React.useState(runRace ?? "5k");
+  return (
+    <>
+      <Segments label="Race" value={race} options={Object.entries(RACES).map(([id, [name]]) => [id, name])} onChange={setRace} />
+      <TimeField
+        key={race}
+        label="Race time"
+        note={runPace && race !== runRace ? "Estimated" : note}
+        value={runPace ? timeText(raceTime(race, runPace)) : ""}
+        read={(text) => readRace(race, text)}
+        onChange={(pace) => onChange({ runPace: pace, runRace: race })}
+      />
+      {runPace && (
+        <div className="menu-row run-paces">
+          {runPaces({ runPace, imperial }).map(([name, pace], i, all) => (
+            <span key={name}>
+              <span className="menu-note">{name}</span>
+              <span>
+                <b>{pace}</b>
+                {i === all.length - 1 && <span className="menu-unit"> {shownPace("run", 1, imperial)[1]}</span>}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+/** As a runner says it: the race if there is one, or the pace at threshold */
+export const runText = ({ runPace, runRace, imperial }) => {
+  const [seconds, unit] = shownPace("run", runPace, imperial);
+  return runRace ? `${RACES[runRace][0]} ${timeText(raceTime(runRace, runPace))}` : `${paceText(seconds)} ${unit}`;
+};
 
 /** The days to ride, with a length for each or the time of a week. */
 export function DayFields({ plan }) {
@@ -285,10 +335,10 @@ export function FitnessFields({ plan, profile, importedFtp }) {
   return (
     <>
       {plan.runDays.length > 0 && (
-        <PaceField sport="run" label="Run pace" note="Best for 1 hour" value={plan.runPace} imperial={profile.imperial} onChange={plan.setRunPace} />
+        <RaceFields runPace={plan.runPace} runRace={plan.runRace} imperial={profile.imperial} onChange={plan.setRun} />
       )}
       {plan.swimDays.length > 0 && (
-        <PaceField sport="swim" label="Swim pace" note="Best for 1500 m" value={plan.swimPace} imperial={profile.imperial} onChange={plan.setSwimPace} />
+        <SwimField value={plan.swimPace} imperial={profile.imperial} onChange={plan.setSwimPace} />
       )}
       {rides && (
         <Field

@@ -11,7 +11,7 @@ import { SportIcon } from "./ActivityTotals.jsx";
 import { inBrief } from "./Sessions.jsx";
 import { paceText, shownPace } from "./sports.mjs";
 import { withSports } from "./sessions.mjs";
-import { dayNames, PHASES, ReplaceField, runWeek, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
+import { dayNames, PHASES, ReplaceField, runText, runWeek, shortDate, span, weekLabel, weekTime } from "./PlanFields.jsx";
 import PlanSetup, { STEPS } from "./PlanSetup.jsx";
 import { addDaysStr, DISCIPLINES, planOver, planWeeks, weekAt } from "./planner.mjs";
 import { spanOf } from "./timeoff.mjs";
@@ -183,6 +183,7 @@ function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, 
     );
   const goal = nameFor(DISCIPLINES.find((d) => d.id === plan.disciplineId)?.name, plan.runDays.length || plan.swimDays.length);
   const runner = plan.sport === "run";
+  const [swimSeconds, swimUnit] = shownPace("swim", plan.swimPace, profile.imperial);
   const notes = [
     [
       goal,
@@ -197,10 +198,8 @@ function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, 
     ].filter(Boolean).join(" • "),
     [
       (!runner || plan.days.length > 0) && `FTP ${plan.ftp} W`,
-      ...[["run", "Run", plan.runDays, plan.runPace], ["swim", "Swim", plan.swimDays, plan.swimPace]].flatMap(([sport, name, days, pace]) => {
-        const [seconds, unit] = shownPace(sport, pace, profile.imperial);
-        return days.length && pace ? `${name} ${paceText(seconds)} ${unit}` : [];
-      }),
+      plan.runDays.length > 0 && plan.runPace && "Run " + runText({ ...plan, imperial: profile.imperial }),
+      plan.swimDays.length > 0 && plan.swimPace && `Swim ${paceText(swimSeconds)} ${swimUnit}`,
     ].filter(Boolean).join(" • "),
   ];
   const save = (

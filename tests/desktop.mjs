@@ -158,7 +158,12 @@ try {
   await shot("setup-sport");
   await next("Continue");
   await setup.getByRole("heading", { name: "Runner" }).waitFor();
-  await setup.getByLabel("Run pace").waitFor();
+  // One race gives the paces. Its time can be typed in short.
+  await next("Half");
+  await setup.getByLabel("Race time").fill("145");
+  await setup.getByLabel("Race time").press("Enter");
+  await setup.getByText("Threshold", { exact: true }).waitFor();
+  assert.equal(await setup.getByLabel("Race time").inputValue(), "1:45:00");
   assert.match(await setup.innerText(), /Step 4 of 7/);
   await next("Back");
   await next("Cycling");
