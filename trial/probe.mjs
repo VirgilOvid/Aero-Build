@@ -18,30 +18,31 @@ const busiest = () =>
 
 export async function probe(app, w, label) {
   const start = Date.now();
-  const at = () => ((Date.now() - start) / 1000).toFixed(1) + " s";
-  const say = (...x) => console.log(`[${label} ${at()}]`, ...x);
-  say("load", loadavg().map((x) => x.toFixed(1)).join(" "));
-  const button = w.getByRole("dialog", { name: "Set up Aero" }).getByRole("button").first();
+  const say = (...x) => console.log(`[${label} ${((Date.now() - start) / 1000).toFixed(1)} s]`, ...x);
+  const cdp = await w.context().newCDPSession(w);
+  const stacks = [];
+  cdp.on("Debugger.paused", ({ callFrames }) => {
+    stacks.push(callFrames.slice(0, 14).map((f) => `  ${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.location.lineNumber + 1}:${f.location.columnNumber}`).join("\n"));
+    cdp.send("Debugger.resume").catch(() => {});
+  });
+  say("debugger", JSON.stringify(await soon(cdp.send("Debugger.enable"))).slice(0, 60));
+  const pid = await soon(app.evaluate(({ webContents }) => webContents.getAllWebContents()[0].getOSProcessId()));
   let found = false;
-  const wait = button.waitFor({ timeout: 45000 }).then(() => ((found = true), say("FOUND the setup")), (e) => say("NOT FOUND", String(e).split("\n")[0]));
-  for (let i = 0; i < 12 && !found; i++) {
-    const t = Date.now();
-    const seen = await soon(w.evaluate(() => document.readyState + " " + !!document.querySelector('[role=dialog],dialog') + " " + location.href.slice(0, 30)));
-    say("page:", seen, "in", Date.now() - t, "ms");
-    await delay(1000);
-  }
+  const wait = w.getByRole("dialog", { name: "Set up Aero" }).getByRole("button").first().waitFor({ timeout: 100000 })
+    .then(() => ((found = true), say("FOUND the setup")), (e) => say("NOT FOUND", String(e).split("\n")[0]));
+  await delay(8000);
   if (!found) {
-    say("busiest", busiest());
-    const pid = app.process().pid;
-    const sampled = sh("sample", String(pid), "3");
-    const from = sampled.indexOf("Sort by top of stack");
-    say("main process\n" + sampled.slice(from, from + 1500));
-    const graph = sampled.slice(sampled.indexOf("Call graph"), sampled.indexOf("Call graph") + 4000);
-    say("its stack\n" + graph);
-    await soon(profile(w, say), 15000);
+    for (let i = 0; i < 5; i++) {
+      const had = stacks.length;
+      cdp.send("Debugger.pause").catch(() => {});
+      await delay(2000);
+      say("stack", i, stacks.length > had ? "\n" + stacks.at(-1) : "none: not in the page's own code");
+    }
+    const text = sh("sample", String(pid), "2");
+    const graph = text.indexOf("Call graph");
+    say("window process", pid, text.length, "\n" + text.slice(graph, graph + 9000).split("\n").map((l) => l.slice(0, 190)).join("\n"));
   }
   await wait;
-  say("busiest", busiest());
 }
 
 async function profile(w, say) {
