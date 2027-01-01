@@ -30,17 +30,23 @@ export async function probe(app, w, label) {
   let found = false;
   const wait = w.getByRole("dialog", { name: "Set up Aero" }).getByRole("button").first().waitFor({ timeout: 100000 })
     .then(() => ((found = true), say("FOUND the setup")), (e) => say("NOT FOUND", String(e).split("\n")[0]));
-  await delay(8000);
-  if (!found) {
-    for (let i = 0; i < 5; i++) {
-      const had = stacks.length;
-      cdp.send("Debugger.pause").catch(() => {});
-      await delay(2000);
-      say("stack", i, stacks.length > had ? "\n" + stacks.at(-1) : "none: not in the page's own code");
+  await delay(6000);
+  for (let i = 0; i < 2 && !found; i++) {
+    const main = app.process().pid;
+    const lines = sh("sample", String(main), "1").split("\n");
+    // The way down the main thread, without the drawing of the tree
+    const first = lines.findIndex((l) => /com.apple.main-thread/.test(l));
+    const path = [];
+    let deep = -1;
+    for (const l of lines.slice(first + 1)) {
+      const m = /^([\s+!:|]*)(\d+) (.+)$/.exec(l);
+      if (!m || /Thread_/.test(l)) break;
+      if (m[1].length <= deep) continue;
+      deep = m[1].length;
+      path.push(m[2] + " " + m[3].replace(/\s+\[0x.*$/, "").replace(/\(v8::.*?\)\s+\(in/, "(…) (in").slice(0, 150));
     }
-    const text = sh("sample", String(pid), "2");
-    const graph = text.indexOf("Call graph");
-    say("window process", pid, text.length, "\n" + text.slice(graph, graph + 9000).split("\n").map((l) => l.slice(0, 190)).join("\n"));
+    say("main process, deepest first\n" + path.reverse().slice(0, 60).join("\n"));
+    await delay(4000);
   }
   await wait;
 }

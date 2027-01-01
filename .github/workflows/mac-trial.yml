@@ -27,5 +27,4 @@ jobs:
           ln -s ../new/.venv old/.venv
           wait $a && wait $b
       - run: |
-          for n in 1 2; do node new/trial/source.mjs new "new $n" || echo "new $n broke"; done
-          node new/trial/source.mjs old "old" || echo "old broke"
+          for n in 1 2; do perl -e "alarm 60; exec @ARGV" node new/trial/source.mjs new "new $n" || echo "new $n broke"; done
