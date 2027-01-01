@@ -17,6 +17,10 @@ on:
     tags: ['v*']
 permissions:
   contents: read
+env:
+  # Without this, electron-builder leaves Aero unsigned in a pull request, and a Mac refuses to open
+  # it. The signature is ad hoc ("identity" in the package), so there is no key that could leak.
+  CSC_FOR_PULL_REQUEST: 'true'
 # A new push to a pull request ends the checks of the one before.
 concurrency:
   group: build-${{ github.event.pull_request.number || github.run_id }}
