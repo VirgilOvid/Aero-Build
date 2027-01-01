@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { forgetCodes } from "../accounts.ts";
 import { migrate } from "../database.ts";
-import { createSend } from "../mail.ts";
+import { chooseSend, createSend, mails } from "../mail.ts";
 import { pack, PASSWORD, start, TIME, type Aero } from "./aero.ts";
 
 let aero: Aero;
@@ -197,6 +197,15 @@ test("the email service gets the key and the address, and its errors stay short"
   assert.deepEqual(got[0], ["POST", "Bearer re_KEY", { ...mail, to: [mail.to], from: "Aero <aero@example.com>" }]);
   await assert.rejects(send(mail), { message: "The email service answered 422 validation_error" });
   service.close();
+});
+
+test("only a test copy writes its emails to the log", async () => {
+  const lines: string[] = [];
+  const env = { MAIL_TO_LOG: "1", RAILWAY_ENVIRONMENT_NAME: "test", RESEND_API_KEY: "re_KEY", MAIL_FROM: "Aero <aero@example.com>" };
+  await chooseSend(env, (line) => lines.push(line))!({ to: "rider@example.com", ...mails.account("12345678") });
+  assert.deepEqual(lines, ["Email to rider@example.com: Your Aero code: 12345678"]);
+  assert.throws(() => chooseSend({ ...env, RAILWAY_ENVIRONMENT_NAME: "production" }), { message: "MAIL_TO_LOG is only for a test copy" });
+  assert.equal(chooseSend({ RAILWAY_ENVIRONMENT_NAME: "test" }), undefined);
 });
 
 test("wrong passwords are refused, and soon not even checked", async () => {
