@@ -3,12 +3,12 @@ import React, { useMemo } from "react";
 import { sameRide } from "./outside.mjs";
 import { notIn, years } from "./past.mjs";
 import { usePast } from "./pastStore.mjs";
-import { span } from "./PlanFields.jsx";
+import { timeSpan } from "./PlanFields.jsx";
 import "./years.css";
 
 const LETTERS = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 15).toLocaleDateString(undefined, { month: "narrow" }));
 const called = (month) => new Date(month + "-15T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" });
-const hours = (seconds) => Math.round(seconds / 3600).toLocaleString() + " h";
+const hours = (seconds) => (seconds < 3570 ? timeSpan(seconds) : Math.round(seconds / 3600).toLocaleString() + " h");
 
 /** `onOpen` gets a month such as "2026-12". */
 export function Years({ logs, activities, today, onOpen }) {
@@ -31,7 +31,7 @@ export function Years({ logs, activities, today, onOpen }) {
         <div key={year} className="years-row" role="group" aria-label={String(year)}>
           <b>{year}</b>
           {months.map((month) => {
-            const what = `${called(month.month)}: ${month.count ? `${span(Math.round(month.seconds / 60))}, ${month.count}×` : "nothing"}`;
+            const what = `${called(month.month)}: ${month.count ? `${timeSpan(month.seconds)}, ${month.count}×` : "nothing"}`;
             return (
               <button key={month.month} type="button" aria-label={what} title={what} disabled={month.month > today.slice(0, 7)} onClick={() => onOpen(month.month)}>
                 {month.count > 0 && <i style={{ height: Math.max(3, (100 * month.seconds) / most) + "%" }} />}

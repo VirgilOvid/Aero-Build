@@ -17,6 +17,7 @@ import { DAY_NAMES, DISCIPLINES } from "./planner.mjs";
 import { RACES, raceTime, readRace, timeText } from "./paces.mjs";
 import { paceText, runPaces, shownPace } from "./sports.mjs";
 import { dayKey } from "./training.mjs";
+import { timeOf } from "./totals.mjs";
 import { CROSS, sportOfGoal } from "./volume.mjs";
 
 /** With what the weeks are for, on the bike and in a plan for a run */
@@ -61,6 +62,8 @@ export const span = (minutes) =>
   minutes < 60
     ? minutes + " min"
     : Math.floor(minutes / 60) + " h" + (minutes % 60 ? " " + String(minutes % 60).padStart(2, "0") : "");
+/** The time of a ride or a run */
+export const timeSpan = (seconds) => (seconds < 60 ? timeOf(seconds).join(" ") : span(Math.round(seconds / 60)));
 /** The time of a week, which the long rides can still build up to. */
 export const weekTime = ({ shape, growth, sports }) => {
   const most = sports ? Math.round(sports.most / 15) * 15 : Math.round(shape.weeklyHours * 60);

@@ -93,6 +93,7 @@ test("a phone and a computer have the same rides, plan, workouts and profile", a
   const phone = device("phone");
   await phone.run("profile", { changes: { name: "Ada", ftp: 251, saved: true, audioCues: false } });
   await phone.run("ride", { ride: ride("on-the-phone") });
+  await phone.run("ride", { ride: ride("a-second-on-the-phone", 1) });
   const [workout] = await phone.run("import", { files: [course(150)] });
   await phone.run("save", { changes: { favorites: ["w-ss-60"], ...plan(5, "2026-06-01", { "2026-06-22": "w-ss-60" }) } });
   await create(phone, "both@example.com");
@@ -100,6 +101,7 @@ test("a phone and a computer have the same rides, plan, workouts and profile", a
 
   const computer = device("computer");
   await computer.run("ride", { ride: ride("on-the-computer") });
+  await computer.run("ride", { ride: ride("a-second-on-the-computer", 1) });
   await computer.run("signIn", signIn(" Both@Example.com "));
   const info = await computer.run("info");
   assert.deepEqual([info.on, info.email, info.loaded, info.problem], [true, "both@example.com", true, ""]);
@@ -112,12 +114,15 @@ test("a phone and a computer have the same rides, plan, workouts and profile", a
   assert.equal(there.planMeta.dayMeta["2026-06-22"].phase, "Base");
   assert.deepEqual((await computer.run("workouts")).map((row: any) => row.id), [workout]);
   assert.deepEqual(await computer.run("recording", { id: "on-the-phone" }), ride("on-the-phone"));
+  assert.deepEqual(await computer.run("recording", { id: "a-second-on-the-phone" }), ride("a-second-on-the-phone", 1));
 
   await phone.sync();
   const { log, samples } = await phone.run("recording", { id: "on-the-computer" });
   assert.equal(samples.length, 600);
   assert.equal(log.name, "Söt Spot 🚴");
-  assert.equal((await phone.run("logs")).length, 2);
+  const all = await phone.run("logs");
+  assert.equal(all.length, 4);
+  assert.equal(all.find((l: any) => l.id === "a-second-on-the-computer").seconds, 1);
 
   // Where the FIT file is stays on the computer.
   assert.ok(!("fitFile" in log));

@@ -5,6 +5,7 @@ import { Bars, Connected, Facts, Head, Item, nextDay, onDay, Popover, span, titl
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
 import { SportIcon } from "./ActivityTotals.jsx";
+import { timeSpan } from "./PlanFields.jsx";
 import { canChange, CHOOSE, doneText, SessionLine, TodayRun, TodaySessions } from "./Sessions.jsx";
 import { isChecked } from "./sessions.mjs";
 import { UPDATE_HINT } from "./training.mjs";
@@ -214,7 +215,7 @@ export default function DeskToday({
           </button>
         </div>
         <ol className="week-strip">
-          {week.map(({ key, workout: ride, name, minutes, done, off, update, sports: all }) => {
+          {week.map(({ key, workout: ride, name, seconds, done, off, update, sports: all }) => {
             // Without a ride, the run has its place.
             const run = !ride && !name && !update && all[0];
             const w = run ? run.workout : ride;
@@ -240,7 +241,7 @@ export default function DeskToday({
                         <SportIcon sport={run.sport} size={14} /> {span(w.durationMin)}
                       </small>
                     ) : (
-                      minutes != null && <small>{span(minutes)}</small>
+                      seconds != null && <small>{timeSpan(seconds)}</small>
                     )}
                   </>
                 ) : others.length > 0 && !update ? null : (

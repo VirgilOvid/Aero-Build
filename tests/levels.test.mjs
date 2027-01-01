@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTIN } from "../builtin.mjs";
 import { causeQuestion } from "../causes.mjs";
-import { difficulty, EFFORTS, feltEasy, intervalEffort, kindOf, PROGRESS, riddenLevel, shortfall, toExplain, USUAL_EFFORT } from "../levels.mjs";
+import { brokenOff, cutShort, difficulty, EFFORTS, feltEasy, intervalEffort, kindOf, PROGRESS, riddenLevel, shortfall, toExplain, USUAL_EFFORT } from "../levels.mjs";
 import { defaultProgressionLevels, evaluatePostRideAdaptation, LEVEL_RULES, recountLevels } from "../planner.mjs";
 import { fitWorkout, rideSummary, workout } from "../training.mjs";
 
@@ -269,4 +269,21 @@ test("the answer that is there from the start changes no level", () => {
   }
   assert.deepEqual(after(4.6, { rpe: USUAL_EFFORT }), after(4.6, { rpe: undefined }));
   assert.ok(after(4.6, { rpe: EFFORTS[0][0] }).level > after(4.6, { rpe: USUAL_EFFORT }).level);
+});
+
+test("A ride of a second is a ride, and says nothing about the level", () => {
+  for (const w of BUILTIN.map(workout)) {
+    const kind = kindOf(w);
+    for (const stop of [1, 59]) {
+      const { log, samples } = ride(w, { stop });
+      assert.equal(log.seconds, stop);
+      assert.ok(brokenOff(log, w) && cutShort(log, w, samples), w.id);
+      const { updatedLevels, uncorroboratedHard } = evaluatePostRideAdaptation(log, w, rider({}), samples);
+      assert.deepEqual([updatedLevels[kind], uncorroboratedHard], [rider({}).progressionLevels[kind], false], w.id);
+    }
+  }
+  // Without its seconds, a ride that stopped just before the end of the work may have all of it.
+  const end = threshold.durationSec - 900;
+  assert.equal(brokenOff({ seconds: end - 30 }, threshold), false);
+  assert.equal(brokenOff({ seconds: end - 600 }, threshold), true);
 });

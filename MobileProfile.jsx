@@ -8,7 +8,7 @@ import { ZONES, zoneWatts } from "./IntervalProfileChart";
 import { workoutOf } from "./MobileRideSheet.jsx";
 import { CALLED, PaceFields, runText, SportField } from "./PlanFields.jsx";
 import { createRampTestWorkout } from "./planner.mjs";
-import { distance, kindOf } from "./totals.mjs";
+import { distance, kindOf, timeOf } from "./totals.mjs";
 import { dayKey } from "./training.mjs";
 
 const date = (key, options = { weekday: "short", month: "short", day: "numeric" }) =>
@@ -177,7 +177,7 @@ export default function MobileProfile({
                   <span className="menu-text">
                     <span className="menu-label">{title(workout)}</span>
                     <span className="menu-note">
-                      {[date(log.dateLabel), workout.brief, `${Math.round(log.seconds / 60)} min`].filter(Boolean).join(" • ")}
+                      {[date(log.dateLabel), workout.brief, timeOf(log.seconds).join(" ")].filter(Boolean).join(" • ")}
                     </span>
                   </span>
                   <span className="menu-value">{log.tss ?? "—"} TSS</span>

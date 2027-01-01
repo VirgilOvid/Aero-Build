@@ -1636,6 +1636,9 @@ try {
   });
   await w.reload();
   await waitText("Unfinished ride");
+  // It's in the calendar already.
+  await open("calendar");
+  await waitText("Not saved yet");
   await settings("Ride");
   // The large catalog is still there, for whoever wants it back.
   const workouts = async () => parseInt((await w.getByText(/^[\d,]+ workouts$/).innerText()).replace(",", ""), 10);
@@ -1745,7 +1748,6 @@ try {
   await click("End ride");
   await click("Confirm end");
   await shot("space-ride-complete");
-  // Closed without an answer, the ride waits on Today.
   const answers = w.getByRole("group", { name: "Effort" }).getByRole("button");
   await answers.first().waitFor();
   assert.deepEqual(await answers.allInnerTexts(), ["Very easy", "Easy", "Moderate", "Hard", "Very hard", "All out"]);
@@ -1755,10 +1757,8 @@ try {
   await w.keyboard.press("Escape");
   await navigate("back");
   assert.equal(await w.getByRole("dialog", { name: "Ride complete" }).getByRole("button", { name: "I didn’t struggle", pressed: true }).count(), 1);
+  // Closing saves the ride too, although it was cut short.
   await w.getByRole("dialog", { name: "Ride complete" }).getByRole("button", { name: "Close" }).click();
-  await waitText("Unfinished ride");
-  await click("Save ride");
-  await w.getByRole("dialog", { name: "Ride complete" }).getByRole("button", { name: "Save ride" }).click();
   await w.getByRole("dialog", { name: "Ride saved" }).waitFor();
   await shot("space-banked");
   await click("Go to ship");

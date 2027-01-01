@@ -133,18 +133,18 @@ export function RideCompleteSheet({
   );
 }
 
-export function InterruptedRide({ ride, unfinished, onResume, onSave, onDiscard }) {
+export function InterruptedRide({ ride, resumes, cut, onResume, onSave, onDiscard }) {
   return (
     <section className="menu-rows interrupted" aria-label="Last ride">
-      <Row label={unfinished ? "Unfinished ride" : "Unsaved ride"} note={`${title(ride.workout)} • ${formatTime(ride.samples.length)}`} />
+      <Row label={resumes && cut ? "Unfinished ride" : "Unsaved ride"} note={`${title(ride.workout)} • ${formatTime(ride.samples.length)}`} />
       <div className="picks">
-        <Even columns={unfinished ? 3 : 2} all={unfinished ? 3 : 2}>
-          {unfinished && (
-            <button type="button" className="chip chip-main" onClick={onResume}>
+        <Even columns={resumes ? 3 : 2} all={resumes ? 3 : 2}>
+          {resumes && (
+            <button type="button" className={cut ? "chip chip-main" : "chip"} onClick={onResume}>
               Resume
             </button>
           )}
-          <button type="button" className="chip" onClick={onSave}>
+          <button type="button" className={cut ? "chip" : "chip chip-main"} onClick={onSave}>
             Save
           </button>
           <button type="button" className="chip" onClick={onDiscard}>
