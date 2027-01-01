@@ -17,6 +17,16 @@ export function createSend(key: string, from: string, url = "https://api.resend.
   };
 }
 
+/** With MAIL_TO_LOG, the emails of a test copy are in its log instead. Never on the real server:
+ * whoever reads that log could take over any account. */
+export function chooseSend(env: NodeJS.ProcessEnv, log: (line: string) => void = console.log): Send | undefined {
+  if (env.MAIL_TO_LOG) {
+    if (env.RAILWAY_ENVIRONMENT_NAME === "production") throw Error("MAIL_TO_LOG is only for a test copy");
+    return async ({ to, subject }) => log(`Email to ${to}: ${subject}`);
+  }
+  return env.RESEND_API_KEY && env.MAIL_FROM ? createSend(env.RESEND_API_KEY, env.MAIL_FROM) : undefined;
+}
+
 const IGNORE = "If you didn’t ask for this, ignore this email.";
 const LASTS = "It works for 15 minutes.";
 

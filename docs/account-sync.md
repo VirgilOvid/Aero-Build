@@ -167,6 +167,7 @@ The apps use the address in `shared/keys.ts`. For a server of your own, build th
 | `DATABASE_URL` | The PostgreSQL database. Its tables are created on start |
 | `RESEND_API_KEY` | For the emails, from [Resend](https://resend.com). Without it, nobody can create an account |
 | `MAIL_FROM` | The sender, such as `Aero <aero@example.com>`. Its domain has to be verified at Resend |
+| `MAIL_TO_LOG` | `1` on a [test copy](#test-copy): its emails, with the codes, are in its log. The real server doesn't start with it |
 | `LOGIN_SECRET` | Encrypts the logins to Intervals.icu. 32 random characters or more, such as from `openssl rand -hex 32`. With another one, the devices fill them in again |
 | `OWNER_NAME`, `OWNER_CONTACT` | Who runs the server, and an email address or a page to reach them. Both are in the privacy policy and the terms. Without them, those name the project on GitHub |
 | `FAULTS_TO` | The email address that hears about new errors, once an hour at most. Without it, they are only in the database |
@@ -185,6 +186,23 @@ server for the Android emulator.
 
 The database has no backups by itself. Every device keeps a full copy of the rider's data,
 and fills an empty account again.
+
+## Test copy
+
+Changes to sign-in are tried on a copy with a database of its own, never with riders' data. It is
+the environment `test` of the Railway project, next to `production`.
+
+- `MAIL_TO_LOG=1` and a `LOGIN_SECRET` of its own. No `RESEND_API_KEY`, so it emails nobody. Use
+  made-up addresses: they are in its log.
+- It runs the commit that it was last given, from any branch. It doesn't follow `main`.
+- Both of its services sleep when nobody uses them, so the first answer takes longer.
+
+Aero with the copy, in a folder of its own. Without that, the computer's rides would go to the copy:
+
+```sh
+VITE_ACCOUNT_SERVER=https://… npm run build
+AERO_TEST=/tmp/aero-copy npm start
+```
 
 ## Not in yet
 
