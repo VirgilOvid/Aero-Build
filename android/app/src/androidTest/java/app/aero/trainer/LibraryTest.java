@@ -72,7 +72,7 @@ public class LibraryTest {
                 app.waitFor(card + ".querySelector('.length').textContent", "\"50 min\"");
                 app.run(card + ".querySelector('.card-actions button').click()");
                 app.waitFor(title + ".startsWith('Tempo')", "true");
-                app.run("[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Mark as done').click()");
+                app.run("[...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === 'Mark as done').click()");
                 app.waitFor(runs + ".replace(/\\.\\dx\\d+/, '')", "\"run.tempo.50 true\"");
             } finally {
                 app.restart(String.format(profile, "'ride'"));
