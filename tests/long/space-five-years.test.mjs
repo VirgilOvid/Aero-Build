@@ -2,8 +2,8 @@
 // others. Each rider has a thread, or this would take minutes.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { playing, RIDERS, waits } from "./space-riders.mjs";
-import { HELP, works } from "../space/works.mjs";
+import { playing, RIDERS, waits } from "../space-riders.mjs";
+import { HELP, works } from "../../space/works.mjs";
 
 const YEAR = 365 * 86400000;
 const WEEKS = [156, 260];
