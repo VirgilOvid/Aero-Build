@@ -39,7 +39,7 @@ Some things take a number of weeks, like a voyage or a find. Their week is **the
 
 Simulated riders who do their whole plan have the first ship after 3 to 5 weeks. With 3 hours a week the trip takes about a year, with 5 hours nine months, and with 12 hours five.
 
-Nobody waits longer than 4 weeks for something new, for 3 years. `tests/space-years.test.mjs` checks it with simulated riders who play by the real rules, also when they skip some of their rides or half of them. Somebody with only three rides a week who skips half of them can have a few weeks without any ride, and then it can take 5 or 6. `tests/space-five-years.test.mjs` has five years for riders who miss nothing, and the longest wait for the big things: ships, parts, refits, upgrades, stars and colonies. It's 3 weeks at most, in all five years. A change may only make these numbers better.
+Nobody waits longer than 4 weeks for something new, for 3 years. `tests/long/space-years.test.mjs` checks it with simulated riders who play by the real rules, also when they skip some of their rides or half of them. Somebody with only three rides a week who skips half of them can have a few weeks without any ride, and then it can take 5 or 6. `tests/long/space-five-years.test.mjs` has five years for riders who miss nothing, and the longest wait for the big things: ships, parts, refits, upgrades, stars and colonies. It's 3 weeks at most, in all five years. A change may only make these numbers better.
 
 ## The voyages
 

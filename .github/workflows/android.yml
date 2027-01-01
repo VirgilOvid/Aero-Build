@@ -11,12 +11,21 @@ on:
       tested:
         type: string
         default: ''
+  # Only for a change to the phone's own parts, and before a release. build.yml has the quick tests
+  # of all others.
   pull_request:
     branches: [main]
+    paths: ['android/**', 'mobile/**', 'capacitor.config.*', 'package-lock.json', 'tests/virtual_trainer.py', 'tests/sync_server.py', 'tests/account-server.mjs', 'release-notes/**', '.github/workflows/android.yml']
+  # Pull requests share the downloads that a run on main leaves in the cache.
   push:
     branches: [main, 'claude/android-*']
+    paths: ['android/**/*.gradle', 'android/gradle/**', 'package-lock.json', '.github/workflows/android.yml']
 permissions:
   contents: read
+# A new push to a pull request ends the checks of the one before.
+concurrency:
+  group: android-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 env:
   AERO_RELEASE: ${{ inputs.tag }}
 jobs:

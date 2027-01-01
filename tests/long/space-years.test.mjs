@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { playing, RIDERS, waits } from "./space-riders.mjs";
+import { playing, RIDERS, waits } from "../space-riders.mjs";
 
 // The goal: never more than 4 weeks without something new, for 3 years (156 weeks), also for
 // riders who miss some of their rides. space-five-years.test.mjs has the ones who miss none.
