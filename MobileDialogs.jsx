@@ -7,7 +7,8 @@ import { ZONES, formatTime } from "./IntervalProfileChart";
 import { doubtReason } from "./ftp.mjs";
 import { RideReview } from "./RideReview.jsx";
 import { DateRow, Even, Picks, Row, Switch } from "./Menu.jsx";
-import { EFFORTS, FINE, toExplain } from "./levels.mjs";
+import { causeQuestion } from "./causes.mjs";
+import { EFFORTS } from "./levels.mjs";
 import { daysToPick, freeDay } from "./planner.mjs";
 import { findWorkout, rideKcal } from "./training.mjs";
 
@@ -54,29 +55,6 @@ export function ScheduleSheet({ workout, from, today, plans, library, onAdd, onC
   );
 }
 
-export const causes = [
-  ["too_hard", "Too hard"],
-  ["time", "Short on time"],
-  ["hardware", "Equipment"],
-  ["nutrition", "Fueling"],
-  ["sleep", "Sleep"],
-  ["illness", "Illness"],
-];
-/** What the end of a ride asks. "Too hard" is a choice only if the ride did not go as planned. */
-export function causeQuestion(ride) {
-  const short = ride.workout.isTrainerTest
-    ? ""
-    : toExplain({ ...ride, seconds: ride.elapsedSec }, ride.workout, ride.samples);
-  if (!short) return { label: "Anything wrong?", options: causes.filter(([id]) => id !== "too_hard") };
-  if (short === "early") return { label: "Why cut short?", options: causes };
-  return { label: "Why did you struggle?", options: [...causes, [FINE, "I didn’t struggle", 3]] };
-}
-/** For the ride history. Empty when the rider gave no reason. */
-export const causeText = (log) =>
-  log.failureCauseCode === "too_hard"
-    ? "Too hard"
-    : causes.find(([id]) => id === log.failureCauseCode)?.[1] || "";
-
 export function RideCompleteSheet({
   ride,
   ramp,
@@ -100,12 +78,8 @@ export function RideCompleteSheet({
   return (
     <Sheet
       label="Ride complete"
+      firm
       onClose={onClose}
-      footer={
-        <button disabled={saving} onClick={onSave}>
-          {uploads ? "Save and upload" : "Save"}
-        </button>
-      }
     >
       <p className="menu-note">{title(ride.workout)}</p>
       <RideReview ride={ride} height={84} />
@@ -146,7 +120,13 @@ export function RideCompleteSheet({
           />
         )}
       </div>
-      <div className="menu-rows">
+      {/* After the questions, not over them: a tap on a half hidden answer would save the ride */}
+      <div className="finish-end">
+        <div className="sheet-foot">
+          <button disabled={saving} onClick={onSave}>
+            {uploads ? "Save and upload" : "Save"}
+          </button>
+        </div>
         <Row label="Discard ride" tone="danger" disabled={saving} onClick={onDiscard} />
       </div>
     </Sheet>

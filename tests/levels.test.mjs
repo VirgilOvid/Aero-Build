@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BUILTIN } from "../builtin.mjs";
+import { causeQuestion } from "../causes.mjs";
 import { difficulty, EFFORTS, feltEasy, intervalEffort, kindOf, PROGRESS, riddenLevel, shortfall, toExplain, USUAL_EFFORT } from "../levels.mjs";
 import { defaultProgressionLevels, evaluatePostRideAdaptation, LEVEL_RULES, recountLevels } from "../planner.mjs";
 import { fitWorkout, rideSummary, workout } from "../training.mjs";
@@ -154,6 +155,44 @@ test("What a ride lacked decides which question its end asks", () => {
   );
   // Without the seconds of the ride, its lowest intensity decides.
   assert.deepEqual([95, 99].map((pct) => shortfall(ride(threshold, { scale: () => pct }).log, threshold)), ["eased", ""]);
+});
+
+test("A ride without its cool-down isn't cut short", () => {
+  const is = (w, options) => {
+    const { log, samples } = ride(w, options);
+    return [toExplain(log, w, samples), shortfall(log, w)];
+  };
+  // The last interval of `threshold` ends after 50 minutes, then come a rest and the cool-down.
+  assert.deepEqual([3000, 3001, 3300, 3500].map((stop) => is(threshold, { stop }).join()), [",", ",", ",", ","]);
+  assert.deepEqual([1500, 2400, 2900].map((stop) => is(threshold, { stop })[0]), ["early", "early", "early"]);
+  // A hard ride without it says what the whole ride says.
+  const vo2 = intervals("5x3", 5, 180, 112, 180);
+  for (const rpe of [5, 8, 10]) assert.deepEqual(after(4, { stop: 2400, rpe }, vo2), after(4, { rpe }, vo2), `effort ${rpe}`);
+  // Endurance after the hard part, and easy spinning alone, still have to be ridden.
+  const blocks = (...rows) => workout({ id: "long", name: "Long", blocks: rows });
+  const long = blocks(["Warm-up", 600, 55, null], ["On", 900, 97, null], ["Off", 300, 50, null], ["On", 900, 97, null], ["Steady", 2700, 65, null], ["Cool-down", 600, 45, null]);
+  assert.deepEqual([2700, 4000, 5400].map((stop) => is(long, { stop })[0]), ["early", "early", ""]);
+  const easy = blocks(["Warm-up", 300, 45, null], ["Steady", 1200, 50, null], ["Cool-down", 300, 40, null]);
+  assert.deepEqual([900, 1500].map((stop) => is(easy, { stop })[0]), ["early", ""]);
+  // Without a part of the warm-up too, as long as all of the work is there.
+  const { log, samples } = ride(threshold, { stop: 3100 });
+  const skips = (from, seconds) => {
+    const rows = samples.filter((_, i) => i < from || i >= from + seconds);
+    return toExplain({ ...log, seconds: rows.length }, threshold, rows);
+  };
+  assert.deepEqual([skips(0, 300), skips(1200, 200), skips(700, 200)], ["", "", "early"]);
+});
+
+test("Each question that offers “Too hard” also takes “I didn’t struggle”", () => {
+  const asks = (options) => {
+    const { log, samples } = ride(threshold, options);
+    const { label, options: answers } = causeQuestion({ ...log, elapsedSec: log.seconds, workout: threshold, samples });
+    return [label, answers.some(([id]) => id === "too_hard"), answers.some(([id]) => id === "none")];
+  };
+  assert.deepEqual(asks({}), ["Anything wrong?", false, false]);
+  assert.deepEqual(asks({ stop: 3100 }), ["Anything wrong?", false, false]);
+  assert.deepEqual(asks({ stop: 2400 }), ["Why cut short?", true, true]);
+  assert.deepEqual(asks({ scale: from(1, 90) }), ["Why did you struggle?", true, true]);
 });
 
 test("A wrong key, an easier warm-up or rest, and a ride that began with less aren't a struggle", () => {

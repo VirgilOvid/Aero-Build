@@ -5,7 +5,7 @@ import { Sheet } from "./AndroidShell";
 import { shortDay, title } from "./Desk.jsx";
 import { IntervalProfileChart, formatTime } from "./IntervalProfileChart";
 import { Row } from "./Menu.jsx";
-import { causeText } from "./MobileDialogs.jsx";
+import { causeText } from "./causes.mjs";
 import { RideReview, useRecording } from "./RideReview.jsx";
 import { effortText } from "./levels.mjs";
 import { feltText } from "./StartSurvey.jsx";

@@ -60,6 +60,11 @@ try {
     console.error(err);
     errors.push(err.message);
   });
+  // Without this, Playwright closes them, and nobody hears of them.
+  w.on("dialog", (alert) => {
+    errors.push("Alert: " + alert.message());
+    void alert.accept().catch(() => {});
+  });
   w.on("console", (msg) => {
     if (
       msg.type() !== "error" ||
@@ -1745,6 +1750,11 @@ try {
   await answers.first().waitFor();
   assert.deepEqual(await answers.allInnerTexts(), ["Very easy", "Easy", "Moderate", "Hard", "Very hard", "All out"]);
   assert.equal(await answers.and(w.locator("[aria-pressed=true]")).innerText(), "Moderate");
+  // An answer, Escape and the way back leave it open. Only its own buttons close it.
+  await w.getByRole("group", { name: "Why cut short?" }).getByRole("button", { name: "I didn’t struggle" }).click();
+  await w.keyboard.press("Escape");
+  await navigate("back");
+  assert.equal(await w.getByRole("dialog", { name: "Ride complete" }).getByRole("button", { name: "I didn’t struggle", pressed: true }).count(), 1);
   await w.getByRole("dialog", { name: "Ride complete" }).getByRole("button", { name: "Close" }).click();
   await waitText("Unfinished ride");
   await click("Save ride");

@@ -210,6 +210,13 @@ export const EFFORTS = [
 export const USUAL_EFFORT = 5;
 /** The answer in words. Older rides have numbers in between. */
 export const effortText = ({ rpe }) => rpe && `${(EFFORTS.findLast(([value]) => rpe >= value) ?? EFFORTS[0])[1]} effort`;
+/** What the workout asked for in a second of the ride, in % of FTP. */
+const plannedPct = ({ ftp }, [, , , , , target, pct]) => target / (ftp * pct * 1e-4);
+/** Tells the work of a workout from the rest by its power. Targets are in whole watts. */
+function workOf(w) {
+  const floor = (PROGRESS[kindOf(w)]?.floor ?? 100 * w.ifVal - 5) - 0.4;
+  return (pct) => pct >= floor;
+}
 /** This much less intensity is turned down. */
 const EASED = 3;
 /** Whether the work of a ride had `less` intensity than planned, and whether the rider
@@ -219,17 +226,34 @@ const EASED = 3;
 function easierWork(log, w, samples) {
   const least = log.minIntensityPct ?? 100;
   if (!hasTargets(log, samples)) return { less: least < 100, eased: least <= 100 - EASED };
-  const floor = PROGRESS[kindOf(w)]?.floor ?? 100 * w.ifVal - 5;
-  const work = samples.filter(([, , , , , target, pct]) => target / (log.ftp * pct * 1e-4) >= floor - 0.4).map((row) => row[6]);
+  const isWork = workOf(w);
+  const work = samples.filter((row) => isWork(plannedPct(log, row))).map((row) => row[6]);
   const began = Math.min(100, samples[0][6]);
   const eased = work.filter((pct) => pct <= began - EASED).length;
   return { less: work.some((pct) => pct < 100), eased: eased >= Math.max(30, work.length / 10) };
 }
-/** How a ride differed from its workout: ended "early", turned down ("eased"), "paused" in
- * a hard block, or "" for none of these. Skipped time counts as ending early. */
-export function shortfall(ride, workout, samples) {
+/** The seconds at the end that nobody has to ride: the cool-down, and a rest before it. */
+function coolDown({ intervals = [] }) {
+  const cool = (b) => b.phase === "cooldown" || b.name === "Cool-down";
+  let last = intervals.findLastIndex((b) => !cool(b) && b.pctFtp > 55);
+  if (last < 0) last = intervals.findLastIndex((b) => !cool(b)); // A recovery ride
+  return last < 0 ? 0 : intervals.slice(last + 1).reduce((sum, b) => sum + b.durationSec, 0);
+}
+/** Whether a ride ended before its workout was done. The cool-down doesn't count, and with
+ * all of the work neither does a tenth that was skipped elsewhere, such as in the warm-up. */
+function cutShort(ride, workout, samples) {
   const planned = workout.durationSec || workout.durationMin * 60 || 1;
-  if (ride.seconds < planned * 0.9) return "early";
+  const needed = planned - coolDown(workout);
+  if (ride.seconds >= Math.min(planned * 0.9, needed)) return false;
+  if (ride.seconds < needed - planned * 0.1 || !hasTargets(ride, samples)) return true;
+  const isWork = workOf(workout);
+  const work = workout.intervals.reduce((sum, b) => sum + (isWork(b.pctFtp) ? b.durationSec : 0), 0);
+  return samples.filter((row) => isWork(plannedPct(ride, row))).length < work * 0.95;
+}
+/** How a ride differed from its workout: ended "early", turned down ("eased"), "paused" in
+ * a hard block, or "" for none of these. */
+export function shortfall(ride, workout, samples) {
+  if (cutShort(ride, workout, samples)) return "early";
   if (easierWork(ride, workout, samples).eased) return "eased";
   return ride.ergBailoutCount > 0 ? "paused" : "";
 }

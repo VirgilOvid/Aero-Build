@@ -123,12 +123,13 @@ let lastPress = 0;
 if (typeof window !== "undefined")
   window.addEventListener("pointerdown", (e) => (lastPress = e.timeStamp), true);
 
-/** Without onClose the rider has to pick one of the actions. */
-export function Sheet({ label, onClose, footer, children }) {
+/** Without onClose the rider has to pick one of the actions. A `firm` one only closes with
+ * its buttons, not with a press beside it, a drag or the way back. */
+export function Sheet({ label, onClose, firm, footer, children }) {
   const panel = useRef(null);
   const drag = useRef(null);
   const [opened] = useState(() => performance.now());
-  useBack(!!onClose, onClose);
+  useBack(!!onClose, () => firm || onClose());
   useEffect(() => {
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
@@ -147,7 +148,7 @@ export function Sheet({ label, onClose, footer, children }) {
         // "Hold to end" opens a sheet under the finger. Lifting it is not a tap.
         if (e.nativeEvent.pointerType === "touch" && lastPress < opened) e.stopPropagation();
       }}
-      onClick={(e) => e.target === e.currentTarget && onClose?.()}
+      onClick={(e) => e.target === e.currentTarget && !firm && onClose?.()}
     >
       <div
         ref={panel}
@@ -160,7 +161,7 @@ export function Sheet({ label, onClose, footer, children }) {
         <div
           className="sheet-head"
           onPointerDown={(e) => {
-            if (!onClose || e.target.closest("button") || !matchMedia("(orientation: portrait)").matches)
+            if (!onClose || firm || e.target.closest("button") || !matchMedia("(orientation: portrait)").matches)
               return;
             drag.current = e.clientY;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -179,7 +180,7 @@ export function Sheet({ label, onClose, footer, children }) {
             move(0);
           }}
         >
-          <span className="sheet-handle" />
+          {!firm && <span className="sheet-handle" />}
           <h2>{label}</h2>
           {onClose && (
             <button className="icon-button -mr-2" aria-label={"Close " + label} onClick={onClose}>

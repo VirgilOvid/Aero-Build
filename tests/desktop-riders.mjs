@@ -29,6 +29,10 @@ async function start() {
   });
   w = await app.firstWindow({ timeout: 15000 });
   w.on("pageerror", (error) => errors.push(error.message));
+  w.on("dialog", (alert) => {
+    errors.push("Alert: " + alert.message());
+    void alert.accept().catch(() => {});
+  });
   w.setDefaultTimeout(process.env.CI ? 20000 : 6000);
 }
 const button = (name, exact = true) => w.getByRole("button", { name, exact }).first();

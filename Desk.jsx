@@ -325,12 +325,13 @@ function pageBehind(dialog) {
   return found;
 }
 
-/** A question over the page. Without onClose it needs an answer. */
-export function Dialog({ label, onClose, wide, children }) {
+/** A question over the page. Without onClose it needs an answer. A `firm` one only closes
+ * with its buttons, not with Escape or the way back. */
+export function Dialog({ label, onClose, firm, wide, children }) {
   const panel = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
-  useBack(!!onClose, onClose);
+  useBack(!!onClose, () => firm || onClose());
   useEffect(() => {
     const from = document.activeElement;
     const page = pageBehind(panel.current);
@@ -346,7 +347,7 @@ export function Dialog({ label, onClose, wide, children }) {
       if (e.key !== "Escape" || e.target.matches?.("option") || panel.current.closest("[inert]")) return;
       // Quick settings below this stay open.
       e.preventDefault();
-      close.current();
+      if (!firm) close.current();
     };
     window.addEventListener("keydown", key);
     return () => {
