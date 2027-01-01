@@ -86,6 +86,22 @@ export function athleteProfile(data: any): Record<string, string | number> {
   return profile;
 }
 
+/** The workouts that Aero puts in the calendar there */
+const EVENT_ID = /^aero-\d{4}-\d\d-\d\d\.[a-z]{1,10}-[\w-]{1,20}$/;
+function calendarEvent(workout: Record<string, any>) {
+  if (!EVENT_ID.test(String(workout.id)) || !["Ride", "Run", "Swim"].includes(workout.type)) throw new Refusal("Unknown workout");
+  return {
+    category: "WORKOUT",
+    external_id: String(workout.id),
+    start_date_local: isoDay(workout.day) + "T00:00:00",
+    type: String(workout.type),
+    name: String(workout.name).slice(0, 200),
+    description: String(workout.text).slice(0, 20000),
+    moving_time: Math.trunc(workout.sec),
+    target: String(workout.target),
+  };
+}
+
 export function createIntervals(http: Http) {
   async function request(key: string, options: Partial<HttpRequest> & { url: string }) {
     try {
@@ -114,8 +130,8 @@ export function createIntervals(http: Http) {
     }
   }
 
-  async function read(key: string, url: string) {
-    const { status, data } = await request(key, { url });
+  async function read(key: string, url: string, more?: Partial<HttpRequest>) {
+    const { status, data } = await request(key, { url, ...more });
     if (status === 401 || status === 403)
       throw new Refusal(
         `Intervals.icu refused the API key (HTTP ${status}). Check the key and try again.`,
@@ -132,10 +148,38 @@ export function createIntervals(http: Http) {
     }
   }
 
+  /** Makes the workouts of Aero in the calendar those of the plan. The id of a workout says
+   * what is in it (icuPlan.mjs), so what is there with the same id stays. Everything that
+   * isn't from Aero stays too, and so does what starts like `keep`. */
+  async function sendPlan(key: string, body: Record<string, any>) {
+    const plan = (body.events as Record<string, any>[]).map(calendarEvent);
+    const wanted = new Set(plan.map((event) => event.external_id));
+    const keep = (body.keep as unknown[]).map(String);
+    const range = new URLSearchParams({ oldest: isoDay(body.day), newest: isoDay(body.until), category: "WORKOUT" });
+    const there = await read(key, `${ICU}/events?${range}`);
+    if (!Array.isArray(there)) throw new Refusal("Unexpected answer from Intervals.icu");
+    const seen = new Set<string>();
+    const old: { id: number }[] = [];
+    for (const { id, external_id: name } of there) {
+      if (typeof name !== "string" || !EVENT_ID.test(name)) continue;
+      if (seen.has(name) || !(wanted.has(name) || keep.some((start) => name.startsWith(start)))) old.push({ id });
+      seen.add(name);
+    }
+    const fresh = plan.filter((event) => !seen.has(event.external_id));
+    const headers = { "Content-Type": "application/json" };
+    // The new ones first: should the connection end, nothing is missing there.
+    for (let at = 0; at < fresh.length; at += 50)
+      await read(key, ICU + "/events/bulk?upsert=true&upsertOnUid=false&updatePlanApplied=false", { method: "POST", headers, data: fresh.slice(at, at + 50) });
+    for (let at = 0; at < old.length; at += 50)
+      await read(key, ICU + "/events/bulk-delete", { method: "PUT", headers, data: old.slice(at, at + 50) });
+    return { added: fresh.length, removed: old.length };
+  }
+
   return async function call(op: string, body: Record<string, any>) {
     const key = String(body.key ?? "").trim();
     if (!key) throw new Refusal("Enter the Intervals.icu API key");
     if (op === "athlete") return athleteProfile(await read(key, ICU));
+    if (op === "calendar") return sendPlan(key, body);
     if (op === "activities") {
       const range = new URLSearchParams({
         oldest: isoDay(body.from),

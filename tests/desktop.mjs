@@ -973,6 +973,26 @@ try {
   await b("Pause plan").waitFor();
   await b("Replace plan").waitFor();
   await shot("plan");
+  // The plan goes to the calendar of Intervals.icu, and leaves it again.
+  const sent = [];
+  await w.route("**/api/calendar", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: { added: sent.at(-1).events.length, removed: 0 } });
+  });
+  const sendPlan = w.getByRole("switch", { name: /^Send to Intervals\.icu/ });
+  for (const on of [true, false]) {
+    const request = w.waitForRequest("**/api/calendar");
+    await sendPlan.setChecked(on);
+    await (await request).response();
+  }
+  assert.ok(sent[0].events.length > 5);
+  for (const { id, day, type, name, text } of sent[0].events) {
+    assert.match(id, /^aero-\d{4}-\d\d-\d\d\.ride-\w+$/);
+    assert.ok(id.includes(day) && type === "Ride" && name);
+    assert.match(text, name === "Aero Ramp Test" ? /^$/ : /^(?:Warmup|Main|- )[^]*- \S+ .*\d+w/);
+  }
+  assert.deepEqual([sent[1].key, sent[1].events, sent.length], [sent[0].key, [], 2]);
+  await w.unroute("**/api/calendar");
   await click("Edit plan");
   assert.ok(await b("Save").isDisabled()); // Nothing changed yet
   await b(/^Days/).click();

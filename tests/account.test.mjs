@@ -109,7 +109,7 @@ describe("Items from the account", () => {
     const { next, dayMeta } = mergeSchedule({}, preview, true, null);
     const { config, phases, createdAt } = preview;
     const local = {
-      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true, runPace: 285.43, runRace: "half", swimPace: 105, sport: "run" },
+      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true, runPace: 285.43, runRace: "half", swimPace: 105, sport: "run", sendPlan: true },
       sessions,
       favorites: ["w-ss-60"], plans: next, planMeta: { config, phases, dayMeta, createdAt }, workouts: { [ID]: row }, rides: { r1: log },
     };

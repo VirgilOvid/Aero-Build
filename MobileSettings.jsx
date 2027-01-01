@@ -4,7 +4,7 @@ import { useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
 import { UpdateSection } from "./MobileUpdates.jsx";
 import { BackupSection } from "./Files.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields, PastRow, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, IntervalsFields, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { CatalogField, Group, Row, Status, Switch } from "./Menu.jsx";
 import { ComputerSheet } from "./PhoneSync.jsx";
 import { coaches } from "./Providers";
@@ -121,6 +121,7 @@ export default function MobileSettings({
   route,
   provider,
   intervalsOn,
+  planOut,
   aiOn,
   onAccount,
   version,
@@ -159,6 +160,7 @@ export default function MobileSettings({
             onChange={(on) => setProfile((prev) => ({ ...prev, autoUploadIntervals: on }))}
           />
         )}
+        {connected && <PlanSwitch out={planOut} />}
         <Row
           label="AI coach"
           value={!aiOn ? "Off" : provider.ready ? coaches[provider.provider] : "Set up"}

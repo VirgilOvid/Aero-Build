@@ -30,6 +30,8 @@ PORT = int(os.environ.get("AERO_PORT", "18732"))
 HOST = f"127.0.0.1:{PORT}"
 URL = "http://" + HOST
 ICU = "https://intervals.icu/api/v1/athlete/0"
+# The workouts that Aero puts in the calendar there
+EVENT_ID = re.compile(r"aero-\d{4}-\d\d-\d\d\.[a-z]{1,10}-[\w-]{1,20}\Z", re.ASCII)
 # What Aero reads of an activity.
 ICU_FIELDS = (
     "id,start_date_local,start_date,name,type,source,trainer,moving_time,distance,icu_distance,"
@@ -113,6 +115,64 @@ async def fetch(session, method, url, **kw):
         return await response.json(content_type=None)
 
 
+async def send_plan(session, headers, body):
+    """Make the workouts of Aero in the calendar those of the plan.
+
+    The id of a workout says what is in it (icuPlan.mjs), so what is there with the same id
+    stays. Everything that isn't from Aero stays too, and so does what starts like `keep`.
+    """
+    first = date.fromisoformat(body["day"])
+    plan = [calendar_event(workout) for workout in body["events"]]
+    wanted = {event["external_id"] for event in plan}
+    keep = tuple(str(start) for start in body["keep"])
+    url = ICU + "/events"
+    params = {
+        "oldest": str(first),
+        "newest": str(date.fromisoformat(body["until"])),
+        "category": "WORKOUT",
+    }
+    there = await fetch(session, "GET", url, headers=headers, params=params)
+    if not isinstance(there, list):
+        raise ValueError("Unexpected answer from Intervals.icu")
+    seen, old = set(), []
+    for row in there:
+        name = row.get("external_id")
+        if not isinstance(name, str) or not EVENT_ID.match(name):
+            continue
+        if name in seen or not (name in wanted or name.startswith(keep)):
+            old.append({"id": row["id"]})
+        seen.add(name)
+    new = [event for event in plan if event["external_id"] not in seen]
+    # The new ones first: should the connection end, nothing is missing there.
+    for at in range(0, len(new), 50):
+        await fetch(
+            session,
+            "POST",
+            url + "/bulk",
+            headers=headers,
+            params={"upsert": "true", "upsertOnUid": "false", "updatePlanApplied": "false"},
+            json=new[at : at + 50],
+        )
+    for at in range(0, len(old), 50):
+        await fetch(session, "PUT", url + "/bulk-delete", headers=headers, json=old[at : at + 50])
+    return {"added": len(new), "removed": len(old)}
+
+
+def calendar_event(workout):
+    if not EVENT_ID.match(workout["id"]) or workout["type"] not in ("Ride", "Run", "Swim"):
+        raise ValueError("Unknown workout")
+    return {
+        "category": "WORKOUT",
+        "external_id": workout["id"],
+        "start_date_local": f"{date.fromisoformat(workout['day'])}T00:00:00",
+        "type": workout["type"],
+        "name": str(workout["name"])[:200],
+        "description": str(workout["text"])[:20000],
+        "moving_time": int(workout["sec"]),
+        "target": str(workout["target"]),
+    }
+
+
 def athlete_profile(data):
     """Return only fields used by Aero, in the profile form's units and ranges."""
     if not isinstance(data, dict):
@@ -192,6 +252,7 @@ async def api(req):
         "activities",
         "streams",
         "track",
+        "calendar",
         "import-files",
         "sync",
         "account",
@@ -300,7 +361,7 @@ async def api(req):
                 body["owner"], body["watts"], start=body.get("start") is True, motion=body.get("motion")
             )
             return web.json_response({**state(), "powerFrame": frame})
-        elif op in ("athlete", "wellness", "upload", "activities", "streams", "track"):
+        elif op in ("athlete", "wellness", "upload", "activities", "streams", "track", "calendar"):
             key = body["key"].strip()
             if not key:
                 raise ValueError("Enter the Intervals.icu API key")
@@ -432,6 +493,8 @@ async def api(req):
                             if row.get("id") and row["id"] != str(day)
                         ]
                     return web.json_response(today)
+                if op == "calendar":
+                    return web.json_response(await send_plan(session, headers, body))
                 form = FormData()
                 form.add_field(
                     "file",

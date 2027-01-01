@@ -141,18 +141,20 @@ const FEEL = [
   [1.03, "Very hard"],
   [1.1, "Quick and relaxed"],
 ];
+/** Whether a step has a pace to aim for, and how far from it is still right. An easy pace is
+ * wide. A hard one is what the training is about. */
+export const paceOf = (step, own) =>
+  !own || !step.pace || step.pace > 1.1 || step.feel ? null : step.pace < 0.9 ? { wide: true, room: 0.04 } : { wide: false, room: 0.012 };
 /** What to aim for in a step: a range of paces, or how it feels when the pace isn't known. */
 export function aimOf(sport, step, { runPace, swimPace, imperial } = {}) {
   const own = sport === "run" ? runPace : swimPace;
-  const feel = step.feel ?? FEEL.findLast(([from]) => step.pace >= from)[1];
-  if (!own || !step.pace || step.pace > 1.1 || step.feel) return feel;
+  const pace = paceOf(step, own);
+  if (!pace) return step.feel ?? FEEL.findLast(([from]) => step.pace >= from)[1];
   const [seconds, unit] = shownPace(sport, own, imperial);
   // Nobody runs to the second, but in a pool two of them are a lot.
   const steps = sport === "run" ? 5 : 1;
   const round = (share) => Math.round(seconds / share / steps) * steps;
-  // An easy pace is wide. A hard one is what the training is about.
-  const wide = step.pace < 0.9 ? 0.04 : 0.012;
-  return `${paceText(round(step.pace + wide))}–${paceText(round(step.pace - wide))} ${unit}`;
+  return `${paceText(round(step.pace + pace.room))}–${paceText(round(step.pace - pace.room))} ${unit}`;
 }
 
 /** What a runner trains at, each with its pace: [["Easy", "5:00–5:30"], …] */

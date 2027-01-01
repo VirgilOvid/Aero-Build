@@ -6,6 +6,7 @@ import { leaveUnsaved, unsaved } from "./Ask.jsx";
 import { useBack } from "./back.mjs";
 import { android } from "./platform.mjs";
 import { Head, inShort, Shape, shortDay, title } from "./Desk.jsx";
+import { PlanSwitch } from "./Connections.jsx";
 import { Group, Row } from "./Menu.jsx";
 import { SportIcon } from "./ActivityTotals.jsx";
 import { inBrief } from "./Sessions.jsx";
@@ -127,7 +128,7 @@ export function PlanWeeks({ weeks, config, current, ftp, paces, openDay }) {
   );
 }
 
-function Current({ sessionDays, desk, activePlanMeta: meta, plans, calendar, profile, today, rode, timeOff, onTimeOff, setEditing, openDay }) {
+function Current({ sessionDays, desk, planOut, onConnect, activePlanMeta: meta, plans, calendar, profile, today, rode, timeOff, onTimeOff, setEditing, openDay }) {
   const { config } = meta;
   const weeks = useMemo(() => withSports(planWeeks(meta, plans, calendar), config.startDate, sessionDays), [meta, plans, calendar, sessionDays]);
   const week = weekAt(config, today);
@@ -170,6 +171,15 @@ function Current({ sessionDays, desk, activePlanMeta: meta, plans, calendar, pro
         </div>
       )}
       {desk && <p className="sub under-head">{line}</p>}
+      {!over && (planOut || config.runDays) && (
+        <Group>
+          {planOut ? (
+            <PlanSwitch label="Send to Intervals.icu" out={planOut} />
+          ) : (
+            <Row label="Send to a watch" note="With Intervals.icu" onClick={onConnect} />
+          )}
+        </Group>
+      )}
       <PlanWeeks weeks={weeks} config={config} current={week} ftp={profile.ftp} paces={profile} openDay={openDay} />
     </div>
   );

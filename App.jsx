@@ -60,6 +60,7 @@ import { sportOfGoal } from "./volume.mjs";
 import { useLevels } from "./useLevels.js";
 import { notIn } from "./past.mjs";
 import { past as pastStore, usePast } from "./pastStore.mjs";
+import { useIcuPlan } from "./useIcuPlan.js";
 import { useOutside } from "./useOutside.js";
 import {
   KINDS,
@@ -728,6 +729,29 @@ function AeroTrainerApp({ notice, onRestore }) {
     () => activities.filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
     [activities, data.rules],
   );
+  /** The login that Intervals.icu took */
+  const [taken, setTaken] = useState("");
+  const icuPlan = useIcuPlan({
+    on: !!profile.sendPlan,
+    // Never one that is only half typed
+    key: taken === intervalsApiKey ? taken : "",
+    ready: archiveReady && !activeWorkoutSession && !rpeSummary,
+    today,
+    plans,
+    sessions: sessions.all,
+    days: sessions.days,
+    find: findPlanned,
+    nameOf: title,
+    rode: riddenToday,
+    profile,
+  });
+  const planOut = {
+    ...icuPlan,
+    turn(sendPlan) {
+      setProfile((prev) => ({ ...prev, sendPlan }));
+      icuPlan.turned(sendPlan);
+    },
+  };
   const outside = useOutside({
     ready: archiveReady && !recounting && !activeWorkoutSession && !rpeSummary,
     apiKey: intervalsApiKey,
@@ -930,7 +954,10 @@ function AeroTrainerApp({ notice, onRestore }) {
     ]);
     if (req !== syncRequest.current) return;
     syncRequest.current = null;
-    if (daily.status === "fulfilled" || past.status === "fulfilled") account.loginWorks(intervalsApiKey);
+    if (daily.status === "fulfilled" || past.status === "fulfilled") {
+      account.loginWorks(intervalsApiKey);
+      setTaken(intervalsApiKey);
+    }
     if (daily.status === "fulfilled") {
       setWellness({ ...daily.value, day });
       setSwap(false);
@@ -1886,6 +1913,8 @@ function AeroTrainerApp({ notice, onRestore }) {
       sessionDays={sessions.days}
       timeOff={timeOff}
       onTimeOff={() => setShowTimeOff(true)}
+      planOut={intervalsApiKey && planOut}
+      onConnect={openAccount}
     />
   );
   const timeOffScreen = showTimeOff && planMeta?.dayMeta && (
@@ -2092,6 +2121,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               fitness={fitness}
               importedFtp={importedFtp}
               intervals={canUpload}
+              planOut={planOut}
               onImport={() => sync(true)}
               onRampTest={startRampTest}
               version={version}
@@ -2332,6 +2362,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               route={hardware.route}
               provider={provider}
               intervalsOn={intervalsOn}
+              planOut={planOut}
               aiOn={aiOn}
               onAccount={setSheet}
               version={version}

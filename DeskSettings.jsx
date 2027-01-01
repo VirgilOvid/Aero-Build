@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useAccount } from "./account.mjs";
 import { AccountPanel } from "./Account.jsx";
-import { CoachFields, coachPrivacy, IntervalsFields, PastRow, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, IntervalsFields, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
@@ -111,7 +111,7 @@ function Rides({ hw, profile, setProfile, route, fitDir, notify }) {
   );
 }
 
-function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, sync, syncing, syncMessage, fitness }) {
+function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, sync, syncing, syncMessage, fitness, planOut }) {
   const { provider, data, settings } = p;
   const own = useAccount();
   const includeProfile = data.includeProfile !== false;
@@ -141,6 +141,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
               checked={profile.autoUploadIntervals !== false}
               onChange={(autoUploadIntervals) => setProfile((prev) => ({ ...prev, autoUploadIntervals }))}
             />
+            {key && <PlanSwitch out={planOut} />}
             <Switch
               label="Update profile"
               note="Name, weight and heart rate"

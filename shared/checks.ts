@@ -120,6 +120,7 @@ const readers: Record<string, (value: any) => unknown> = {
       autoStart: flag,
       autoResume: flag,
       autoUploadIntervals: flag,
+      sendPlan: flag, // To the calendar of Intervals.icu (useIcuPlan.js)
       mastersMode: flag,
       useSpace: flag,
       fullCatalog: flag,

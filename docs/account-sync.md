@@ -31,7 +31,7 @@ another rider's account takes them over, Aero asks.
 
 | Item | One for each | Value |
 | --- | --- | --- |
-| `profile` | group of fields | Name, FTP, weight, heart rates, experience, levels, units, and whether the space game is on |
+| `profile` | group of fields | Name, FTP, weight, heart rates, experience, levels, units, whether the space game is on, and whether the plan goes to Intervals.icu |
 | `favorite` | workout | `true` |
 | `plan` | rider (`current`) | The plan's settings and phases |
 | `day` | date | The workout, and its place in the plan |
@@ -114,7 +114,8 @@ knowing them.
 - Disconnecting counts for every device. A device that lost its vault gets the login again.
 - After somebody else's account was on a device, its login doesn't go to the new one until the
   rider connects it again.
-- **Use Intervals.icu** and **Upload rides** stay a choice for each device.
+- **Use Intervals.icu** and **Upload rides** stay a choice for each device. **Send plan** counts
+  for all of them, because the plan is the same one ([the plan on a watch](plan-on-a-watch.md)).
 - Without `LOGIN_SECRET`, or on an older server, each device keeps its own login as before.
 
 ## API

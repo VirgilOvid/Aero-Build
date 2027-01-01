@@ -46,6 +46,7 @@ const PROFILE = [
   ["name"],
   ["riderType"],
   ["sport"],
+  ["sendPlan"],
   ["ftp", "saved"],
   ["ftpKept"],
   ["ftpToMapRatio"],

@@ -1,0 +1,112 @@
+{
+ "there": [
+  {
+   "id": 11,
+   "external_id": "aero-2027-01-05.ride-abc1",
+   "name": "Renamed there",
+   "category": "WORKOUT"
+  },
+  {
+   "id": 12,
+   "external_id": "aero-2027-01-05.ride-abc1"
+  },
+  {
+   "id": 13,
+   "external_id": "aero-2027-01-06.run-old"
+  },
+  {
+   "id": 14,
+   "external_id": "aero-2027-01-04.run-done"
+  },
+  {
+   "id": 15,
+   "external_id": "aero-2027-03-01.ride-old"
+  },
+  {
+   "id": 16,
+   "external_id": null,
+   "name": "From a coach"
+  },
+  {
+   "id": 17,
+   "external_id": "other-app-1"
+  },
+  {
+   "id": 18,
+   "external_id": "aero-something else"
+  },
+  {
+   "id": 19,
+   "name": "Typed in"
+  }
+ ],
+ "body": {
+  "day": "2027-01-04",
+  "until": "2028-05-18",
+  "events": [
+   {
+    "id": "aero-2027-01-05.ride-abc1",
+    "day": "2027-01-05",
+    "type": "Ride",
+    "name": "Sweet spot",
+    "text": "- 1h 180w",
+    "sec": 3600,
+    "target": "POWER"
+   },
+   {
+    "id": "aero-2027-01-06.run-k9",
+    "day": "2027-01-06",
+    "type": "Run",
+    "name": "Threshold 4×5",
+    "text": "Main 4x\n- 5m 4:45/km pace\n- 1m30s 66-74% pace",
+    "sec": 1560,
+    "target": "PACE"
+   },
+   {
+    "id": "aero-2027-01-07.swim-k9-2",
+    "day": "2027-01-07",
+    "type": "Swim",
+    "name": "Easy swim",
+    "text": "- 400mtr 1:55/100m pace",
+    "sec": 460,
+    "target": "PACE"
+   }
+  ],
+  "keep": [
+   "aero-2027-01-04.run-"
+  ]
+ },
+ "created": [
+  {
+   "category": "WORKOUT",
+   "external_id": "aero-2027-01-06.run-k9",
+   "start_date_local": "2027-01-06T00:00:00",
+   "type": "Run",
+   "name": "Threshold 4×5",
+   "description": "Main 4x\n- 5m 4:45/km pace\n- 1m30s 66-74% pace",
+   "moving_time": 1560,
+   "target": "PACE"
+  },
+  {
+   "category": "WORKOUT",
+   "external_id": "aero-2027-01-07.swim-k9-2",
+   "start_date_local": "2027-01-07T00:00:00",
+   "type": "Swim",
+   "name": "Easy swim",
+   "description": "- 400mtr 1:55/100m pace",
+   "moving_time": 460,
+   "target": "PACE"
+  }
+ ],
+ "removed": [
+  {
+   "id": 12
+  },
+  {
+   "id": 13
+  },
+  {
+   "id": 15
+  }
+ ]
+}

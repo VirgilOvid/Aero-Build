@@ -2,7 +2,7 @@
 // start, and in the sheets of the Android app's Settings.
 import React from "react";
 import { ExternalLink } from "lucide-react";
-import { Choice, Row, TextField } from "./Menu.jsx";
+import { Choice, Row, Switch, TextField } from "./Menu.jsx";
 import { usePast } from "./pastStore.mjs";
 import { coaches } from "./Providers";
 import { keyPages } from "./shared/keys.ts";
@@ -21,6 +21,15 @@ export function PastRow() {
   const first = list.reduce((day, a) => (a.day < day ? a.day : day), "9").slice(0, 4);
   if (!list.length && !loading) return null;
   return <Row label="Activities" value={loading ? `Loading ${loading}…` : `${list.length.toLocaleString()} since ${first}`} />;
+}
+/** The plan in the calendar there (useIcuPlan.js) */
+export function PlanSwitch({ label = "Send plan", out }) {
+  const note = out.problem
+    ? "Not sent: " + out.problem
+    : out.without.length
+      ? `No pace on a watch until Intervals.icu has a threshold pace for ${out.without.map((sport) => sport + "s").join(" and ")}`
+      : "To its calendar, and on to a watch";
+  return <Switch label={label} note={note} checked={out.on} onChange={out.turn} />;
 }
 /** Below "Disconnect" */
 export const without = (own) => "Also removes its activities" + (own.on ? ", on every device" : "");
