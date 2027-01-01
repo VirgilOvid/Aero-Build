@@ -575,13 +575,8 @@ function AeroTrainerApp({ notice, onRestore }) {
   const [banked, setBanked] = useState(null); // What the ride that just ended paid.
   useBack(!!banked, () => setBanked(null));
   const connectedSensorCount = Object.keys(hardware.devices).length;
-  const rampReady = !!hardware.devices.trainer || hardware.route.mode === "free";
-  function startRampTest() {
-    if (rampReady)
-      return launch({ workout: createRampTestWorkout(profile.ftp), scale: 100 });
-    setActiveTab("devices");
-    showToast("Connect a trainer, then start the test on Today");
-  }
+  // Like every other ride, also without a trainer: the player has a button to connect one.
+  const startRampTest = () => launch({ workout: createRampTestWorkout(profile.ftp), scale: 100 });
   const [wellness, setWellness] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [pref, setPref] = useState(() => coachQuery(""));
@@ -1739,7 +1734,6 @@ function AeroTrainerApp({ notice, onRestore }) {
           onClose={riders.now ? switchRider : undefined}
           setProfile={setProfile}
           syncing={syncing}
-          trainer={rampReady}
           connect={async () => ((await sync(true)) ? "" : refused.current || "Could not connect. Try again.")}
           importedFtp={importedFtp}
           workouts={new Set(WORKOUT_LIBRARY.map(copyOf)).size}

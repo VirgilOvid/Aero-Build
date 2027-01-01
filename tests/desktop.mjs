@@ -859,6 +859,14 @@ try {
   assert.ok(await planSetup.getByRole("button", { name: "Continue" }).isDisabled());
   await planSetup.getByLabel("Start", { exact: true }).fill("2027-01-04");
   await shot("plan-goal");
+  // A triathlon has all three sports, also for whoever only goes on.
+  const planSport = (name) => planSetup.getByRole("button", { name, exact: true }).click();
+  await planSport("Triathlon");
+  await nextStep();
+  await planSetup.getByText(/Long ride Sat .* Long run Sun/).waitFor();
+  await shot("plan-tri-days");
+  await planSetup.getByRole("button", { name: "Back" }).click();
+  await planSport("Cycling");
   await nextStep();
   const planDay = (name) => planSetup.getByRole("button", { name, exact: true }).click();
   await planDay("Sun");

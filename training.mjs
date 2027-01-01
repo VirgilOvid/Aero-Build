@@ -253,6 +253,10 @@ export function fitWorkout(w, minutes, fixed = false) {
   return rebuild(w, minutes, fixed);
 }
 
+/** The same intervals with endurance riding up to `minutes`, also past the longest length that the
+ * ride is offered in. */
+export const fillUp = (w, minutes) => rebuild(w, minutes, true);
+
 // Replay old calendar IDs even if this length is no longer offered.
 function rebuild(w, minutes, fixed) {
   if (w.isTrainerTest || !Number.isInteger(minutes) || minutes < 1 || minutes > 300) return w;

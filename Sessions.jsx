@@ -22,7 +22,7 @@ function PaceChart({ workout, profile, height = 130 }) {
   const minutes = steps.reduce((n, s) => n + s.sec, 0) / 60;
   const [seconds] = shownPace(sport, own || 0, profile.imperial);
   // The first step and the sets, if both labels have room.
-  const marks = [steps[0], steps.find((s) => s.set)].filter((s, i, all) => s && s.pace <= 1.1 && (!i || s.effort - all[0].effort > 12));
+  const marks = [steps[0], steps.find((s) => s.set)].filter((s, i, all) => s && s.pace <= 1.1 && !s.feel && (!i || s.effort - all[0].effort > 12));
   return (
     <div className="power-chart pace-chart" style={{ height }}>
       <div className="power-watts">

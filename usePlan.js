@@ -69,7 +69,7 @@ export function usePlan({
     return {
       ride: { disciplineId: "gran_fondo", days: usual, runDays: [], swimDays: [] },
       run: { disciplineId: "run_10k", runDays: [2, 4, 6, 0], swimDays: [] },
-      tri: { disciplineId: "tri_olympic", days: usual, runDays: [], swimDays: [] },
+      tri: { disciplineId: "tri_olympic", days: saved ? usual : [2, 4, 6], runDays: [3, 0], swimDays: [2, 5] },
       ...(own && { [sport]: own }),
     };
   });

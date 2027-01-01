@@ -1,6 +1,6 @@
 # Runs and swims in a plan
 
-A plan can have runs and swims next to its rides. Choose the days in **Plan → Days**. Triathlon goals ask for them, and other goals on the bike have **Add runs or swims**. Plans for a run have [their own rules](running.md). Without run or swim days, a plan is the same as before.
+A plan can have runs and swims next to its rides. Choose the days in **Plan → Days**. A new triathlon plan starts with two runs and two swims a week, and other goals on the bike have **Add runs or swims**. Plans for a run have [their own rules](running.md). Without run or swim days, a plan is the same as before.
 
 This is the first of three steps. Later ones could send the workouts to a watch, and change the plan after hard or missed runs. For now Aero plans, shows and checks off.
 

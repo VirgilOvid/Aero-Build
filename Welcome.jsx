@@ -16,9 +16,8 @@ import { ALL_PARTS, Hero } from "./space/Guide.jsx";
 
 const SPORT_ICONS = { ride: ["indoor"], run: ["run"], tri: ["swim", "indoor", "run"] };
 
-/** `newRider` is the profile that nobody has filled in. `trainer` is true when
- * a ramp test can start, and `onDone` hears whether to go on to one. With `onClose`,
- * another rider can take over. */
+/** `newRider` is the profile that nobody has filled in. `onDone` hears whether to go on to a
+ * ramp test. With `onClose`, another rider can take over. */
 export default function Welcome({
   p,
   profile,
@@ -28,7 +27,6 @@ export default function Welcome({
   syncing,
   importedFtp,
   workouts,
-  trainer,
   onDone,
   onClose,
 }) {
@@ -350,7 +348,7 @@ export default function Welcome({
             />
           ),
           status: `FTP until then: ${profile.ftp} W`,
-          main: { label: trainer ? "Start ramp test" : "Connect a trainer", run: () => onDone(true) },
+          main: { label: "Ramp test", run: () => onDone(true) },
           other: { label: "Later", run: () => onDone(false) },
         }
       : {

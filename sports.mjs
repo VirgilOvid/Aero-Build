@@ -15,13 +15,14 @@ const USUAL = { run: 330, swim: 130 };
 /** What each workout is made of. `pace` is the share of threshold speed. A run can have an
  * `aim` instead, which gives the pace for the runner (paces.mjs): a part of the greatest
  * oxygen uptake, or a race. `effort` is a % of FTP for the colors of the chart, `rest` in
- * seconds. `cap` is the most of a week's running or swimming that its sets take. */
+ * seconds. `cap` is the most of a week's running or swimming that its sets take. `feel` is for
+ * what has no pace to aim for. */
 const RUNS = {
   easy: { name: "Easy run", aim: 0.67, effort: 65 },
   long: { name: "Long run", aim: 0.67, effort: 70 },
   brick: { name: "Off the bike", aim: 0.69, effort: 72 },
   strides: { name: "Strides", pace: 1.15, effort: 130, rest: 60, sec: 20 },
-  hills: { name: "Short hills", pace: 1.02, effort: 125, rest: 120, sec: 30 },
+  hills: { name: "Short hills", pace: 1.02, effort: 125, rest: 120, sec: 30, feel: "Hard, uphill" },
   steady: { name: "Steady", aim: 0.75, effort: 80, rep: 10, rest: 120, most: 60, cap: 0.2 },
   tempo: { name: "Tempo", aim: 0.82, effort: 88, rep: 8, rest: 120, most: 45, cap: 0.15 },
   threshold: { name: "Threshold", pace: 1, effort: 100, rep: 5, rest: 90, most: 30, cap: 0.1 },
@@ -65,14 +66,14 @@ export function sportWorkout(id, { runPace, swimPace, imperial } = {}) {
   if (sport === "run") {
     if (!reps) step(name, total, pace, effort);
     else {
-      const { sec } = parts;
+      const { sec, feel } = parts;
       const hard = sec ?? size * 60;
       const main = reps * hard + (reps - 1) * rest;
       // Short ones come at the end of the run. Other sets have more time before than after.
       const before = sec ? total - main - 180 : Math.round((total - main) * 0.6);
       step(sec ? "Easy" : "Warm-up", before, EASY.run, 62);
       for (let i = 0; i < reps; i++) {
-        step(name, hard, pace, effort, { set: true });
+        step(name, hard, pace, effort, { set: true, feel });
         if (i < reps - 1) step("Easy", rest, 0.7, 50);
       }
       step("Cool-down", total - main - before, EASY.run, 60);
@@ -143,8 +144,8 @@ const FEEL = [
 /** What to aim for in a step: a range of paces, or how it feels when the pace isn't known. */
 export function aimOf(sport, step, { runPace, swimPace, imperial } = {}) {
   const own = sport === "run" ? runPace : swimPace;
-  const feel = FEEL.findLast(([from]) => step.pace >= from)[1];
-  if (!own || !step.pace || step.pace > 1.1) return feel;
+  const feel = step.feel ?? FEEL.findLast(([from]) => step.pace >= from)[1];
+  if (!own || !step.pace || step.pace > 1.1 || step.feel) return feel;
   const [seconds, unit] = shownPace(sport, own, imperial);
   // Nobody runs to the second, but in a pool two of them are a lot.
   const steps = sport === "run" ? 5 : 1;

@@ -563,6 +563,26 @@ test("Hard rides have the work that their name promises, and no more", () => {
   assert.deepEqual([...new Set(keys("experienced", ride("short rest", 55, ...reps(1, ...minutes)), ride("long rest", 55, ...reps(3, ...minutes))))], ["long rest"]);
 });
 
+test("A longer day keeps its kind of intervals, and endurance riding fills the rest", () => {
+  const hard = (disciplineId, minutes, experience) =>
+    generateTrainingPlan({ startDate: "2027-01-04", dayMinutes: { 2: minutes, 4: minutes, 6: 240, 0: 90 }, totalWeeks: 12, disciplineId, experience }, FOCUSED)
+      .weeks.filter((w) => w.phase !== "Base" && w.weekRole === "Build").flatMap((w) => w.days).filter((d) => d.workout?.isKeyStress).map((d) => d.workout);
+  for (const disciplineId of ["criterium", "gran_fondo", "gravity"])
+    for (const experience of ["beginner", "intermediate", "experienced"]) {
+      const kinds = hard(disciplineId, 60, experience).map(kindOf);
+      assert.ok(kinds.some((kind) => ["vo2", "anaerobic"].includes(kind)));
+      for (const minutes of [75, 90, 105, 150, 180]) {
+        const about = `${disciplineId}, ${experience}, ${minutes} min`;
+        const rides = hard(disciplineId, minutes, experience);
+        assert.deepEqual(rides.map(kindOf), kinds, about);
+        for (const ride of rides) {
+          assert.equal(ride.durationMin, minutes, about);
+          assert.equal(findWorkout(FOCUSED, ride.id).tss, ride.tss, "The calendar finds it again");
+        }
+      }
+    }
+});
+
 test("Cyclocross keeps VO₂ max rides and its load until the taper", () => {
   for (const [experience, rideDays, weeklyHours] of [["intermediate", [2, 4, 6], 3], ["beginner", [0, 2, 4, 6], 5], ["experienced", [0, 2, 3, 4, 5, 6], 10]]) {
     const config = { startDate: "2027-01-04", eventDate: "2027-04-25", rideDays, longRideDays: [6], weeklyHours, disciplineId: "cyclocross", experience };

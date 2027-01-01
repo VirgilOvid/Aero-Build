@@ -245,6 +245,9 @@ html[data-android] .plan-weeks > section {
 .plan-rides span small {
   display: block;
 }
+.plan-flag {
+  width: 64px;
+}
 .desk .plan-rides li > * {
   grid-template-columns: 7em auto minmax(0, 1fr);
   gap: 20px;

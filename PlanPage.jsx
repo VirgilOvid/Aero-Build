@@ -1,7 +1,7 @@
 // The Plan page of both builds. Without a plan it is the setup, step by step. With one it
 // shows the weeks, and has three ways on: a pause, an edit, or another plan.
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Pencil, Repeat } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, Pause, Pencil, Repeat } from "lucide-react";
 import { leaveUnsaved, unsaved } from "./Ask.jsx";
 import { useBack } from "./back.mjs";
 import { android } from "./platform.mjs";
@@ -32,12 +32,14 @@ const timeOf = ({ totalMin, minutes = {} }) =>
     : totalMin > 0 && [span(totalMin)];
 const colorOf = (week) => (isEasy(week) ? COLORS.easy : PHASES.find(([name]) => name === week.phase)?.[2] || COLORS.easy);
 
-/** Every week as a bar, as high as its training load, and the rides of one of them. */
-export function PlanWeeks({ weeks, current, ftp, paces, openDay }) {
+/** Every week as a bar, as high as its training load, and the rides of one of them. The last
+ * one ends with the event of the plan's `config`. */
+export function PlanWeeks({ weeks, config, current, ftp, paces, openDay }) {
   const [first, last] = [weeks[0].week, weeks.at(-1).week]; // An edited plan starts with the week of today.
   const [week, setWeek] = useState(Math.min(last, Math.max(first, current || 1)));
   const top = Math.max(1, ...weeks.map((w) => w.totalTss));
   const shown = weeks.find((w) => w.week === week) ?? weeks[0];
+  const event = shown.week === last && config.eventDate;
   const kinds = [
     ...PHASES.filter(([name]) => weeks.some((w) => w.phase === name && !isEasy(w))),
     ...(weeks.some(isEasy) ? [["Easy", "easy", COLORS.easy]] : []),
@@ -74,7 +76,7 @@ export function PlanWeeks({ weeks, current, ftp, paces, openDay }) {
           <h2>
             Week {shown.week}
             <small>
-              {[weekLabel(shown), ...(timeOf(shown) || []), `${shown.totalTss} TSS`].filter(Boolean).join(" • ")}
+              {(event && !shown.totalTss ? ["Event"] : [weekLabel(shown), ...(timeOf(shown) || []), `${shown.totalTss} TSS`]).filter(Boolean).join(" • ")}
             </small>
           </h2>
           <button type="button" aria-label="Previous week" disabled={shown.week === first} onClick={() => setWeek(shown.week - 1)}>
@@ -107,6 +109,18 @@ export function PlanWeeks({ weeks, current, ftp, paces, openDay }) {
                 </li>
               );
             })}
+          {event && (
+            <li>
+              <div>
+                <small>{shortDay(event)}</small>
+                <Flag className="plan-flag" size={20} aria-hidden="true" />
+                <span>
+                  <span className="session-head">{config.disciplineName?.replace(/ \(.*\)/, "") ?? "Event"}</span>
+                  <small>Event</small>
+                </span>
+              </div>
+            </li>
+          )}
         </ul>
       </section>
     </div>
@@ -156,7 +170,7 @@ function Current({ sessionDays, desk, activePlanMeta: meta, plans, calendar, pro
         </div>
       )}
       {desk && <p className="sub under-head">{line}</p>}
-      <PlanWeeks weeks={weeks} current={week} ftp={profile.ftp} paces={profile} openDay={openDay} />
+      <PlanWeeks weeks={weeks} config={config} current={week} ftp={profile.ftp} paces={profile} openDay={openDay} />
     </div>
   );
 }
@@ -239,7 +253,7 @@ function Edit({ sessionDays, desk, plan, meta, plans, calendar, today, profile, 
           {plan.error}
         </p>
       )}
-      <PlanWeeks weeks={changed ? plan.weeks : old} current={weekAt(changed ? preview.config : meta.config, today)} ftp={plan.ftp} paces={plan.paces} />
+      <PlanWeeks weeks={changed ? plan.weeks : old} config={(changed ? preview : meta).config} current={weekAt(changed ? preview.config : meta.config, today)} ftp={plan.ftp} paces={plan.paces} />
       {!desk && <div className="menu-foot">{save}</div>}
     </div>
   );

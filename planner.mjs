@@ -3,7 +3,7 @@ import {preference,styleOf,fitEvidence} from "./variety.mjs";
 import { maxMinutes } from "./focused.mjs";
 import { easyEnough, enduranceLimit, minutesFrom, MOST_WORK, overBudget, reserve, RESERVE_FLOOR, responseScore, withinLoad } from "./dose.mjs";
 import { difficulty, intervalEffort, kindOf, levelAfter, lostIn, PROGRESS, steadyAt, tooMuchFor } from "./levels.mjs";
-import { dayKey, findWorkout, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
+import { dayKey, findWorkout, fillUp, fitWorkout, shortest, stepAt, workout as buildWorkout, workoutStats } from "./training.mjs";
 import { CROSS, fitRides, isRunning, longerRides, runDaysFor, runLevel, sportDays, sportWeeks, taperWeeks } from "./volume.mjs";
 
 // ============================================================================
@@ -602,7 +602,9 @@ function workoutsIn(library, category, limit) {
     .filter((w) => !w.isTrainerTest && w.durationMin > 0 && workoutMatchesCategory(w, category))
     .filter((w) => shortest(w) <= limit)
     .flatMap((base) => {
-      if (base.longest && limit > base.longest) return [];
+      // The intervals of a hard ride don't grow with the day without end. Endurance riding fills
+      // the rest of it, or the day would get an easier kind of ride instead.
+      if (base.longest && limit > base.longest) return HARD.includes(category) && limit > maxMinutes[category] ? [fillUp(base, limit)] : [];
       const built = fitWorkout(base, limit);
       if (built.durationMin !== limit && base.durationMin < limit) return [];
       if (!PROGRESS[category] || base.durationMin >= limit) return [built];

@@ -392,3 +392,10 @@ test("Another plan takes the place of what is left", () => {
   const moved = { early: session("2027-01-11", "run.easy.40", { by: "i1", on: "2027-01-12" }) };
   assert.deepEqual(Object.keys(replaceSessions(moved, fresh, "2027-01-10")), ["early", "swim", "later"]);
 });
+
+test("Hills go by feel, and not by a pace", () => {
+  const known = { runPace: 285, imperial: true };
+  const aim = (id) => linesOf(sportWorkout(id, known), known).map((l) => l.aim);
+  assert.equal(aim("run.hills.45.6")[1], "Hard, uphill");
+  assert.match(aim("run.threshold.45.3x5")[1], /^\d:\d\d–\d:\d\d \/mi$/);
+});
