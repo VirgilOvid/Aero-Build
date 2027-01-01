@@ -237,8 +237,9 @@ export function ExperienceField({ value, onChange }) {
   return (
     <Choice
       label="Experience"
-      value={value || "intermediate"}
+      value={value ?? "intermediate"}
       options={[
+        ...(value === "" ? [["", "Choose"]] : []),
         ["beginner", "Beginner"],
         ["intermediate", "Intermediate"],
         ["experienced", "Experienced"],

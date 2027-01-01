@@ -45,6 +45,7 @@ export const newState = (): State => ({ version: 0, known: {}, edited: {} });
 const PROFILE = [
   ["name"],
   ["riderType"],
+  ["sport"],
   ["ftp", "saved"],
   ["ftpKept"],
   ["ftpToMapRatio"],

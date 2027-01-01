@@ -220,6 +220,8 @@ export default function MobileToday({
   newFtp,
   onNewFtp,
   onKeepOldFtp,
+  offerGame,
+  onGame,
 }) {
   const ready = readiness[light.state];
   const color = COLORS.ready[light.state];
@@ -325,6 +327,19 @@ export default function MobileToday({
         {planned && hint && (
           <div className="menu-rows">
             <Row label={hint.label} note={hint.text} onClick={hint.run} />
+          </div>
+        )}
+        {offerGame && (
+          <div className="menu-rows">
+            <Row label="Space game" note="Every workout builds and flies a ship" />
+            <div className="menu-row">
+              <button type="button" className="menu-action" onClick={() => onGame(true)}>
+                Turn on
+              </button>
+              <button type="button" className="menu-action" onClick={() => onGame(false)}>
+                No thanks
+              </button>
+            </div>
           </div>
         )}
       </div>

@@ -28,6 +28,8 @@ export const isRunning = (disciplineId) => disciplineId in RUNNING;
 export const sportOfGoal = (disciplineId) => (isRunning(disciplineId) ? "run" : isTriathlon(disciplineId) ? "tri" : "ride");
 /** The length of a plan until the runner sets another one, or undefined for other goals */
 export const usualWeeks = (disciplineId) => RUNNING[disciplineId]?.weeks;
+/** The most runs in a week for a runner of this `level` */
+export const usualRuns = (disciplineId, level) => RUNNING[disciplineId]?.runs[level];
 /** Next to a goal on the bike */
 const BESIDE = { run: [90, 150, 240], long: [45, 60, 90], swim: [60, 105, 150] };
 /** The long run that a goal needs. */

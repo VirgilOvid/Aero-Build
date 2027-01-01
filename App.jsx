@@ -625,6 +625,9 @@ function AeroTrainerApp({ notice, onRestore }) {
   const manager=historyOpen&&<HistoryPanel data={data} logs={logs} groups={groups} ability={ability} ftp={profile.ftp} android={android} icu={intervalsApiKey} close={()=>openHistory(false)}/>
   const dailyHealth=useMemo(()=>intervalsOn&&wellness?.day===today?wellness:healthDays(data.wellness,today),[wellness,intervalsOn,data.wellness,today])
   const sessions = useSessions({ activities: history, since: archiveReady ? since : "", today, profile });
+  // The setup doesn't ask about the space game. Today does, once there is a workout for it.
+  const offerGame = profile.useSpace == null && !!profile.welcomed && (logs.length > 0 || Object.values(sessions.all).some((s) => s.done));
+  const playGame = (useSpace) => setProfile((prev) => ({ ...prev, useSpace }));
   const sportList = {
     today,
     profile,
@@ -1674,6 +1677,18 @@ function AeroTrainerApp({ notice, onRestore }) {
               <b>{newFtp.up ? "Raise" : "Lower"} FTP?</b> · {ftpReason(newFtp)}
             </Notice>
           )}
+          {offerGame && (
+            <Notice
+              actions={
+                <>
+                  {action("Turn on", () => playGame(true), true)}
+                  {action("No thanks", () => playGame(false))}
+                </>
+              }
+            >
+              <b>Space game</b> · Every workout builds and flies a ship
+            </Notice>
+          )}
         </>
       ),
       onRideAnyway: () => setRideAnyway(today),
@@ -1736,15 +1751,14 @@ function AeroTrainerApp({ notice, onRestore }) {
           syncing={syncing}
           connect={async () => ((await sync(true)) ? "" : refused.current || "Could not connect. Try again.")}
           importedFtp={importedFtp}
-          workouts={new Set(WORKOUT_LIBRARY.map(copyOf)).size}
-          onDone={(test) => {
+          onDone={(toPlan) => {
             setProfile((prev) => ({
               ...prev,
               useIntervals: prev.useIntervals !== false,
               useAi: prev.useAi !== false,
               welcomed: true,
             }));
-            if (test) startRampTest();
+            if (toPlan) setActiveTab("planner");
           }}
         />
       )}
@@ -2166,6 +2180,8 @@ function AeroTrainerApp({ notice, onRestore }) {
               newFtp={newFtp}
               onNewFtp={takeNewFtp}
               onKeepOldFtp={keepFtp}
+              offerGame={offerGame}
+              onGame={playGame}
             />
           )}
           {activeTab === "planner" && planPage}

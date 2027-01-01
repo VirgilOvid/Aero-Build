@@ -176,6 +176,8 @@ export function useSignIn() {
     status: problem || note || page.hint,
     main: { ...page.main, disabled: busy || page.main.disabled },
     back: page.back ?? null,
+    /** "in", "new" or "forgot" */
+    choose: open,
   };
 }
 
