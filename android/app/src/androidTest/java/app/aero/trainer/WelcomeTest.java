@@ -111,7 +111,13 @@ public class WelcomeTest {
                 assertEquals("\"\"", app.run(CUT_OFF));
             }
             app.tap(next);
-            app.waitFor("document.querySelector('h1')?.textContent", "\"Devices\"");
+            // The test starts like every other ride, and there's no trainer here.
+            String sheet = "document.querySelector('.sheet')?.textContent";
+            app.waitFor(sheet + ".startsWith('Feeling today?') && " + sheet + ".includes('Ramp Test')", "true");
+            app.answer("Great");
+            app.waitFor("document.querySelector('.ride')?.textContent.includes('Ramp Test')", "true");
+            app.back();
+            app.waitFor("document.querySelectorAll('.sheet, .ride').length", "0");
             assertEquals("\"70 175 false\"", app.run("(({ weightKg, ftp, saved }) => [weightKg, ftp, saved].join(' '))(" + profile + ")"));
             // Today asks again until there is an FTP.
             app.run("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent.includes('Today')).click()");
