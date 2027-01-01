@@ -1,8 +1,10 @@
 name: Watch the account server
 # Not at full hours, when GitHub is busy and starts these late.
+# GitHub may only start this if somebody with write access made the last change to the times,
+# so merge such a change as a squash.
 on:
   schedule:
-    - cron: '8,23,38,53 * * * *'
+    - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
