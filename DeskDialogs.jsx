@@ -4,7 +4,7 @@ import { Dialog, longDay, Numbers, onDay, shortDay, title } from "./Desk.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { doubtReason } from "./ftp.mjs";
 import { DateRow, Row, Switch } from "./Menu.jsx";
-import { causeQuestion, causeText } from "./MobileDialogs.jsx";
+import { causeQuestion, causeText } from "./causes.mjs";
 import { RideReview, useRecording } from "./RideReview.jsx";
 import { feltText } from "./StartSurvey.jsx";
 import { EFFORTS, effortText } from "./levels.mjs";
@@ -79,7 +79,7 @@ export function RideCompleteDialog({
     </div>
   );
   return (
-    <Dialog label="Ride complete" onClose={onClose}>
+    <Dialog label="Ride complete" firm onClose={onClose}>
       <p className="sub">{title(ride.workout)}</p>
       <RideReview ride={ride} />
       <Numbers

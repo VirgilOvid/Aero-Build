@@ -345,7 +345,8 @@ html[data-android] button:not(:disabled):active {
   gap: 12px;
 }
 @media (orientation: landscape) and (max-height: 560px) {
-  .finish-ask {
+  .finish-ask,
+  .finish-end {
     order: -1;
   }
 }
@@ -353,6 +354,10 @@ html[data-android] button:not(:disabled):active {
   flex-shrink: 0;
   padding: 10px 16px calc(var(--bottom) + 10px);
   border-top: 1px solid #ffffff14;
+}
+.finish-end .sheet-foot {
+  padding: 12px 0;
+  border: 0;
 }
 .sheet progress {
   width: 100%;

@@ -9,7 +9,7 @@ import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
 import { dayShows, isDone, isSecret, nameOf, onBike, SECRET } from "./outside.mjs";
 import { addDaysStr } from "./planner.mjs";
-import { causeText } from "./MobileDialogs.jsx";
+import { causeText } from "./causes.mjs";
 import { RouteMap } from "./RouteMap.jsx";
 import { DeskSession, sessionLabel, SessionLine } from "./Sessions.jsx";
 import { effortText } from "./levels.mjs";
