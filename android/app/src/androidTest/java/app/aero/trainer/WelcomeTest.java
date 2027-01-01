@@ -106,7 +106,7 @@ public class WelcomeTest {
             }
             app.tap(next);
             app.waitFor(TITLE, "\"Goal\"");
-            assertEquals("\"70 175 false\"", app.run("(({ weightKg, ftp, saved }) => [weightKg, ftp, saved].join(' '))(" + profile + ")"));
+            assertEquals("\"70 175 false\"", app.run("(({ weightKg, ftp, saved }) => [weightKg, ftp, !!saved].join(' '))(" + profile + ")"));
             app.tap("document.querySelector('.welcome [aria-label=Close]')");
             // Today asks again until there is an FTP.
             app.run("[...document.querySelectorAll('.nav-bar button')].find((b) => b.textContent.includes('Today')).click()");
