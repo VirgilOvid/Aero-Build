@@ -74,7 +74,7 @@ Published plans have about 2 to 5 hours a week for a sprint, 7 to 8 for the Olym
 
 ### Paces and load
 
-**Paces** are parts of the speed at threshold: about 80% for easy runs, 88% for steady ones, 94% for tempo, 100% for threshold and 106% for fast ones. The threshold is the best pace for an hour of running, and for 1,500 m of swimming. It comes from Intervals.icu, or from the fields in **Plan → Fitness**. Without one, workouts say how they should feel.
+**Paces** of runs follow from a race, as in [the running method](running.md#the-paces). Those of swims are parts of the speed at threshold, the best pace for 1,500 m. Both come from Intervals.icu, or from the fields in **Plan → Fitness**. Without one, workouts say how they should feel.
 
 **Load.** Planned runs and swims have an estimated load: hours × 100 × speed², and speed³ for a swim, with the speed as a part of threshold.
 

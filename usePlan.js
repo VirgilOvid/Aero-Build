@@ -135,9 +135,9 @@ export function usePlan({
   const runHours = between(runTime ?? usualRun, runDays, mostRun);
   const swimHours = between(swimTime ?? mostSwim, swimDays, mostSwim);
   // The ones from Intervals.icu can come while this is open.
-  const [typedRun, setRunPace] = useState(null);
+  const [typedRun, setRun] = useState(null); // { runPace, runRace }
   const [typedSwim, setSwimPace] = useState(null);
-  const runPace = typedRun ?? profile.runPace ?? null;
+  const { runPace = null, runRace } = typedRun ?? profile;
   const swimPace = typedSwim ?? profile.swimPace ?? null;
 
   // Of a plan that runs, there has to be something left to ride.
@@ -262,7 +262,7 @@ export function usePlan({
       mastersMode,
       progressionLevels: riderLevels(profile, { ftp, weightKg, experience, lost }),
       levelsFtp: ftp,
-      ...(runPace && { runPace }),
+      ...typedRun,
       ...(swimPace && { swimPace }),
       ...(lost > 0 && { levelsDay: today }),
       // With a ramp test, an estimated FTP stays an estimate until then.
@@ -303,6 +303,7 @@ export function usePlan({
     mostSwim,
     swimNow: sports.swim ? null : swimNow,
     runPace,
+    runRace,
     swimPace,
     paces,
     toggleRun: toggle("runDays"),
@@ -311,7 +312,7 @@ export function usePlan({
     setRunNow,
     setSwimHours,
     setSwimNow,
-    setRunPace,
+    setRun,
     setSwimPace,
     replaceFuture,
     changed,

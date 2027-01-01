@@ -109,7 +109,7 @@ describe("Items from the account", () => {
     const { next, dayMeta } = mergeSchedule({}, preview, true, null);
     const { config, phases, createdAt } = preview;
     const local = {
-      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true, runPace: 285, swimPace: 105, sport: "run" },
+      profile: { name: "Ada", ftp: 250, saved: true, weightKg: 70.5, progressionLevels: { threshold: 4.5 }, levelsFtp: 250, levelRules: 2, notPlanned: "icu-i77 icu-i78", imperial: false, experience: "beginner", fullCatalog: true, runPace: 285.43, runRace: "half", swimPace: 105, sport: "run" },
       sessions,
       favorites: ["w-ss-60"], plans: next, planMeta: { config, phases, dayMeta, createdAt }, workouts: { [ID]: row }, rides: { r1: log },
     };
@@ -124,6 +124,9 @@ describe("Items from the account", () => {
     const plan = JSON.parse(JSON.stringify({ config: race.config, phases: race.phases }));
     assert.equal(plan.config.runLevel, 0);
     assert.deepEqual(readItem("plan/current", plan), plan);
+  });
+  test("a race that this version doesn't know leaves the pace", () => {
+    assert.deepEqual(readItem("profile/runPace", { runPace: 285, runRace: "mile" }), { runPace: 285 });
   });
   test("what a screen can't show is left out", () => {
     for (const [key, value] of [

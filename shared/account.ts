@@ -55,7 +55,7 @@ const PROFILE = [
   ["maxHr"],
   ["restingHr"],
   ["lthr"],
-  ["runPace"],
+  ["runPace", "runRace"],
   ["swimPace"],
   ["wPrime"],
   ["workoutNames"],

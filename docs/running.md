@@ -95,7 +95,22 @@ Four days have room for about 7 hours and five for 8 h 30. The plan still starts
 | Build | Threshold, 5 min pieces | The same | The same |
 | Specialty | Race pace, 3 min pieces at the 5K and 5 at the 10K | Half pace, 8 min pieces, also in the long run | Marathon pace, 15 min pieces, in the long run |
 
-Paces are parts of the speed at threshold, the best pace for an hour: 80% for easy runs, 90% at the marathon, 96% at the half, 101% at the 10K and 105% at the 5K. In one run, threshold and 10K pace take at most 10% of the week's running, fast pieces and 5K pace 8%, and half and marathon pace 15%.
+In one run, threshold and 10K pace take at most 10% of the week's running, fast pieces and 5K pace 8%, and half and marathon pace 15%.
+
+### The paces
+
+**Plan → Fitness** and the first setup ask for a race and its time: 5K, 10K, half or marathon. Every pace follows from it, with the formulas of Jack Daniels and Jimmy Gilbert. They turn a race into a score for the runner, known as VDOT, and the score into paces.
+
+| | Pace | After a 5K in 20:00 | in 25:00 | in 30:00 |
+| --- | --- | ---: | ---: | ---: |
+| Easy | About 67% of the greatest oxygen uptake | 5:05–5:35 | 6:15–6:55 | 7:25–8:10 |
+| Marathon | The marathon time of the same score | 4:32 | 5:38 | 6:43 |
+| Threshold | 88%, about an hour at full effort | 4:16 | 5:16 | 6:16 |
+| Intervals | 97.5% | 3:56 | 4:51 | 5:47 |
+
+Steady runs are at 75% and tempo at 82%. Short hills and strides go by feel.
+
+A race that was typed in stays until the next one, also when Intervals.icu has a threshold pace. Without a race, that one counts, and the fields show the race time that fits it. `paces.mjs` has the formulas, and the profile keeps the pace at threshold and the race.
 
 ### The plans
 
@@ -157,7 +172,8 @@ Search extracts of these pages were read, not the full pages, books or papers. W
 - **Taper.** Among [about 158,000 marathon runners](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8506252/), those with a strict taper of three weeks were faster than those who hardly tapered, by 5 and a half minutes in the median. Two strict weeks came close. That is a link, not a cause.
 - **The week.** Aero has no 10% rule for running plans. It's a habit, not a proven limit. A trial with 532 new runners, described in [a review](https://pmc.ncbi.nlm.nih.gov/articles/PMC6253751/), found no fewer injuries with 10% a week than with 24%. [A study of 873 new runners](https://pubmed.ncbi.nlm.nih.gov/25155475/) saw more injuries of some kinds above 30% in two weeks, but not clearly.
 - **Easy and hard.** In [a trial with 30 runners](https://pubmed.ncbi.nlm.nih.gov/23752040/), mostly easy training did slightly better over 10 km than more medium training. The difference wasn't significant.
-- **Race paces.** They fit [Riegel's formula](https://link.springer.com/article/10.1186/s13102-016-0052-y) up to the half. In that study it was too fast for the marathon for about half of the runners, so marathon pace here is slower.
+- **The paces.** The formulas are from *Oxygen Power* by Daniels and Gilbert (1979), and the percentages are close to those in *Daniels' Running Formula*. Neither book was read. The tests compare marathon, threshold and interval paces with published examples ([one](https://the5krunner.com/tools/running-calculators/vdot-calculator/, [two](https://test.knowt.com/note/a382dd53-8a7c-4d42-9c7a-b0ccb6e6aa80/part-2-Jack-Daniels-Running-Formula---)), and they agree to the second or nearly so. Their easy runs start at about the same pace and end a little sooner.
+- **Race times.** They fit [Riegel's formula](https://link.springer.com/article/10.1186/s13102-016-0052-y) up to the half. In that study it was too fast for the marathon for about half of the runners, and the formulas for the paces have the same weakness: they expect enough running for the distance. Somebody who runs little should start a marathon slower than this pace.
 - **The longest run.** In [a study of recreational runners before a half or a full marathon](https://pmc.ncbi.nlm.nih.gov/articles/PMC7496388), those with a longest run under 25 km or less than 40 km a week were slower. There was no clear link to injuries.
 - **Triathlon plans.** Averages come from plans on TrainingPeaks: [sprint](https://www.trainingpeaks.com/training-plans/triathlon/sprint/tp-177961/sprint-triathlon-12-week-beginner-by-rpe-with-strength-and-structured-workouts), [Olympic](https://www.trainingpeaks.com/training-plans/triathlon/olympic/tp-93370/phils-intermediate-olympic-triathlon-6-9-hrs-wk-free-email-access-to-coach-12-we), [half](https://www.trainingpeaks.com/training-plans/triathlon/half-ironman/tp-616284/70-3-intermediate-plan) and [full](https://www.trainingpeaks.com/training-plans/triathlon/ironman/tp-197857/beginner-intermediate-ironman-20-weeks-by-heart-rate-pace) among them. For the half distance only one plan gave its running time. In a study of 43 amateurs at the full distance, described in [a review](https://pmc.ncbi.nlm.nih.gov/articles/PMC12179770/), men trained about 15 hours a week and women 14, more than half of it on the bike.
 

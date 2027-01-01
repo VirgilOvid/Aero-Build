@@ -920,6 +920,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           ...prev,
           ...fields,
           ftp: prev.ftp,
+          ...(prev.runRace && { runPace: prev.runPace }), // The runner's own race counts more.
         }));
         profileMessage = "Profile updated, FTP not changed";
       } else profileMessage = "Nothing to update";
