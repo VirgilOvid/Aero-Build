@@ -19,6 +19,8 @@ const ENOUGH = 0.75;
 /** Seconds without a pedal stroke or a signal that an interval may have, for a crossing. */
 const BREAK = 60;
 
+/** Which app a ride of the plan came from, when Aero didn't record it. Its id tells. */
+export const sourceOf = ({ id }) => (String(id).startsWith("icu-coros-") ? "COROS" : "Intervals.icu");
 export const outsideId = (activity) => "icu-" + String(activity.id).replace(/[^\w-]/g, "");
 
 /** What to call a ride of another app. */

@@ -31,7 +31,7 @@ contextBridge.exposeInMainWorld("aero", {
   installUpdate: () => call("installUpdate"),
   openReleases: () => call("openReleases"),
   openKeyPage: (name: string) => call("openKeyPage", name),
-  openIcuLogin: (url: string) => call("openIcuLogin", url),
+  openLogin: (url: string) => call("openLogin", url),
   icuApp: process.env.AERO_ICU_APP,
   secrets: () => call("secrets"),
   save: (data: unknown) => call("save", data),

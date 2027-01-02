@@ -1,5 +1,7 @@
 // Everything that the rider did, from the first activity on Intervals.icu: a short row for
-// each, by month. A month is one item in the account (shared/account.ts).
+// each, by month. A month is one item in the account (shared/account.ts). What came from COROS is
+// there too, on its own (corosStore.mjs).
+import { isFromCoros } from "./corosData.mjs";
 import { addDaysStr } from "./planner.mjs";
 
 /** The values of a row. A new one goes at the end. */
@@ -22,8 +24,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const between = (from, to) => ({ day }) => day >= from && day <= to;
 
-/** The months with `list`, which is everything from one day to another. Returns the ones that
- * are different now, and an empty one is null. */
+// In the same order on every device.
+const inOrder = (rows) => rows.sort((a, b) => (a[2] + a[0] < b[2] + b[0] ? -1 : 1));
+const ofCoros = ([id]) => isFromCoros({ id });
+
+/** The months with `list`, which is everything that Intervals.icu has from one day to another.
+ * Returns the ones that are different now, and an empty one is null. */
 export function changedMonths(months, list, from, to) {
   const rows = {};
   for (const activity of list.filter(between(from, to))) if (!isStrava(activity)) (rows[activity.day.slice(0, 7)] ??= []).push(toRow(activity));
@@ -31,13 +37,28 @@ export function changedMonths(months, list, from, to) {
   const changed = {};
   for (const month of touched) {
     const before = months[month] ?? [];
-    const others = before.filter(([, day]) => day < from || day > to);
-    // In the same order on every device.
-    const next = [...others, ...(rows[month] ?? [])].sort((a, b) => (a[2] + a[0] < b[2] + b[0] ? -1 : 1));
+    const others = before.filter((row) => row[1] < from || row[1] > to || ofCoros(row));
+    const next = inOrder([...others, ...(rows[month] ?? [])]);
     if (!same(before, next)) changed[month] = next.length ? next : null;
   }
   return changed;
 }
+/** The same with single activities: these are new or different, and the ids in `gone` aren't there
+ * any more. */
+export function patchedMonths(months, list, gone = []) {
+  const without = new Set([...gone, ...list.map(({ id }) => id)]);
+  const rows = {};
+  for (const activity of list) (rows[activity.day.slice(0, 7)] ??= []).push(toRow(activity));
+  const changed = {};
+  for (const month of new Set([...Object.keys(months), ...Object.keys(rows)])) {
+    const before = months[month] ?? [];
+    const next = inOrder([...before.filter(([id]) => !without.has(id)), ...(rows[month] ?? [])]);
+    if (!same(before, next)) changed[month] = next.length ? next : null;
+  }
+  return changed;
+}
+/** What is left of the months without Intervals.icu */
+export const onlyCoros = (months) => withMonths({}, Object.fromEntries(Object.entries(months).map(([month, rows]) => [month, rows.filter(ofCoros)]).filter(([, rows]) => rows.length)));
 export const withMonths = (months, changed) => Object.fromEntries(Object.entries({ ...months, ...changed }).filter(([, rows]) => rows));
 
 /** The days without details that Strava leaves, with those from `list`. */

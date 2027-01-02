@@ -7,7 +7,7 @@ import { Bars, Facts, Head, Item, longDay, Numbers, onDay, Popover, shortDay, sp
 import { RideDialog } from "./DeskDialogs.jsx";
 import { ZONES } from "./IntervalProfileChart";
 import { PowerChart } from "./PowerChart.jsx";
-import { dayShows, isDone, isSecret, nameOf, onBike, SECRET } from "./outside.mjs";
+import { dayShows, isDone, isSecret, nameOf, onBike, SECRET, sourceOf } from "./outside.mjs";
 import { addDaysStr } from "./planner.mjs";
 import { causeText } from "./causes.mjs";
 import { RouteMap } from "./RouteMap.jsx";
@@ -119,7 +119,7 @@ function DayPanel({ sports, day, imperial, off, hasPlan, starts, event, today, f
             {!r.unsaved && menu(r)}
           </div>
           {r.unsaved && <small>Not saved yet</small>}
-          {r.outside && <small>Intervals.icu · {r.outside}</small>}
+          {r.outside && <small>{sourceOf(r)} · {r.outside}</small>}
           {map(deed)}
           <Numbers rows={rideFacts(r, far(deed))} />
           <button type="button" className={r.unsaved ? "btn go" : "btn"} onClick={() => (r.unsaved ? onSave() : onOpen(r.id))}>
@@ -358,7 +358,7 @@ export default function DeskCalendar({
                       effortText(r),
                       feltText(r),
                       causeText(r),
-                      r.outside ? "Intervals.icu · " + r.outside : uploads && (r.uploaded ? "On Intervals.icu" : r.queued && "Upload failed"),
+                      r.outside ? sourceOf(r) + " · " + r.outside : uploads && (r.uploaded ? "On Intervals.icu" : r.queued && "Upload failed"),
                     ]
                       .filter(Boolean)
                       .join(" · ")}

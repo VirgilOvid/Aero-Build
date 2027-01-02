@@ -37,6 +37,9 @@ export function useProviders(notify) {
   /** Counts the sign-ins, and whether one is in the browser now. */
   const [joined, setJoined] = useState(0);
   const [joining, setJoining] = useState(false);
+  /** The login at COROS (useCoros.js). It renews itself, so it isn't in `data`. */
+  const coros = useRef(null);
+  const store = (next) => window.aero.save({ ...next, ...(coros.current && { coros: coros.current }) });
   const latest = useRef({});
   latest.current = { data, saved };
   useEffect(
@@ -51,7 +54,7 @@ export function useProviders(notify) {
           // Another key can be half typed.
           update(data === saved || data === initial ? next : (old) => ({ ...old, intervals: key }));
           setShared(key);
-          if (await window.aero.save(next)) setSaved(next);
+          if (await store(next)) setSaved(next);
         },
       }),
     [],
@@ -68,7 +71,8 @@ export function useProviders(notify) {
   useEffect(() => {
     window.aero
       ?.secrets()
-      .then((d) => {
+      .then(({ coros: login = null, ...d }) => {
+        coros.current ??= login;
         intervals.current ??= (d.intervals ?? "").trim();
         account.loginKnown();
         if (d.providers && !edited.current) {
@@ -91,7 +95,7 @@ export function useProviders(notify) {
     setJoining(true);
     try {
       const { url } = await api("icu-login", { action: "start", app: icuApp, scope: ICU_SCOPE, authorize: ICU_AUTHORIZE });
-      await window.aero.openIcuLogin(url);
+      await window.aero.openLogin(url);
       await join();
     } catch (e) {
       notify(e.message.replace(/^Icu-Login • /, ""));
@@ -195,7 +199,7 @@ export function useProviders(notify) {
       if (!key && signedIn(before)) api("icu-login", { action: "disconnect", key: before }).catch(() => {});
     }
     try {
-      if (await window.aero.save(next)) setSaved(next);
+      if (await store(next)) setSaved(next);
       else if (next.intervals || Object.values(next.providers).some((s) => s.key))
         notify("Aero forgets the keys when it closes");
     } catch {
@@ -203,6 +207,15 @@ export function useProviders(notify) {
     }
   }
   latest.current.keep = keep;
+  const vault = useRef({
+    coros: () => coros.current,
+    /** null forgets it. */
+    async keepCoros(login) {
+      coros.current = login;
+      const stored = await store(latest.current.saved ?? initial).catch(() => false);
+      if (!stored && login) notify("Aero forgets the login of COROS when it closes");
+    },
+  }).current;
   const icu = {
     /** Whether riders sign in, and don't paste a key. */
     on: !!icuApp,
@@ -214,6 +227,8 @@ export function useProviders(notify) {
   };
   return {
     data,
+    /** Once the saved keys are open */
+    vault: opened ? vault : null,
     icu,
     keep,
     restored,

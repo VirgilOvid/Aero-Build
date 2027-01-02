@@ -1,7 +1,8 @@
-// The steps to connect Intervals.icu and the AI coach: in the setup on first
+// The steps to connect Intervals.icu, COROS and the AI coach: in the setup on first
 // start, and in the sheets of the Android app's Settings.
 import React from "react";
 import { ExternalLink } from "lucide-react";
+import { useAccount } from "./account.mjs";
 import { Choice, Row, Switch, TextField } from "./Menu.jsx";
 import { usePast } from "./pastStore.mjs";
 import { faults } from "./faults.mjs";
@@ -49,6 +50,25 @@ export function PlanSwitch({ label = "Send plan", out }) {
 }
 /** Below "Disconnect" */
 export const without = (own) => "Also removes its activities" + (own.on ? ", on every device" : "");
+
+/** The connection to COROS (useCoros.js) */
+export function CorosFields({ coros }) {
+  const own = useAccount();
+  const { progress, problem, at } = coros;
+  if (coros.joining) return <Row label="Waiting for the browser…" value="Cancel" onClick={coros.cancel} />;
+  if (!coros.signed) return <Row label="Connect" note="Workouts from the watch" disabled={!coros.on} onClick={coros.signIn} />;
+  return (
+    <>
+      <Row
+        label={progress?.of ? `Importing ${progress.done} of ${progress.of}…` : coros.busy ? "Importing…" : "Import now"}
+        note={problem || (at > 0 && "Last: " + new Date(at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))}
+        disabled={coros.busy}
+        onClick={coros.importNow}
+      />
+      <Row label="Disconnect" note={without(own)} tone="danger" disabled={coros.busy} onClick={coros.disconnect} />
+    </>
+  );
+}
 
 export function IntervalsFields({ p }) {
   const { icu } = p;

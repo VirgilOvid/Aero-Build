@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { BACK, createIcuLogin } from "../mobile/icuLogin.ts";
 import { createIntervals } from "../mobile/intervals.ts";
-import { icuPage } from "../server/pages.ts";
+import { backPage } from "../server/pages.ts";
 
 /** A phone, and what `answer` says for Intervals.icu. */
 function phone({ answer = () => ({ status: 200, data: { access_token: "t0ken", athlete: { id: "1" } } }), launched } = {}) {
@@ -28,7 +28,7 @@ test("a sign-in goes to the browser and comes back with a login", async () => {
   const waiting = login.call({ action: "wait" });
   await new Promise(setImmediate);
   // The page of the server makes the address that opens the app.
-  const [, url] = /href="([^"]+)"/.exec(icuPage(`code=a.b-1&state=${asked.get("state")}&other=x`));
+  const [, url] = /href="([^"]+)"/.exec(backPage("/intervals", `code=a.b-1&state=${asked.get("state")}&other=x`));
   login.opened(url.replaceAll("&amp;", "&"));
   assert.deepEqual(await waiting, { key: "oauth:t0ken" });
   const [{ url: to, method, data, disableRedirects }] = d.sent;

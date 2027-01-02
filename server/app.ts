@@ -7,7 +7,7 @@ import { createLimiter } from "./limiter.ts";
 import { keepFault, readFault } from "./faults.ts";
 import { SERVICE, shareLogin, type Seal } from "./logins.ts";
 import { type Mail, mails, type Send } from "./mail.ts";
-import { icuPage } from "./pages.ts";
+import { backPage } from "./pages.ts";
 import { Refused } from "./refused.ts";
 import { loadRecording, RIDE, saveRecording, sync } from "./sync.ts";
 
@@ -135,8 +135,8 @@ export function createApp(
 
   const server = createServer(async (req, res) => {
     const [path, query = ""] = req.url!.split("?");
-    const back = path === "/intervals";
-    const page = /^(GET|HEAD)$/.test(req.method!) && (back ? icuPage(query) : pages?.get(path!));
+    const back = backPage(path!, query);
+    const page = /^(GET|HEAD)$/.test(req.method!) && (back ?? pages?.get(path!));
     if (page) {
       res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",

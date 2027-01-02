@@ -1,4 +1,4 @@
-// Rides from Intervals.icu that are a ride of the plan (outside.mjs). They are saved like
+// Rides from Intervals.icu or COROS that are a ride of the plan (outside.mjs). They are saved like
 // rides in Aero, so the calendar, the levels and the game know them too.
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "./account.mjs";
@@ -30,8 +30,9 @@ function note(id, workoutId) {
  * devices leave them out too. */
 const off = (profile) => (profile.notPlanned ?? "").split(" ").filter(Boolean);
 
-/** `onRides` gets the logs of new rides, with a line about them. */
-export function useOutside({ ready, apiKey, activities, logs, plans, find, rideDays, today, setProfile, onRides, onForget, onError }) {
+/** `onRides` gets the logs of new rides, with a line about them, and `samplesOf` finds the seconds
+ * of one that this device has itself. */
+export function useOutside({ ready, apiKey, samplesOf, activities, logs, plans, find, rideDays, today, setProfile, onRides, onForget, onError }) {
   const { on, loaded } = useAccount();
   const [busy, setBusy] = useState(false);
   const latest = useRef();
@@ -41,7 +42,7 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
   // It also starts over whenever the list loads. A request that runs then goes on.
   const asked = useRef(new Map());
   // Rides from the rider's other devices come first.
-  const go = ready && !!apiKey && (!on || loaded);
+  const go = ready && (!on || loaded);
 
   function streamsOf(id) {
     const key = apiKey + " " + id;
@@ -58,8 +59,8 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
     return asked.current.get(key);
   }
   async function compare(activity, workout) {
-    if(activity.id?.toString().startsWith("import-")){
-      const samples=activity.samples||[]
+    const samples = samplesOf(activity);
+    if (samples) {
       const streams=Object.fromEntries(["time","watts","heartrate","cadence"].map((k,i)=>[k,samples.map(s=>s[i])]))
       return asPlanned(activity,streams,workout,setting("profile").ftp)
     }
@@ -116,7 +117,7 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
     busy,
     /** Whether a ride still has to be compared with the plan. */
     waits: (activity) =>
-      !!apiKey &&
+      activities.some(({ id }) => id === activity.id) &&
       candidates({ activities: [activity], logs, plans, find, today, from: dayKey(-LOOK_BACK), compared: compared(), off: off(setting("profile")) }).length > 0,
     /** The places of an activity, for its map. */
     track: (id, signal) => api("track", { key: apiKey, id }, signal),
@@ -125,7 +126,7 @@ export function useOutside({ ready, apiKey, activities, logs, plans, find, rideD
       setBusy(true);
       try {
         const ride = await compare(activity, workout);
-        if (!ride) throw Error("Intervals.icu has no details of this ride");
+        if (!ride) throw Error("This ride has no details");
         note(outsideId(activity), workout.id);
         latest.current.onRides([await bring(ride, workout)]);
       } catch (e) {

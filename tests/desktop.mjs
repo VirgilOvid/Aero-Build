@@ -1141,7 +1141,7 @@ try {
     while (!(await latest()).includes("intervals")) await w.waitForTimeout(50);
     const asked = new URL(await latest());
     assert.deepEqual([asked.origin + asked.pathname, asked.searchParams.get("client_id")], ["https://intervals.icu/oauth/authorize", "77"]);
-    await w.evaluate(() => window.aero.openIcuLogin("https://intervals.icu.example.com/oauth/authorize?"));
+    await w.evaluate(() => window.aero.openLogin("https://intervals.icu.example.com/oauth/authorize?"));
     assert.equal(await latest(), asked.href);
     // The rider says no there.
     const said = await fetch(`${asked.searchParams.get("redirect_uri")}?error=access_denied&state=${asked.searchParams.get("state")}`);

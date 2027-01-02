@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useAccount } from "./account.mjs";
 import { AccountPanel } from "./Account.jsx";
-import { CoachFields, coachPrivacy, FaultSwitch, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, CorosFields, FaultSwitch, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { Head } from "./Desk.jsx";
 import { Diagnostics, InputPanel, MediaPanel } from "./DeskControls.jsx";
 import { ZONES, zoneWatts } from "./IntervalProfileChart";
@@ -125,7 +125,7 @@ function Rides({ hw, profile, setProfile, route, fitDir, notify }) {
   );
 }
 
-function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, sync, syncing, syncMessage, fitness, planOut }) {
+function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, sync, syncing, syncMessage, fitness, planOut, coros }) {
   const { provider, data, settings } = p;
   const own = useAccount();
   const includeProfile = data.includeProfile !== false;
@@ -187,6 +187,9 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
         )}
       </Group>
       {intervalsOn && <Status text={syncMessage} />}
+      <Group title="COROS">
+        <CorosFields coros={coros} />
+      </Group>
       <Group title="AI coach">
         <Switch
           label="Use an AI coach"
@@ -220,7 +223,7 @@ function Connections({ p, hw, profile, setProfile, intervalsOn, aiOn, onSwitch, 
         )}
       </Group>
       {aiOn && <Status text={p.result || coachPrivacy(p)} />}
-      {(aiOn || intervalsOn) && hw.desktop.vault === false && (
+      {hw.desktop.vault === false && (
         <p className="sub">Keys can’t be saved. Unlock the system keyring and restart Aero.</p>
       )}
     </div>

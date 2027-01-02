@@ -58,17 +58,21 @@ ${html}
 `;
 
 const PART = /^[\w.~+/=-]{1,1000}$/;
-/** The way back from the sign-in of Intervals.icu to the Android app (mobile/icuLogin.ts). The
- * code in the address is for the app alone: without what the app kept, it opens nothing. */
-export function icuPage(query: string) {
+/** The services whose sign-in comes back to the Android app over a page here. */
+const SERVICES: Record<string, string> = { "/intervals": "Intervals.icu", "/coros": "COROS" };
+/** The way back (mobile/icuLogin.ts, mobile/coros.ts), or undefined for any other path. The code
+ * in the address is for the app alone: without what the app kept, it opens nothing. */
+export function backPage(path: string, query: string) {
+  const service = Object.hasOwn(SERVICES, path) && SERVICES[path];
+  if (!service) return undefined;
   const back = new URLSearchParams(query);
   const parts = new URLSearchParams();
   for (const name of ["code", "state", "error"]) {
     const value = back.get(name);
     if (value !== null && PART.test(value)) parts.set(name, value);
   }
-  const url = safe("app.aero.trainer://intervals?" + parts);
-  return page(`<h1>Intervals.icu</h1>\n<p><a href="${url}">Back to Aero</a></p>`, `<meta http-equiv="refresh" content="0;url=${url}">\n`);
+  const url = safe(`app.aero.trainer:/${path}?${parts}`);
+  return page(`<h1>${service}</h1>\n<p><a href="${url}">Back to Aero</a></p>`, `<meta http-equiv="refresh" content="0;url=${url}">\n`);
 }
 
 /** All pages, by their path. */
