@@ -14,6 +14,7 @@ import { createCoach, type LocalNetwork } from "./coach.ts";
 import { fileBridge, type Files } from "./files.ts";
 import { Finder } from "./finder.ts";
 import { watchGamepads } from "./gamepads.ts";
+import { createCorosLink } from "./coros.ts";
 import { createIcuLogin } from "./icuLogin.ts";
 import { createIntervals } from "./intervals.ts";
 import { createPads } from "./pads.ts";
@@ -72,14 +73,20 @@ await settleRestore(store, localStorage).catch((e) =>
   console.error("Could not finish a restore", e),
 );
 const vault = registerPlugin<Vault>("KeyVault");
+const launched = async () => (await App.getLaunchUrl())?.url;
+const coros = createCorosLink({ http: (request) => CapacitorHttp.request(request), launched });
 const icuLogin = createIcuLogin({
   http: (request) => CapacitorHttp.request(request),
   storage: localStorage,
-  launched: async () => (await App.getLaunchUrl())?.url,
+  launched,
 });
-void App.addListener("appUrlOpen", ({ url }) => icuLogin.opened(url));
+void App.addListener("appUrlOpen", ({ url }) => {
+  icuLogin.opened(url);
+  coros.opened(url);
+});
 const service = createService(trainer, {
   icuLogin: (body) => icuLogin.call(body),
+  coros: (body) => coros.call(body),
   record: createRecords(store),
   intervals: createIntervals((request) => CapacitorHttp.request(request)),
   catalog: createCatalog(store),

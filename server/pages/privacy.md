@@ -34,7 +34,7 @@ An account is optional. It keeps the same data on all of your devices. It has:
 - **Your devices:** the name of each computer or the model of each phone, and when it was last used.
 - **Your profile:** name, weight, FTP, heart rates, race times, paces and settings.
 - **Your training:** plans, workouts, rides with everything the sensors measured, runs, swims, how you said you felt, and your progress in the space game.
-- **Your past activities,** if you connect Intervals.icu: day, name, type, time, distance, load, effort and calories. There is no route in them.
+- **Your past activities,** if you connect Intervals.icu or COROS: day, name, type, time, distance, load, effort and calories. There is no route in them.
 - **Your login to Intervals.icu,** if you connect it. It is encrypted, so the database alone doesn’t show it. It isn’t your password there.
 
 Some of this says something about your health, such as heart rate, weight and how you felt. Aero keeps it in your account only if you agree to that when you create one. You can take that back by deleting the account.
@@ -55,6 +55,7 @@ Your device also connects to other services:
 And to these, only if you use them:
 
 - **Intervals.icu:** your profile there, your activities and your recovery come in. Your finished rides go out, and your planned workouts if you turn that on. You can turn off both. If you disconnect it, the activities from there leave your devices and your account.
+- **COROS:** your finished workouts of the last 90 days and all later ones come in: sport, time, distance, calories, power, heart rate and cadence. Aero doesn’t keep where you were. What each second had stays on your device, and only for rides of the last four weeks. Nothing goes out. If you disconnect it, these workouts leave your devices and your account.
 - **The AI coach,** from the company that you choose: Google, OpenAI, Anthropic or a server of your own. It gets the note that you write before a ride, and your key. It gets nothing else about you.
 - **OpenStreetMap:** when you open a day with an outdoor activity, it sends the map. It sees the area on the map and your internet address, but not your route or your name.
 - **Plex,** if you watch something in Aero. You sign in there, and Aero doesn’t see your password.

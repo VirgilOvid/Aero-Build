@@ -25,19 +25,19 @@ test("a browser gets the privacy policy and the terms, and nothing else", async 
   for (const path of ["/", "/privacy/", "/pages/privacy.md"]) assert.equal((await fetch(aero.base + path)).status, 401);
 });
 
-test("the way back from Intervals.icu opens the app, and takes nothing else along", async () => {
+for (const service of ["intervals", "coros"]) test(`the way back from ${service} opens the app, and takes nothing else along`, async () => {
   const visit = async (query: string) => {
-    const res = await fetch(aero.base + "/intervals" + query);
+    const res = await fetch(aero.base + "/" + service + query);
     assert.deepEqual([res.status, res.headers.get("cache-control"), res.headers.get("referrer-policy")], [200, "no-store", "no-referrer"]);
     const html = await res.text();
     const [, url] = /<a href="([^"]+)">Back to Aero<\/a>/.exec(html)!;
     assert.ok(html.includes(`<meta http-equiv="refresh" content="0;url=${url}">`));
     return url;
   };
-  assert.equal(await visit("?code=a.b-1%2F%3D&state=x_y"), "app.aero.trainer://intervals?code=a.b-1%2F%3D&amp;state=x_y");
-  assert.equal(await visit("?error=access_denied&other=1"), "app.aero.trainer://intervals?error=access_denied");
-  assert.equal(await visit(`?code=${encodeURIComponent('"><script>')}&state=a%20b`), "app.aero.trainer://intervals?");
-  assert.equal(await visit(""), "app.aero.trainer://intervals?");
+  assert.equal(await visit("?code=a.b-1%2F%3D&state=x_y"), `app.aero.trainer://${service}?code=a.b-1%2F%3D&amp;state=x_y`);
+  assert.equal(await visit("?error=access_denied&other=1"), `app.aero.trainer://${service}?error=access_denied`);
+  assert.equal(await visit(`?code=${encodeURIComponent('"><script>')}&state=a%20b`), `app.aero.trainer://${service}?`);
+  assert.equal(await visit(""), `app.aero.trainer://${service}?`);
 });
 
 test("the pages name who runs the server", async () => {

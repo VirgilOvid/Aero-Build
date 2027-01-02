@@ -4,7 +4,7 @@ import { useAccount } from "./account.mjs";
 import { Sheet } from "./AndroidShell";
 import { UpdateSection } from "./MobileUpdates.jsx";
 import { BackupSection } from "./Files.jsx";
-import { CoachFields, coachPrivacy, FaultSwitch, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
+import { CoachFields, coachPrivacy, CorosFields, FaultSwitch, IntervalsFields, LegalRows, PastRow, PlanSwitch, without } from "./Connections.jsx";
 import { CatalogField, Group, Row, Status, Switch } from "./Menu.jsx";
 import { ComputerSheet } from "./PhoneSync.jsx";
 import { coaches } from "./Providers";
@@ -68,6 +68,16 @@ export function IntervalsSheet({ p, on, onSwitch, sync, syncing, syncMessage, on
   );
 }
 
+export function CorosSheet({ coros, onClose }) {
+  return (
+    <Sheet label="COROS" onClose={onClose}>
+      <div className="menu-rows">
+        <CorosFields coros={coros} />
+      </div>
+    </Sheet>
+  );
+}
+
 export function CoachSheet({ p, on, onSwitch, onClose }) {
   const { provider, data, settings } = p;
   return (
@@ -122,6 +132,7 @@ export default function MobileSettings({
   provider,
   intervalsOn,
   planOut,
+  coros,
   aiOn,
   onAccount,
   version,
@@ -161,6 +172,7 @@ export default function MobileSettings({
           />
         )}
         {connected && <PlanSwitch out={planOut} />}
+        <Row label="COROS" value={coros.signed ? "Connected" : "Connect"} onClick={() => onAccount("coros")} />
         <Row
           label="AI coach"
           value={!aiOn ? "Off" : provider.ready ? coaches[provider.provider] : "Set up"}

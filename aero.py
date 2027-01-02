@@ -20,6 +20,7 @@ from account import Account
 from ant import TransferError
 from catalog import local_files
 from coaching import coach
+from coros import command as coros
 from diagnostics import elapsed, report
 from icu_login import authorization, command as icu_login
 from storage import BASE, fit_bytes, fit_dir, fit_filename, record, rider_dir, save_fit_file, use_rider
@@ -284,6 +285,7 @@ async def api(req):
         "track",
         "calendar",
         "icu-login",
+        "coros",
         "import-files",
         "sync",
         "account",
@@ -298,6 +300,8 @@ async def api(req):
             return web.json_response(await partner(body, rider))
         if op == "icu-login":
             return web.json_response(await icu_login(body))
+        if op == "coros":
+            return web.json_response(await coros(body))
         if op == "sync":
             return web.json_response(await phones.command(body))
         if op == "account":

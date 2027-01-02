@@ -50,6 +50,7 @@ import {
 } from "../shared/controls";
 import { resolveDisplays, uniqueSize } from "../shared/displays";
 import { describe, describePython } from "../shared/faults";
+import { isCorosLogin } from "../shared/coros";
 import { isIcuLogin } from "../shared/icu";
 import { keyPages } from "../shared/keys";
 import { HTPC, playerPath, serviceCommand } from "./htpc";
@@ -717,8 +718,8 @@ function handlers() {
   ipc("openKeyPage", async (name) => {
     if (Object.hasOwn(keyPages, name)) await shell.openExternal(keyPages[name]);
   });
-  ipc("openIcuLogin", async (url) => {
-    if (isIcuLogin(url)) await shell.openExternal(url);
+  ipc("openLogin", async (url) => {
+    if (isIcuLogin(url) || isCorosLogin(url)) await shell.openExternal(url);
   });
   ipc("diagnostics", async (action) => {
     if (action === "clear") {

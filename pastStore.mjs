@@ -3,7 +3,8 @@
 import { get, set } from "idb-keyval";
 import { useSyncExternalStore } from "react";
 import { riderKey } from "./own.mjs";
-import { changedMonths, FIRST, fromRow, fromStrava, stravaDays, withMonths } from "./past.mjs";
+import { isFromCoros } from "./corosData.mjs";
+import { changedMonths, FIRST, fromRow, fromStrava, onlyCoros, patchedMonths, stravaDays, withMonths } from "./past.mjs";
 import { notePast, setting } from "./saved.mjs";
 import { api } from "./services.mjs";
 import { dayKey } from "./training.mjs";
@@ -24,7 +25,7 @@ export function createPast({ read, write, note, load, mine = () => true, now = D
   const screens = new Set();
 
   function publish(next, loading = view.loading) {
-    const first = Object.keys(next.months).sort()[0];
+    const first = Object.keys(next.months).filter((month) => next.months[month].some(([id]) => !isFromCoros({ id }))).sort()[0];
     if (next.months !== state.months || next.strava !== state.strava)
       view = { ...view, list: [...Object.values(next.months).flat().map(fromRow), ...next.strava.map(fromStrava)] };
     state = next;
@@ -96,6 +97,15 @@ export function createPast({ read, write, note, load, mine = () => true, now = D
     async put(changed) {
       if (Object.keys(changed).length) await keep({ ...state, months: withMonths(state.months, changed) });
     },
+    /** Activities from COROS (corosStore.mjs), and the ids of those that are gone. */
+    async patch(list, gone) {
+      await open();
+      const changed = patchedMonths(state.months, list, gone);
+      const months = Object.keys(changed);
+      if (!months.length) return;
+      await keep({ ...state, months: withMonths(state.months, changed) });
+      note(months);
+    },
     /** The newest activities, as Aero loads them all the time. */
     async recent(list, from, to) {
       await open();
@@ -126,8 +136,9 @@ export function createPast({ read, write, note, load, mine = () => true, now = D
     async clear() {
       session++;
       await open();
-      const months = Object.keys(state.months);
-      await keep(EMPTY, null);
+      const left = onlyCoros(state.months);
+      const months = Object.keys(state.months).filter((month) => left[month]?.length !== state.months[month].length);
+      await keep({ ...EMPTY, months: left }, null);
       if (months.length) note(months);
     },
   };

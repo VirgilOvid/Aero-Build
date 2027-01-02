@@ -32,7 +32,7 @@ import MobileProfile from "./MobileProfile.jsx";
 import { RideSheet, workoutOf } from "./MobileRideSheet.jsx";
 import MobileDevices from "./MobileDevices.jsx";
 import {useAndroidUpdates} from "./MobileUpdates.jsx";
-import MobileSettings, { CoachSheet, IntervalsSheet } from "./MobileSettings.jsx";
+import MobileSettings, { CoachSheet, CorosSheet, IntervalsSheet } from "./MobileSettings.jsx";
 import MobileToday from "./MobileToday.jsx";
 import Progress from "./Progress.jsx";
 import PlanChange, { planQuestion } from "./PlanChange.jsx";
@@ -60,6 +60,8 @@ import { sportOfGoal } from "./volume.mjs";
 import { useLevels } from "./useLevels.js";
 import { FIRST, notIn } from "./past.mjs";
 import { past as pastStore, usePast } from "./pastStore.mjs";
+import { isFromCoros, withoutTwins } from "./corosData.mjs";
+import { useCoros } from "./useCoros.js";
 import { useIcuPlan } from "./useIcuPlan.js";
 import { useOutside } from "./useOutside.js";
 import {
@@ -289,7 +291,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const [syncMessage, setSyncMessage] = useState("");
   const [activities, setActivities] = useState([]);
   const [since, setSince] = useState(""); // The first day of these
-  const [sheet, setSheet] = useState(""); // Android: "account", "intervals" or "coach"
+  const [sheet, setSheet] = useState(""); // Android: "account", "intervals", "coros" or "coach"
   // Desktop: the group of settings, and the day or the view of the calendar, to open at.
   const [settingsAt, setSettingsAt] = useState("");
   const [calendarAt, setCalendarAt] = useState(null);
@@ -620,7 +622,20 @@ function AeroTrainerApp({ notice, onRestore }) {
   // Rides that only another app has. Aero's own come back from Intervals.icu too.
   // The newest ones are in both, and those from Intervals.icu go first.
   const past = usePast();
-  const groups=useMemo(()=>reconcile([...past.list,...activities,...Object.values(data.rides)],data.rules),[activities,past.list,data.rides,data.rules])
+  const coros = useCoros({
+    vault: provider.vault,
+    ready: archiveReady && !activeWorkoutSession && !rpeSummary,
+    known: () => [...past.list.filter((a) => !isFromCoros(a)), ...activities, ...logs.map((l) => ({ start: new Date(l.start).toISOString(), seconds: l.seconds }))],
+    notify: showToast,
+  });
+  // The ones from COROS are only in the history. The newest count like those from Intervals.icu.
+  const recorded = useMemo(
+    () => withoutTwins([...past.list.map((a) => (coros.since && isFromCoros(a) && a.day >= coros.since ? { ...a, kept: false } : a)), ...activities]),
+    [past.list, activities, coros.since],
+  );
+  /** The first day from which every workout is here, whichever app has them */
+  const allSince = since || coros.since;
+  const groups=useMemo(()=>reconcile([...recorded,...Object.values(data.rides)],data.rules),[recorded,data.rides,data.rules])
   const history=useMemo(()=>groups.filter(g=>g.best).map(g=>g.best),[groups])
   const elsewhere=useMemo(()=>notIn(logs,history,sameRide),[history,logs])
   const {digests:localProfiles,left:profilesLeft}=useDigests(logs)
@@ -658,7 +673,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const recounting = useLevels({ ready: archiveReady && !activeWorkoutSession && !rpeSummary, logs, library: WORKOUT_LIBRARY, profile, setProfile });
   const manager=historyOpen&&<HistoryPanel data={data} logs={logs} groups={groups} ability={ability} ftp={profile.ftp} android={android} icu={intervalsApiKey} close={()=>openHistory(false)}/>
   const dailyHealth=useMemo(()=>intervalsOn&&wellness?.day===today?wellness:healthDays(data.wellness,today),[wellness,intervalsOn,data.wellness,today])
-  const sessions = useSessions({ activities: history, since: archiveReady ? since : "", today, profile });
+  const sessions = useSessions({ activities: history, since: archiveReady ? allSince : "", today, profile });
   // Runs and swims that were checked off count in every list and chart, as those of a watch do.
   const hand = useMemo(() => byHand(sessions.all, profile), [sessions.all, profile.runPace, profile.swimPace, profile.imperial]);
   const alsoDone = useMemo(() => [...elsewhere, ...hand], [elsewhere, hand]);
@@ -697,15 +712,15 @@ function AeroTrainerApp({ notice, onRestore }) {
       }}
     />
   );
-  // Without Intervals.icu, only the runs of the plan tell how much somebody runs.
+  // Without a connection, only the runs of the plan tell how much somebody runs.
   const recentSports = useMemo(() => {
     const all = [...history, ...onlyHere(sessions.all, profile, history)];
     const of = (sport) => {
       const recent = recentSport(all, sport, today);
-      return since || recent.minutes ? recent : undefined;
+      return allSince || recent.minutes ? recent : undefined;
     };
     return { run: of("run"), swim: of("swim") };
-  }, [since, history, sessions.all, today]);
+  }, [allSince, history, sessions.all, today]);
   // The run that Today suggests without a plan: an easy one, until the runner picks another.
   const [runPick, setRunPick] = useState({ kind: "easy" });
   const runOffer = useMemo(() => {
@@ -734,10 +749,10 @@ function AeroTrainerApp({ notice, onRestore }) {
   const findPlanned = useCallback((id) => findWorkout(CALENDAR_LIBRARY, id), [CALENDAR_LIBRARY]);
   // Runs, swims and rides from elsewhere count in the game too (space/others.mjs).
   const others = useMemo(() => {
-    const matched = since ? matchSessions(sessions.all, history, { from: since, today, profile }) : sessions.all;
-    // Only when Intervals.icu answered, as a ride of the plan has to be compared first.
+    const matched = allSince ? matchSessions(sessions.all, history, { from: allSince, today, profile }) : sessions.all;
+    // Only when the app that has it answered, as a ride of the plan has to be compared first.
     return { activities: elsewhere.filter((a) => !a.kept), days: calendarOf(matched, profile, today), waits: (activity) => outside.waits(activity) };
-  }, [elsewhere, history, sessions.all, since, today, profile.runPace, profile.swimPace, profile.imperial]);
+  }, [elsewhere, history, sessions.all, allSince, today, profile.runPace, profile.swimPace, profile.imperial]);
   const spacePlan = useMemo(() => withRuns(planMeta, others.days), [planMeta, others]);
   const space = useSpace({
     ready: archiveReady && spaceOn,
@@ -751,8 +766,8 @@ function AeroTrainerApp({ notice, onRestore }) {
     },
   });
   const eligibleActivities = useMemo(
-    () => activities.filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
-    [activities, data.rules],
+    () => [...activities, ...recorded.filter((a) => coros.rides[a.id])].filter(a => !data.rules[a.id]?.exclude && !data.rules[a.id]?.load),
+    [activities, recorded, coros.rides, data.rules],
   );
   /** The login that Intervals.icu took */
   const [taken, setTaken] = useState("");
@@ -780,6 +795,7 @@ function AeroTrainerApp({ notice, onRestore }) {
   const outside = useOutside({
     ready: archiveReady && !recounting && !activeWorkoutSession && !rpeSummary,
     apiKey: intervalsApiKey,
+    samplesOf: (a) => (String(a.id).startsWith("import-") ? (a.samples ?? []) : isFromCoros(a) ? (coros.rides[a.id]?.samples ?? []) : null),
     activities: eligibleActivities, logs, plans, rideDays, today, setProfile,
     find: findPlanned,
     onRides(news) {
@@ -789,7 +805,7 @@ function AeroTrainerApp({ notice, onRestore }) {
       const [{ log, note }] = news;
       showToast(
         news.length > 1
-          ? news.length + " rides from Intervals.icu count for the plan"
+          ? news.length + " rides count for the plan"
           : [`${log.outside} counts as ${title(log)}`, note].filter(Boolean).join(" • "),
       );
     },
@@ -2173,6 +2189,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               importedFtp={importedFtp}
               intervals={canUpload}
               planOut={planOut}
+              coros={coros}
               onImport={() => sync(true)}
               onRampTest={startRampTest}
               version={version}
@@ -2305,7 +2322,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               light={trafficLight}
               hasPlan={hasPlan}
               onPlan={() => openTab("planner")}
-              offerIntervals={intervalsOn && !intervalsApiKey}
+              offerIntervals={intervalsOn && !intervalsApiKey && !coros.signed}
               onConnect={openAccount}
               findFtp={!profile.saved && !todayPlannedWorkout?.isRampTest && (sport !== "run" || !!todayPlannedWorkout)}
               onRampTest={startRampTest}
@@ -2417,6 +2434,7 @@ function AeroTrainerApp({ notice, onRestore }) {
               provider={provider}
               intervalsOn={intervalsOn}
               planOut={planOut}
+              coros={coros}
               aiOn={aiOn}
               onAccount={setSheet}
               version={version}
@@ -2528,6 +2546,7 @@ function AeroTrainerApp({ notice, onRestore }) {
           onClose={() => setSheet("")}
         />
       )}
+      {sheet === "coros" && <CorosSheet coros={coros} onClose={() => setSheet("")} />}
       {sheet === "coach" && (
         <CoachSheet p={provider} on={aiOn} onSwitch={switchConnection("useAi")} onClose={() => setSheet("")} />
       )}

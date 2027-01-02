@@ -8,6 +8,7 @@ import { Row } from "./Menu.jsx";
 import { causeText } from "./causes.mjs";
 import { RideReview, useRecording } from "./RideReview.jsx";
 import { effortText } from "./levels.mjs";
+import { sourceOf } from "./outside.mjs";
 import { feltText } from "./StartSurvey.jsx";
 import { findWorkout, rideKcal } from "./training.mjs";
 
@@ -50,7 +51,7 @@ export function RideSheet({ log, workout, ftp, busy, uploads, onExport, onDelete
         ))}
       </dl>
       <div className="menu-rows">
-        {log.outside && <Row icon={Check} label="From Intervals.icu" />}
+        {log.outside && <Row icon={Check} label={"From " + sourceOf(log)} />}
         {log.outside && <Row label="Don’t count" tone="danger" onClick={() => onForget(log)} />}
         {!uploads || log.outside ? null : log.uploaded ? (
           <Row icon={Check} label="On Intervals.icu" />
